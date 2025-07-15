@@ -1,7 +1,7 @@
 import { UsersService } from '../../users/services/users.service';
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-
+import { Logger } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
@@ -17,6 +17,7 @@ export class AuthService {
       const { password, ...result } = user;
       return result;
     }
+    
     return null;
   }
 
