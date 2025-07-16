@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { UsersModule } from './modules/users/users.module';
 import { typeOrmConfig } from './config/database.config';
 import { AuthModule } from './modules/auth/auth.module';
+import { CoursesModule } from './modules/courses/courses.module';
 import { JwtModule } from '@nestjs/jwt';
 import { RolesModule } from './modules/roles/roles.module';
 import { PermissionsModule } from './modules/permissions/permissions.module';
@@ -20,7 +21,7 @@ import { PermissionsModule } from './modules/permissions/permissions.module';
     TypeOrmModule.forRoot(typeOrmConfig),
     UsersModule,
     AuthModule,
-    AuthModule,
+    CoursesModule,
     JwtModule.register({
       secret: process.env.JWT_SECRET || 'your_secret_key',
       signOptions: { expiresIn: '1h' },
@@ -31,4 +32,4 @@ import { PermissionsModule } from './modules/permissions/permissions.module';
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule { }
+export class AppModule {}
