@@ -4,11 +4,14 @@ import {
   ArgumentsHost,
   HttpException,
   HttpStatus,
+  Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger('Exception');
+
   catch(exception: any, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
@@ -28,6 +31,26 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       typeof message === 'string'
         ? message
         : (message as any)?.message || 'Something went wrong. Please try again.';
+
+    // 🔥 Log to file (will go to logs/error.log)
+    const log = {
+      timestamp: new Date().toISOString(),
+      method: request.method,
+      url: request.url,
+      user: 'Guest',
+      statusCode: status,
+      request: {
+        body: request.body,
+        query: request.query,
+        params: request.params,
+      },
+      error: {
+        message: finalMessage,
+        stack: exception?.stack,
+      },
+    };
+
+    this.logger.error(JSON.stringify(log));
 
     response.status(status).json({
       code: status,
