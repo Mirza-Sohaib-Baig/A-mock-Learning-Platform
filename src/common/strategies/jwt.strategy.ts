@@ -10,20 +10,22 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
         (request: Request) => {
+          // Check token in cookies first
           return request?.cookies?.access_token;
         },
+        // If not found in cookies, check Authorization header
         ExtractJwt.fromAuthHeaderAsBearerToken(),
       ]),
       ignoreExpiration: false,
-      secretOrKey: configService.get('JWT_SECRET'),
+      secretOrKey: configService.get<string>('JWT_SECRET'),
     });
   }
 
   async validate(payload: any) {
-    return { 
-      userId: payload.userId, 
+    return {
+      userId: payload.sub || payload.userId,
       email: payload.email,
-      roles: payload.roles 
+      roles: payload.roles || [],
     };
   }
 }
