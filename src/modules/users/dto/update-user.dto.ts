@@ -76,4 +76,5 @@ export class UpdateUserDto {
   @ApiProperty({ example: '2023-12-15T10:30:00Z', description: 'Last active timestamp', required: false })
   @IsOptional()
   lastActive?: Date;
+  roleIds?: number[];
 }
