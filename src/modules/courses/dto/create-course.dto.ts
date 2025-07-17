@@ -2,11 +2,6 @@ import { IsNotEmpty, IsString, IsOptional, IsUUID } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateCourseDto {
-  @ApiProperty({ example: 'CS101', description: 'Public course identifier' })
-  @IsNotEmpty()
-  @IsString()
-  publicCourseId: string;
-
   @ApiProperty({ example: 'Introduction to Programming', description: 'Course title' })
   @IsNotEmpty()
   @IsString()

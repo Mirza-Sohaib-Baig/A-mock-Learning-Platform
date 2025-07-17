@@ -23,13 +23,6 @@ export class CourseRepository {
     });
   }
 
-  async findByPublicId(publicCourseId: string): Promise<Course | null> {
-    return this.repository.findOne({
-      where: { publicCourseId },
-      relations: ['instructor'],
-    });
-  }
-
   async create(courseData: Partial<Course>): Promise<Course> {
     const course = this.repository.create(courseData);
     return this.repository.save(course);

@@ -2,11 +2,6 @@ import { IsOptional, IsString, IsUUID, IsNumber, IsArray, IsEnum } from 'class-v
 import { ApiProperty } from '@nestjs/swagger';
 
 export class UpdateCourseDto {
-  @ApiProperty({ example: 'CS101', description: 'Public course identifier', required: false })
-  @IsOptional()
-  @IsString()
-  publicCourseId?: string;
-
   @ApiProperty({ example: 'Introduction to Programming', description: 'Course title', required: false })
   @IsOptional()
   @IsString()

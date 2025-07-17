@@ -1,109 +1,133 @@
 import {
-  Entity,
-  PrimaryColumn,
   Column,
-  CreateDateColumn,
-  UpdateDateColumn,
-  ManyToOne,
+  Entity,
+  Index,
   JoinColumn,
-} from 'typeorm';
-import { User } from '../../users/entities/user.entity';
+  ManyToOne,
+  OneToMany,
+} from "typeorm";
+import { User } from "../../users/entities/user.entity";
+// import { Assignment } from "./Assignment";
+// import { Certification } from "./Certification";
+// import { AccessLevel } from "./AccessLevel";
+// import { LmsUser } from "./LmsUser";
+// import { Organization } from "./Organization";
+// import { CourseComments } from "./CourseComments";
+// import { CourseProgress } from "./CourseProgress";
+// import { Resource } from "./Resource";
+// import { UserCertification } from "./UserCertification";
 
-@Entity('course')
+@Index("course_pkey", ["courseId"], { unique: true })
+@Index("course_public_course_id_key", ["publicCourseId"], { unique: true })
+@Index("idx_public_course_id", ["publicCourseId"], {})
+@Entity("course", { schema: "public" })
 export class Course {
-  @PrimaryColumn({
-    type: 'uuid',
-    name: 'course_id',
-    default: () => 'gen_random_uuid()',
+  @Column("uuid", {
+    primary: true,
+    name: "course_id",
+    default: () => "gen_random_uuid()",
   })
   courseId: string;
 
-  @Column({
-    type: 'varchar',
-    length: 50,
+  @Column("character varying", {
+    name: "public_course_id",
     unique: true,
-    name: 'public_course_id',
+    length: 50,
   })
   publicCourseId: string;
 
-  @Column({
-    type: 'varchar',
-    length: 255,
-    nullable: true,
-    name: 'title',
-  })
-  title: string;
+  @Column("character varying", { name: "title", nullable: true, length: 255 })
+  title: string | null;
 
-  @Column({
-    type: 'text',
-    nullable: true,
-    name: 'description',
-  })
-  description: string;
+  @Column("text", { name: "description", nullable: true })
+  description: string | null;
 
-  @Column({
-    type: 'uuid',
-    nullable: true,
-    name: 'instructor_id',
-  })
-  instructorId: string;
+  @Column("text", { name: "bucket_url", nullable: true })
+  bucketUrl: string | null;
 
-  @Column({
-    type: 'uuid',
+  @Column("character varying", {
+    name: "delivery_mode",
     nullable: true,
-    name: 'organization_id',
-  })
-  organizationId: string;
-
-  @Column({
-    type: 'decimal',
-    precision: 10,
-    scale: 2,
-    nullable: true,
-    name: 'price',
-  })
-  price: number;
-
-  @Column({
-    type: 'integer',
-    nullable: true,
-    name: 'duration',
-  })
-  duration: number;
-
-  @Column({
-    type: 'varchar',
     length: 50,
+  })
+  deliveryMode: string | null;
+
+  @Column("text", { name: "github_repo_url", nullable: true })
+  githubRepoUrl: string | null;
+
+  @Column("timestamp without time zone", {
+    name: "date_created",
     nullable: true,
-    name: 'difficulty',
+    default: () => "now()",
   })
-  difficulty: string;
+  dateCreated: Date | null;
 
-  @Column({
-    type: 'text',
-    array: true,
+  @Column("timestamp without time zone", {
+    name: "updated_at",
     nullable: true,
-    default: [],
-    name: 'tags',
+    default: () => "now()",
   })
-  tags: string[];
+  updatedAt: Date | null;
 
-  @CreateDateColumn({
-    type: 'timestamp',
-    default: () => 'CURRENT_TIMESTAMP',
-    name: 'date_created',
-  })
-  dateCreated: Date;
+  @Column("text", { name: "image_url", nullable: true })
+  imageUrl: string | null;
 
-  @UpdateDateColumn({
-    type: 'timestamp',
-    default: () => 'CURRENT_TIMESTAMP',
-    name: 'updated_at',
-  })
-  updatedAt: Date;
+  @Column("integer", { name: "duration", nullable: true, default: () => "0" })
+  duration: number | null;
 
-  // Relationships
-  @ManyToOne(() => User, { nullable: true })
-  @JoinColumn({ name: 'instructor_id', referencedColumnName: 'userId' })
+  @Column("character varying", { name: "level", nullable: true, length: 50 })
+  level: string | null;
+
+  @Column("character varying", { name: "language", nullable: true, length: 50 })
+  language: string | null;
+
+  // @OneToMany(() => Assignment, (assignment) => assignment.course)
+  // assignments: Assignment[];
+
+  // @OneToMany(() => Certification, (certification) => certification.course)
+  // certifications: Certification[];
+
+  // @OneToMany(() => Certification, (certification) => certification.publicCourse)
+  // certifications2: Certification[];
+
+  // @ManyToOne(() => AccessLevel, (accessLevel) => accessLevel.courses, {
+  //   onDelete: "SET NULL",
+  // })
+  // @JoinColumn([
+  //   { name: "access_level_id", referencedColumnName: "accessLevelId" },
+  // ])
+  // accessLevel: AccessLevel;
+
+  @ManyToOne(() => User)
+  @JoinColumn([{ name: "instructor_id", referencedColumnName: "userId" }])
   instructor: User;
+
+  // @ManyToOne(() => Organization, (organization) => organization.courses, {
+  //   onDelete: "CASCADE",
+  // })
+  // @JoinColumn([
+  //   { name: "organization_id", referencedColumnName: "organizationId" },
+  // ])
+  // organization: Organization;
+
+  // @OneToMany(() => CourseComments, (courseComments) => courseComments.course)
+  // courseComments: CourseComments[];
+
+  // @OneToMany(() => CourseProgress, (courseProgress) => courseProgress.course)
+  // courseProgresses: CourseProgress[];
+
+  // @OneToMany(
+  //   () => CourseProgress,
+  //   (courseProgress) => courseProgress.publicCourse
+  // )
+  // courseProgresses2: CourseProgress[];
+
+  // @OneToMany(() => Resource, (resource) => resource.courseReference)
+  // resources: Resource[];
+
+  // @OneToMany(
+  //   () => UserCertification,
+  //   (userCertification) => userCertification.course
+  // )
+  // userCertifications: UserCertification[];
 }
