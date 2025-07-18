@@ -7,13 +7,16 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { LoginResponseDto } from '../dto/login-response.dto';
+import { User } from 'src/modules/users/entities/user.entity';
+
 
 @Injectable()
 export class AuthService {
   constructor(
     private userService: UsersService,
     private jwtService: JwtService,
-  ) {}
+  ) { }
 
   async validateUser(email: string, password: string): Promise<any> {
     // Check if fields are provided
@@ -43,22 +46,31 @@ export class AuthService {
     return result;
   }
 
-  async login(user: any) {
+  async login(user: User): Promise<LoginResponseDto> {
+    const rolePermissions =
+      user.roles?.flatMap((role) => role.permissions || []).map((perm) => perm.name) ?? [];
+
+    const uniquePermissions = Array.from(new Set(rolePermissions)); // remove duplicates
+
     const payload = {
       email: user.email,
       sub: user.userId,
       username: user.username,
     };
+
     return {
-      username: user.username,
       userId: user.userId,
-      image: user.imageUrl,
+      username: user.username,
       email: user.email,
+      image: user.imageUrl,
+      roles: user.roles?.map((role) => role.name) ?? [],
+      permissions: uniquePermissions,
       access_token: this.jwtService.sign(payload, {
         expiresIn: '2h',
       }),
     };
   }
+
 
   // New method for OAuth login
   async loginOAuthUser(oauthUser: any) {
@@ -92,6 +104,13 @@ export class AuthService {
       access_token: this.jwtService.sign(payload, {
         expiresIn: '2h',
       }),
+      roles: user.roles.map((r) => r.name),
+      permissions: [
+        ...new Set([
+          ...user.permissions.map((p) => p.name),
+          ...user.roles.flatMap((r) => r.permissions.map((p) => p.name)),
+        ])
+      ]
     };
   }
 }

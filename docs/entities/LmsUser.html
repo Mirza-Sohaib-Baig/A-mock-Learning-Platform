@@ -1,0 +1,1564 @@
+<!doctype html>
+<html class="no-js" lang="">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="x-ua-compatible" content="ie=edge">
+        <title>stellar-lms-backend documentation</title>
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" type="image/x-icon" href="../images/favicon.ico">
+	   <link rel="stylesheet" href="../styles/style.css">
+        <link rel="stylesheet" href="../styles/dark.css">
+    </head>
+    <body>
+          <script>
+               // Blocking script to avoid flickering dark mode
+               // Dark mode toggle button
+               var useDark = window.matchMedia('(prefers-color-scheme: dark)');
+               var darkModeState = useDark.matches;
+               var $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var $darkModeToggles = document.querySelectorAll('.dark-mode-switch');
+               var darkModeStateLocal = localStorage.getItem('compodoc_darkmode-state');
+
+               function checkToggle(check) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].checked = check;
+                    }
+               }
+
+               function toggleDarkMode(state) {
+                    if (window.localStorage) {
+                         localStorage.setItem('compodoc_darkmode-state', state);
+                    }
+
+                    checkToggle(state);
+
+                    const hasClass = document.body.classList.contains('dark');
+
+                    if (state) {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.add('dark');
+                         }
+                         if (!hasClass) {
+                              document.body.classList.add('dark');
+                         }
+                    } else {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.remove('dark');
+                         }
+                         if (hasClass) {
+                              document.body.classList.remove('dark');
+                         }
+                    }
+               }
+
+               useDark.addEventListener('change', function (evt) {
+                    toggleDarkMode(evt.matches);
+               });
+               if (darkModeStateLocal) {
+                    darkModeState = darkModeStateLocal === 'true';
+               }
+               toggleDarkMode(darkModeState);
+          </script>
+
+        <div class="navbar navbar-default navbar-fixed-top d-md-none p-0">
+               <div class="d-flex">
+                    <a href="../" class="navbar-brand">stellar-lms-backend documentation</a>
+                    <button type="button" class="btn btn-default btn-menu ion-ios-menu" id="btn-menu"></button>
+               </div>
+        </div>
+
+        <div class="xs-menu menu" id="mobile-menu">
+                <div id="book-search-input" role="search"><input type="text" placeholder="Type to search"></div>            <compodoc-menu></compodoc-menu>
+        </div>
+
+        <div class="container-fluid main">
+           <div class="row main">
+               <div class="d-none d-md-block menu">
+                   <compodoc-menu mode="normal"></compodoc-menu>
+               </div>
+               <!-- START CONTENT -->
+               <div class="content entity">
+                   <div class="content-data">
+
+
+
+
+
+
+<ol class="breadcrumb">
+  <li class="breadcrumb-item">Entities</li>
+  <li class="breadcrumb-item" >LmsUser</li>
+</ol>
+
+<ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item">
+            <a href="#info" 
+                class="nav-link"
+                class="nav-link active"
+                role="tab" id="info-tab" data-bs-toggle="tab" data-link="info">Info</a>
+        </li>
+        <li class="nav-item">
+            <a href="#source" 
+                class="nav-link"
+                
+                role="tab" id="source-tab" data-bs-toggle="tab" data-link="source">Source</a>
+        </li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade active in" id="info">
+        <p class="comment">
+            <h3>File</h3>
+        </p>
+        <p class="comment">
+            <code>tmp/entities/entities/LmsUser.ts</code>
+        </p>
+
+
+
+
+            <section data-compodoc="block-index">
+    <h3 id="index">Index</h3>
+    <table class="table table-sm table-bordered index-table">
+        <tbody>
+                <tr>
+                    <td class="col-md-4">
+                        <h6><b>Properties</b></h6>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <ul class="index-list">
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#assignmentInstances" >assignmentInstances</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#auth0UserId" >auth0UserId</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#certificationInstances" >certificationInstances</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#config" >config</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#courseComments" >courseComments</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#courseComments2" >courseComments2</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#courseProgresses" >courseProgresses</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#courses" >courses</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#customFields" >customFields</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#dateCreated" >dateCreated</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#email" >email</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#firstName" >firstName</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#folders" >folders</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#imageUrl" >imageUrl</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#lastActive" >lastActive</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#lastName" >lastName</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#password" >password</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#quizInstances" >quizInstances</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#stripeCustomerId" >stripeCustomerId</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#stripeSubExpirationDate" >stripeSubExpirationDate</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#stripeSubId" >stripeSubId</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#subscriptionIds" >subscriptionIds</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#subscriptionLastWebhookTimestamp" >subscriptionLastWebhookTimestamp</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#subscriptionProductNames" >subscriptionProductNames</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#userCertifications" >userCertifications</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#userFolders" >userFolders</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#userId" >userId</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#username" >username</a>
+                            </li>
+                            <li>
+                                    <span class="modifier"></span>
+                                <a href="#userOrgs" >userOrgs</a>
+                            </li>
+                        </ul>
+                    </td>
+                </tr>
+
+
+
+
+
+
+        </tbody>
+    </table>
+</section>
+
+            <section data-compodoc="block-properties">
+    
+    <h3 id="inputs">
+        Properties
+    </h3>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="assignmentInstances"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>assignmentInstances</b></span>
+                        <a href="#assignmentInstances"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>AssignmentInstance[]</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @OneToMany(undefined, assignmentInstance &#x3D;&gt; assignmentInstance.user)<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="119" class="link-to-prism">tmp/entities/entities/LmsUser.ts:119</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="auth0UserId"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>auth0UserId</b></span>
+                        <a href="#auth0UserId"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>string | null</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @Column(&#x27;character varying&#x27;, {name: &#x27;auth0_user_id&#x27;, nullable: true, unique: true, length: 255})<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="68" class="link-to-prism">tmp/entities/entities/LmsUser.ts:68</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="certificationInstances"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>certificationInstances</b></span>
+                        <a href="#certificationInstances"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>CertificationInstance[]</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @OneToMany(undefined, certificationInstance &#x3D;&gt; certificationInstance.user)<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="125" class="link-to-prism">tmp/entities/entities/LmsUser.ts:125</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="config"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>config</b></span>
+                        <a href="#config"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/object" target="_blank" >object</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @Column(&#x27;jsonb&#x27;, {name: &#x27;config&#x27;, default: undefined})<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="60" class="link-to-prism">tmp/entities/entities/LmsUser.ts:60</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="courseComments"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>courseComments</b></span>
+                        <a href="#courseComments"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>CourseComments[]</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @OneToMany(undefined, courseComments &#x3D;&gt; courseComments.approvedBy)<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="134" class="link-to-prism">tmp/entities/entities/LmsUser.ts:134</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="courseComments2"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>courseComments2</b></span>
+                        <a href="#courseComments2"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>CourseComments[]</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @OneToMany(undefined, courseComments &#x3D;&gt; courseComments.user)<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="137" class="link-to-prism">tmp/entities/entities/LmsUser.ts:137</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="courseProgresses"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>courseProgresses</b></span>
+                        <a href="#courseProgresses"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>CourseProgress[]</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @OneToMany(undefined, courseProgress &#x3D;&gt; courseProgress.user)<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="140" class="link-to-prism">tmp/entities/entities/LmsUser.ts:140</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="courses"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>courses</b></span>
+                        <a href="#courses"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../classes/Course.html" target="_self" >Course[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @OneToMany(undefined, course &#x3D;&gt; course.instructor)<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="128" class="link-to-prism">tmp/entities/entities/LmsUser.ts:128</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="customFields"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>customFields</b></span>
+                        <a href="#customFields"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/object" target="_blank" >object</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @Column(&#x27;jsonb&#x27;, {name: &#x27;custom_fields&#x27;, default: undefined})<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="57" class="link-to-prism">tmp/entities/entities/LmsUser.ts:57</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="dateCreated"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>dateCreated</b></span>
+                        <a href="#dateCreated"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date" target="_blank" >Date</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @Column(&#x27;timestamp without time zone&#x27;, {name: &#x27;date_created&#x27;, default: () &#x3D;&gt; now()})<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="107" class="link-to-prism">tmp/entities/entities/LmsUser.ts:107</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="email"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>email</b></span>
+                        <a href="#email"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @Column(&#x27;character varying&#x27;, {name: &#x27;email&#x27;, unique: true, length: 100})<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="54" class="link-to-prism">tmp/entities/entities/LmsUser.ts:54</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="firstName"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>firstName</b></span>
+                        <a href="#firstName"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>string | null</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @Column(&#x27;character varying&#x27;, {name: &#x27;first_name&#x27;, nullable: true, length: 100})<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="31" class="link-to-prism">tmp/entities/entities/LmsUser.ts:31</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="folders"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>folders</b></span>
+                        <a href="#folders"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../classes/Folder.html" target="_self" >Folder[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @OneToMany(undefined, folder &#x3D;&gt; folder.createdBy)<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="143" class="link-to-prism">tmp/entities/entities/LmsUser.ts:143</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="imageUrl"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>imageUrl</b></span>
+                        <a href="#imageUrl"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>string | null</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @Column(&#x27;text&#x27;, {name: &#x27;image_url&#x27;, nullable: true})<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="41" class="link-to-prism">tmp/entities/entities/LmsUser.ts:41</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="lastActive"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>lastActive</b></span>
+                        <a href="#lastActive"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>Date | null</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @Column(&#x27;timestamp without time zone&#x27;, {name: &#x27;last_active&#x27;, nullable: true})<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="113" class="link-to-prism">tmp/entities/entities/LmsUser.ts:113</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="lastName"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>lastName</b></span>
+                        <a href="#lastName"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>string | null</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @Column(&#x27;character varying&#x27;, {name: &#x27;last_name&#x27;, nullable: true, length: 100})<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="38" class="link-to-prism">tmp/entities/entities/LmsUser.ts:38</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="password"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>password</b></span>
+                        <a href="#password"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>string | null</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @Column(&#x27;character varying&#x27;, {name: &#x27;password&#x27;, nullable: true, length: 100})<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="51" class="link-to-prism">tmp/entities/entities/LmsUser.ts:51</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="quizInstances"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>quizInstances</b></span>
+                        <a href="#quizInstances"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>QuizInstance[]</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @OneToMany(undefined, quizInstance &#x3D;&gt; quizInstance.user)<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="146" class="link-to-prism">tmp/entities/entities/LmsUser.ts:146</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="stripeCustomerId"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>stripeCustomerId</b></span>
+                        <a href="#stripeCustomerId"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>string | null</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @Column(&#x27;text&#x27;, {name: &#x27;stripe_customer_id&#x27;, nullable: true})<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="88" class="link-to-prism">tmp/entities/entities/LmsUser.ts:88</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="stripeSubExpirationDate"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>stripeSubExpirationDate</b></span>
+                        <a href="#stripeSubExpirationDate"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>Date | null</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @Column(&#x27;timestamp without time zone&#x27;, {name: &#x27;stripe_sub_expiration_date&#x27;, nullable: true})<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="85" class="link-to-prism">tmp/entities/entities/LmsUser.ts:85</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="stripeSubId"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>stripeSubId</b></span>
+                        <a href="#stripeSubId"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>string | null</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @Column(&#x27;text&#x27;, {name: &#x27;stripe_sub_id&#x27;, nullable: true})<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="79" class="link-to-prism">tmp/entities/entities/LmsUser.ts:79</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="subscriptionIds"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>subscriptionIds</b></span>
+                        <a href="#subscriptionIds"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>string[] | null</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @Column(&#x27;text&#x27;, {name: &#x27;subscription_ids&#x27;, nullable: true, array: true, default: () &#x3D;&gt; &#x27;{}&#x27;[]})<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="76" class="link-to-prism">tmp/entities/entities/LmsUser.ts:76</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="subscriptionLastWebhookTimestamp"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>subscriptionLastWebhookTimestamp</b></span>
+                        <a href="#subscriptionLastWebhookTimestamp"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>string | null</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @Column(&#x27;bigint&#x27;, {name: &#x27;subscription_last_webhook_timestamp&#x27;, nullable: true})<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="101" class="link-to-prism">tmp/entities/entities/LmsUser.ts:101</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="subscriptionProductNames"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>subscriptionProductNames</b></span>
+                        <a href="#subscriptionProductNames"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>string[]</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @Column(&#x27;text&#x27;, {name: &#x27;subscription_product_names&#x27;, array: true, default: () &#x3D;&gt; &#x27;{}&#x27;[]})<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="95" class="link-to-prism">tmp/entities/entities/LmsUser.ts:95</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="userCertifications"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>userCertifications</b></span>
+                        <a href="#userCertifications"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>UserCertification[]</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @OneToMany(undefined, userCertification &#x3D;&gt; userCertification.user)<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="152" class="link-to-prism">tmp/entities/entities/LmsUser.ts:152</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="userFolders"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>userFolders</b></span>
+                        <a href="#userFolders"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>UserFolder[]</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @OneToMany(undefined, userFolder &#x3D;&gt; userFolder.user)<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="155" class="link-to-prism">tmp/entities/entities/LmsUser.ts:155</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="userId"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>userId</b></span>
+                        <a href="#userId"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @Column(&#x27;uuid&#x27;, {primary: true, name: &#x27;user_id&#x27;, default: () &#x3D;&gt; gen_random_uuid()})<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="24" class="link-to-prism">tmp/entities/entities/LmsUser.ts:24</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="username"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>username</b></span>
+                        <a href="#username"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @Column(&#x27;character varying&#x27;, {name: &#x27;username&#x27;, unique: true, length: 50})<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="44" class="link-to-prism">tmp/entities/entities/LmsUser.ts:44</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="userOrgs"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>userOrgs</b></span>
+                        <a href="#userOrgs"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../classes/UserOrg.html" target="_self" >UserOrg[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @OneToMany(undefined, userOrg &#x3D;&gt; userOrg.user)<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="158" class="link-to-prism">tmp/entities/entities/LmsUser.ts:158</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+</section>
+    </div>
+
+
+    <div class="tab-pane fade  tab-source-code" id="source">
+        <pre class="line-numbers compodoc-sourcecode"><code class="language-typescript">import { Column, Entity, Index, OneToMany } from &quot;typeorm&quot;;
+import { AssignmentInstance } from &quot;./AssignmentInstance&quot;;
+import { CertificationInstance } from &quot;./CertificationInstance&quot;;
+import { Course } from &quot;./Course&quot;;
+import { CourseComments } from &quot;./CourseComments&quot;;
+import { CourseProgress } from &quot;./CourseProgress&quot;;
+import { Folder } from &quot;./Folder&quot;;
+import { QuizInstance } from &quot;./QuizInstance&quot;;
+import { UserCertification } from &quot;./UserCertification&quot;;
+import { UserFolder } from &quot;./UserFolder&quot;;
+import { UserOrg } from &quot;./UserOrg&quot;;
+
+@Index(&quot;lms_user_auth0_user_id_key&quot;, [&quot;auth0UserId&quot;], { unique: true })
+@Index(&quot;lms_user_email_key&quot;, [&quot;email&quot;], { unique: true })
+@Index(&quot;lms_user_pkey&quot;, [&quot;userId&quot;], { unique: true })
+@Index(&quot;lms_user_username_key&quot;, [&quot;username&quot;], { unique: true })
+@Entity(&quot;lms_user&quot;, { schema: &quot;public&quot; })
+export class LmsUser {
+  @Column(&quot;uuid&quot;, {
+    primary: true,
+    name: &quot;user_id&quot;,
+    default: () &#x3D;&gt; &quot;gen_random_uuid()&quot;,
+  })
+  userId: string;
+
+  @Column(&quot;character varying&quot;, {
+    name: &quot;first_name&quot;,
+    nullable: true,
+    length: 100,
+  })
+  firstName: string | null;
+
+  @Column(&quot;character varying&quot;, {
+    name: &quot;last_name&quot;,
+    nullable: true,
+    length: 100,
+  })
+  lastName: string | null;
+
+  @Column(&quot;text&quot;, { name: &quot;image_url&quot;, nullable: true })
+  imageUrl: string | null;
+
+  @Column(&quot;character varying&quot;, { name: &quot;username&quot;, unique: true, length: 50 })
+  username: string;
+
+  @Column(&quot;character varying&quot;, {
+    name: &quot;password&quot;,
+    nullable: true,
+    length: 100,
+  })
+  password: string | null;
+
+  @Column(&quot;character varying&quot;, { name: &quot;email&quot;, unique: true, length: 100 })
+  email: string;
+
+  @Column(&quot;jsonb&quot;, { name: &quot;custom_fields&quot;, default: {} })
+  customFields: object;
+
+  @Column(&quot;jsonb&quot;, { name: &quot;config&quot;, default: {} })
+  config: object;
+
+  @Column(&quot;character varying&quot;, {
+    name: &quot;auth0_user_id&quot;,
+    nullable: true,
+    unique: true,
+    length: 255,
+  })
+  auth0UserId: string | null;
+
+  @Column(&quot;text&quot;, {
+    name: &quot;subscription_ids&quot;,
+    nullable: true,
+    array: true,
+    default: () &#x3D;&gt; &quot;&#x27;{}&#x27;[]&quot;,
+  })
+  subscriptionIds: string[] | null;
+
+  @Column(&quot;text&quot;, { name: &quot;stripe_sub_id&quot;, nullable: true })
+  stripeSubId: string | null;
+
+  @Column(&quot;timestamp without time zone&quot;, {
+    name: &quot;stripe_sub_expiration_date&quot;,
+    nullable: true,
+  })
+  stripeSubExpirationDate: Date | null;
+
+  @Column(&quot;text&quot;, { name: &quot;stripe_customer_id&quot;, nullable: true })
+  stripeCustomerId: string | null;
+
+  @Column(&quot;text&quot;, {
+    name: &quot;subscription_product_names&quot;,
+    array: true,
+    default: () &#x3D;&gt; &quot;&#x27;{}&#x27;[]&quot;,
+  })
+  subscriptionProductNames: string[];
+
+  @Column(&quot;bigint&quot;, {
+    name: &quot;subscription_last_webhook_timestamp&quot;,
+    nullable: true,
+  })
+  subscriptionLastWebhookTimestamp: string | null;
+
+  @Column(&quot;timestamp without time zone&quot;, {
+    name: &quot;date_created&quot;,
+    default: () &#x3D;&gt; &quot;now()&quot;,
+  })
+  dateCreated: Date;
+
+  @Column(&quot;timestamp without time zone&quot;, {
+    name: &quot;last_active&quot;,
+    nullable: true,
+  })
+  lastActive: Date | null;
+
+  @OneToMany(
+    () &#x3D;&gt; AssignmentInstance,
+    (assignmentInstance) &#x3D;&gt; assignmentInstance.user
+  )
+  assignmentInstances: AssignmentInstance[];
+
+  @OneToMany(
+    () &#x3D;&gt; CertificationInstance,
+    (certificationInstance) &#x3D;&gt; certificationInstance.user
+  )
+  certificationInstances: CertificationInstance[];
+
+  @OneToMany(() &#x3D;&gt; Course, (course) &#x3D;&gt; course.instructor)
+  courses: Course[];
+
+  @OneToMany(
+    () &#x3D;&gt; CourseComments,
+    (courseComments) &#x3D;&gt; courseComments.approvedBy
+  )
+  courseComments: CourseComments[];
+
+  @OneToMany(() &#x3D;&gt; CourseComments, (courseComments) &#x3D;&gt; courseComments.user)
+  courseComments2: CourseComments[];
+
+  @OneToMany(() &#x3D;&gt; CourseProgress, (courseProgress) &#x3D;&gt; courseProgress.user)
+  courseProgresses: CourseProgress[];
+
+  @OneToMany(() &#x3D;&gt; Folder, (folder) &#x3D;&gt; folder.createdBy)
+  folders: Folder[];
+
+  @OneToMany(() &#x3D;&gt; QuizInstance, (quizInstance) &#x3D;&gt; quizInstance.user)
+  quizInstances: QuizInstance[];
+
+  @OneToMany(
+    () &#x3D;&gt; UserCertification,
+    (userCertification) &#x3D;&gt; userCertification.user
+  )
+  userCertifications: UserCertification[];
+
+  @OneToMany(() &#x3D;&gt; UserFolder, (userFolder) &#x3D;&gt; userFolder.user)
+  userFolders: UserFolder[];
+
+  @OneToMany(() &#x3D;&gt; UserOrg, (userOrg) &#x3D;&gt; userOrg.user)
+  userOrgs: UserOrg[];
+}
+</code></pre>
+    </div>
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                   </div><div class="search-results">
+    <div class="has-results">
+        <h1 class="search-results-title"><span class='search-results-count'></span> results matching "<span class='search-query'></span>"</h1>
+        <ul class="search-results-list"></ul>
+    </div>
+    <div class="no-results">
+        <h1 class="search-results-title">No results matching "<span class='search-query'></span>"</h1>
+    </div>
+</div>
+</div>
+               <!-- END CONTENT -->
+           </div>
+       </div>
+
+          <label class="dark-mode-switch">
+               <input type="checkbox">
+               <span class="slider">
+                    <svg class="slider-icon" viewBox="0 0 24 24" fill="none" height="20" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="20" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+                    </svg>
+               </span>
+          </label>
+
+       <script>
+            var COMPODOC_CURRENT_PAGE_DEPTH = 1;
+            var COMPODOC_CURRENT_PAGE_CONTEXT = 'entity';
+            var COMPODOC_CURRENT_PAGE_URL = 'LmsUser.html';
+            var MAX_SEARCH_RESULTS = 15;
+       </script>
+
+       <script>
+               $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               checkToggle(darkModeState);
+               if ($darkModeToggleSwitchers.length > 0) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].addEventListener('change', function (event) {
+                              darkModeState = !darkModeState;
+                              toggleDarkMode(darkModeState);
+                         });
+                    }
+               }
+          </script>
+
+       <script src="../js/libs/custom-elements.min.js"></script>
+       <script src="../js/libs/lit-html.js"></script>
+
+       <script src="../js/menu-wc.js" defer></script>
+       <script nomodule src="../js/menu-wc_es5.js" defer></script>
+
+       <script src="../js/libs/bootstrap-native.js"></script>
+
+       <script src="../js/libs/es6-shim.min.js"></script>
+       <script src="../js/libs/EventDispatcher.js"></script>
+       <script src="../js/libs/promise.min.js"></script>
+
+       <script src="../js/compodoc.js"></script>
+
+       <script src="../js/tabs.js"></script>
+       <script src="../js/menu.js"></script>
+       <script src="../js/libs/clipboard.min.js"></script>
+       <script src="../js/libs/prism.js"></script>
+       <script src="../js/sourceCode.js"></script>
+          <script src="../js/search/search.js"></script>
+          <script src="../js/search/lunr.min.js"></script>
+          <script src="../js/search/search-lunr.js"></script>
+          <script src="../js/search/search_index.js"></script>
+       <script src="../js/lazy-load-graphs.js"></script>
+
+
+    </body>
+</html>

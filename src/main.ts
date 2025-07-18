@@ -7,9 +7,13 @@ import { Reflector } from '@nestjs/core';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { WinstonModule } from 'nest-winston';
 import * as winston from 'winston';
+import { ValidationPipe } from '@nestjs/common';
+import * as express from 'express';
+import { json } from 'body-parser';
+import { BadRequestException } from '@nestjs/common';
 
 async function bootstrap() {
-  
+
   // const app = await NestFactory.create(AppModule);
 
   const app = await NestFactory.create(AppModule, {
@@ -34,6 +38,26 @@ async function bootstrap() {
     }),
   });
 
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true, // strip unallowed properties
+      forbidNonWhitelisted: true, // throw error on unallowed props
+      transform: true, // transform payloads to DTO instances
+    }),
+  );
+
+  app.use(
+    json({
+      verify: (req, res, buf, encoding) => {
+        try {
+          JSON.parse(buf.toString(encoding as BufferEncoding));
+        } catch (err) {
+          throw new BadRequestException('Invalid JSON format');
+        }
+      },
+    }),
+  );
+
   const reflector = app.get(Reflector);
   app.setGlobalPrefix('api');
   app.useGlobalInterceptors(new ResponseInterceptor());
@@ -44,5 +68,3 @@ async function bootstrap() {
   await app.listen(process.env.PORT ?? 3000);
 }
 bootstrap();
-
-

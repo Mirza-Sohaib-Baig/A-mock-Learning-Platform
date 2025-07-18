@@ -1,4 +1,4 @@
-import { IsEmail, IsString, IsOptional, IsArray } from 'class-validator';
+import { IsEmail, IsString, IsOptional, IsArray, IsDate, IsNumber } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class UpdateUserDto {
@@ -45,9 +45,15 @@ export class UpdateUserDto {
   @IsString()
   auth0UserId?: string;
 
-  @ApiProperty({ example: ['sub_123', 'sub_456'], description: 'Subscription IDs', required: false })
+  @ApiProperty({
+    example: ['sub_123', 'sub_456'],
+    description: 'Subscription IDs',
+    required: false,
+    type: [String]
+  })
   @IsOptional()
   @IsArray()
+  @IsString({ each: true })
   subscriptionIds?: string[];
 
   @ApiProperty({ example: 'sub_123456', description: 'Stripe subscription ID', required: false })
@@ -57,6 +63,7 @@ export class UpdateUserDto {
 
   @ApiProperty({ example: '2025-12-31T23:59:59Z', description: 'Subscription expiration date', required: false })
   @IsOptional()
+  @IsDate()
   stripeSubExpirationDate?: Date;
 
   @ApiProperty({ example: 'cus_123456', description: 'Stripe customer ID', required: false })
@@ -64,16 +71,46 @@ export class UpdateUserDto {
   @IsString()
   stripeCustomerId?: string;
 
-  @ApiProperty({ example: ['product1', 'product2'], description: 'Subscription product names', required: false })
+  @ApiProperty({
+    example: ['product1', 'product2'],
+    description: 'Subscription product names',
+    required: false,
+    type: [String]
+  })
   @IsOptional()
   @IsArray()
+  @IsString({ each: true })
   subscriptionProductNames?: string[];
 
   @ApiProperty({ example: 1700000000, description: 'Last webhook timestamp', required: false })
   @IsOptional()
+  @IsNumber()
   subscriptionLastWebhookTimestamp?: number;
 
   @ApiProperty({ example: '2023-12-15T10:30:00Z', description: 'Last active timestamp', required: false })
   @IsOptional()
+  @IsDate()
   lastActive?: Date;
+
+  @ApiProperty({
+    example: ['45de93d3-3250-4891-813c-74047582b610'],
+    description: 'Role IDs to assign to the user',
+    required: false,
+    type: [String]
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  roleIds?: string[];
+
+  @ApiProperty({
+    example: ['permission-id-1', 'permission-id-2'],
+    description: 'Permission IDs to assign directly',
+    required: false,
+    type: [String]
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  permissionIds?: string[];
 }
