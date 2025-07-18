@@ -64,6 +64,10 @@ async function bootstrap() {
   app.useGlobalFilters(new GlobalExceptionFilter());
   app.useGlobalGuards(new JwtAuthGuard(reflector));
   app.useGlobalInterceptors(new LoggingInterceptor());
+  app.enableCors();
+  // ({
+  //   origin: process.env.CORS_ORIGIN || '*',
+  // });
 
   await app.listen(process.env.PORT ?? 3000);
 }

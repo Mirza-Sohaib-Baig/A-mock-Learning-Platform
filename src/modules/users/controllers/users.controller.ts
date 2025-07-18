@@ -45,23 +45,31 @@ export class UsersController {
     }
 
     @Get()
-//    @UseGuards(JwtAuthGuard, RolesGuard)
-//    @Roles(Role.Admin)
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Get all users' })
     @ApiResponse({ status: 200, description: 'List of users', type: [User] })
     @ApiQuery({ name: 'page', required: false, type: Number })
     @ApiQuery({ name: 'limit', required: false, type: Number })
+    @ApiQuery({ name: 'search', required: false, type: String })
+    @ApiQuery({ name: 'role', required: false, type: String })
+    @ApiQuery({ name: 'domain', required: false, type: String })
     async findAll(
-        @Query('page') page: number = 1,
-        @Query('limit') limit: number = 10,
-    ): Promise<User[]> {
-        return this.usersService.findAll();
+        @Query('page') page = 1,
+        @Query('limit') limit = 10,
+        @Query('search') search = '',
+        @Query('role') role = 'all',
+        @Query('domain') domain = 'all',
+    ): Promise<{
+        items: User[];
+        total: number;
+    }> {
+        return this.usersService.findAll({ page, limit, search, role, domain });
     }
 
+
     @Get(':id')
- //   @UseGuards(JwtAuthGuard, RolesGuard)
- //   @Roles(Role.Admin, Role.User)
+    //   @UseGuards(JwtAuthGuard, RolesGuard)
+    //   @Roles(Role.Admin, Role.User)
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Get a user by ID' })
     @ApiResponse({ status: 200, description: 'User found', type: User })
@@ -97,7 +105,7 @@ export class UsersController {
     }
 
     @Patch(':id/last-active')
-//    @UseGuards(JwtAuthGuard)
+    //    @UseGuards(JwtAuthGuard)
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Update user last active timestamp' })
     @ApiResponse({ status: 200, description: 'Last active updated' })
