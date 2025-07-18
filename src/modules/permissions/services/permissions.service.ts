@@ -27,11 +27,11 @@ export class PermissionsService {
         return this.permissionRepo.find();
     }
 
-    findOne(id: number) {
+    findOne(id: string) {
         return this.permissionRepo.findOne({ where: { id } });
     }
 
-    async update(id: number, dto: UpdatePermissionDto) {
+    async update(id: string, dto: UpdatePermissionDto) {
         const permission = await this.findOne(id);
 
         if (!permission) {
@@ -42,7 +42,7 @@ export class PermissionsService {
         return this.permissionRepo.save(permission);
     }
 
-    remove(id: number) {
+    remove(id: string) {
         return this.permissionRepo.delete(id);
     }
 }

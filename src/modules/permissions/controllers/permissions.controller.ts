@@ -18,17 +18,17 @@ export class PermissionsController {
     }
 
     @Get(':id')
-    findOne(@Param('id') id: number) {
+    findOne(@Param('id') id: string) {
         return this.permissionsService.findOne(id);
     }
 
     @Patch(':id')
-    update(@Param('id') id: number, @Body() dto: UpdatePermissionDto) {
+    update(@Param('id') id: string, @Body() dto: UpdatePermissionDto) {
         return this.permissionsService.update(id, dto);
     }
 
     @Delete(':id')
-    remove(@Param('id') id: number) {
+    remove(@Param('id') id: string) {
         return this.permissionsService.remove(id);
     }
 }

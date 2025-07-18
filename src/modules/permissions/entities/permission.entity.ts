@@ -11,7 +11,7 @@ import { User } from 'src/modules/users/entities/user.entity';
 @Entity()
 export class Permission {
     @PrimaryGeneratedColumn('uuid')
-    id: number;
+    id: string;
 
     @Column({ unique: true })
     name: string;

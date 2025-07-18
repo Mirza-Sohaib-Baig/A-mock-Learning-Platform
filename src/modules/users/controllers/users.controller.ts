@@ -45,8 +45,8 @@ export class UsersController {
     }
 
     @Get()
-    @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles(Role.Admin)
+//    @UseGuards(JwtAuthGuard, RolesGuard)
+//    @Roles(Role.Admin)
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Get all users' })
     @ApiResponse({ status: 200, description: 'List of users', type: [User] })
@@ -60,8 +60,8 @@ export class UsersController {
     }
 
     @Get(':id')
-    @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles(Role.Admin, Role.User)
+ //   @UseGuards(JwtAuthGuard, RolesGuard)
+ //   @Roles(Role.Admin, Role.User)
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Get a user by ID' })
     @ApiResponse({ status: 200, description: 'User found', type: User })
@@ -71,8 +71,8 @@ export class UsersController {
     }
 
     @Put(':id')
-    @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles(Role.Admin, Role.User)
+    // @UseGuards(JwtAuthGuard, RolesGuard)
+    // @Roles(Role.Admin, Role.User)
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Update a user and optionally assign roles' })
     @ApiResponse({ status: 200, description: 'User updated successfully', type: User })
@@ -86,8 +86,8 @@ export class UsersController {
     }
 
     @Delete(':id')
-    @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles(Role.Admin)
+    // @UseGuards(JwtAuthGuard, RolesGuard)
+    // @Roles(Role.Admin)
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Delete a user' })
     @ApiResponse({ status: 200, description: 'User deleted successfully' })
@@ -97,7 +97,7 @@ export class UsersController {
     }
 
     @Patch(':id/last-active')
-    @UseGuards(JwtAuthGuard)
+//    @UseGuards(JwtAuthGuard)
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Update user last active timestamp' })
     @ApiResponse({ status: 200, description: 'Last active updated' })
@@ -106,8 +106,8 @@ export class UsersController {
     }
 
     @Get('by-email/:email')
-    @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles(Role.Admin)
+    // @UseGuards(JwtAuthGuard, RolesGuard)
+    // @Roles(Role.Admin)
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Get user by email' })
     @ApiResponse({ status: 200, description: 'User found', type: User })
@@ -119,8 +119,8 @@ export class UsersController {
     }
 
     @Get('by-username/:username')
-    @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles(Role.Admin)
+    // @UseGuards(JwtAuthGuard, RolesGuard)
+    // @Roles(Role.Admin)
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Get user by username' })
     @ApiResponse({ status: 200, description: 'User found', type: User })

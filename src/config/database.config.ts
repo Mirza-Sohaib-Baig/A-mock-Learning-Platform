@@ -11,6 +11,6 @@ export const typeOrmConfig: TypeOrmModuleOptions = {
   database: process.env.DB_NAME,
   entities: [__dirname + '/../**/*.entity.{js,ts}'],
   synchronize: true, // Set to false in production
-  logging: true,
+  logging: false,
   uuidExtension: 'pgcrypto',
 };
