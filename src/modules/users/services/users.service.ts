@@ -42,42 +42,42 @@ export class UsersService {
   }
 
   async findAll(params: {
-  page: number;
-  limit: number;
-  search?: string;
-  role?: string;
-  domain?: string;
-}): Promise<{
-  items: User[];
-  total: number;
-}> {
-  const { page, limit, search, role, domain } = params;
+    page: number;
+    limit: number;
+    search?: string;
+    role?: string;
+    domain?: string;
+  }): Promise<{
+    items: User[];
+    total: number;
+  }> {
+    const { page, limit, search, role, domain } = params;
 
-  const queryBuilder = this.userRepository
-    .createQueryBuilder('user')
-    .leftJoinAndSelect('user.roles', 'roles');
+    const queryBuilder = this.userRepository
+      .createQueryBuilder('user')
+      .leftJoinAndSelect('user.roles', 'roles');
 
-  if (search) {
-    queryBuilder.andWhere(
-      '(user.firstName ILIKE :search OR user.lastName ILIKE :search OR user.email ILIKE :search)',
-      { search: `%${search}%` },
-    );
+    if (search) {
+      queryBuilder.andWhere(
+        '(user.firstName ILIKE :search OR user.lastName ILIKE :search OR user.email ILIKE :search)',
+        { search: `%${search}%` },
+      );
+    }
+
+    if (role && role !== 'all') {
+      queryBuilder.andWhere('roles.name = :role', { role });
+    }
+
+    if (domain && domain !== 'all') {
+      queryBuilder.andWhere("user.customFields ->> 'domain' = :domain", { domain });
+    }
+
+    queryBuilder.skip((page - 1) * limit).take(limit);
+
+    const [items, total] = await queryBuilder.getManyAndCount();
+
+    return { items, total };
   }
-
-  if (role && role !== 'all') {
-    queryBuilder.andWhere('roles.name = :role', { role });
-  }
-
-  if (domain && domain !== 'all') {
-    queryBuilder.andWhere("user.customFields ->> 'domain' = :domain", { domain });
-  }
-
-  queryBuilder.skip((page - 1) * limit).take(limit);
-
-  const [items, total] = await queryBuilder.getManyAndCount();
-
-  return { items, total };
-}
 
   async findOne(userId: string): Promise<User> {
     const user = await this.userRepository.findOne({
