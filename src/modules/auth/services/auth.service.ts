@@ -32,6 +32,7 @@ export class AuthService {
 
     // Find user by email
     const user = await this.userService.findByEmail(email);
+    Logger.log(user, 'user try to login');
     if (!user) {
       throw new UnauthorizedException('Invalid credentials');
     }
