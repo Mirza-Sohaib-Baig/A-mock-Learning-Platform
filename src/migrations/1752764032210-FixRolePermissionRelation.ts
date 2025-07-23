@@ -7,8 +7,8 @@ export class FixRolePermissionRelation1752764032210 implements MigrationInterfac
        await queryRunner.query(`ALTER TABLE "user_permissions" DROP CONSTRAINT "FK_8145f5fadacd311693c15e41f10"`);
 
         // Drop old role_permissions_permission join table (if exists)
-        await queryRunner.query(`ALTER TABLE "role_permissions_permission" DROP CONSTRAINT IF EXISTS "FK_bfbc9e263d4cea6d7a8c9eb3ad2"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "role_permissions_permission"`);
+        // await queryRunner.query(`ALTER TABLE "role_permissions_permission" DROP CONSTRAINT IF EXISTS "FK_bfbc9e263d4cea6d7a8c9eb3ad2"`);
+        // await queryRunner.query(`DROP TABLE IF EXISTS "role_permissions_permission"`);
 
         await queryRunner.query(`CREATE TABLE "role_permissions" ("role_id" uuid NOT NULL, "permission_id" uuid NOT NULL, CONSTRAINT "PK_25d24010f53bb80b78e412c9656" PRIMARY KEY ("role_id", "permission_id"))`);
         await queryRunner.query(`CREATE INDEX "IDX_178199805b901ccd220ab7740e" ON "role_permissions" ("role_id")`);

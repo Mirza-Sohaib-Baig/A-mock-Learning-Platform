@@ -1,0 +1,340 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import * as sgMail from '@sendgrid/mail';
+import * as nodemailer from 'nodemailer';
+
+export interface EmailCredentials {
+    email: string;
+    password: string;
+    fullName: string;
+}
+
+type EmailProvider = 'sendgrid' | 'mailtrap';
+
+@Injectable()
+export class EmailService {
+    private readonly logger = new Logger(EmailService.name);
+    private emailProvider: EmailProvider = 'mailtrap'; // Default to mailtrap for testing
+    private transporter: nodemailer.Transporter | null = null;
+
+    constructor(private configService: ConfigService) {
+        this.initializeEmailService();
+    }
+
+    private initializeEmailService() {
+        // Check which email provider to use
+        const provider = this.configService.get<string>('EMAIL_PROVIDER') || 'mailtrap';
+        this.emailProvider = provider as EmailProvider;
+        
+        this.logger.log(`🔧 Initializing email service with provider: ${this.emailProvider}`);
+        
+        if (this.emailProvider === 'sendgrid') {
+            this.initializeSendGrid();
+        } else if (this.emailProvider === 'mailtrap') {
+            this.initializeMailtrap();
+        }
+    }
+
+    private initializeSendGrid() {
+        const apiKey = this.configService.get<string>('SENDGRID_API_KEY');
+        if (!apiKey) {
+            this.logger.warn('SENDGRID_API_KEY not found in environment variables');
+            return;
+        }
+        
+        this.logger.log('🔧 Initializing SendGrid with API key...');
+        this.logger.log('🔧 API Key starts with SG.:', apiKey.startsWith('SG.'));
+        this.logger.log('🔧 API Key length:', apiKey.length);
+        
+        sgMail.setApiKey(apiKey);
+        this.logger.log('✅ SendGrid initialized successfully');
+    }
+
+    private initializeMailtrap() {
+        const host = this.configService.get<string>('MAILTRAP_HOST') || 'sandbox.smtp.mailtrap.io';
+        const port = this.configService.get<number>('MAILTRAP_PORT') || 2525;
+        const username = this.configService.get<string>('MAILTRAP_USERNAME') || '9fe917cf1a661d';
+        const password = this.configService.get<string>('MAILTRAP_PASSWORD') || '8aa9d3ce76ba0e';
+
+        this.logger.log('🔧 Initializing Mailtrap...');
+        this.logger.log(`🔧 Host: ${host}:${port}`);
+        this.logger.log(`🔧 Username: ${username}`);
+
+        this.transporter = nodemailer.createTransport({
+            host: host,
+            port: port,
+            secure: false, // true for 465, false for other ports
+            auth: {
+                user: username,
+                pass: password,
+            },
+        });
+
+        this.logger.log('✅ Mailtrap initialized successfully');
+    }
+
+    async sendUserCredentials(credentials: EmailCredentials): Promise<boolean> {
+        try {
+            this.logger.log(`📧 Starting email send process for: ${credentials.email}`);
+            this.logger.log(`📧 Using provider: ${this.emailProvider}`);
+            
+            if (this.emailProvider === 'sendgrid') {
+                return await this.sendViaSendGrid(credentials);
+            } else if (this.emailProvider === 'mailtrap') {
+                return await this.sendViaMailtrap(credentials);
+            } else {
+                this.logger.error(`❌ Unknown email provider: ${this.emailProvider}`);
+                return false;
+            }
+        } catch (error) {
+            this.logger.error(`❌ Failed to send email to ${credentials.email}:`, error);
+            return false;
+        }
+    }
+
+    private async sendViaSendGrid(credentials: EmailCredentials): Promise<boolean> {
+        try {
+            const fromEmail = this.configService.get<string>('SENDGRID_FROM_EMAIL') || 'noreply@yourcompany.com';
+            this.logger.log(`📧 Using from email: ${fromEmail}`);
+            
+            const msg = {
+                to: credentials.email,
+                from: fromEmail,
+                subject: 'Welcome to Our LMS Platform - Your Account Credentials',
+                html: this.generateCredentialsEmail(credentials),
+            };
+
+            this.logger.log(`📧 Sending email via SendGrid to: ${credentials.email}`);
+            const response = await sgMail.send(msg);
+            this.logger.log(`✅ Email sent successfully to ${credentials.email}: ${response[0].statusCode}`);
+            return true;
+        } catch (error) {
+            this.logger.error(`❌ SendGrid email failed:`, error);
+            if (error.response) {
+                this.logger.error('❌ SendGrid error details:', error.response.body);
+            }
+            return false;
+        }
+    }
+
+    private async sendViaMailtrap(credentials: EmailCredentials): Promise<boolean> {
+        try {
+            if (!this.transporter) {
+                this.logger.error('❌ Mailtrap transporter not initialized');
+                return false;
+            }
+
+            const fromEmail = this.configService.get<string>('MAILTRAP_FROM_EMAIL') || 'noreply@yourcompany.com';
+            this.logger.log(`📧 Using from email: ${fromEmail}`);
+            
+            const mailOptions = {
+                from: fromEmail,
+                to: credentials.email,
+                subject: 'Welcome to Our LMS Platform - Your Account Credentials',
+                html: this.generateCredentialsEmail(credentials),
+            };
+
+            this.logger.log(`📧 Sending email via Mailtrap to: ${credentials.email}`);
+            const info = await this.transporter.sendMail(mailOptions);
+            this.logger.log(`✅ Email sent successfully to ${credentials.email}`);
+            this.logger.log(`📧 Message ID: ${info.messageId}`);
+            this.logger.log(`📧 Preview URL: ${nodemailer.getTestMessageUrl(info)}`);
+            return true;
+        } catch (error) {
+            this.logger.error(`❌ Mailtrap email failed:`, error);
+            return false;
+        }
+    }
+
+    private generateCredentialsEmail(credentials: EmailCredentials): string {
+        return `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="utf-8">
+                <title>Welcome to Our Stellar Platform</title>
+                <style>
+                    body { 
+                        font-family: Arial, sans-serif; 
+                        line-height: 1.6; 
+                        color: #333; 
+                        margin: 0; 
+                        padding: 0; 
+                        background-color: #f4f4f4;
+                    }
+                    .container { 
+                        max-width: 600px; 
+                        margin: 20px auto; 
+                        background-color: #ffffff;
+                        border-radius: 8px;
+                        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+                        overflow: hidden;
+                    }
+                    .header { 
+                        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                        color: white;
+                        padding: 30px 20px; 
+                        text-align: center; 
+                    }
+                    .header h1 {
+                        margin: 0;
+                        font-size: 28px;
+                        font-weight: 300;
+                    }
+                    .content { 
+                        padding: 30px 20px; 
+                    }
+                    .credentials { 
+                        background-color: #f8f9fa; 
+                        padding: 20px; 
+                        border-radius: 8px; 
+                        margin: 20px 0;
+                        border-left: 4px solid #667eea;
+                    }
+                    .credentials h3 {
+                        margin-top: 0;
+                        color: #667eea;
+                    }
+                    .warning { 
+                        background-color: #fff3cd; 
+                        border: 1px solid #ffeaa7; 
+                        padding: 15px; 
+                        border-radius: 8px; 
+                        margin: 20px 0;
+                        border-left: 4px solid #ffc107;
+                    }
+                    .warning h4 {
+                        margin-top: 0;
+                        color: #856404;
+                    }
+                    .footer { 
+                        text-align: center; 
+                        padding: 20px; 
+                        color: #6c757d; 
+                        font-size: 14px;
+                        background-color: #f8f9fa;
+                        border-top: 1px solid #e9ecef;
+                    }
+                    .btn {
+                        display: inline-block;
+                        background-color: #667eea;
+                        color: white;
+                        padding: 12px 24px;
+                        text-decoration: none;
+                        border-radius: 6px;
+                        margin: 10px 0;
+                        font-weight: bold;
+                    }
+                    .btn:hover {
+                        background-color: #5a6fd8;
+                    }
+                </style>
+            </head>
+            <body>
+                <div class="container">
+                    <div class="header">
+                        <h1>🎉 Welcome to Our LMS Platform!</h1>
+                    </div>
+                    
+                    <div class="content">
+                        <p>Hello <strong>${credentials.fullName}</strong>,</p>
+                        
+                        <p>Welcome to Stellar LMS! Your account has been successfully created and you're now ready to start your learning journey.</p>
+                        
+                        <div class="credentials">
+                            <h3>🔐 Your Login Credentials:</h3>
+                            <p><strong>Email:</strong> ${credentials.email}</p>
+                            <p><strong>Password:</strong> <code style="background-color: #e9ecef; padding: 4px 8px; border-radius: 4px; font-family: monospace;">${credentials.password}</code></p>
+                        </div>
+                        
+                        <div class="warning">
+                            <h4>⚠️ Important Security Notice:</h4>
+                            <p>For your security, please change your password immediately after your first login. This temporary password should not be shared with anyone.</p>
+                        </div>
+                        
+                        <p>You can now access the platform using these credentials. If you have any questions or need assistance, please don't hesitate to contact our support team.</p>
+                        
+                        <p>Best regards,<br><strong>The Stellar Team</strong></p>
+                    </div>
+                    
+                    <div class="footer">
+                        <p>This is an automated message. Please do not reply to this email.</p>
+                        <p>If you didn't expect this email, please contact our support team immediately.</p>
+                    </div>
+                </div>
+            </body>
+            </html>
+        `;
+    }
+
+    async testConnection(): Promise<boolean> {
+        try {
+            this.logger.log(`🔧 Testing connection with provider: ${this.emailProvider}`);
+            
+            if (this.emailProvider === 'sendgrid') {
+                return await this.testSendGridConnection();
+            } else if (this.emailProvider === 'mailtrap') {
+                return await this.testMailtrapConnection();
+            } else {
+                this.logger.error(`❌ Unknown email provider: ${this.emailProvider}`);
+                return false;
+            }
+        } catch (error) {
+            this.logger.error('Email connection test failed:', error);
+            return false;
+        }
+    }
+
+    private async testSendGridConnection(): Promise<boolean> {
+        try {
+            const apiKey = this.configService.get<string>('SENDGRID_API_KEY');
+            if (!apiKey) {
+                this.logger.error('SENDGRID_API_KEY not configured');
+                return false;
+            }
+
+            const testMsg = {
+                to: 'test@example.com',
+                from: this.configService.get<string>('SENDGRID_FROM_EMAIL') || 'noreply@yourcompany.com',
+                subject: 'Test Email',
+                text: 'This is a test email to verify SendGrid connection.',
+            };
+
+            await sgMail.send(testMsg);
+            this.logger.log('SendGrid connection verified successfully');
+            return true;
+        } catch (error) {
+            this.logger.error('SendGrid connection test failed:', error);
+            return false;
+        }
+    }
+
+    private async testMailtrapConnection(): Promise<boolean> {
+        try {
+            if (!this.transporter) {
+                this.logger.error('Mailtrap transporter not initialized');
+                return false;
+            }
+
+            const testMsg = {
+                from: this.configService.get<string>('MAILTRAP_FROM_EMAIL') || 'noreply@yourcompany.com',
+                to: 'test@example.com',
+                subject: 'Test Email',
+                text: 'This is a test email to verify Mailtrap connection.',
+            };
+
+            const info = await this.transporter.sendMail(testMsg);
+            this.logger.log('Mailtrap connection verified successfully');
+            this.logger.log(`📧 Test Message ID: ${info.messageId}`);
+            this.logger.log(`📧 Preview URL: ${nodemailer.getTestMessageUrl(info)}`);
+            return true;
+        } catch (error) {
+            this.logger.error('Mailtrap connection test failed:', error);
+            return false;
+        }
+    }
+
+    getProvider(): EmailProvider {
+        return this.emailProvider;
+    }
+} 

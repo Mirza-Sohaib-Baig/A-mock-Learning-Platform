@@ -12,7 +12,9 @@ import {
 } from '@nestjs/common';
 import { UsersService } from '../services/users.service';
 import { CreateUserDto } from '../dto/create-user.dto';
+import { CreateUserAdminDto } from '../dto/create-user-admin.dto';
 import { UpdateUserDto } from '../dto/update-user.dto';
+import { UpdateUserStatusDto } from '../dto/update-user-status.dto';
 import { User } from '../entities/user.entity';
 import {
     ApiTags,
@@ -44,6 +46,18 @@ export class UsersController {
         return this.usersService.create(createUserDto);
     }
 
+    @Post('admin')
+    @UseGuards(JwtAuthGuard)
+    @Roles(Role.Admin)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Create a new admin user' })
+    @ApiResponse({ status: 201, description: 'Admin user created successfully', type: User })
+    @ApiResponse({ status: 400, description: 'Bad request' })
+    @ApiResponse({ status: 409, description: 'Conflict - unique constraint violation' })
+    async createAdmin(@Body() createUserAdminDto: CreateUserAdminDto): Promise<{ user: User; password: string }> {
+        return this.usersService.createAdminUser(createUserAdminDto);
+    }
+
     @Get()
     @ApiBearerAuth()
     @ApiOperation({ summary: 'Get all users' })
@@ -66,6 +80,58 @@ export class UsersController {
         return this.usersService.findAll({ page, limit, search, role, domain });
     }
 
+    @Get('test-email')
+    @UseGuards(JwtAuthGuard)
+    @Roles(Role.Admin)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Test email functionality' })
+    @ApiResponse({ status: 200, description: 'Email test result' })
+    async testEmail(@Query('email') email: string) {
+        const emailService = this.usersService['emailService'];
+        const provider = emailService.getProvider();
+        const result = await emailService.sendUserCredentials({
+            email: email || 'test@example.com',
+            password: 'TestPassword123!',
+            fullName: 'Test User'
+        });
+        
+        return {
+            success: result,
+            message: result ? 'Email sent successfully' : 'Email sending failed',
+            provider: provider,
+            timestamp: new Date().toISOString()
+        };
+    }
+
+    @Get('test-email-simple')
+    @ApiOperation({ summary: 'Test email functionality (no auth required)' })
+    @ApiResponse({ status: 200, description: 'Email test result' })
+    async testEmailSimple(@Query('email') email: string) {
+        const emailService = this.usersService['emailService'];
+        
+        if (!emailService) {
+            return {
+                success: false,
+                message: 'Email service not found',
+                provider: 'none',
+                timestamp: new Date().toISOString()
+            };
+        }
+        
+        const provider = emailService.getProvider();
+        const result = await emailService.sendUserCredentials({
+            email: email || 'test@example.com',
+            password: 'TestPassword123!',
+            fullName: 'Test User'
+        });
+        
+        return {
+            success: result,
+            message: result ? 'Email sent successfully' : 'Email sending failed',
+            provider: provider,
+            timestamp: new Date().toISOString()
+        };
+    }
 
     @Get(':id')
     //   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -113,6 +179,31 @@ export class UsersController {
         return this.usersService.updateLastActive(userId);
     }
 
+    @Patch(':id/status')
+    // @UseGuards(JwtAuthGuard, RolesGuard)
+    // @Roles(Role.Admin)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Update user status (active/inactive)' })
+    @ApiResponse({ status: 200, description: 'User status updated successfully', type: User })
+    @ApiResponse({ status: 404, description: 'User not found' })
+    async updateStatus(
+        @Param('id') userId: string,
+        @Body() updateUserStatusDto: UpdateUserStatusDto,
+    ): Promise<User> {
+        return this.usersService.updateStatus(userId, updateUserStatusDto.status);
+    }
+
+    @Post(':id/reset-password')
+    // @UseGuards(JwtAuthGuard, RolesGuard)
+    // @Roles(Role.Admin)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Reset user password and send via email' })
+    @ApiResponse({ status: 200, description: 'Password reset successfully' })
+    @ApiResponse({ status: 404, description: 'User not found' })
+    async resetPassword(@Param('id') userId: string): Promise<{ user: User; password: string }> {
+        return this.usersService.resetPassword(userId);
+    }
+
     @Get('by-email/:email')
     // @UseGuards(JwtAuthGuard, RolesGuard)
     // @Roles(Role.Admin)
@@ -137,5 +228,57 @@ export class UsersController {
         const user = await this.usersService.findByUsername(username);
         if (!user) throw new NotFoundException('User not found');
         return user;
+    }
+
+    // Role assignment endpoints
+    @Post(':id/roles')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(Role.Admin)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Assign roles to a user' })
+    @ApiResponse({ status: 200, description: 'Roles assigned successfully', type: User })
+    @ApiResponse({ status: 404, description: 'User or role not found' })
+    async assignRoles(
+        @Param('id') userId: string,
+        @Body() body: { roleIds: string[] }
+    ): Promise<User> {
+        return this.usersService.assignRoles(userId, body.roleIds);
+    }
+
+    @Delete(':id/roles')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(Role.Admin)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Remove roles from a user' })
+    @ApiResponse({ status: 200, description: 'Roles removed successfully', type: User })
+    @ApiResponse({ status: 404, description: 'User not found' })
+    async removeRoles(
+        @Param('id') userId: string,
+        @Body() body: { roleIds: string[] }
+    ): Promise<User> {
+        return this.usersService.removeRoles(userId, body.roleIds);
+    }
+
+    @Get(':id/roles')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(Role.Admin)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Get user roles' })
+    @ApiResponse({ status: 200, description: 'User roles retrieved successfully' })
+    @ApiResponse({ status: 404, description: 'User not found' })
+    async getUserRoles(@Param('id') userId: string) {
+        return this.usersService.getUserRoles(userId);
+    }
+
+    @Get(':id/permissions')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(Role.Admin)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Get user permissions (from roles and direct assignments)' })
+    @ApiResponse({ status: 200, description: 'User permissions retrieved successfully' })
+    @ApiResponse({ status: 404, description: 'User not found' })
+    async getUserPermissions(@Param('id') userId: string) {
+        const permissions = await this.usersService.getUserPermissions(userId);
+        return { permissions };
     }
 }

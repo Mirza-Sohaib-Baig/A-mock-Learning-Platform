@@ -1,5 +1,6 @@
-import { IsEmail, IsString, IsOptional, IsArray, IsDate, IsNumber } from 'class-validator';
+import { IsEmail, IsString, IsOptional, IsArray, IsDate, IsNumber, IsIn } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { Type, Transform } from 'class-transformer';
 
 export class UpdateUserDto {
   @ApiProperty({ example: 'John', description: 'First name', required: false })
@@ -11,6 +12,11 @@ export class UpdateUserDto {
   @IsOptional()
   @IsString()
   lastName?: string;
+
+  @ApiProperty({ example: 'John Doe', description: 'Full name', required: false })
+  @IsOptional()
+  @IsString()
+  fullName?: string;
 
   @ApiProperty({ example: 'https://example.com/avatar.jpg', description: 'Avatar URL', required: false })
   @IsOptional()
@@ -31,6 +37,32 @@ export class UpdateUserDto {
   @IsOptional()
   @IsEmail()
   email?: string;
+
+  @ApiProperty({ example: '+1234567890', description: 'Phone number', required: false })
+  @IsOptional()
+  @IsString()
+  phoneNumber?: string;
+
+  @ApiProperty({ example: 'Engineering', description: 'Department', required: false })
+  @IsOptional()
+  @IsString()
+  department?: string;
+
+  @ApiProperty({ example: '2024-01-15', description: 'Join date', required: false })
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  joinDate?: Date;
+
+  @ApiProperty({ example: 1, description: 'User status (1=active, 0=inactive)', required: false })
+  @IsOptional()
+  @IsIn([0, 1])
+  @Transform(({ value }) => {
+    if (value === 'active') return 1;
+    if (value === 'inactive') return 0;
+    return value;
+  })
+  status?: number;
 
   @ApiProperty({ example: { key: 'updated' }, description: 'Custom fields', required: false })
   @IsOptional()
@@ -102,6 +134,15 @@ export class UpdateUserDto {
   @IsArray()
   @IsString({ each: true })
   roleIds?: string[];
+
+  @ApiProperty({
+    example: '45de93d3-3250-4891-813c-74047582b610',
+    description: 'Single role ID to assign to the user',
+    required: false
+  })
+  @IsOptional()
+  @IsString()
+  roleId?: string;
 
   @ApiProperty({
     example: ['permission-id-1', 'permission-id-2'],

@@ -1,98 +1,620 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Stellar LMS Backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+A comprehensive Learning Management System (LMS) backend built with NestJS, TypeORM, and PostgreSQL. This project provides a robust API for managing users, roles, permissions, courses, and learning content.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## 🚀 Quick Start
 
-## Description
+### Prerequisites
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- **Node.js**: v18.0.0 or higher
+- **npm**: v9.0.0 or higher
+- **PostgreSQL**: v14.0.0 or higher
+- **TypeScript**: v5.0.0 or higher
 
-## Project setup
+### Installation
 
-```bash
-$ npm install
+1. **Clone the repository**
+   ```bash
+   git clone <repository-url>
+   cd stellar-lms-backend
+   ```
+
+2. **Install dependencies**
+   ```bash
+   npm install
+   ```
+
+3. **Environment Setup**
+   ```bash
+   # Copy environment template
+   cp .env.example .env
+   
+   # Edit .env with your configuration
+   nano .env
+   ```
+
+4. **Database Setup**
+   ```bash
+   # Create PostgreSQL database
+   createdb stellar_lms
+   
+   # Run migrations
+   npm run migration:run
+   ```
+
+5. **Start the application**
+   ```bash
+   # Development mode
+   npm run start:dev
+   
+   # Production mode
+   npm run start:prod
+   ```
+
+## 📁 Project Structure
+
+```
+stellar-lms-backend/
+├── src/
+│   ├── common/                    # Shared utilities and decorators
+│   │   ├── decorators/           # Custom decorators
+│   │   ├── enums/                # Enumerations
+│   │   ├── filters/              # Exception filters
+│   │   ├── guards/               # Authentication guards
+│   │   ├── interceptors/         # Request/response interceptors
+│   │   └── strategies/           # Passport strategies
+│   ├── config/                   # Configuration files
+│   ├── modules/                  # Feature modules
+│   │   ├── auth/                 # Authentication module
+│   │   ├── users/                # User management module
+│   │   ├── roles/                # Role management module
+│   │   └── permissions/          # Permission management module
+│   ├── migrations/               # Database migrations
+│   ├── scripts/                  # Utility scripts
+│   ├── app.controller.ts         # Main application controller
+│   ├── app.module.ts             # Root application module
+│   ├── app.service.ts            # Application service
+│   └── main.ts                   # Application entry point
+├── test/                         # Test files
+│   ├── modules/                  # Module-specific tests
+│   ├── jest-unit-only.json       # Unit test configuration
+│   ├── jest-e2e.json            # E2E test configuration
+│   └── run-tests.js             # Custom test runner
+├── docs/                         # API documentation
+├── data-source.ts               # TypeORM data source
+├── package.json                 # Dependencies and scripts
+├── tsconfig.json               # TypeScript configuration
+└── README.md                   # This file
 ```
 
-## Compile and run the project
+## 🏗️ Architecture Overview
 
-```bash
-# development
-$ npm run start
+### Module Structure
 
-# watch mode
-$ npm run start:dev
+The application follows a modular architecture where each feature is organized into its own module:
 
-# production mode
-$ npm run start:prod
+#### 1. **Auth Module** (`src/modules/auth/`)
+- **Purpose**: Handles user authentication and authorization
+- **Components**:
+  - `AuthController`: Login, OAuth endpoints
+  - `AuthService`: Authentication business logic
+  - `GoogleStrategy`: Google OAuth integration
+  - `JwtStrategy`: JWT token validation
+
+#### 2. **Users Module** (`src/modules/users/`)
+- **Purpose**: User management and operations
+- **Components**:
+  - `UsersController`: User CRUD endpoints
+  - `UsersService`: User business logic
+  - `UserRepository`: Database operations
+  - `UserUtilsService`: Utility functions
+  - `EmailService`: Email notifications
+
+#### 3. **Roles Module** (`src/modules/roles/`)
+- **Purpose**: Role-based access control
+- **Components**:
+  - `RolesController`: Role management endpoints
+  - `RolesService`: Role business logic
+  - `Role`: Role entity
+
+#### 4. **Permissions Module** (`src/modules/permissions/`)
+- **Purpose**: Fine-grained permission management
+- **Components**:
+  - `PermissionsController`: Permission endpoints
+  - `PermissionsService`: Permission business logic
+  - `Permission`: Permission entity
+
+### Database Entities
+
+#### Core Entities
+
+1. **User** (`src/modules/users/entities/user.entity.ts`)
+   - User profile and authentication data
+   - Many-to-many relationships with roles and permissions
+   - Includes subscription and billing information
+
+2. **Role** (`src/modules/roles/entities/role.entity.ts`)
+   - Defines user roles (admin, user, etc.)
+   - Many-to-many relationship with permissions
+
+3. **Permission** (`src/modules/permissions/entities/permission.entity.ts`)
+   - Fine-grained permissions (users:read, courses:write, etc.)
+   - Many-to-many relationship with roles and users
+
+#### LMS Entities
+
+4. **Course** (`tmp/entities/entities/Course.ts`)
+   - Learning course information
+   - Contains topics and assignments
+
+5. **Topic** (`tmp/entities/entities/Topic.ts`)
+   - Course topics and content
+   - Belongs to courses
+
+6. **Assignment** (`tmp/entities/entities/Assignment.ts`)
+   - Course assignments and assessments
+   - Tracks student submissions
+
+7. **Quiz** (`tmp/entities/entities/Quiz.ts`)
+   - Interactive quizzes and tests
+   - Question management
+
+8. **Resource** (`tmp/entities/entities/Resource.ts`)
+   - Learning resources (files, links, etc.)
+   - Access control and downloads tracking
+
+## 🔧 Configuration
+
+### Environment Variables
+
+Create a `.env` file in the root directory:
+
+```env
+# Database Configuration
+DB_HOST=localhost
+DB_PORT=5432
+DB_USERNAME=postgres
+DB_PASSWORD=your_password
+DB_DATABASE=stellar_lms
+
+# JWT Configuration
+JWT_SECRET=your_jwt_secret_key
+JWT_EXPIRES_IN=24h
+
+# Email Configuration
+EMAIL_PROVIDER=mailtrap  # or sendgrid
+MAILTRAP_HOST=smtp.mailtrap.io
+MAILTRAP_PORT=2525
+MAILTRAP_USER=your_mailtrap_user
+MAILTRAP_PASS=your_mailtrap_pass
+
+# SendGrid Configuration (if using SendGrid)
+SENDGRID_API_KEY=your_sendgrid_api_key
+
+# Google OAuth Configuration
+GOOGLE_CLIENT_ID=your_google_client_id
+GOOGLE_CLIENT_SECRET=your_google_client_secret
+GOOGLE_CALLBACK_URL=http://localhost:3000/auth/google/callback
+
+# Application Configuration
+PORT=3000
+NODE_ENV=development
 ```
 
-## Run tests
+### TypeScript Configuration
+
+The project uses TypeScript with the following key configurations:
+
+- **Target**: ES2023
+- **Module**: CommonJS
+- **Decorators**: Enabled
+- **Strict Mode**: Enabled
+- **Path Mapping**: Configured for absolute imports
+
+## 🗄️ Database Management
+
+### Migrations
+
+The project uses TypeORM for database migrations.
+
+#### Creating Migrations
 
 ```bash
-# unit tests
-$ npm run test
+# Generate a new migration
+npm run migration:generate -- src/migrations/MigrationName
 
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+# Example
+npm run migration:generate -- src/migrations/AddUserStatus
 ```
 
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+#### Running Migrations
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+# Run all pending migrations
+npm run migration:run
+
+# Revert last migration
+npm run migration:revert
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+#### Migration Commands
 
-## Resources
+| Command | Description |
+|---------|-------------|
+| `npm run migration:run` | Run all pending migrations |
+| `npm run migration:revert` | Revert the last migration |
+| `npm run migration:generate -- src/migrations/Name` | Generate new migration |
+| `npm run migration:show` | Show migration status |
 
-Check out a few resources that may come in handy when working with NestJS:
+### Database Schema
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+The database follows a normalized structure with the following key tables:
 
-## Support
+- `lms_user`: User accounts and profiles
+- `role`: User roles
+- `permission`: System permissions
+- `user_roles`: Many-to-many user-role relationship
+- `user_permissions`: Many-to-many user-permission relationship
+- `role_permissions`: Many-to-many role-permission relationship
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+## 🧪 Testing
 
-## Stay in touch
+### Test Structure
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+Tests are organized in the `test/` folder following the module structure:
 
-## License
+```
+test/
+├── modules/
+│   ├── auth/
+│   │   └── auth.controller.spec.ts
+│   ├── users/
+│   │   ├── users.controller.spec.ts
+│   │   └── user-utils.service.spec.ts
+│   ├── roles/
+│   └── permissions/
+├── jest-unit-only.json
+├── jest-e2e.json
+└── run-tests.js
+```
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+### Running Tests
+
+#### Unit Tests
+
+```bash
+# Run all unit tests
+npm run test:unit
+
+# Run unit tests with coverage
+npm run test:unit:cov
+
+# Run unit tests in watch mode
+npm run test:unit:watch
+
+# Run specific test file
+cd test
+npx jest --config jest-unit-only.json modules/auth/auth.controller.spec.ts
+```
+
+#### E2E Tests
+
+```bash
+# Run end-to-end tests
+npm run test:e2e
+```
+
+#### All Tests
+
+```bash
+# Run both unit and e2e tests
+npm run test:all
+```
+
+#### Custom Test Runner
+
+```bash
+# Use the custom test runner
+cd test
+node run-tests.js
+```
+
+### Test Configuration
+
+- **Unit Tests**: Use `jest-unit-only.json` configuration
+- **E2E Tests**: Use `jest-e2e.json` configuration
+- **Coverage**: Generated in `coverage/` folder
+- **Mocking**: External services and databases are mocked
+
+### Test Categories
+
+1. **Controller Tests**: HTTP request/response handling
+2. **Service Tests**: Business logic validation
+3. **Utility Tests**: Helper function validation
+4. **Integration Tests**: Module interaction testing
+
+## 🚀 Development
+
+### Available Scripts
+
+| Script | Description |
+|--------|-------------|
+| `npm run start` | Start the application |
+| `npm run start:dev` | Start in development mode with hot reload |
+| `npm run start:debug` | Start in debug mode |
+| `npm run start:prod` | Start in production mode |
+| `npm run build` | Build the application |
+| `npm run test` | Run default tests |
+| `npm run test:unit` | Run unit tests |
+| `npm run test:e2e` | Run e2e tests |
+| `npm run test:cov` | Run tests with coverage |
+| `npm run lint` | Run ESLint |
+| `npm run format` | Format code with Prettier |
+| `npm run docs` | Generate API documentation |
+| `npm run docs:serve` | Serve API documentation |
+
+### Development Workflow
+
+1. **Feature Development**
+   ```bash
+   # Create new module
+   npm run gen:module -- users
+   
+   # Start development server
+   npm run start:dev
+   ```
+
+2. **Database Changes**
+   ```bash
+   # Generate migration
+   npm run migration:generate -- src/migrations/FeatureName
+   
+   # Run migration
+   npm run migration:run
+   ```
+
+3. **Testing**
+   ```bash
+   # Run tests
+   npm run test:unit
+   
+   # Check coverage
+   npm run test:unit:cov
+   ```
+
+4. **Code Quality**
+   ```bash
+   # Lint code
+   npm run lint
+   
+   # Format code
+   npm run format
+   ```
+
+## 📚 API Documentation
+
+### Authentication Endpoints
+
+#### POST `/auth/login`
+User login with email and password.
+
+**Request:**
+```json
+{
+  "email": "user@example.com",
+  "password": "password123"
+}
+```
+
+**Response:**
+```json
+{
+  "userId": "uuid",
+  "username": "user",
+  "email": "user@example.com",
+  "roles": ["user"],
+  "permissions": ["read"],
+  "access_token": "jwt_token"
+}
+```
+
+#### GET `/auth/google`
+Initiate Google OAuth login.
+
+#### GET `/auth/google/callback`
+Google OAuth callback endpoint.
+
+### User Management Endpoints
+
+#### POST `/users`
+Create a new user.
+
+#### GET `/users`
+Get all users (admin only).
+
+#### GET `/users/:id`
+Get user by ID.
+
+#### PUT `/users/:id`
+Update user information.
+
+#### DELETE `/users/:id`
+Delete user (admin only).
+
+#### POST `/users/:id/reset-password`
+Reset user password and send email.
+
+### Role Management Endpoints
+
+#### POST `/roles`
+Create a new role.
+
+#### GET `/roles`
+Get all roles.
+
+#### GET `/roles/:id`
+Get role by ID.
+
+#### PUT `/roles/:id`
+Update role.
+
+#### DELETE `/roles/:id`
+Delete role.
+
+### Permission Management Endpoints
+
+#### POST `/permissions`
+Create a new permission.
+
+#### GET `/permissions`
+Get all permissions.
+
+#### GET `/permissions/:id`
+Get permission by ID.
+
+#### PUT `/permissions/:id`
+Update permission.
+
+#### DELETE `/permissions/:id`
+Delete permission.
+
+## 🔐 Security
+
+### Authentication
+
+- **JWT Tokens**: Used for API authentication
+- **Google OAuth**: Social login integration
+- **Password Hashing**: bcrypt for password security
+- **Session Management**: JWT-based sessions
+
+### Authorization
+
+- **Role-Based Access Control (RBAC)**: User roles determine access levels
+- **Permission-Based Access Control**: Fine-grained permissions
+- **Guards**: Route-level access control
+- **Decorators**: Method-level authorization
+
+### Security Features
+
+- **Input Validation**: Class-validator for request validation
+- **SQL Injection Protection**: TypeORM parameterized queries
+- **CORS Configuration**: Cross-origin request handling
+- **Rate Limiting**: Request throttling (configurable)
+- **Helmet**: Security headers
+
+## 📦 Dependencies
+
+### Core Dependencies
+
+- **@nestjs/common**: NestJS core framework
+- **@nestjs/typeorm**: TypeORM integration
+- **@nestjs/jwt**: JWT authentication
+- **@nestjs/passport**: Passport authentication
+- **typeorm**: Database ORM
+- **pg**: PostgreSQL driver
+- **bcrypt**: Password hashing
+- **class-validator**: Input validation
+- **class-transformer**: Object transformation
+
+### Development Dependencies
+
+- **@nestjs/testing**: Testing utilities
+- **jest**: Testing framework
+- **supertest**: HTTP testing
+- **@types/jest**: Jest TypeScript types
+- **eslint**: Code linting
+- **prettier**: Code formatting
+- **compodoc**: API documentation
+
+## 🚀 Deployment
+
+### Production Build
+
+```bash
+# Build the application
+npm run build
+
+# Start production server
+npm run start:prod
+```
+
+### Docker Deployment
+
+```dockerfile
+FROM node:18-alpine
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm ci --only=production
+
+COPY dist ./dist
+
+EXPOSE 3000
+
+CMD ["node", "dist/main"]
+```
+
+### Environment Variables for Production
+
+```env
+NODE_ENV=production
+PORT=3000
+DB_HOST=your_db_host
+DB_PORT=5432
+DB_USERNAME=your_db_user
+DB_PASSWORD=your_db_password
+DB_DATABASE=stellar_lms
+JWT_SECRET=your_secure_jwt_secret
+```
+
+## 🤝 Contributing
+
+### Development Setup
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Add tests for new features
+5. Run the test suite
+6. Submit a pull request
+
+### Code Standards
+
+- Follow TypeScript best practices
+- Use ESLint and Prettier
+- Write comprehensive tests
+- Document new features
+- Follow the existing module structure
+
+### Testing Requirements
+
+- Unit tests for all new features
+- E2E tests for critical user flows
+- Maintain >90% code coverage
+- All tests must pass before merging
+
+## 📄 License
+
+This project is licensed under the MIT License - see the LICENSE file for details.
+
+## 🆘 Support
+
+For support and questions:
+
+1. Check the documentation in the `docs/` folder
+2. Review existing issues on GitHub
+3. Create a new issue with detailed information
+4. Contact the development team
+
+## 🔄 Version History
+
+- **v1.0.0**: Initial release with user management and authentication
+- **v1.1.0**: Added role-based access control
+- **v1.2.0**: Implemented permission system
+- **v1.3.0**: Added comprehensive testing suite
+- **v1.4.0**: Enhanced API documentation and security features
+
+---
+
+**Built with ❤️ using NestJS and TypeScript**
