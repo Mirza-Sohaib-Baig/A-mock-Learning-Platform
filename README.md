@@ -241,7 +241,7 @@ npm run migration:revert
 
 | Command | Description |
 |---------|-------------|
-| `npm run migration:run` | Run all pending migrations |
+| `npm run typeorm -- migration:run -d data-source.ts` | Run all pending migrations |
 | `npm run migration:revert` | Revert the last migration |
 | `npm run migration:generate -- src/migrations/Name` | Generate new migration |
 | `npm run migration:show` | Show migration status |
@@ -370,7 +370,7 @@ node run-tests.js
    npm run migration:generate -- src/migrations/FeatureName
    
    # Run migration
-   npm run migration:run
+   npm run typeorm -- migration:run -d data-source.ts
    ```
 
 3. **Testing**
