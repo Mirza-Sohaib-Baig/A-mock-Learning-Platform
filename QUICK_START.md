@@ -177,7 +177,7 @@ cd test && node run-tests.js
 ### Migration Commands
 ```bash
 # Run migrations
-npm run migration:run
+npm run typeorm -- migration:run -d data-source.ts
 
 # Generate migration
 npm run migration:generate -- src/migrations/AddFeature

@@ -231,7 +231,7 @@ npm run migration:generate -- src/migrations/AddUserStatus
 
 ```bash
 # Run all pending migrations
-npm run migration:run
+npm run typeorm -- migration:run -d data-source.ts
 
 # Revert last migration
 npm run migration:revert
