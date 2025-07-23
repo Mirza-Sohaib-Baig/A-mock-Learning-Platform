@@ -3,22 +3,31 @@ import {
   ConflictException,
   NotFoundException,
   InternalServerErrorException,
+  BadRequestException,
+  Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { User } from '../entities/user.entity';
 import { CreateUserDto } from '../dto/create-user.dto';
+import { CreateUserAdminDto } from '../dto/create-user-admin.dto';
 import { UpdateUserDto } from '../dto/update-user.dto';
 import { Role } from '../../roles/entities/role.entity';
 import { ILike } from 'typeorm';
+import { EmailService } from './email.service';
+import { UserUtilsService } from './user-utils.service';
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
     @InjectRepository(Role)
     private readonly roleRepo: Repository<Role>,
+    private readonly emailService: EmailService,
+    private readonly userUtilsService: UserUtilsService,
   ) { }
 
   async create(createUserDto: CreateUserDto): Promise<User> {
@@ -35,6 +44,96 @@ export class UsersService {
       return await this.userRepository.save(user);
     } catch (error) {
       if (error instanceof ConflictException) {
+        throw error;
+      }
+      throw new InternalServerErrorException('Failed to create user');
+    }
+  }
+
+  async createAdminUser(createUserAdminDto: CreateUserAdminDto): Promise<{ user: User; password: string }> {
+    try {
+      // Check if email already exists
+      const existingUser = await this.findByEmail(createUserAdminDto.email);
+      if (existingUser) {
+        throw new ConflictException('Email already exists');
+      }
+
+      // Split full name into first and last name
+      const { firstName, lastName } = this.userUtilsService.splitFullName(createUserAdminDto.fullName);
+      
+      if (!firstName) {
+        throw new BadRequestException('Full name must contain at least a first name');
+      }
+
+      // Generate username
+      let username = this.userUtilsService.generateUsername(firstName, lastName);
+      
+      // Check if username exists and generate a unique one
+      let counter = 1;
+      let originalUsername = username;
+      while (await this.findByUsername(username)) {
+        username = `${originalUsername}${counter}`;
+        counter++;
+      }
+
+      // Generate random password
+      const password = this.userUtilsService.generatePassword();
+
+      // Find the role
+      const role = await this.roleRepo.findOne({ where: { id: createUserAdminDto.roleId } });
+      if (!role) {
+        throw new NotFoundException(`Role with ID ${createUserAdminDto.roleId} not found`);
+      }
+
+      // Create user object
+      const userData = {
+        firstName,
+        lastName,
+        email: createUserAdminDto.email,
+        username,
+        password, // Will be hashed by the entity lifecycle hook
+        phoneNumber: createUserAdminDto.phoneNumber,
+        department: createUserAdminDto.department,
+        joinDate: createUserAdminDto.joinDate ? new Date(createUserAdminDto.joinDate) : new Date(),
+        subscriptionProductNames: [createUserAdminDto.assignedTier],
+        roles: [role],
+      };
+
+      const user = this.userRepository.create(userData);
+      const savedUser = await this.userRepository.save(user);
+
+      // Send email with credentials
+      try {
+        console.log('📧 Attempting to send email to:', createUserAdminDto.email);
+        console.log('📧 Generated password:', password);
+        console.log('📧 Full name:', createUserAdminDto.fullName);
+        
+        const emailResult = await this.emailService.sendUserCredentials({
+          email: createUserAdminDto.email,
+          password,
+          fullName: createUserAdminDto.fullName,
+        });
+        
+        console.log('📧 Email sending result:', emailResult);
+        
+        if (emailResult) {
+          console.log('✅ Email sent successfully to:', createUserAdminDto.email);
+        } else {
+          console.log('❌ Email sending failed for:', createUserAdminDto.email);
+        }
+      } catch (emailError) {
+        // Log email error but don't fail the user creation
+        console.error('❌ Failed to send email:', emailError);
+        console.error('❌ Email error details:', {
+          email: createUserAdminDto.email,
+          error: emailError.message,
+          stack: emailError.stack
+        });
+      }
+
+      return { user: savedUser, password };
+    } catch (error) {
+      if (error instanceof ConflictException || error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to create user');
@@ -108,10 +207,25 @@ export class UsersService {
         await this.checkUniqueConstraints(updateUserDto, userId);
       }
 
-      const { roleIds, ...updateData } = updateUserDto;
+      const { roleIds, roleId, fullName, ...updateData } = updateUserDto;
+      
+      // Handle fullName by splitting into firstName and lastName
+      if (fullName) {
+        const { firstName, lastName } = this.userUtilsService.splitFullName(fullName);
+        updateData.firstName = firstName;
+        updateData.lastName = lastName;
+      }
+      
       Object.assign(user, updateData);
 
-      if (roleIds?.length) {
+      // Handle role assignment
+      if (roleId) {
+        const role = await this.roleRepo.findOne({ where: { id: roleId } });
+        if (!role) {
+          throw new NotFoundException(`Role with ID ${roleId} not found`);
+        }
+        user.roles = [role];
+      } else if (roleIds?.length) {
         user.roles = await this.roleRepo.findBy({ id: In(roleIds) });
       }
 
@@ -128,6 +242,51 @@ export class UsersService {
     const result = await this.userRepository.delete(userId);
     if (result.affected === 0) {
       throw new NotFoundException('User not found');
+    }
+  }
+
+  async updateStatus(userId: string, status: number): Promise<User> {
+    try {
+      const user = await this.findOne(userId);
+      user.status = status;
+      return await this.userRepository.save(user);
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new InternalServerErrorException('Failed to update user status');
+    }
+  }
+
+  async resetPassword(userId: string): Promise<{ user: User; password: string }> {
+    try {
+      const user = await this.findOne(userId);
+      
+      // Generate new password
+      const newPassword = this.userUtilsService.generatePassword();
+      
+      // Update user's password (will be hashed by entity lifecycle hook)
+      user.password = newPassword;
+      await this.userRepository.save(user);
+      
+      // Send email with new password
+      const fullName = `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.username;
+      const emailSent = await this.emailService.sendUserCredentials({
+        email: user.email,
+        password: newPassword,
+        fullName: fullName
+      });
+      
+      if (!emailSent) {
+        this.logger.warn(`Failed to send password reset email to user ${userId}`);
+      }
+      
+      return { user, password: newPassword };
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new InternalServerErrorException('Failed to reset user password');
     }
   }
 
@@ -182,5 +341,59 @@ export class UsersService {
         );
       }
     }
+  }
+
+  // Role assignment methods
+  async assignRoles(userId: string, roleIds: string[]): Promise<User> {
+    const user = await this.findOne(userId);
+    const roles = await this.roleRepo.findBy({ id: In(roleIds) });
+    
+    if (roles.length !== roleIds.length) {
+      throw new NotFoundException('One or more roles not found');
+    }
+    
+    user.roles = roles;
+    return await this.userRepository.save(user);
+  }
+
+  async removeRoles(userId: string, roleIds: string[]): Promise<User> {
+    const user = await this.findOne(userId);
+    user.roles = user.roles.filter(role => !roleIds.includes(role.id));
+    return await this.userRepository.save(user);
+  }
+
+  async getUserRoles(userId: string): Promise<Role[]> {
+    const user = await this.userRepository.findOne({
+      where: { userId },
+      relations: ['roles', 'roles.permissions']
+    });
+    
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    
+    return user.roles;
+  }
+
+  async getUserPermissions(userId: string): Promise<string[]> {
+    const user = await this.userRepository.findOne({
+      where: { userId },
+      relations: ['roles', 'roles.permissions', 'permissions']
+    });
+    
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    
+    // Get permissions from roles
+    const rolePermissions = user.roles.flatMap(role => 
+      role.permissions.map(permission => permission.name)
+    );
+    
+    // Get direct permissions
+    const directPermissions = user.permissions.map(permission => permission.name);
+    
+    // Combine and remove duplicates
+    return [...new Set([...rolePermissions, ...directPermissions])];
   }
 }

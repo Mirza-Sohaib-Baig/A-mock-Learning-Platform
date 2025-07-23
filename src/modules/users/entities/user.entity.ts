@@ -40,6 +40,18 @@ export class User {
     @Column({ type: 'varchar', length: 100, unique: true })
     email: string;
 
+    @Column({ type: 'varchar', length: 20, nullable: true, name: 'phone_number' })
+    phoneNumber: string;
+
+    @Column({ type: 'varchar', length: 100, nullable: true, name: 'department' })
+    department: string;
+
+    @Column({ type: 'timestamp', nullable: true, name: 'join_date' })
+    joinDate: Date;
+
+    @Column({ type: 'int', default: 1, name: 'status' })
+    status: number;
+
     @Column({ type: 'jsonb', default: {}, name: 'custom_fields' })
     customFields: Record<string, any>;
 

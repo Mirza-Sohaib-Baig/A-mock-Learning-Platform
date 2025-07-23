@@ -16,6 +16,18 @@ export class Permission {
     @Column({ unique: true })
     name: string;
 
+    @Column()
+    module: string; // e.g., 'User', 'Course'
+
+    @Column()
+    function: string; // e.g., 'Account', 'Roles', 'Profile'
+
+    @Column()
+    action: string; // e.g., 'Create', 'View', 'Edit'
+
+    @Column({ default: true })
+    isActive: boolean;
+
     @ManyToMany(() => Role, (role) => role.permissions)
     roles: Role[];
 
