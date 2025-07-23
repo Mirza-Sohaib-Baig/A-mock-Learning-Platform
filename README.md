@@ -444,6 +444,9 @@ Delete user (admin only).
 #### POST `/users/:id/reset-password`
 Reset user password and send email.
 
+#### POST `/users/export-csv`
+Export users to CSV file (specific users by IDs or all users).
+
 ### Role Management Endpoints
 
 #### POST `/roles`

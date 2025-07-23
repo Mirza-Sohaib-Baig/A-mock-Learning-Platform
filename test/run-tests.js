@@ -10,6 +10,7 @@ console.log('===============================================\n');
 const testFiles = [
   'modules/auth/auth.controller.spec.ts',
   'modules/users/users.controller.spec.ts',
+  'modules/users/users.service.spec.ts',
   'modules/users/user-utils.service.spec.ts'
 ];
 

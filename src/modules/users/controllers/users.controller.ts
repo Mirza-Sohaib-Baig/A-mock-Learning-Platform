@@ -9,12 +9,15 @@ import {
     Patch,
     UseGuards,
     Query,
+    Res,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { UsersService } from '../services/users.service';
 import { CreateUserDto } from '../dto/create-user.dto';
 import { CreateUserAdminDto } from '../dto/create-user-admin.dto';
 import { UpdateUserDto } from '../dto/update-user.dto';
 import { UpdateUserStatusDto } from '../dto/update-user-status.dto';
+import { ExportUsersCsvDto } from '../dto/export-users-csv.dto';
 import { User } from '../entities/user.entity';
 import {
     ApiTags,
@@ -280,5 +283,39 @@ export class UsersController {
     async getUserPermissions(@Param('id') userId: string) {
         const permissions = await this.usersService.getUserPermissions(userId);
         return { permissions };
+    }
+
+    @Post('export-csv')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(Role.Admin)
+    @ApiBearerAuth()
+    @ApiOperation({ 
+        summary: 'Export users to CSV file',
+        description: 'Export specific users by IDs or all users to CSV format'
+    })
+    @ApiResponse({ 
+        status: 200, 
+        description: 'CSV file generated successfully',
+        schema: {
+            type: 'string',
+            format: 'binary'
+        }
+    })
+    @ApiResponse({ status: 400, description: 'Bad request - invalid parameters' })
+    @ApiResponse({ status: 404, description: 'No users found for export' })
+    @ApiResponse({ status: 500, description: 'Internal server error' })
+    async exportUsersCsv(
+        @Body() exportDto: ExportUsersCsvDto,
+        @Res() res: Response
+    ): Promise<void> {
+        const { csvContent, filename } = await this.usersService.exportUsersCsv(exportDto);
+        
+        // Set response headers for file download
+        res.setHeader('Content-Type', 'text/csv');
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        res.setHeader('Content-Length', Buffer.byteLength(csvContent, 'utf8'));
+        
+        // Send the CSV content
+        res.send(csvContent);
     }
 }

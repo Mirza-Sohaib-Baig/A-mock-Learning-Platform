@@ -16,6 +16,7 @@ import { Role } from '../../roles/entities/role.entity';
 import { ILike } from 'typeorm';
 import { EmailService } from './email.service';
 import { UserUtilsService } from './user-utils.service';
+import { ExportUsersCsvDto } from '../dto/export-users-csv.dto';
 
 @Injectable()
 export class UsersService {
@@ -307,6 +308,112 @@ export class UsersService {
     user.stripeCustomerId = stripeCustomerId;
     user.stripeSubExpirationDate = expirationDate;
     return this.userRepository.save(user);
+  }
+
+  async exportUsersCsv(exportDto: ExportUsersCsvDto): Promise<{ csvContent: string; filename: string }> {
+    try {
+      let users: User[];
+
+      if (exportDto.userIds && exportDto.userIds.length > 0) {
+        // Export specific users by IDs
+        users = await this.userRepository.find({
+          where: { userId: In(exportDto.userIds) },
+          relations: ['roles', 'permissions'],
+        });
+
+        if (users.length !== exportDto.userIds.length) {
+          const foundIds = users.map(user => user.userId);
+          const missingIds = exportDto.userIds.filter(id => !foundIds.includes(id));
+          this.logger.warn(`Some user IDs not found: ${missingIds.join(', ')}`);
+        }
+      } else if (exportDto.all === 'all') {
+        // Export all users
+        users = await this.userRepository.find({
+          relations: ['roles', 'permissions'],
+        });
+      } else {
+        throw new BadRequestException('Either userIds array or "all" parameter must be provided');
+      }
+
+      if (users.length === 0) {
+        throw new NotFoundException('No users found for export');
+      }
+
+      // Generate CSV content
+      const csvContent = this.generateCsvContent(users);
+      
+      // Generate filename with timestamp
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-').split('T')[0];
+      const filename = `users_export_${timestamp}.csv`;
+
+      return { csvContent, filename };
+    } catch (error) {
+      this.logger.error(`Failed to export users CSV: ${error.message}`, error.stack);
+      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new InternalServerErrorException('Failed to export users CSV');
+    }
+  }
+
+  private generateCsvContent(users: User[]): string {
+    // Define CSV headers
+    const headers = [
+      'User ID',
+      'First Name',
+      'Last Name',
+      'Email',
+      'Username',
+      'Phone Number',
+      'Department',
+      'Join Date',
+      'Status',
+      'Roles',
+      'Permissions',
+      'Last Active',
+      'Date Created',
+      'Subscription Product Names',
+      'Stripe Customer ID',
+      'Stripe Subscription ID',
+      'Stripe Subscription Expiration'
+    ];
+
+    // Generate CSV rows
+    const rows = users.map(user => [
+      user.userId,
+      user.firstName || '',
+      user.lastName || '',
+      user.email,
+      user.username,
+      user.phoneNumber || '',
+      user.department || '',
+      user.joinDate ? user.joinDate.toISOString().split('T')[0] : '',
+      user.status,
+      user.roles?.map(role => role.name).join('; ') || '',
+      user.permissions?.map(permission => permission.name).join('; ') || '',
+      user.lastActive ? user.lastActive.toISOString().split('T')[0] : '',
+      user.dateCreated ? user.dateCreated.toISOString().split('T')[0] : '',
+      user.subscriptionProductNames?.join('; ') || '',
+      user.stripeCustomerId || '',
+      user.stripeSubId || '',
+      user.stripeSubExpirationDate ? user.stripeSubExpirationDate.toISOString().split('T')[0] : ''
+    ]);
+
+    // Escape CSV values (handle commas, quotes, and newlines)
+    const escapeCsvValue = (value: string): string => {
+      if (value.includes(',') || value.includes('"') || value.includes('\n')) {
+        return `"${value.replace(/"/g, '""')}"`;
+      }
+      return value;
+    };
+
+    // Combine headers and rows
+    const csvRows = [
+      headers.map(escapeCsvValue).join(','),
+      ...rows.map(row => row.map(cell => escapeCsvValue(String(cell))).join(','))
+    ];
+
+    return csvRows.join('\n');
   }
 
   private async checkUniqueConstraints(
