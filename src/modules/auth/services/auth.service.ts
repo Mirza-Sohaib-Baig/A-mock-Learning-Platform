@@ -56,6 +56,7 @@ export class AuthService {
       email: user.email,
       sub: user.userId,
       username: user.username,
+      roles: user.roles?.map((role) => role.name) ?? [],
     };
 
     return {
@@ -94,6 +95,7 @@ export class AuthService {
       email: user.email,
       sub: user.userId,
       username: user.username,
+      roles: user.roles?.map((role) => role.name) ?? [],
     };
 
     return {

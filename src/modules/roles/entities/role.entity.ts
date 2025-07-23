@@ -4,6 +4,8 @@ import {
     Column,
     ManyToMany,
     JoinTable,
+    CreateDateColumn,
+    UpdateDateColumn,
 } from 'typeorm';
 import { Permission } from '../../permissions/entities/permission.entity';
 import { User } from 'src/modules/users/entities/user.entity';
@@ -15,6 +17,12 @@ export class Role {
 
     @Column({ unique: true })
     name: string;
+
+    @CreateDateColumn()
+    createdAt: Date;
+
+    @UpdateDateColumn()
+    updatedAt: Date;
 
     @ManyToMany(() => Permission, (permission) => permission.roles, { eager: true })
     @JoinTable({
