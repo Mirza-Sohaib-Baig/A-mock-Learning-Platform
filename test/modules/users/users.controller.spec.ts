@@ -13,6 +13,7 @@ const mockUsersService = {
   updateStatus: jest.fn(),
   resetPassword: jest.fn(),
   updateLastActive: jest.fn(),
+  exportUsersCsv: jest.fn(),
 };
 
 const mockUser = {
@@ -101,6 +102,22 @@ class MockUsersController {
 
   async updateLastActive(userId: string) {
     return this.usersService.updateLastActive(userId);
+  }
+
+  async exportUsersCsv(exportDto: any, res: any) {
+    const result = await this.usersService.exportUsersCsv(exportDto);
+    
+    // Mock response headers
+    res.setHeader = jest.fn();
+    res.send = jest.fn();
+    
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    res.setHeader('Content-Length', Buffer.byteLength(result.csvContent, 'utf8'));
+    
+    res.send(result.csvContent);
+    
+    return result;
   }
 }
 
@@ -325,6 +342,87 @@ describe('UsersController', () => {
 
       await expect(controller.updateLastActive(userId)).rejects.toThrow(NotFoundException);
       expect(usersService.updateLastActive).toHaveBeenCalledWith(userId);
+    });
+  });
+
+  describe('exportUsersCsv', () => {
+    it('should export specific users by IDs', async () => {
+      const exportDto = {
+        userIds: ['user-1', 'user-2', 'user-3']
+      };
+
+      const mockResult = {
+        csvContent: 'User ID,First Name,Last Name,Email\nuser-1,John,Doe,john@example.com\nuser-2,Jane,Smith,jane@example.com',
+        filename: 'users_export_2024-01-15.csv'
+      };
+
+      const mockRes = {
+        setHeader: jest.fn(),
+        send: jest.fn()
+      };
+
+      usersService.exportUsersCsv.mockResolvedValue(mockResult);
+
+      await controller.exportUsersCsv(exportDto, mockRes);
+
+      expect(usersService.exportUsersCsv).toHaveBeenCalledWith(exportDto);
+      expect(mockRes.setHeader).toHaveBeenCalledWith('Content-Type', 'text/csv');
+      expect(mockRes.setHeader).toHaveBeenCalledWith('Content-Disposition', `attachment; filename="${mockResult.filename}"`);
+      expect(mockRes.send).toHaveBeenCalledWith(mockResult.csvContent);
+    });
+
+    it('should export all users when "all" parameter is provided', async () => {
+      const exportDto = {
+        all: 'all'
+      };
+
+      const mockResult = {
+        csvContent: 'User ID,First Name,Last Name,Email\nuser-1,John,Doe,john@example.com\nuser-2,Jane,Smith,jane@example.com',
+        filename: 'users_export_2024-01-15.csv'
+      };
+
+      const mockRes = {
+        setHeader: jest.fn(),
+        send: jest.fn()
+      };
+
+      usersService.exportUsersCsv.mockResolvedValue(mockResult);
+
+      await controller.exportUsersCsv(exportDto, mockRes);
+
+      expect(usersService.exportUsersCsv).toHaveBeenCalledWith(exportDto);
+      expect(mockRes.setHeader).toHaveBeenCalledWith('Content-Type', 'text/csv');
+      expect(mockRes.send).toHaveBeenCalledWith(mockResult.csvContent);
+    });
+
+    it('should handle no users found error', async () => {
+      const exportDto = {
+        userIds: ['non-existent-user']
+      };
+
+      const mockRes = {
+        setHeader: jest.fn(),
+        send: jest.fn()
+      };
+
+      usersService.exportUsersCsv.mockRejectedValue(new NotFoundException('No users found for export'));
+
+      await expect(controller.exportUsersCsv(exportDto, mockRes)).rejects.toThrow(NotFoundException);
+      expect(usersService.exportUsersCsv).toHaveBeenCalledWith(exportDto);
+    });
+
+    it('should handle invalid parameters error', async () => {
+      const exportDto = {};
+
+      const mockRes = {
+        setHeader: jest.fn(),
+        send: jest.fn()
+      };
+
+      usersService.exportUsersCsv.mockRejectedValue(new Error('Either userIds array or "all" parameter must be provided'));
+
+      await expect(controller.exportUsersCsv(exportDto, mockRes)).rejects.toThrow(Error);
+      expect(usersService.exportUsersCsv).toHaveBeenCalledWith(exportDto);
     });
   });
 }); 
