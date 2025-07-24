@@ -3,9 +3,8 @@ dotenv.config();
 
 import { DataSource } from 'typeorm';
 import { User } from '../modules/users/entities/user.entity';
-import * as bcrypt from 'bcrypt';
-import { Role } from '../common/enums/role.enum';
-
+import { Role } from '../modules/roles/entities/role.entity';
+import { Permission } from '../modules/permissions/entities/permission.entity';
 
 import { UserRepository } from "../modules/users/repositories/user.repository";
 
@@ -16,7 +15,7 @@ const AppDataSource = new DataSource({
   username: process.env.DB_USER,
   password: String(process.env.DB_PASSWORD || ''),
   database: process.env.DB_NAME,
-  entities: [User],
+  entities: [User, Role, Permission],
   synchronize: false,
   logging: false,
 });
@@ -60,15 +59,13 @@ async function seedAdmin() {
       return;
     }
 
-    const hashedPassword = await bcrypt.hash("adminpassword", 10);
-
     // Create admin with correct snake_case properties
     const newAdmin = userRepository.create({
       firstName: 'Super',
       lastName: 'Admin',
       email: 'superadmin@nebula.com',
       username: 'superadmin',
-      password: hashedPassword,
+      password: "test12345", // Plain text password - will be hashed by @BeforeInsert()
       subscriptionIds: ['123e4567-e89b-12d3-a456-426614174100'],
     });
 
