@@ -34,7 +34,7 @@ export class CreateExamDto {
   @ApiProperty({
     description: 'Type of exam',
     enum: ExamType,
-    example: ExamType.QUIZ,
+    example: ExamType.PRACTICUM,
   })
   @IsEnum(ExamType)
   examType: ExamType;
