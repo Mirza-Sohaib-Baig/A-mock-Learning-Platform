@@ -1,0 +1,24 @@
+{
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "rootDir": ".",
+  "testEnvironment": "node",
+  "testRegex": ".*\\.integration\\.spec\\.ts$",
+  "transform": {
+    "^.+\\.(t|j)s$": ["ts-jest", {
+      "tsconfig": "../tsconfig.json"
+    }]
+  },
+  "collectCoverageFrom": [
+    "../src/**/*.(t|j)s"
+  ],
+  "coverageDirectory": "../coverage/integration",
+  "moduleDirectories": ["node_modules", "<rootDir>/../src"],
+  "modulePaths": ["<rootDir>/../src"],
+  "setupFilesAfterEnv": ["<rootDir>/jest.setup.ts"],
+  "testTimeout": 30000,
+  "verbose": true,
+  "clearMocks": true,
+  "restoreMocks": true,
+  "detectOpenHandles": true,
+  "forceExit": true
+} 
