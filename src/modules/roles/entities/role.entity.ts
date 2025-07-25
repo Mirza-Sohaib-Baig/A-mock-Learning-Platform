@@ -1,37 +1,52 @@
 import {
-    Entity,
-    PrimaryGeneratedColumn,
-    Column,
-    ManyToMany,
-    JoinTable,
-    CreateDateColumn,
-    UpdateDateColumn,
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  UpdateDateColumn,
+  ManyToMany,
+  JoinTable,
+  Index,
 } from 'typeorm';
 import { Permission } from '../../permissions/entities/permission.entity';
 import { User } from '../../users/entities/user.entity';
 
-@Entity()
+@Entity('role')
+@Index(['name'], { unique: true })
+@Index(['status'])
 export class Role {
-    @PrimaryGeneratedColumn('uuid')
-    id: string;
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
 
-    @Column({ unique: true })
-    name: string;
+  @Column({ type: 'varchar', length: 255, unique: true })
+  name: string;
 
-    @CreateDateColumn()
-    createdAt: Date;
+  @Column({ type: 'text', nullable: true })
+  description: string;
 
-    @UpdateDateColumn()
-    updatedAt: Date;
+  @Column({ type: 'boolean', default: true })
+  status: boolean; // true = active, false = inactive
 
-    @ManyToMany(() => Permission, (permission) => permission.roles, { eager: true })
-    @JoinTable({
-        name: 'role_permissions',
-        joinColumn: { name: 'role_id', referencedColumnName: 'id' },
-        inverseJoinColumn: { name: 'permission_id', referencedColumnName: 'id' },
-    })
-    permissions: Permission[];
+  @CreateDateColumn()
+  createdAt: Date;
 
-    @ManyToMany(() => User, (user) => user.roles)
-    users: User[];
+  @UpdateDateColumn()
+  updatedAt: Date;
+
+  @ManyToMany(() => Permission, (permission) => permission.roles)
+  @JoinTable({
+    name: 'role_permissions',
+    joinColumn: {
+      name: 'role_id',
+      referencedColumnName: 'id',
+    },
+    inverseJoinColumn: {
+      name: 'permission_id',
+      referencedColumnName: 'id',
+    },
+  })
+  permissions: Permission[];
+
+  @ManyToMany(() => User, (user) => user.roles)
+  users: User[];
 }

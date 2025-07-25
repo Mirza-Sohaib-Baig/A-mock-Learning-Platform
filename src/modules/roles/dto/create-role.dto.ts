@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, IsObject, IsArray, IsUUID } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsObject, IsArray, IsUUID, IsBoolean } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class FunctionPermissionDto {
@@ -51,41 +51,71 @@ export class ModulePermissionDto {
 }
 
 export class CreateRoleDto {
-    @ApiProperty({ example: 'Admin', description: 'Name of the role' })
+    @ApiProperty({
+        description: 'Role name',
+        example: 'Manager',
+    })
     @IsString()
     @IsNotEmpty()
     name: string;
 
     @ApiProperty({
-        example: ['uuid-1', 'uuid-2', 'uuid-3'],
-        description: 'Array of permission IDs to assign to the role'
+        description: 'Role description',
+        example: 'Manager role with full access to user management',
+        required: false,
+    })
+    @IsString()
+    @IsOptional()
+    description?: string;
+
+    @ApiProperty({
+        description: 'Role status (true = active, false = inactive)',
+        example: true,
+        required: false,
+    })
+    @IsBoolean()
+    @IsOptional()
+    status?: boolean;
+
+    @ApiProperty({
+        description: 'Array of permission IDs',
+        example: ['uuid1', 'uuid2'],
+        required: false,
     })
     @IsArray()
-    @IsUUID('4', { each: true })
     @IsOptional()
     permissionIds?: string[];
 
     @ApiProperty({
+        description: 'Module-based permissions object',
         example: {
             User: {
-                Account: { Create: true, View: true, Edit: true },
-                Roles: { Create: true, View: true, Edit: true },
-                Profile: { Create: false, View: true, Edit: true },
-                Courses: { Create: false, View: true, Edit: false }
+                Account: { Create: true, View: true, Edit: false },
+                Roles: { Create: false, View: true, Edit: false },
             },
-            Course: {
-                Content: { Create: true, View: true, Edit: true },
-                Resources: { Create: true, View: true, Edit: false }
-            }
         },
-        description: 'Module-based permissions structure'
+        required: false,
     })
     @IsObject()
     @IsOptional()
     permissions?: {
-        User?: ModulePermissionDto;
-        Course?: ModulePermissionDto;
-        Assessment?: ModulePermissionDto;
-        [key: string]: ModulePermissionDto | undefined;
+        User?: {
+            Account?: { Create?: boolean; View?: boolean; Edit?: boolean };
+            Roles?: { Create?: boolean; View?: boolean; Edit?: boolean };
+            Profile?: { Create?: boolean; View?: boolean; Edit?: boolean };
+            Courses?: { Create?: boolean; View?: boolean; Edit?: boolean };
+        };
+        Course?: {
+            Content?: { Create?: boolean; View?: boolean; Edit?: boolean };
+            Resources?: { Create?: boolean; View?: boolean; Edit?: boolean };
+            Assessment?: { Create?: boolean; View?: boolean; Edit?: boolean };
+            Grading?: { Create?: boolean; View?: boolean; Edit?: boolean };
+            Pricing?: { Create?: boolean; View?: boolean; Edit?: boolean };
+        };
+        Assessment?: {
+            Quizzes?: { Create?: boolean; View?: boolean; Edit?: boolean };
+            Assignments?: { Create?: boolean; View?: boolean; Edit?: boolean };
+            Practicum?: { Create?: boolean; View?: boolean; Edit?: boolean };
+        };
     };
 }

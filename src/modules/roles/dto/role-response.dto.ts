@@ -1,37 +1,57 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { FunctionPermissionDto, ModulePermissionDto } from './create-role.dto';
 
 export class RoleResponseDto {
-    @ApiProperty({ example: 'uuid-string' })
-    id: string;
+  @ApiProperty({
+    description: 'Role ID',
+    example: 'uuid',
+  })
+  id: string;
 
-    @ApiProperty({ example: 'Admin' })
-    name: string;
+  @ApiProperty({
+    description: 'Role name',
+    example: 'Manager',
+  })
+  name: string;
 
-    @ApiProperty({
-        example: {
-            User: {
-                Account: { Create: true, View: true, Edit: true },
-                Roles: { Create: true, View: true, Edit: true },
-                Profile: { Create: false, View: true, Edit: true },
-                Courses: { Create: false, View: true, Edit: false }
-            },
-            Course: {
-                Content: { Create: true, View: true, Edit: true },
-                Enrollment: { Create: true, View: true, Edit: false }
-            }
-        },
-        description: 'Module-based permissions structure'
-    })
-    permissions: {
-        User?: ModulePermissionDto;
-        Course?: ModulePermissionDto;
-        [key: string]: ModulePermissionDto | undefined;
+  @ApiProperty({
+    description: 'Role description',
+    example: 'Manager role with full access to user management',
+    required: false,
+  })
+  description?: string;
+
+  @ApiProperty({
+    description: 'Role status (true = active, false = inactive)',
+    example: true,
+  })
+  status: boolean;
+
+  @ApiProperty({
+    description: 'Permissions grouped by module and function',
+    example: {
+      User: {
+        Account: { Create: true, View: true, Edit: false },
+        Roles: { Create: false, View: true, Edit: false },
+      },
+    },
+  })
+  permissions: {
+    [moduleName: string]: {
+      [functionName: string]: {
+        [action: string]: boolean;
+      };
     };
+  };
 
-    @ApiProperty({ example: '2024-01-01T00:00:00.000Z' })
-    createdAt: Date;
+  @ApiProperty({
+    description: 'Creation timestamp',
+    example: '2024-01-15T10:30:00Z',
+  })
+  createdAt: Date;
 
-    @ApiProperty({ example: '2024-01-01T00:00:00.000Z' })
-    updatedAt: Date;
+  @ApiProperty({
+    description: 'Last update timestamp',
+    example: '2024-01-15T10:30:00Z',
+  })
+  updatedAt: Date;
 } 

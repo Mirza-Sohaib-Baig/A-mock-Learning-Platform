@@ -450,19 +450,28 @@ Export users to CSV file (specific users by IDs or all users).
 ### Role Management Endpoints
 
 #### POST `/roles`
-Create a new role.
+Create a new role with permissions.
 
 #### GET `/roles`
-Get all roles.
+Get all roles with filtering and pagination.
+- **Query Parameters:**
+  - `page` (optional): Page number (default: 1)
+  - `limit` (optional): Items per page (default: 10)
+  - `search` (optional): Search in name and description
+  - `status` (optional): Filter by status (true = active, false = inactive)
+  - `name` (optional): Filter by role name
 
 #### GET `/roles/:id`
-Get role by ID.
+Get a specific role by ID.
 
-#### PUT `/roles/:id`
-Update role.
+#### PATCH `/roles/:id`
+Update a role and its permissions.
+
+#### PATCH `/roles/:id/status`
+Toggle role status (activate/deactivate).
 
 #### DELETE `/roles/:id`
-Delete role.
+Delete a role.
 
 ### Permission Management Endpoints
 
