@@ -6,7 +6,7 @@ This document describes the APIs for managing roles and permissions in a module-
 
 The system follows this structure:
 - **Permissions Table**: Stores individual permissions with module/function/action structure
-- **Roles Table**: Stores roles with timestamps
+- **Roles Table**: Stores roles with timestamps, status, and description
 - **Role_Permissions Pivot Table**: Links roles to permissions (many-to-many)
 - **Users Table**: Stores user information
 - **User_Roles Pivot Table**: Links users to roles (many-to-many)
@@ -19,6 +19,9 @@ The role-permissions system supports:
 - **Function-based actions**: Account, Roles, Profile, Courses, Content, Resources, Assessment, Grading, Pricing, Quizzes, Assignments, Practicum
 - **Action types**: Create, View, Edit
 - **Role management**: Create, read, update, delete roles with assigned permissions
+- **Role status management**: Activate/deactivate roles (active/inactive)
+- **Advanced filtering**: Filter roles by status, name, and search terms
+- **Pagination**: Support for paginated role listings
 - **User-role assignment**: Assign/remove roles to/from users
 - **Permission inheritance**: Users get permissions from their roles + direct assignments
 
@@ -106,6 +109,7 @@ Creates a new role with module-based permissions.
 ```json
 {
   "name": "Course Manager",
+  "description": "Manages course content and resources",
   "permissions": {
     "User": {
       "Account": { "Create": false, "View": true, "Edit": false },
@@ -129,6 +133,15 @@ Creates a new role with module-based permissions.
 }
 ```
 
+**Alternative Request Body (using permissionIds):**
+```json
+{
+  "name": "Course Manager",
+  "description": "Manages course content and resources",
+  "permissionIds": ["uuid-1", "uuid-2", "uuid-3"]
+}
+```
+
 **Response:**
 ```json
 {
@@ -138,6 +151,8 @@ Creates a new role with module-based permissions.
   "data": {
     "id": "uuid-string",
     "name": "Course Manager",
+    "description": "Manages course content and resources",
+    "status": true,
     "permissions": {
       "User": {
         "Account": { "Create": false, "View": true, "Edit": false },
@@ -164,10 +179,38 @@ Creates a new role with module-based permissions.
 }
 ```
 
-### 4. Get All Roles
+### 4. Get All Roles (with Filtering & Pagination)
 **GET** `/roles`
 
-Returns all roles with their assigned permissions.
+Returns all roles with filtering and pagination support.
+
+**Query Parameters:**
+- `page` (optional): Page number (default: 1)
+- `limit` (optional): Items per page (default: 10)
+- `search` (optional): Search in name and description
+- `status` (optional): Filter by status (true = active, false = inactive)
+- `name` (optional): Filter by exact role name
+
+**Example Requests:**
+```bash
+# Get all roles (default pagination)
+GET /roles
+
+# Get roles with pagination
+GET /roles?page=2&limit=20
+
+# Search roles
+GET /roles?search=manager
+
+# Filter by status
+GET /roles?status=true
+
+# Filter by name
+GET /roles?name=Admin
+
+# Combined filters
+GET /roles?page=1&limit=10&search=course&status=true
+```
 
 **Response:**
 ```json
@@ -175,34 +218,39 @@ Returns all roles with their assigned permissions.
   "code": 200,
   "status": "success",
   "message": "Request successful",
-  "data": [
-    {
-      "id": "uuid-string",
-      "name": "Admin",
-      "permissions": {
-        "User": {
-          "Account": { "Create": true, "View": true, "Edit": true },
-          "Roles": { "Create": true, "View": true, "Edit": true },
-          "Profile": { "Create": true, "View": true, "Edit": true },
-          "Courses": { "Create": true, "View": true, "Edit": true }
+  "data": {
+    "items": [
+      {
+        "id": "uuid-string",
+        "name": "Admin",
+        "description": "Full system administrator",
+        "status": true,
+        "permissions": {
+          "User": {
+            "Account": { "Create": true, "View": true, "Edit": true },
+            "Roles": { "Create": true, "View": true, "Edit": true },
+            "Profile": { "Create": true, "View": true, "Edit": true },
+            "Courses": { "Create": true, "View": true, "Edit": true }
+          },
+          "Course": {
+            "Content": { "Create": true, "View": true, "Edit": true },
+            "Resources": { "Create": true, "View": true, "Edit": true },
+            "Assessment": { "Create": true, "View": true, "Edit": true },
+            "Grading": { "Create": true, "View": true, "Edit": true },
+            "Pricing": { "Create": true, "View": true, "Edit": true }
+          },
+          "Assessment": {
+            "Quizzes": { "Create": true, "View": true, "Edit": true },
+            "Assignments": { "Create": true, "View": true, "Edit": true },
+            "Practicum": { "Create": true, "View": true, "Edit": true }
+          }
         },
-        "Course": {
-          "Content": { "Create": true, "View": true, "Edit": true },
-          "Resources": { "Create": true, "View": true, "Edit": true },
-          "Assessment": { "Create": true, "View": true, "Edit": true },
-          "Grading": { "Create": true, "View": true, "Edit": true },
-          "Pricing": { "Create": true, "View": true, "Edit": true }
-        },
-        "Assessment": {
-          "Quizzes": { "Create": true, "View": true, "Edit": true },
-          "Assignments": { "Create": true, "View": true, "Edit": true },
-          "Practicum": { "Create": true, "View": true, "Edit": true }
-        }
-      },
-      "createdAt": "2024-01-01T00:00:00.000Z",
-      "updatedAt": "2024-01-01T00:00:00.000Z"
-    }
-  ]
+        "createdAt": "2024-01-01T00:00:00.000Z",
+        "updatedAt": "2024-01-01T00:00:00.000Z"
+      }
+    ],
+    "total": 25
+  }
 }
 ```
 
@@ -222,14 +270,88 @@ Updates an existing role and its permissions.
 
 **Response:** Same format as create role response.
 
-### 7. Delete Role
+### 7. Update Role Status
+**PATCH** `/roles/{id}/status`
+
+Toggles a role's status (active/inactive).
+
+**Request Body:**
+```json
+{
+  "status": true
+}
+```
+
+**Response:**
+```json
+{
+  "code": 200,
+  "status": "success",
+  "message": "Role status updated successfully",
+  "data": {
+    "id": "uuid-string",
+    "name": "Course Manager",
+    "description": "Manages course content and resources",
+    "status": true,
+    "permissions": {...},
+    "createdAt": "2024-01-01T00:00:00.000Z",
+    "updatedAt": "2024-01-01T00:00:00.000Z"
+  }
+}
+```
+
+### 8. Delete Role
 **DELETE** `/roles/{id}`
 
 Deletes a role.
 
 **Response:** 200 OK
 
-### 8. Assign Roles to User
+### 9. Export Roles to CSV
+**POST** `/roles/export-csv`
+
+Exports roles with their permissions to a CSV file.
+
+**Request Body:**
+```json
+{
+  "roleIds": ["uuid1", "uuid2", "uuid3"]
+}
+```
+
+**OR**
+
+```json
+{
+  "exportAll": "all"
+}
+```
+
+**Response:** CSV file download with the following structure:
+
+**CSV Headers:**
+- Role ID
+- Role Name
+- Description
+- Status
+- Created At
+- Updated At
+- Permissions
+
+**CSV Content Example:**
+```csv
+"Role ID","Role Name","Description","Status","Created At","Updated At","Permissions"
+"45de93d3-3250-4891-813c-74047582b610","Admin","Full system administrator","Active","2024-01-01T00:00:00.000Z","2024-01-01T00:00:00.000Z","User.Account: Create, View, Edit; User.Roles: Create, View, Edit; Course.Content: Create, View, Edit"
+"fecda10a-d72e-4d3a-b51f-4f1a05c31d61","Manager","Department manager","Active","2024-01-01T00:00:00.000Z","2024-01-01T00:00:00.000Z","User.Account: View; Course.Content: Create, View"
+```
+
+**Permission Format in CSV:**
+- Permissions are grouped by Module.Function: Actions
+- Multiple permission groups are separated by semicolons
+- Actions are comma-separated
+- Example: `"User.Account: Create, View, Edit; Course.Content: Create, View"`
+
+### 10. Assign Roles to User
 **POST** `/users/{id}/roles`
 
 Assigns roles to a user through the user_roles pivot table.
@@ -243,7 +365,7 @@ Assigns roles to a user through the user_roles pivot table.
 
 **Response:** Updated user object with roles.
 
-### 9. Remove Roles from User
+### 11. Remove Roles from User
 **DELETE** `/users/{id}/roles`
 
 Removes roles from a user.
@@ -257,7 +379,7 @@ Removes roles from a user.
 
 **Response:** Updated user object with remaining roles.
 
-### 10. Get User Roles
+### 12. Get User Roles
 **GET** `/users/{id}/roles`
 
 Returns all roles assigned to a user.
@@ -268,12 +390,13 @@ Returns all roles assigned to a user.
   {
     "id": "role-uuid",
     "name": "Course Manager",
+    "status": true,
     "permissions": [...]
   }
 ]
 ```
 
-### 11. Get User Permissions
+### 13. Get User Permissions
 **GET** `/users/{id}/permissions`
 
 Returns all permissions for a user (from roles + direct assignments).
@@ -325,6 +448,17 @@ Returns all permissions for a user (from roles + direct assignments).
 2. Pre-populate checkboxes based on the response
 3. When user submits, call `PATCH /roles/{id}` with updated permissions
 
+### Role Listing Screen
+1. Call `GET /roles` with appropriate filters and pagination
+2. Display roles in a table with status indicators
+3. Provide search and filter controls
+4. Implement pagination controls
+
+### Role Status Management
+1. Use `PATCH /roles/{id}/status` to toggle role status
+2. Update UI to reflect active/inactive status
+3. Filter roles by status as needed
+
 ### User Role Assignment Screen
 1. Call `GET /users/{id}/roles` to get current user roles
 2. Call `GET /roles` to get available roles
@@ -344,6 +478,7 @@ const permissions = permissionsResponse.data;
 // Create role with selected permissions
 const roleData = {
   name: "Course Manager",
+  description: "Manages course content and resources",
   permissions: {
     User: {
       Account: { Create: false, View: true, Edit: false },
@@ -374,6 +509,18 @@ const newRoleResponse = await fetch('/roles', {
 
 const newRole = newRoleResponse.data;
 
+// Get roles with filtering and pagination
+const rolesResponse = await fetch('/roles?page=1&limit=10&search=manager&status=true')
+  .then(r => r.json());
+const { items: roles, total } = rolesResponse.data;
+
+// Toggle role status
+await fetch(`/roles/${roleId}/status`, {
+  method: 'PATCH',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ status: false })
+});
+
 // Assign role to user
 await fetch(`/users/${userId}/roles`, {
   method: 'POST',
@@ -395,6 +542,7 @@ npm run migration:run
 This will:
 - Update the permission table structure (add module, function, action, isActive fields)
 - Add timestamp fields to the roles table
+- Add status and description fields to the roles table
 - Seed the permissions table with all 45 required permissions
 
 ### 2. Test the APIs
@@ -405,8 +553,28 @@ curl http://localhost:3000/api/permissions
 # Get permission structure
 curl http://localhost:3000/api/permissions/structure
 
-# Get all roles
-curl http://localhost:3000/api/roles
+# Get all roles with filtering
+curl "http://localhost:3000/api/roles?page=1&limit=10&search=admin&status=true"
+
+# Create a role
+curl -X POST http://localhost:3000/api/roles \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_JWT_TOKEN" \
+  -d '{
+    "name": "Test Role",
+    "description": "Test role description",
+    "permissions": {
+      "User": {
+        "Account": { "Create": false, "View": true, "Edit": false }
+      }
+    }
+  }'
+
+# Toggle role status
+curl -X PATCH http://localhost:3000/api/roles/ROLE_ID/status \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_JWT_TOKEN" \
+  -d '{"status": false}'
 ```
 
 ## Database Migrations
@@ -416,6 +584,7 @@ The following migrations will be run in order:
 1. **1752764032211-UpdatePermissionStructure.ts** - Adds module/function/action fields to permissions
 2. **1752764032212-AddRoleTimestamps.ts** - Adds timestamp fields to roles  
 3. **1752764032213-SeedPermissions.ts** - Seeds the permissions table with all required permissions
+4. **1752764032217-AddRoleStatus.ts** - Adds status and description fields to roles table
 
 The permissions migration will automatically insert all 45 permissions with the exact structure you specified:
 
@@ -423,7 +592,7 @@ The permissions migration will automatically insert all 45 permissions with the 
 - **Course Module**: Content, Resources, Assessment, Grading, Pricing (15 permissions)  
 - **Assessment Module**: Quizzes, Assignments, Practicum (9 permissions)
 
-## Authentication
+## Authentication & Authorization
 
 - **Read operations** (GET): No authentication required
 - **Write operations** (POST, PATCH, DELETE): JWT Bearer token + Admin role required
@@ -434,4 +603,37 @@ The permissions migration will automatically insert all 45 permissions with the 
 - **401 Unauthorized**: Missing or invalid JWT token
 - **403 Forbidden**: Insufficient permissions
 - **404 Not Found**: Role or user not found
-- **409 Conflict**: Role name already exists 
+- **409 Conflict**: Role name already exists
+
+## Role Status Management
+
+### Status Values
+- `true`: Role is active and can be assigned to users
+- `false`: Role is inactive and cannot be assigned to users
+
+### Status Behavior
+- Inactive roles are still visible in listings but marked as inactive
+- Users cannot be assigned inactive roles
+- Existing users with inactive roles retain their permissions
+- Status can be toggled at any time
+
+## Filtering & Search
+
+### Search Functionality
+- Searches across role `name` and `description` fields
+- Case-insensitive partial matching
+- Can be combined with other filters
+
+### Status Filtering
+- Filter by `status: true` to show only active roles
+- Filter by `status: false` to show only inactive roles
+- Omit status parameter to show all roles
+
+### Name Filtering
+- Exact match on role name
+- Useful for specific role lookups
+
+### Pagination
+- Default: 10 items per page
+- Configurable via `limit` parameter
+- Returns total count for pagination controls 

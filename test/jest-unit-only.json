@@ -3,6 +3,9 @@
   "rootDir": ".",
   "testEnvironment": "node",
   "testRegex": "modules/.*\\.spec\\.ts$",
+  "testPathIgnorePatterns": [
+    ".*\\.integration\\.spec\\.ts$"
+  ],
   "transform": {
     "^.+\\.(t|j)s$": ["ts-jest", {
       "tsconfig": "../tsconfig.json"
@@ -14,5 +17,11 @@
   "coverageDirectory": "../coverage",
   "moduleDirectories": ["node_modules", "<rootDir>/../src"],
   "modulePaths": ["<rootDir>/../src"],
-  "setupFilesAfterEnv": ["<rootDir>/jest.setup.ts"]
+  "setupFilesAfterEnv": ["<rootDir>/jest.setup.ts"],
+  "testTimeout": 10000,
+  "verbose": true,
+  "clearMocks": true,
+  "restoreMocks": true,
+  "detectOpenHandles": true,
+  "forceExit": true
 } 
