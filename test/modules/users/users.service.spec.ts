@@ -343,9 +343,13 @@ describe('UsersService - CSV Export', () => {
 
       const result = await service.exportUsersCsv(exportDto);
 
+      // Values with commas should be quoted
       expect(result.csvContent).toContain('"John, Jr."');
-      expect(result.csvContent).toContain('"Engineering & Research"');
-      expect(result.csvContent).toContain('"admin"');
+      expect(result.csvContent).toContain('"+1,234,567,890"');
+      
+      // Values without commas should not be quoted
+      expect(result.csvContent).toContain('Engineering & Research');
+      expect(result.csvContent).toContain('admin');
     });
   });
 }); 

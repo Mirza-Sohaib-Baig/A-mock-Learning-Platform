@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsArray, IsOptional, IsString, ValidateIf } from 'class-validator';
+import { IsArray, IsOptional, IsString, ValidateIf, IsUUID, IsIn, ArrayMinSize } from 'class-validator';
 
 export class ExportRolesCsvDto {
   @ApiProperty({
@@ -10,6 +10,8 @@ export class ExportRolesCsvDto {
   @ValidateIf((o) => o.exportAll !== 'all')
   @IsArray()
   @IsOptional()
+  @ArrayMinSize(1, { message: 'roleIds must not be empty when provided' })
+  @IsUUID('4', { each: true })
   roleIds?: string[];
 
   @ApiProperty({
@@ -20,5 +22,6 @@ export class ExportRolesCsvDto {
   @ValidateIf((o) => !o.roleIds || o.roleIds.length === 0)
   @IsString()
   @IsOptional()
+  @IsIn(['all'], { message: 'exportAll must be "all"' })
   exportAll?: string;
 } 

@@ -134,9 +134,6 @@ export class RolesService {
         updateRoleDto.permissionIds,
       );
       role.permissions = permissions;
-    } else if (updateRoleDto.permissions) {
-      const permissions = await this.processModulePermissions(updateRoleDto.permissions);
-      role.permissions = permissions;
     }
 
     const updatedRole = await this.roleRepository.save(role);

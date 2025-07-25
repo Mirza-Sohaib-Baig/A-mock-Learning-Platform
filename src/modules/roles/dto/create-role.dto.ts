@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, IsObject, IsArray, IsUUID, IsBoolean } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsObject, IsArray, IsUUID, IsBoolean, MinLength, MaxLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class FunctionPermissionDto {
@@ -57,6 +57,8 @@ export class CreateRoleDto {
     })
     @IsString()
     @IsNotEmpty()
+    @MinLength(2)
+    @MaxLength(100)
     name: string;
 
     @ApiProperty({
@@ -66,6 +68,7 @@ export class CreateRoleDto {
     })
     @IsString()
     @IsOptional()
+    @MaxLength(500)
     description?: string;
 
     @ApiProperty({
@@ -84,6 +87,7 @@ export class CreateRoleDto {
     })
     @IsArray()
     @IsOptional()
+    @IsUUID('4', { each: true })
     permissionIds?: string[];
 
     @ApiProperty({
