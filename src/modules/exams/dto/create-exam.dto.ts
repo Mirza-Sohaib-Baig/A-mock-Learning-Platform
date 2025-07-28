@@ -11,7 +11,7 @@ import {
   Max,
   IsBoolean,
 } from 'class-validator';
-import { ExamType } from '../entities/exam.entity';
+import { ExamType, ExamCategory } from '../entities/exam.entity';
 
 export class CreateExamDto {
   @ApiProperty({
@@ -32,12 +32,20 @@ export class CreateExamDto {
   description?: string;
 
   @ApiProperty({
-    description: 'Type of exam',
+    description: 'Type of exam (practicum, proctored, practice_assignment)',
     enum: ExamType,
     example: ExamType.PRACTICUM,
   })
   @IsEnum(ExamType)
   examType: ExamType;
+
+  @ApiProperty({
+    description: 'Category of exam (final, midterm, quiz, etc.)',
+    enum: ExamCategory,
+    example: ExamCategory.FINAL,
+  })
+  @IsEnum(ExamCategory)
+  examCategory: ExamCategory;
 
   @ApiProperty({
     description: 'Maximum number of attempts allowed',
@@ -74,6 +82,17 @@ export class CreateExamDto {
   @IsNumber()
   @Min(1)
   duration: number;
+
+  @ApiProperty({
+    description: 'Total exam score (for practicum exams)',
+    example: 100,
+    minimum: 1,
+    required: false,
+  })
+  @IsNumber()
+  @Min(1)
+  @IsOptional()
+  examScore?: number;
 
   @ApiProperty({
     description: 'Exam date and time',

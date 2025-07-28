@@ -16,6 +16,16 @@ export enum ExamType {
   PRACTICE_ASSIGNMENT = 'practice_assignment',
 }
 
+export enum ExamCategory {
+  FINAL = 'final',
+  MIDTERM = 'midterm',
+  QUIZ = 'quiz',
+  ASSIGNMENT = 'assignment',
+  PRACTICAL = 'practical',
+  PROJECT = 'project',
+  HOMEWORK = 'homework',
+}
+
 export enum ExamStatus {
   DRAFT = 'draft',
   PUBLISHED = 'published',
@@ -45,6 +55,13 @@ export class Exam {
     default: ExamType.PRACTICUM,
   })
   examType: ExamType;
+
+  @Column({
+    type: 'enum',
+    enum: ExamCategory,
+    default: ExamCategory.QUIZ,
+  })
+  examCategory: ExamCategory;
 
   @Column({ type: 'int', default: 1 })
   maxAttempts: number;
@@ -82,6 +99,16 @@ export class Exam {
 
   @Column({ type: 'uuid' })
   instructorId: string;
+
+  // Practicum-specific fields
+  @Column({ type: 'jsonb', nullable: true, name: 'problem' })
+  problem: any; // For practicum exams - stores problem definition
+
+  @Column({ type: 'jsonb', nullable: true, name: 'rubric' })
+  rubric: any; // For practicum exams - stores grading rubric
+
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, name: 'exam_score' })
+  examScore: number; // For practicum exams - total exam score
 
   @CreateDateColumn()
   createdAt: Date;

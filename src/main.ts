@@ -14,33 +14,33 @@ import { BadRequestException } from '@nestjs/common';
 
 async function bootstrap() {
 
-  // const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule);
 
-  const app = await NestFactory.create(AppModule, 
-    process.env.NODE_ENV !== 'development' 
-      ? {
-          logger: WinstonModule.createLogger({
-            transports: [
-              new winston.transports.File({
-                filename: 'logs/error.log',
-                level: 'error',
-                format: winston.format.combine(
-                  winston.format.timestamp(),
-                  winston.format.json()
-                ),
-              }),
-              new winston.transports.File({
-                filename: 'logs/combined.log',
-                format: winston.format.combine(
-                  winston.format.timestamp(),
-                  winston.format.json()
-                ),
-              }),
-            ],
-          }),
-        }
-      : {}
-  );
+  // const app = await NestFactory.create(AppModule, 
+  //   process.env.NODE_ENV !== 'development' 
+  //     ? {
+  //         logger: WinstonModule.createLogger({
+  //           transports: [
+  //             new winston.transports.File({
+  //               filename: 'logs/error.log',
+  //               level: 'error',
+  //               format: winston.format.combine(
+  //                 winston.format.timestamp(),
+  //                 winston.format.json()
+  //               ),
+  //             }),
+  //             new winston.transports.File({
+  //               filename: 'logs/combined.log',
+  //               format: winston.format.combine(
+  //                 winston.format.timestamp(),
+  //                 winston.format.json()
+  //               ),
+  //             }),
+  //           ],
+  //         }),
+  //       }
+  //     : {}
+  // );
 
   app.useGlobalPipes(
     new ValidationPipe({
