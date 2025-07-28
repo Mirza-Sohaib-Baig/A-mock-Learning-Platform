@@ -4,6 +4,7 @@ import {
   Post,
   Body,
   Patch,
+  Put,
   Param,
   Delete,
   UseGuards,
@@ -59,11 +60,31 @@ export class CoursesController {
   @UseGuards(JwtAuthGuard)
   // @Roles(Role.Instructor, Role.Admin)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Update a course' })
-  @ApiResponse({ status: 200, description: 'Course updated successfully', type: Course })
+  @ApiOperation({ 
+    summary: 'Partially update a course',
+    description: 'Update specific fields of a course. Only send the fields you want to change.'
+  })
+  @ApiResponse({ status: 200, description: 'Course partially updated successfully', type: Course })
   @ApiResponse({ status: 404, description: 'Course not found' })
   @ApiResponse({ status: 409, description: 'Course with this public ID already exists' })
-  update(
+  updatePartial(
+    @Param('id') id: string,
+    @Body() updateCourseDto: UpdateCourseDto,
+  ): Promise<Course> {
+    return this.coursesService.update(id, updateCourseDto);
+  }
+
+  @Put(':id')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ 
+    summary: 'Replace a course completely',
+    description: 'Replace the entire course resource. Send all required fields.'
+  })
+  @ApiResponse({ status: 200, description: 'Course completely replaced successfully', type: Course })
+  @ApiResponse({ status: 404, description: 'Course not found' })
+  @ApiResponse({ status: 409, description: 'Course with this public ID already exists' })
+  updateComplete(
     @Param('id') id: string,
     @Body() updateCourseDto: UpdateCourseDto,
   ): Promise<Course> {
