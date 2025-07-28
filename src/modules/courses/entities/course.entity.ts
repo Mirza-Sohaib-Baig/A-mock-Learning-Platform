@@ -34,7 +34,7 @@ export class Course {
     unique: true,
     length: 50,
   })
-  publicCourseId: string;
+  publicCourseId: string | null;
 
   @Column("character varying", { name: "title", nullable: true, length: 255 })
   title: string | null;

@@ -18,8 +18,8 @@ export class CoursesService {
     return this.courseRepo.create(createCourseDto);
   }
 
-  async findAll(): Promise<Course[]> {
-    return this.courseRepo.findAll();
+  async findAll(search?: string): Promise<Course[]> {
+    return this.courseRepo.findAll(search);
   }
 
   async findOne(courseId: string): Promise<Course> {

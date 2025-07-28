@@ -7,6 +7,7 @@ import {
   Param,
   Delete,
   UseGuards,
+  Query,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { CoursesService } from '../services/courses.service';
@@ -40,8 +41,8 @@ export class CoursesController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get all courses' })
   @ApiResponse({ status: 200, description: 'List of courses', type: [Course] })
-  findAll(): Promise<Course[]> {
-    return this.coursesService.findAll();
+  findAll(@Query('search') search?: string): Promise<Course[]> {
+    return this.coursesService.findAll(search);
   }
 
   @Get(':id')
