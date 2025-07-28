@@ -18,8 +18,6 @@ import { User } from "../../users/entities/user.entity";
 // import { UserCertification } from "./UserCertification";
 
 @Index("course_pkey", ["courseId"], { unique: true })
-@Index("course_public_course_id_key", ["publicCourseId"], { unique: true })
-@Index("idx_public_course_id", ["publicCourseId"], {})
 @Entity("course", { schema: "public" })
 export class Course {
   @Column("uuid", {
@@ -28,13 +26,6 @@ export class Course {
     default: () => "gen_random_uuid()",
   })
   courseId: string;
-
-  @Column("character varying", {
-    name: "public_course_id",
-    unique: true,
-    length: 50,
-  })
-  publicCourseId: string | null;
 
   @Column("character varying", { name: "title", nullable: true, length: 255 })
   title: string | null;
