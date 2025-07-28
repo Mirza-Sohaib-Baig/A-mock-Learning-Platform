@@ -41,4 +41,14 @@ export class CreateCourseDto {
   @IsOptional()
   @IsUUID()
   organizationId?: string;
+
+  @ApiProperty({ example: 'https://bucket.example.com/course-materials', description: 'Course bucket URL', required: false })
+  @IsOptional()
+  @IsString()
+  bucketUrl?: string;
+
+  @ApiProperty({ example: 'https://github.com/user/repo', description: 'GitHub repository URL', required: false })
+  @IsOptional()
+  @IsString()
+  githubRepoUrl?: string;
 }
