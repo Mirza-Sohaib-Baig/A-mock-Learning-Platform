@@ -157,6 +157,30 @@ export class RolesService {
   }
 
   async remove(id: string): Promise<void> {
+    // First, check if the role exists
+    const role = await this.roleRepository.findOne({
+      where: { id },
+      relations: ['users', 'permissions']
+    });
+
+    if (!role) {
+      throw new NotFoundException(`Role with ID ${id} not found`);
+    }
+
+    // Check if role is assigned to any users
+    if (role.users && role.users.length > 0) {
+      throw new ConflictException(
+        `Cannot delete role "${role.name}" because it is assigned to ${role.users.length} user(s). Please unassign the role from all users first.`
+      );
+    }
+
+    // Remove role-permission relationships first
+    if (role.permissions && role.permissions.length > 0) {
+      role.permissions = [];
+      await this.roleRepository.save(role);
+    }
+
+    // Now delete the role
     const result = await this.roleRepository.delete(id);
     if (result.affected === 0) {
       throw new NotFoundException(`Role with ID ${id} not found`);
