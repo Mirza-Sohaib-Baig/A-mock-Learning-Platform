@@ -179,17 +179,61 @@ export class ExamsService {
   }
 
   async remove(examId: string): Promise<void> {
-    try {
-      const exam = await this.findOne(examId);
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
-      // For now, allow deletion of any exam since we're not tracking student attempts
-      await this.examRepository.remove(exam);
+    try {
+      // Step 1: Find the exam with all related data
+      const exam = await queryRunner.manager.findOne(Exam, {
+        where: { examId },
+        relations: ['questions', 'rubrics'],
+      });
+
+      if (!exam) {
+        throw new NotFoundException(`Exam with ID ${examId} not found`);
+      }
+
+      // Step 2: Validate if exam can be deleted
+      if (exam.status === ExamStatus.PUBLISHED) {
+        // Check if there are any student attempts (you can add this check later)
+        // For now, we'll allow deletion but log a warning
+        this.logger.warn(`Deleting published exam: ${exam.title} (${examId})`);
+      }
+
+      // Step 3: Delete all related questions
+      if (exam.questions && exam.questions.length > 0) {
+        this.logger.log(`Deleting ${exam.questions.length} questions for exam ${examId}`);
+        await queryRunner.manager.remove(ExamQuestion, exam.questions);
+      }
+
+      // Step 4: Delete all related rubrics
+      if (exam.rubrics && exam.rubrics.length > 0) {
+        this.logger.log(`Deleting ${exam.rubrics.length} rubrics for exam ${examId}`);
+        await queryRunner.manager.remove(ExamRubric, exam.rubrics);
+      }
+
+      // Step 5: Delete the exam itself
+      await queryRunner.manager.remove(Exam, exam);
+
+      // Step 6: Commit the transaction
+      await queryRunner.commitTransaction();
+
+      this.logger.log(`Exam ${examId} (${exam.title}) deleted successfully with all related data`);
     } catch (error) {
-      this.logger.error(`Failed to delete exam: ${error.message}`, error.stack);
+      // Rollback transaction on error
+      await queryRunner.rollbackTransaction();
+      
+      this.logger.error(`Failed to delete exam ${examId}: ${error.message}`, error.stack);
+      
       if (error instanceof NotFoundException) {
         throw error;
       }
+      
       throw new InternalServerErrorException('Failed to delete exam');
+    } finally {
+      // Release the query runner
+      await queryRunner.release();
     }
   }
 
@@ -1048,6 +1092,121 @@ export class ExamsService {
     } catch (error) {
       this.logger.error(`Failed to get question categories: ${error.message}`, error.stack);
       throw new InternalServerErrorException('Failed to get question categories');
+    }
+  }
+
+  async duplicateExam(examId: string, newTitle?: string): Promise<Exam> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // Step 1: Find the original exam with all related data
+      const originalExam = await queryRunner.manager.findOne(Exam, {
+        where: { examId },
+        relations: ['questions', 'rubrics'],
+      });
+
+      if (!originalExam) {
+        throw new NotFoundException(`Exam with ID ${examId} not found`);
+      }
+
+      // Step 2: Create a copy of the exam
+      const duplicatedExam = queryRunner.manager.create(Exam, {
+        title: newTitle || `${originalExam.title} (Copy)`,
+        description: originalExam.description,
+        examType: originalExam.examType,
+        examCategory: originalExam.examCategory,
+        maxAttempts: originalExam.maxAttempts,
+        courseId: originalExam.courseId,
+        passingScore: originalExam.passingScore,
+        duration: originalExam.duration,
+        examDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days from now
+        instructions: originalExam.instructions,
+        status: ExamStatus.DRAFT, // Always start as draft
+        isActive: false, // Always start as inactive
+        instructorId: originalExam.instructorId,
+        problem: originalExam.problem, // Copy practicum problem
+        rubric: originalExam.rubric, // Copy practicum rubric
+        examScore: originalExam.examScore, // Copy exam score
+      });
+
+      // Step 3: Save the duplicated exam
+      const savedExam = await queryRunner.manager.save(Exam, duplicatedExam);
+      this.logger.log(`Created duplicated exam: ${savedExam.examId} (${savedExam.title})`);
+
+      // Step 4: Duplicate all questions
+      if (originalExam.questions && originalExam.questions.length > 0) {
+        this.logger.log(`Duplicating ${originalExam.questions.length} questions`);
+        
+        for (const originalQuestion of originalExam.questions) {
+          const duplicatedQuestion = queryRunner.manager.create(ExamQuestion, {
+            examId: savedExam.examId,
+            questionText: originalQuestion.questionText,
+            questionType: originalQuestion.questionType,
+            difficultyLevel: originalQuestion.difficultyLevel,
+            category: originalQuestion.category,
+            order: originalQuestion.order,
+            points: originalQuestion.points,
+            options: originalQuestion.options,
+            correctAnswer: originalQuestion.correctAnswer,
+            explanation: originalQuestion.explanation,
+            isRequired: originalQuestion.isRequired,
+            isActive: originalQuestion.isActive,
+          });
+
+          await queryRunner.manager.save(ExamQuestion, duplicatedQuestion);
+        }
+      }
+
+      // Step 5: Duplicate all rubrics
+      if (originalExam.rubrics && originalExam.rubrics.length > 0) {
+        this.logger.log(`Duplicating ${originalExam.rubrics.length} rubrics`);
+        
+        for (const originalRubric of originalExam.rubrics) {
+          const duplicatedRubric = queryRunner.manager.create(ExamRubric, {
+            examId: savedExam.examId,
+            title: originalRubric.title,
+            description: originalRubric.description,
+            criteria: originalRubric.criteria,
+            instructions: originalRubric.instructions,
+            isActive: originalRubric.isActive,
+          });
+
+          await queryRunner.manager.save(ExamRubric, duplicatedRubric);
+        }
+      }
+
+      // Step 6: Commit the transaction
+      await queryRunner.commitTransaction();
+
+      // Step 7: Return the duplicated exam with relations
+      const finalExam = await this.examRepository.findOne({
+        where: { examId: savedExam.examId },
+        relations: ['questions', 'rubrics'],
+      });
+
+      if (!finalExam) {
+        throw new InternalServerErrorException('Failed to retrieve duplicated exam');
+      }
+
+      this.logger.log(`Exam duplication completed successfully: ${savedExam.examId}`);
+      return finalExam;
+
+    } catch (error) {
+      // Rollback transaction on error
+      await queryRunner.rollbackTransaction();
+      
+      this.logger.error(`Failed to duplicate exam ${examId}: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to duplicate exam');
+    } finally {
+      // Release the query runner
+      await queryRunner.release();
     }
   }
 } 

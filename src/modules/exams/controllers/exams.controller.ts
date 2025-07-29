@@ -31,6 +31,7 @@ import { Exam, ExamType } from '../entities/exam.entity';
 import { ExamQuestion } from '../entities/exam-question.entity';
 import { ExamRubric } from '../entities/exam-rubric.entity';
 import { ExamStatus } from '../entities/exam.entity';
+import { DuplicateExamDto } from '../dto/duplicate-exam.dto';
 
 @ApiTags('Exams')
 @Controller('exams')
@@ -522,11 +523,44 @@ export class ExamsController {
   @Delete(':id')
   @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Editor)
-  @ApiOperation({ summary: 'Delete exam' })
-  @ApiResponse({ status: 200, description: 'Exam deleted successfully' })
+  @ApiOperation({ 
+    summary: 'Delete exam with all related data',
+    description: 'Delete an exam along with all its questions, rubrics, and related data. This operation is irreversible.'
+  })
+  @ApiResponse({ status: 200, description: 'Exam and all related data deleted successfully' })
   @ApiResponse({ status: 404, description: 'Exam not found' })
-  async remove(@Param('id') examId: string): Promise<void> {
-    return this.examsService.remove(examId);
+  @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
+  async remove(@Param('id') examId: string): Promise<{ message: string; examId: string; deletedData: any }> {
+    await this.examsService.remove(examId);
+    
+    return {
+      message: 'Exam and all related data deleted successfully',
+      examId,
+      deletedData: {
+        exam: true,
+        questions: true,
+        rubrics: true
+      }
+    };
+  }
+
+  @Post(':id/duplicate')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Admin, Role.Editor)
+  @ApiOperation({ 
+    summary: 'Duplicate exam with all related data',
+    description: 'Create a copy of an exam along with all its questions, rubrics, and related data. The duplicated exam will be in DRAFT status.'
+  })
+  @ApiResponse({ status: 201, description: 'Exam duplicated successfully', type: Exam })
+  @ApiResponse({ status: 404, description: 'Exam not found' })
+  @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
+  async duplicateExam(
+    @Param('id') examId: string,
+    @Body() body?: DuplicateExamDto
+  ): Promise<Exam> {
+    return this.examsService.duplicateExam(examId, body?.newTitle);
   }
 
   // Questions Tab - Question Management (Proctored/Practice exams)
