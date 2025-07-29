@@ -51,7 +51,62 @@ export class AuthController {
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Get('/whoami')
     async whoami(@Req() req: any) {
-        console.log(req.user, 'req.user');
-        return req.user;
+        try {
+            console.log('Whoami endpoint called - User data:', {
+                userId: req.user?.userId,
+                email: req.user?.email,
+                roles: req.user?.roles,
+                timestamp: new Date().toISOString()
+            });
+            
+            if (!req.user) {
+                throw new UnauthorizedException('No user data found in request');
+            }
+            
+            return {
+                ...req.user,
+                timestamp: new Date().toISOString()
+            };
+        } catch (error) {
+            console.error('Whoami endpoint error:', {
+                error: error.message,
+                stack: error.stack,
+                timestamp: new Date().toISOString()
+            });
+            throw error;
+        }
+    }
+
+    @UseGuards(JwtAuthGuard)
+    @Get('/debug/token')
+    async debugToken(@Req() req: any) {
+        try {
+            const token = req.headers.authorization?.replace('Bearer ', '');
+            if (!token) {
+                throw new UnauthorizedException('No token provided');
+            }
+
+            // Decode token without verification to get payload
+            const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64').toString());
+            const currentTime = Math.floor(Date.now() / 1000);
+            
+            return {
+                tokenInfo: {
+                    issuedAt: new Date(payload.iat * 1000).toISOString(),
+                    expiresAt: new Date(payload.exp * 1000).toISOString(),
+                    currentTime: new Date(currentTime * 1000).toISOString(),
+                    isExpired: payload.exp < currentTime,
+                    timeUntilExpiry: payload.exp - currentTime,
+                    userId: payload.sub || payload.userId,
+                    email: payload.email,
+                    roles: payload.roles
+                },
+                userData: req.user,
+                timestamp: new Date().toISOString()
+            };
+        } catch (error) {
+            console.error('Token debug error:', error);
+            throw new UnauthorizedException('Invalid token or debug error');
+        }
     }
 }

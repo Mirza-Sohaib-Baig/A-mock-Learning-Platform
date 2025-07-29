@@ -11,7 +11,9 @@ const testFiles = [
   'modules/auth/auth.controller.spec.ts',
   'modules/users/users.controller.spec.ts',
   'modules/users/users.service.spec.ts',
-  'modules/users/user-utils.service.spec.ts'
+  'modules/users/user-utils.service.spec.ts',
+  'modules/exams/exams.controller.spec.ts',
+  'modules/exams/exams.service.spec.ts'
 ];
 
 // Colors for output
