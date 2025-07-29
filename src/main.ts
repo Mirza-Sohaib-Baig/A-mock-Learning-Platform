@@ -65,7 +65,7 @@ async function bootstrap() {
   const reflector = app.get(Reflector);
   app.setGlobalPrefix('api');
   app.useGlobalInterceptors(new ResponseInterceptor());
-  // app.useGlobalFilters(new GlobalExceptionFilter());
+  app.useGlobalFilters(new GlobalExceptionFilter()); // Enabled: Consistent error handling
   app.useGlobalGuards(new JwtAuthGuard(reflector));
   app.useGlobalInterceptors(new LoggingInterceptor());
   app.enableCors();

@@ -9,7 +9,7 @@ import {
   Min,
   IsObject,
 } from 'class-validator';
-import { QuestionType, DifficultyLevel } from '../entities/exam-question.entity';
+import { QuestionType, DifficultyLevel, QuestionCategory } from '../entities/exam-question.entity';
 
 export class CreateQuestionDto {
   @ApiProperty({
@@ -39,6 +39,16 @@ export class CreateQuestionDto {
   difficultyLevel?: DifficultyLevel;
 
   @ApiProperty({
+    description: 'Category of the question',
+    enum: QuestionCategory,
+    example: QuestionCategory.SCIENCE,
+    default: QuestionCategory.GENERAL,
+  })
+  @IsEnum(QuestionCategory)
+  @IsOptional()
+  category?: QuestionCategory;
+
+  @ApiProperty({
     description: 'Order of the question in the exam',
     example: 1,
     minimum: 1,
@@ -46,6 +56,17 @@ export class CreateQuestionDto {
   @IsNumber()
   @Min(1)
   order: number;
+
+  @ApiProperty({
+    description: 'Points for this question',
+    example: 5,
+    minimum: 1,
+    default: 1,
+  })
+  @IsNumber()
+  @Min(1)
+  @IsOptional()
+  points?: number;
 
   @ApiProperty({
     description: 'Question options (for multiple choice, true/false, matching)',

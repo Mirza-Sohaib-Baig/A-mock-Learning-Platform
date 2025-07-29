@@ -26,6 +26,25 @@ export enum DifficultyLevel {
   HARD = 'hard',
 }
 
+export enum QuestionCategory {
+  GENERAL = 'general',
+  SCIENCE = 'science',
+  MATHEMATICS = 'mathematics',
+  PROGRAMMING = 'programming',
+  LITERATURE = 'literature',
+  HISTORY = 'history',
+  GEOGRAPHY = 'geography',
+  PHYSICS = 'physics',
+  CHEMISTRY = 'chemistry',
+  BIOLOGY = 'biology',
+  COMPUTER_SCIENCE = 'computer_science',
+  BUSINESS = 'business',
+  ECONOMICS = 'economics',
+  PSYCHOLOGY = 'psychology',
+  SOCIOLOGY = 'sociology',
+  OTHER = 'other',
+}
+
 @Entity('exam_questions')
 @Index(['examId'])
 @Index(['questionType'])
@@ -53,8 +72,18 @@ export class ExamQuestion {
   })
   difficultyLevel: DifficultyLevel;
 
+  @Column({
+    type: 'enum',
+    enum: QuestionCategory,
+    default: QuestionCategory.GENERAL,
+  })
+  category: QuestionCategory;
+
   @Column({ type: 'int', default: 1 })
   order: number;
+
+  @Column({ type: 'int', default: 1 })
+  points: number;
 
   @Column({ type: 'jsonb', nullable: true })
   options: any; // For multiple choice, true/false, matching questions
