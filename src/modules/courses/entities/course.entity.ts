@@ -72,6 +72,9 @@ export class Course {
   @Column("character varying", { name: "language", nullable: true, length: 50 })
   language: string | null;
 
+  @Column("jsonb", { name: "manifest", nullable: true })
+  manifest: any | null;
+
   // @OneToMany(() => Assignment, (assignment) => assignment.course)
   // assignments: Assignment[];
 

@@ -28,6 +28,11 @@ describe('CoursesService', () => {
     bucketUrl: 'https://s3.amazonaws.com/test-bucket',
     dateCreated: new Date(),
     updatedAt: new Date(),
+    manifest: {
+      course_id: "test123",
+      title: "Test Course",
+      modules: []
+    },
   };
 
   const mockUser: Partial<User> = {

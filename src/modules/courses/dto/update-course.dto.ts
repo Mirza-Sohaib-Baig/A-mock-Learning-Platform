@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsUUID, IsNumber } from 'class-validator';
+import { IsOptional, IsString, IsUUID, IsNumber, IsObject } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class UpdateCourseDto {
@@ -56,4 +56,38 @@ export class UpdateCourseDto {
   @IsOptional()
   @IsUUID()
   organizationId?: string;
+
+  @ApiProperty({ 
+    example: {
+      course_id: "abc123",
+      title: "Intro to JavaScript",
+      modules: [
+        {
+          order: 1,
+          title: "JS Basics",
+          slug: "module-1-js-basics",
+          lessons: [
+            {
+              order: 1,
+              title: "JavaScript Overview",
+              slug: "lesson-1-js-overview",
+              files: [
+                {
+                  order: 1,
+                  title: "Lecture: JS Overview",
+                  type: "lecture",
+                  path: "module-1/lesson-1/01-lecture.html"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }, 
+    description: 'Course structure manifest in JSON format', 
+    required: false 
+  })
+  @IsOptional()
+  @IsObject()
+  manifest?: any;
 }
