@@ -11,6 +11,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { RolesModule } from './modules/roles/roles.module';
 import { PermissionsModule } from './modules/permissions/permissions.module';
 import { ExamsModule } from './modules/exams/exams.module';
+import { QuestionLibraryModule } from './modules/question-library/question-library.module';
 
 @Module({
   imports: [
@@ -28,7 +29,8 @@ import { ExamsModule } from './modules/exams/exams.module';
     }),
     RolesModule,
     PermissionsModule,
-    ExamsModule, // Added ExamsModule
+    ExamsModule,
+    QuestionLibraryModule, // Added ExamsModule
   ],
   controllers: [AppController],
   providers: [AppService],
