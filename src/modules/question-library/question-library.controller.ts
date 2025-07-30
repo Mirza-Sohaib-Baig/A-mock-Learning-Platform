@@ -53,23 +53,38 @@ export class QuestionLibraryController {
   @Get()
   @ApiOperation({ 
     summary: 'Get all questions from the library',
-    description: 'Retrieve questions from the library with optional filtering and pagination'
+    description: 'Retrieve questions from the library with optional filtering and pagination. Use "all" to include all types, levels, or categories.'
   })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'search', required: false, type: String })
-  @ApiQuery({ name: 'questionType', required: false, enum: QuestionType })
-  @ApiQuery({ name: 'difficultyLevel', required: false, enum: DifficultyLevel })
-  @ApiQuery({ name: 'category', required: false, enum: QuestionCategory })
+  @ApiQuery({ 
+    name: 'questionType', 
+    required: false, 
+    enum: [...Object.values(QuestionType), 'all'],
+    description: 'Filter by question type. Use "all" to include all types.'
+  })
+  @ApiQuery({ 
+    name: 'difficultyLevel', 
+    required: false, 
+    enum: [...Object.values(DifficultyLevel), 'all'],
+    description: 'Filter by difficulty level. Use "all" to include all levels.'
+  })
+  @ApiQuery({ 
+    name: 'category', 
+    required: false, 
+    enum: [...Object.values(QuestionCategory), 'all'],
+    description: 'Filter by category. Use "all" to include all categories.'
+  })
   @ApiQuery({ name: 'isActive', required: false, type: Boolean })
   @ApiResponse({ status: 200, description: 'Questions retrieved successfully' })
   async findAll(
     @Query('page') page = 1,
     @Query('limit') limit = 10,
     @Query('search') search = '',
-    @Query('questionType') questionType?: QuestionType,
-    @Query('difficultyLevel') difficultyLevel?: DifficultyLevel,
-    @Query('category') category?: QuestionCategory,
+    @Query('questionType') questionType?: QuestionType | 'all',
+    @Query('difficultyLevel') difficultyLevel?: DifficultyLevel | 'all',
+    @Query('category') category?: QuestionCategory | 'all',
     @Query('isActive') isActive?: boolean,
   ): Promise<{ items: QuestionLibrary[]; total: number }> {
     return this.questionLibraryService.findAll({

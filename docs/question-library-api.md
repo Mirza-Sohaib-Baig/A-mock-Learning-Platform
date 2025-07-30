@@ -84,9 +84,9 @@ GET /question-library?page=1&limit=10&search=capital&questionType=multiple_choic
 - `page` (optional): Page number for pagination
 - `limit` (optional): Number of items per page
 - `search` (optional): Search in question text and explanation
-- `questionType` (optional): Filter by question type
-- `difficultyLevel` (optional): Filter by difficulty level
-- `category` (optional): Filter by category
+- `questionType` (optional): Filter by question type. Use "all" to include all types
+- `difficultyLevel` (optional): Filter by difficulty level. Use "all" to include all levels
+- `category` (optional): Filter by category. Use "all" to include all categories
 - `isActive` (optional): Filter by active status
 
 **Response:**
@@ -113,6 +113,38 @@ GET /question-library?page=1&limit=10&search=capital&questionType=multiple_choic
   "total": 1
 }
 ```
+
+**Filter Examples:**
+
+1. **Get all questions from all types:**
+   ```http
+   GET /question-library?questionType=all
+   ```
+
+2. **Get all questions from all difficulty levels:**
+   ```http
+   GET /question-library?difficultyLevel=all
+   ```
+
+3. **Get all questions from all categories:**
+   ```http
+   GET /question-library?category=all
+   ```
+
+4. **Get all questions (no filters):**
+   ```http
+   GET /question-library
+   ```
+
+5. **Get easy questions from all categories:**
+   ```http
+   GET /question-library?difficultyLevel=easy&category=all
+   ```
+
+6. **Get multiple choice questions from all difficulty levels:**
+   ```http
+   GET /question-library?questionType=multiple_choice&difficultyLevel=all
+   ```
 
 #### 3. Get Question by ID
 ```http
@@ -206,6 +238,26 @@ POST /question-library/exams/{examId}/add-questions
 #### 10. Get Questions from Library (via Exams endpoint)
 ```http
 GET /exams/questions/library?page=1&limit=10&search=capital&questionType=multiple_choice&difficultyLevel=easy&category=geography
+```
+
+**Query Parameters:**
+- `page` (optional): Page number for pagination
+- `limit` (optional): Number of items per page
+- `search` (optional): Search in question text and explanation
+- `questionType` (optional): Filter by question type. Use "all" to include all types
+- `difficultyLevel` (optional): Filter by difficulty level. Use "all" to include all levels
+- `category` (optional): Filter by category. Use "all" to include all categories
+
+**Examples:**
+```http
+# Get all questions from all types
+GET /exams/questions/library?questionType=all
+
+# Get easy questions from all categories
+GET /exams/questions/library?difficultyLevel=easy&category=all
+
+# Get multiple choice questions from all difficulty levels
+GET /exams/questions/library?questionType=multiple_choice&difficultyLevel=all
 ```
 
 ## Question Types

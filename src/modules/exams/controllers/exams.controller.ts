@@ -704,14 +704,29 @@ export class ExamsController {
   @Get('questions/library')
   @ApiOperation({ 
     summary: 'Get questions from library',
-    description: 'Get questions from the question library for exam creation'
+    description: 'Get questions from the question library for exam creation. Use "all" to include all types, levels, or categories.'
   })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'search', required: false, type: String })
-  @ApiQuery({ name: 'questionType', required: false, type: String })
-  @ApiQuery({ name: 'difficultyLevel', required: false, type: String })
-  @ApiQuery({ name: 'category', required: false, type: String })
+  @ApiQuery({ 
+    name: 'questionType', 
+    required: false, 
+    type: String,
+    description: 'Filter by question type. Use "all" to include all types.'
+  })
+  @ApiQuery({ 
+    name: 'difficultyLevel', 
+    required: false, 
+    type: String,
+    description: 'Filter by difficulty level. Use "all" to include all levels.'
+  })
+  @ApiQuery({ 
+    name: 'category', 
+    required: false, 
+    type: String,
+    description: 'Filter by category. Use "all" to include all categories.'
+  })
   @ApiResponse({ status: 200, description: 'Questions from library retrieved successfully' })
   async getQuestionsFromLibrary(
     @Query('page') page = 1,

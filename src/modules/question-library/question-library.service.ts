@@ -42,9 +42,9 @@ export class QuestionLibraryService {
     page?: number;
     limit?: number;
     search?: string;
-    questionType?: QuestionType;
-    difficultyLevel?: DifficultyLevel;
-    category?: QuestionCategory;
+    questionType?: QuestionType | 'all';
+    difficultyLevel?: DifficultyLevel | 'all';
+    category?: QuestionCategory | 'all';
     isActive?: boolean;
   }): Promise<{ items: QuestionLibrary[]; total: number }> {
     try {
@@ -71,18 +71,18 @@ export class QuestionLibraryService {
         );
       }
 
-      // Filter by question type
-      if (questionType) {
+      // Filter by question type - support "all"
+      if (questionType && questionType !== 'all') {
         queryBuilder.andWhere('question.questionType = :questionType', { questionType });
       }
 
-      // Filter by difficulty level
-      if (difficultyLevel) {
+      // Filter by difficulty level - support "all"
+      if (difficultyLevel && difficultyLevel !== 'all') {
         queryBuilder.andWhere('question.difficultyLevel = :difficultyLevel', { difficultyLevel });
       }
 
-      // Filter by category
-      if (category) {
+      // Filter by category - support "all"
+      if (category && category !== 'all') {
         queryBuilder.andWhere('question.category = :category', { category });
       }
 
