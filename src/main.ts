@@ -11,6 +11,7 @@ import { ValidationPipe } from '@nestjs/common';
 import * as express from 'express';
 import { json } from 'body-parser';
 import { BadRequestException } from '@nestjs/common';
+import { join } from 'path';
 
 async function bootstrap() {
 
@@ -50,17 +51,35 @@ async function bootstrap() {
     }),
   );
 
+  // Configure body parser to handle both JSON and multipart/form-data
   app.use(
     json({
       verify: (req, res, buf, encoding) => {
-        try {
-          JSON.parse(buf.toString(encoding as BufferEncoding));
-        } catch (err) {
-          throw new BadRequestException('Invalid JSON format');
+        // Only verify JSON for non-multipart requests
+        if (!req.headers['content-type']?.includes('multipart/form-data')) {
+          try {
+            JSON.parse(buf.toString(encoding as BufferEncoding));
+          } catch (err) {
+            throw new BadRequestException('Invalid JSON format');
+          }
         }
       },
     }),
   );
+
+  // Serve static files from uploads directory
+  app.use('/uploads', express.static(join(__dirname, '..', 'uploads'), {
+    setHeaders: (res, path) => {
+      // Set proper headers for images
+      if (path.endsWith('.jpg') || path.endsWith('.jpeg') || path.endsWith('.png') || path.endsWith('.gif')) {
+        res.setHeader('Content-Type', 'image/jpeg');
+        res.setHeader('Cache-Control', 'public, max-age=31536000');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+      }
+    }
+  }));
+
+  console.log('📁 Static files configured for:', join(__dirname, '..', 'uploads'));
 
   const reflector = app.get(Reflector);
   app.setGlobalPrefix('api');

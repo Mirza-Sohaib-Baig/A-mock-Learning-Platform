@@ -12,6 +12,9 @@ import { RolesModule } from './modules/roles/roles.module';
 import { PermissionsModule } from './modules/permissions/permissions.module';
 import { ExamsModule } from './modules/exams/exams.module';
 import { QuestionLibraryModule } from './modules/question-library/question-library.module';
+import { ResourcesModule } from './modules/resources/resources.module';
+import { CategoriesModule } from './modules/categories/categories.module';
+import { AttachmentsModule } from './modules/attachments/attachments.module';
 
 @Module({
   imports: [
@@ -31,6 +34,10 @@ import { QuestionLibraryModule } from './modules/question-library/question-libra
     PermissionsModule,
     ExamsModule,
     QuestionLibraryModule, // Added ExamsModule
+    ExamsModule, // Added ExamsModule
+    ResourcesModule, // Added ResourcesModule
+    CategoriesModule, // Added CategoriesModule
+    AttachmentsModule, // Added AttachmentsModule
   ],
   controllers: [AppController],
   providers: [AppService],
