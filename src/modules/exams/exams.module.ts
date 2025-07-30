@@ -6,10 +6,12 @@ import { ExamsService } from './services/exams.service';
 import { Exam } from './entities/exam.entity';
 import { ExamQuestion } from './entities/exam-question.entity';
 import { ExamRubric } from './entities/exam-rubric.entity';
+import { QuestionLibraryModule } from '../question-library/question-library.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Exam, ExamQuestion, ExamRubric]),
+    QuestionLibraryModule,
   ],
   controllers: [ExamsController, QuestionCategoriesController],
   providers: [ExamsService],

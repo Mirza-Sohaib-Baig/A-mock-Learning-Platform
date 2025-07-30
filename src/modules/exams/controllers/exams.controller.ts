@@ -32,6 +32,7 @@ import { ExamQuestion } from '../entities/exam-question.entity';
 import { ExamRubric } from '../entities/exam-rubric.entity';
 import { ExamStatus } from '../entities/exam.entity';
 import { DuplicateExamDto } from '../dto/duplicate-exam.dto';
+import { QuestionType, DifficultyLevel, QuestionCategory } from '../../question-library/entities/question-library.entity';
 
 @ApiTags('Exams')
 @Controller('exams')
@@ -46,11 +47,9 @@ export class ExamsController {
     description: 'Get all available question categories from database enum'
   })
   @ApiResponse({ status: 200, description: 'List of question categories' })
+  // Using imported QuestionCategory enum
   async getQuestionCategories(): Promise<any> {
     try {
-      // Import the enum from the entity
-      const { QuestionCategory } = await import('../entities/exam-question.entity');
-      
       const categories = Object.entries(QuestionCategory).map(([key, value]) => ({
         key,
         value,
@@ -76,11 +75,9 @@ export class ExamsController {
     description: 'Get all available question categories from database enum'
   })
   @ApiResponse({ status: 200, description: 'List of question categories' })
+  // Using imported QuestionCategory enum
   async getQuestionCategoriesOriginal(): Promise<any> {
     try {
-      // Import the enum from the entity
-      const { QuestionCategory } = await import('../entities/exam-question.entity');
-      
       const categories = Object.entries(QuestionCategory).map(([key, value]) => ({
         key,
         value,
@@ -702,5 +699,35 @@ export class ExamsController {
     @Body() publishExamDto: PublishExamDto,
   ): Promise<Exam> {
     return this.examsService.publishExam(examId, publishExamDto);
+  }
+
+  @Get('questions/library')
+  @ApiOperation({ 
+    summary: 'Get questions from library',
+    description: 'Get questions from the question library for exam creation'
+  })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'questionType', required: false, type: String })
+  @ApiQuery({ name: 'difficultyLevel', required: false, type: String })
+  @ApiQuery({ name: 'category', required: false, type: String })
+  @ApiResponse({ status: 200, description: 'Questions from library retrieved successfully' })
+  async getQuestionsFromLibrary(
+    @Query('page') page = 1,
+    @Query('limit') limit = 10,
+    @Query('search') search = '',
+    @Query('questionType') questionType?: string,
+    @Query('difficultyLevel') difficultyLevel?: string,
+    @Query('category') category?: string,
+  ): Promise<any> {
+    return this.examsService.getQuestionsFromLibrary({
+      page: Number(page),
+      limit: Number(limit),
+      search,
+      questionType,
+      difficultyLevel,
+      category,
+    });
   }
 } 
