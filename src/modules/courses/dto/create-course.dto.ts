@@ -32,6 +32,11 @@ export class CreateCourseDto {
   @IsString()
   deliveryMode?: string;
 
+  @ApiProperty({ example: 'https://example.com/course-image.jpg', description: 'Course image URL', required: false })
+  @IsOptional()
+  @IsString()
+  imageUrl?: string;
+
   @ApiProperty({ example: 'uuid-here', description: 'Instructor user ID', required: false })
   @IsOptional()
   @IsUUID()

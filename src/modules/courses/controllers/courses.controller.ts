@@ -56,6 +56,20 @@ export class CoursesController {
     return this.coursesService.findOne(id);
   }
 
+  @Put(':id')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update a course' })
+  @ApiResponse({ status: 200, description: 'Course updated successfully', type: Course })
+  @ApiResponse({ status: 404, description: 'Course not found' })
+  @ApiResponse({ status: 409, description: 'Course with this title already exists' })
+  update(
+    @Param('id') id: string,
+    @Body() updateCourseDto: UpdateCourseDto,
+  ): Promise<Course> {
+    return this.coursesService.update(id, updateCourseDto);
+  }
+
   @Patch(':id')
   @UseGuards(JwtAuthGuard)
   // @Roles(Role.Instructor, Role.Admin)
@@ -66,25 +80,8 @@ export class CoursesController {
   })
   @ApiResponse({ status: 200, description: 'Course partially updated successfully', type: Course })
   @ApiResponse({ status: 404, description: 'Course not found' })
-  @ApiResponse({ status: 409, description: 'Course with this public ID already exists' })
-  updatePartial(
-    @Param('id') id: string,
-    @Body() updateCourseDto: UpdateCourseDto,
-  ): Promise<Course> {
-    return this.coursesService.update(id, updateCourseDto);
-  }
-
-  @Put(':id')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ 
-    summary: 'Replace a course completely',
-    description: 'Replace the entire course resource. Send all required fields.'
-  })
-  @ApiResponse({ status: 200, description: 'Course completely replaced successfully', type: Course })
-  @ApiResponse({ status: 404, description: 'Course not found' })
-  @ApiResponse({ status: 409, description: 'Course with this public ID already exists' })
-  updateComplete(
+  @ApiResponse({ status: 409, description: 'Course with this title already exists' })
+  patch(
     @Param('id') id: string,
     @Body() updateCourseDto: UpdateCourseDto,
   ): Promise<Course> {
