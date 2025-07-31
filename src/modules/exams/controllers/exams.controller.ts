@@ -121,10 +121,10 @@ export class ExamsController {
     }
   }
 
-  // Proctored-specific endpoints
+  // Proctored or Practice Assignment - specific endpoints
   @Post('proctored')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard)
+  @Roles(Role.Admin, Role.Editor)
   @ApiOperation({ 
     summary: 'Create a new proctored exam',
     description: 'Create a proctored exam with basic details (Tab 1)'
@@ -134,7 +134,7 @@ export class ExamsController {
   @ApiResponse({ status: 409, description: 'Conflict - exam title already exists' })
   async createProctoredExam(@Body() createExamDto: CreateExamDto, @Request() req): Promise<Exam> {
     // Ensure exam type is proctored
-    createExamDto.examType = ExamType.PROCTORED;
+    // createExamDto.examType = ExamType.PROCTORED;
     return this.examsService.create(createExamDto, req.user.userId);
   }
 
