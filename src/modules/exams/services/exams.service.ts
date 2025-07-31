@@ -898,8 +898,8 @@ export class ExamsService {
     try {
       const exam = await this.findOne(examId);
       
-      if (exam.examType !== ExamType.PROCTORED) {
-        throw new BadRequestException('This endpoint is only for proctored exams');
+      if (exam.examType === ExamType.PRACTICUM) {
+        throw new BadRequestException('This endpoint is only for proctored or practice assignment exams');
       }
 
       // Get questions count

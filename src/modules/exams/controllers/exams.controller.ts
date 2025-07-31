@@ -150,8 +150,8 @@ export class ExamsController {
   }
 
   @Patch('proctored/:examId/details')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Update proctored exam details (Tab 1)',
     description: 'Update basic exam configuration for proctored exams'
@@ -166,8 +166,8 @@ export class ExamsController {
   }
 
   @Get('proctored/:examId/preview')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Get proctored exam preview (Tab 3)',
     description: 'Get exam summary for preview and validation'
@@ -179,8 +179,8 @@ export class ExamsController {
   }
 
   @Post('proctored/:examId/publish')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Publish proctored exam (Tab 3)',
     description: 'Publish the proctored exam'
@@ -255,8 +255,8 @@ export class ExamsController {
 
   // Practicum-specific endpoints
   @Post('practicum')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Create a new practicum exam',
     description: 'Create a practicum exam with basic details (Tab 1)'
@@ -293,8 +293,8 @@ export class ExamsController {
   }
 
   @Patch('practicum/:examId/details')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Update practicum exam details (Tab 1)',
     description: 'Update basic exam configuration for practicum exams'
@@ -309,8 +309,8 @@ export class ExamsController {
   }
 
   @Patch('practicum/:examId/problem')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Update practicum problem definition (Tab 2)',
     description: 'Update the programming problem definition for practicum exams'
@@ -325,8 +325,8 @@ export class ExamsController {
   }
 
   @Patch('practicum/:examId/rubric')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Update practicum rubric (Tab 3)',
     description: 'Update the grading rubric for practicum exams'
@@ -341,8 +341,8 @@ export class ExamsController {
   }
 
   @Get('practicum/:examId/preview')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Get practicum exam preview (Tab 4)',
     description: 'Get exam summary for preview and validation'
@@ -354,8 +354,8 @@ export class ExamsController {
   }
 
   @Post('practicum/:examId/publish')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Publish practicum exam (Tab 4)',
     description: 'Publish the practicum exam'
@@ -587,8 +587,8 @@ export class ExamsController {
   }
 
   @Post(':id/questions')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Add question to exam',
     description: 'Add questions (Questions Tab for Proctored/Practice, Assessment Tab for Practicum)'
@@ -604,8 +604,8 @@ export class ExamsController {
   }
 
   @Patch('questions/:questionId')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Update question',
     description: 'Update question (Questions Tab for Proctored/Practice, Assessment Tab for Practicum)'
@@ -621,8 +621,8 @@ export class ExamsController {
   }
 
   @Delete('questions/:questionId')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Remove question from exam',
     description: 'Remove question (Questions Tab for Proctored/Practice, Assessment Tab for Practicum)'
