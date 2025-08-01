@@ -127,12 +127,16 @@ export class RolesService {
     // Update basic fields
     if (updateRoleDto.name) role.name = updateRoleDto.name;
     if (updateRoleDto.description !== undefined) role.description = updateRoleDto.description;
+    if (updateRoleDto.status !== undefined) role.status = updateRoleDto.status;
 
     // Handle permissions
     if (updateRoleDto.permissionIds && updateRoleDto.permissionIds.length > 0) {
       const permissions = await this.permissionRepository.findByIds(
         updateRoleDto.permissionIds,
       );
+      role.permissions = permissions;
+    } else if (updateRoleDto.permissions) {
+      const permissions = await this.processModulePermissions(updateRoleDto.permissions);
       role.permissions = permissions;
     }
 
