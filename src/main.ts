@@ -46,8 +46,11 @@ async function bootstrap() {
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true, // strip unallowed properties
-      forbidNonWhitelisted: true, // throw error on unallowed props
+      forbidNonWhitelisted: false, // Allow extra properties for multipart form data
       transform: true, // transform payloads to DTO instances
+      transformOptions: {
+        enableImplicitConversion: true, // Enable implicit conversion for multipart data
+      },
     }),
   );
 
