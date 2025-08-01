@@ -87,12 +87,11 @@ export class CreateExamDto {
     description: 'Total exam score (for practicum exams)',
     example: 100,
     minimum: 1,
-    required: false,
+    required: true,
   })
   @IsNumber()
   @Min(1)
-  @IsOptional()
-  examScore?: number;
+  examScore: number;
 
   @ApiProperty({
     description: 'Exam date and time',
