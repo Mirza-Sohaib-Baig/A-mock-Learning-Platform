@@ -32,11 +32,11 @@ import { AttachmentsModule } from './modules/attachments/attachments.module';
     }),
     RolesModule,
     PermissionsModule,
-    ExamsModule,
-    QuestionLibraryModule,
-    ResourcesModule,
-    CategoriesModule,
-    AttachmentsModule,
+    QuestionLibraryModule, // added QuestionLibraryModule
+    ExamsModule, // Added ExamsModule
+    ResourcesModule, // Added ResourcesModule
+    CategoriesModule, // Added CategoriesModule
+    AttachmentsModule, // Added AttachmentsModule
   ],
   controllers: [AppController],
   providers: [AppService],
