@@ -32,6 +32,7 @@ import { ExamQuestion } from '../entities/exam-question.entity';
 import { ExamRubric } from '../entities/exam-rubric.entity';
 import { ExamStatus } from '../entities/exam.entity';
 import { DuplicateExamDto } from '../dto/duplicate-exam.dto';
+import { QuestionType, DifficultyLevel, QuestionCategory } from '../../question-library/entities/question-library.entity';
 
 @ApiTags('Exams')
 @Controller('exams')
@@ -46,11 +47,9 @@ export class ExamsController {
     description: 'Get all available question categories from database enum'
   })
   @ApiResponse({ status: 200, description: 'List of question categories' })
+  // Using imported QuestionCategory enum
   async getQuestionCategories(): Promise<any> {
     try {
-      // Import the enum from the entity
-      const { QuestionCategory } = await import('../entities/exam-question.entity');
-      
       const categories = Object.entries(QuestionCategory).map(([key, value]) => ({
         key,
         value,
@@ -76,11 +75,9 @@ export class ExamsController {
     description: 'Get all available question categories from database enum'
   })
   @ApiResponse({ status: 200, description: 'List of question categories' })
+  // Using imported QuestionCategory enum
   async getQuestionCategoriesOriginal(): Promise<any> {
     try {
-      // Import the enum from the entity
-      const { QuestionCategory } = await import('../entities/exam-question.entity');
-      
       const categories = Object.entries(QuestionCategory).map(([key, value]) => ({
         key,
         value,
@@ -124,10 +121,10 @@ export class ExamsController {
     }
   }
 
-  // Proctored-specific endpoints
+  // Proctored or Practice Assignment - specific endpoints
   @Post('proctored')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard)
+  @Roles(Role.Admin, Role.Editor)
   @ApiOperation({ 
     summary: 'Create a new proctored exam',
     description: 'Create a proctored exam with basic details (Tab 1)'
@@ -137,7 +134,7 @@ export class ExamsController {
   @ApiResponse({ status: 409, description: 'Conflict - exam title already exists' })
   async createProctoredExam(@Body() createExamDto: CreateExamDto, @Request() req): Promise<Exam> {
     // Ensure exam type is proctored
-    createExamDto.examType = ExamType.PROCTORED;
+    // createExamDto.examType = ExamType.PROCTORED;
     return this.examsService.create(createExamDto, req.user.userId);
   }
 
@@ -153,8 +150,8 @@ export class ExamsController {
   }
 
   @Patch('proctored/:examId/details')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Update proctored exam details (Tab 1)',
     description: 'Update basic exam configuration for proctored exams'
@@ -169,8 +166,8 @@ export class ExamsController {
   }
 
   @Get('proctored/:examId/preview')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Get proctored exam preview (Tab 3)',
     description: 'Get exam summary for preview and validation'
@@ -182,8 +179,8 @@ export class ExamsController {
   }
 
   @Post('proctored/:examId/publish')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Publish proctored exam (Tab 3)',
     description: 'Publish the proctored exam'
@@ -258,8 +255,8 @@ export class ExamsController {
 
   // Practicum-specific endpoints
   @Post('practicum')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Create a new practicum exam',
     description: 'Create a practicum exam with basic details (Tab 1)'
@@ -296,8 +293,8 @@ export class ExamsController {
   }
 
   @Patch('practicum/:examId/details')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Update practicum exam details (Tab 1)',
     description: 'Update basic exam configuration for practicum exams'
@@ -312,8 +309,8 @@ export class ExamsController {
   }
 
   @Patch('practicum/:examId/problem')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Update practicum problem definition (Tab 2)',
     description: 'Update the programming problem definition for practicum exams'
@@ -328,8 +325,8 @@ export class ExamsController {
   }
 
   @Patch('practicum/:examId/rubric')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Update practicum rubric (Tab 3)',
     description: 'Update the grading rubric for practicum exams'
@@ -344,8 +341,8 @@ export class ExamsController {
   }
 
   @Get('practicum/:examId/preview')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Get practicum exam preview (Tab 4)',
     description: 'Get exam summary for preview and validation'
@@ -357,8 +354,8 @@ export class ExamsController {
   }
 
   @Post('practicum/:examId/publish')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Publish practicum exam (Tab 4)',
     description: 'Publish the practicum exam'
@@ -590,8 +587,8 @@ export class ExamsController {
   }
 
   @Post(':id/questions')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Add question to exam',
     description: 'Add questions (Questions Tab for Proctored/Practice, Assessment Tab for Practicum)'
@@ -607,8 +604,8 @@ export class ExamsController {
   }
 
   @Patch('questions/:questionId')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Update question',
     description: 'Update question (Questions Tab for Proctored/Practice, Assessment Tab for Practicum)'
@@ -624,8 +621,8 @@ export class ExamsController {
   }
 
   @Delete('questions/:questionId')
-  // @UseGuards(RolesGuard) // Temporarily removed for testing
-  // @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(RolesGuard) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
   @ApiOperation({ 
     summary: 'Remove question from exam',
     description: 'Remove question (Questions Tab for Proctored/Practice, Assessment Tab for Practicum)'
@@ -702,5 +699,50 @@ export class ExamsController {
     @Body() publishExamDto: PublishExamDto,
   ): Promise<Exam> {
     return this.examsService.publishExam(examId, publishExamDto);
+  }
+
+  @Get('questions/library')
+  @ApiOperation({ 
+    summary: 'Get questions from library',
+    description: 'Get questions from the question library for exam creation. Use "all" to include all types, levels, or categories.'
+  })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ 
+    name: 'questionType', 
+    required: false, 
+    type: String,
+    description: 'Filter by question type. Use "all" to include all types.'
+  })
+  @ApiQuery({ 
+    name: 'difficultyLevel', 
+    required: false, 
+    type: String,
+    description: 'Filter by difficulty level. Use "all" to include all levels.'
+  })
+  @ApiQuery({ 
+    name: 'category', 
+    required: false, 
+    type: String,
+    description: 'Filter by category. Use "all" to include all categories.'
+  })
+  @ApiResponse({ status: 200, description: 'Questions from library retrieved successfully' })
+  async getQuestionsFromLibrary(
+    @Query('page') page = 1,
+    @Query('limit') limit = 10,
+    @Query('search') search = '',
+    @Query('questionType') questionType?: string,
+    @Query('difficultyLevel') difficultyLevel?: string,
+    @Query('category') category?: string,
+  ): Promise<any> {
+    return this.examsService.getQuestionsFromLibrary({
+      page: Number(page),
+      limit: Number(limit),
+      search,
+      questionType,
+      difficultyLevel,
+      category,
+    });
   }
 } 

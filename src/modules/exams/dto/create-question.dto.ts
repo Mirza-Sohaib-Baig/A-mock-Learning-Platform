@@ -9,7 +9,7 @@ import {
   Min,
   IsObject,
 } from 'class-validator';
-import { QuestionType, DifficultyLevel, QuestionCategory } from '../entities/exam-question.entity';
+import { QuestionType, DifficultyLevel, QuestionCategory } from '../../question-library/entities/question-library.entity';
 
 export class CreateQuestionDto {
   @ApiProperty({

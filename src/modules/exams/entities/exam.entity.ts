@@ -107,7 +107,7 @@ export class Exam {
   @Column({ type: 'jsonb', nullable: true, name: 'rubric' })
   rubric: any; // For practicum exams - stores grading rubric
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, name: 'exam_score' })
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, default: 100 })
   examScore: number; // For practicum exams - total exam score
 
   @CreateDateColumn()
