@@ -103,6 +103,14 @@ export class RolesService {
     return this.formatRoleResponse(role);
   }
 
+  async findByName(name: string): Promise<Role | null> {
+    const role = await this.roleRepository.findOne({
+      where: { name },
+    });
+
+    return role;
+  }
+
   async update(id: string, updateRoleDto: UpdateRoleDto): Promise<RoleResponseDto> {
     const role = await this.roleRepository.findOne({
       where: { id },
