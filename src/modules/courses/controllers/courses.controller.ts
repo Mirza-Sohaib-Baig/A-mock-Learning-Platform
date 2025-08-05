@@ -107,6 +107,10 @@ export class CoursesController {
     @Param('id') courseId: string,
     @Body() uploadFileDto: UploadFileDto,
   ): Promise<FileResponseDto> {
+    console.log('TEST LOG - CONTROLLER CALLED');
+    console.log('=== CONTROLLER: uploadFile called ===');
+    console.log('courseId:', courseId);
+    console.log('uploadFileDto:', JSON.stringify(uploadFileDto, null, 2));
     return this.coursesService.uploadFile(courseId, uploadFileDto);
   }
 

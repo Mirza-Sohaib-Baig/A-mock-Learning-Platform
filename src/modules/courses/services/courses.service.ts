@@ -5,10 +5,11 @@ import { Course } from '../entities/course.entity';
 import { User } from '../../users/entities/user.entity';
 import { CreateCourseDto } from '../dto/create-course.dto';
 import { UpdateCourseDto } from '../dto/update-course.dto';
-import { UploadFileDto } from '../dto/upload-file.dto';
+import { UploadFileDto, FileType } from '../dto/upload-file.dto'; // Add FileType import
 import { CourseRepository } from '../repositories/course.repository';
 import { SpacesService } from './spaces.service';
 import { FileResponseDto } from '../dto/file-response.dto';
+import { MuxService } from './mux.service';
 
 @Injectable()
 export class CoursesService {
@@ -19,6 +20,7 @@ export class CoursesService {
     private readonly userRepository: Repository<User>,
     private readonly courseRepo: CourseRepository,
     private readonly spacesService: SpacesService,
+    private readonly muxService: MuxService, // Add this line
   ) {}
 
   async create(createCourseDto: CreateCourseDto): Promise<Course> {
@@ -139,43 +141,123 @@ export class CoursesService {
    * Upload a file to a course's DigitalOcean bucket and update manifest
    */
   async uploadFile(courseId: string, uploadFileDto: UploadFileDto): Promise<FileResponseDto> {
+    console.log('TEST LOG - SERVICE CALLED');
+    console.log('=== DEBUG: uploadFile called ===');
+    console.log('fileType:', uploadFileDto.fileType);
+    console.log('fileType type:', typeof uploadFileDto.fileType);
+    console.log('fileType === "video":', uploadFileDto.fileType === 'video');
+    console.log('fileType === FileType.VIDEO:', uploadFileDto.fileType === FileType.VIDEO);
+    console.log('FileType.VIDEO:', FileType.VIDEO);
+    console.log('fileTitle:', uploadFileDto.fileTitle);
+    console.log('original path:', uploadFileDto.path);
+    console.log('content length:', uploadFileDto.content?.length || 0);
+    
+    // Add a simple test to see if we get here
+    console.log('ABOUT TO FIND COURSE...');
+    
     const course = await this.findOne(courseId);
     
+    console.log('COURSE FOUND:', course.courseId);
+    
     if (!course.bucketUrl) {
+      console.log('NO BUCKET URL FOUND');
       throw new NotFoundException('Course bucket not configured');
     }
 
+    console.log('BUCKET URL:', course.bucketUrl);
+    
     const bucketName = this.spacesService.extractBucketNameFromUrl(course.bucketUrl);
     if (!bucketName) {
+      console.log('INVALID BUCKET URL FORMAT');
       throw new Error('Invalid bucket URL format');
     }
+
+    console.log('BUCKET NAME:', bucketName);
 
     // Generate the actual file path using fileTitle if provided
     let actualFilePath = uploadFileDto.path;
     if (uploadFileDto.fileTitle) {
       const pathParts = uploadFileDto.path.split('/');
-      const fileName = uploadFileDto.fileTitle.replace(/[^a-zA-Z0-9-]/g, '-').toLowerCase() + '.html';
+      const extension = uploadFileDto.fileType === 'video' ? '.json' : '.html';
+      const fileName = uploadFileDto.fileTitle.replace(/[^a-zA-Z0-9-]/g, '-').toLowerCase() + extension;
       pathParts[pathParts.length - 1] = fileName;
       actualFilePath = pathParts.join('/');
+      console.log('extension chosen:', extension);
+      console.log('fileName generated:', fileName);
+      console.log('actualFilePath:', actualFilePath);
     }
 
-    const contentType = uploadFileDto.contentType || this.getContentTypeFromPath(actualFilePath);
-    
-    // Upload file to DigitalOcean with the new path
-    const { url, size } = await this.spacesService.uploadFile(
-      bucketName,
-      actualFilePath,
-      uploadFileDto.content,
-      contentType
-    );
+    console.log('final actualFilePath:', actualFilePath);
+    console.log('fileType comparison:', uploadFileDto.fileType === 'video');
+
+    let fileUrl: string;
+    let fileSize: number;
+    let contentType: string;
+
+    if (uploadFileDto.fileType === 'video') {
+      console.log('=== Processing as VIDEO ===');
+      // Handle video upload to MUX
+      const videoBuffer = Buffer.from(uploadFileDto.content, 'base64');
+      const fileName = actualFilePath.split('/').pop()?.replace('.json', '.mp4') || 'video.mp4';
+      
+      console.log('fileName for MUX:', fileName);
+      console.log('videoBuffer length:', videoBuffer.length);
+      
+      try {
+        const muxData = await this.muxService.uploadVideo(videoBuffer, fileName);
+        console.log('MUX upload successful:', muxData);
+        
+        // Create video metadata JSON
+        const videoMetadata = {
+          playbackId: muxData.playbackId,
+          assetId: muxData.assetId,
+          status: muxData.status,
+          duration: muxData.duration,
+          aspectRatio: muxData.aspectRatio,
+          mp4Url: muxData.mp4Url,
+          uploadedAt: new Date().toISOString(),
+          fileName: fileName,
+        };
+
+        // Upload metadata JSON to DigitalOcean
+        const { url, size } = await this.spacesService.uploadFile(
+          bucketName,
+          actualFilePath,
+          JSON.stringify(videoMetadata, null, 2),
+          'application/json'
+        );
+
+        fileUrl = url;
+        fileSize = size;
+        contentType = 'application/json';
+        console.log('Video metadata uploaded to DigitalOcean:', { fileUrl, fileSize, contentType });
+      } catch (error) {
+        console.error('MUX upload failed:', error);
+        throw error;
+      }
+    } else {
+      console.log('=== Processing as REGULAR FILE ===');
+      // Handle regular file upload
+      contentType = uploadFileDto.contentType || this.getContentTypeFromPath(actualFilePath);
+      
+      const { url, size } = await this.spacesService.uploadFile(
+        bucketName,
+        actualFilePath,
+        uploadFileDto.content,
+        contentType
+      );
+
+      fileUrl = url;
+      fileSize = size;
+    }
 
     // Update manifest using the actual file path
-    await this.updateFileInManifest(courseId, actualFilePath, url, size, contentType, uploadFileDto);
+    await this.updateFileInManifest(courseId, actualFilePath, fileUrl, fileSize, contentType, uploadFileDto);
 
     return {
       path: actualFilePath,
-      url,
-      size,
+      url: fileUrl,
+      size: fileSize,
       contentType,
     };
   }

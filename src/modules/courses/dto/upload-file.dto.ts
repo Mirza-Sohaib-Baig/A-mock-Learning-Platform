@@ -1,5 +1,12 @@
-import { IsNotEmpty, IsString, IsOptional } from 'class-validator';
+import { IsNotEmpty, IsString, IsOptional, IsEnum } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+
+export enum FileType {
+  LECTURE = 'lecture',
+  VIDEO = 'video',
+  PROJECT = 'project',
+  QUIZ = 'quiz',
+}
 
 export class UploadFileDto {
   @ApiProperty({ 
@@ -12,7 +19,7 @@ export class UploadFileDto {
 
   @ApiProperty({ 
     example: '<!DOCTYPE html><html><body><h1>Welcome to JavaScript</h1></body></html>', 
-    description: 'File content to upload' 
+    description: 'File content to upload (for text files) or base64 encoded video (for video files)' 
   })
   @IsNotEmpty()
   @IsString()
@@ -28,13 +35,14 @@ export class UploadFileDto {
   contentType?: string;
 
   @ApiProperty({ 
+    enum: FileType,
     example: 'lecture', 
-    description: 'File type (lecture, video, project, quiz)',
+    description: 'File type',
     required: false 
   })
   @IsOptional()
-  @IsString()
-  fileType?: string;
+  @IsEnum(FileType)
+  fileType?: FileType;
 
   @ApiProperty({ 
     example: 'Lecture: JS Overview', 

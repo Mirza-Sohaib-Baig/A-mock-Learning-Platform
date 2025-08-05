@@ -11,7 +11,7 @@ const AppDataSource = new DataSource({
   password: String(process.env.DB_PASSWORD || ''),
   database: process.env.DB_NAME,
   synchronize: false,
-  logging: false,
+  logging: true,
   entities: ['src/modules/**/entities/*.entity.ts'],
   migrations: ['src/migrations/*.ts'],
 });
