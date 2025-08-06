@@ -148,33 +148,19 @@ export class SpacesService {
   /**
    * Upload file content to a course bucket
    */
-  async uploadFile(bucketName: string, filePath: string, content: string, contentType: string): Promise<{ url: string; size: number }> {
+  async uploadFile(bucketName: string, filePath: string, content: string, contentType: string, makePublic: boolean = false): Promise<{ url: string; size: number }> {
     try {
-      this.logger.log(`Uploading file: ${filePath} to bucket: ${bucketName}`);
-      console.log(`=== SPACES SERVICE: uploadFile called ===`);
-      console.log(`bucketName: ${bucketName}`);
-      console.log(`filePath: ${filePath}`);
-      console.log(`contentType: ${contentType}`);
-      console.log(`content length: ${content.length}`);
-
       // Check if this is binary content that needs to be handled as Buffer
       const isBinaryContent = this.isBinaryContentType(contentType);
-      console.log(`isBinaryContent: ${isBinaryContent}`);
       
       let body: string | Buffer;
       
       if (isBinaryContent) {
         // For binary files, convert base64 string to Buffer
         body = Buffer.from(content, 'base64');
-        console.log(`Processing as binary file, converted base64 to Buffer`);
-        console.log(`Buffer length: ${body.length}`);
-        console.log(`First 50 bytes of buffer (hex):`, body.slice(0, 50).toString('hex'));
       } else {
         // For text files, use content as-is
         body = content;
-        console.log(`Processing as text file`);
-        console.log(`Text content length: ${body.length}`);
-        console.log(`First 100 chars of content:`, body.substring(0, 100));
       }
 
       const command = new PutObjectCommand({
@@ -182,17 +168,14 @@ export class SpacesService {
         Key: filePath,
         Body: body,
         ContentType: contentType,
+        ACL: makePublic ? 'public-read' : 'private', // Make file public if requested
       });
 
-      console.log('Sending upload command to S3...');
       const result = await this.s3Client.send(command);
-      console.log('Upload command result:', result);
       
       const fileUrl = `https://${bucketName}.nyc3.digitaloceanspaces.com/${filePath}`;
       const size = isBinaryContent ? (body as Buffer).length : Buffer.byteLength(content, 'utf8');
 
-      this.logger.log(`Successfully uploaded file: ${filePath}, size: ${size} bytes`);
-      console.log(`Successfully uploaded file: ${filePath}, size: ${size} bytes`);
       
       return { url: fileUrl, size };
     } catch (error) {
@@ -274,22 +257,14 @@ export class SpacesService {
    */
   async deleteFile(bucketName: string, filePath: string): Promise<void> {
     try {
-      this.logger.log(`Deleting file: ${filePath} from bucket: ${bucketName}`);
-      console.log(`=== SPACES SERVICE: deleteFile called ===`);
-      console.log(`bucketName: ${bucketName}`);
-      console.log(`filePath: ${filePath}`);
 
       const command = new DeleteObjectCommand({
         Bucket: bucketName,
         Key: filePath,
       });
 
-      console.log('Sending delete command to S3...');
       const result = await this.s3Client.send(command);
-      console.log('Delete command result:', result);
       
-      this.logger.log(`Successfully deleted file: ${filePath}`);
-      console.log(`Successfully deleted file: ${filePath}`);
     } catch (error) {
       this.logger.error(`Failed to delete file ${filePath}:`, error);
       console.error(`Failed to delete file ${filePath}:`, error);

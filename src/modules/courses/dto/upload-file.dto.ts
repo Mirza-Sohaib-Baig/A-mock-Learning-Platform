@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, IsOptional, IsEnum } from 'class-validator';
+import { IsNotEmpty, IsString, IsOptional, IsEnum, IsBoolean } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export enum FileType {
@@ -9,47 +9,33 @@ export enum FileType {
 }
 
 export class UploadFileDto {
-  @ApiProperty({ 
-    example: 'module-1/lesson-1/lecture.html', 
-    description: 'File path within the course bucket' 
-  })
+  @ApiProperty({ example: 'module-1/lesson-1/lecture.html', description: 'File path within the course structure' })
   @IsNotEmpty()
   @IsString()
   path: string;
 
-  @ApiProperty({ 
-    example: '<!DOCTYPE html><html><body><h1>Welcome to JavaScript</h1></body></html>', 
-    description: 'File content to upload (for text files) or base64 encoded video (for video files)' 
-  })
+  @ApiProperty({ example: 'base64encodedcontent...', description: 'File content (base64 encoded for binary files)' })
   @IsNotEmpty()
   @IsString()
   content: string;
 
-  @ApiProperty({ 
-    example: 'text/html', 
-    description: 'MIME type of the file content',
-    required: false 
-  })
+  @ApiProperty({ example: 'text/html', description: 'MIME type of the file', required: false })
   @IsOptional()
   @IsString()
   contentType?: string;
 
-  @ApiProperty({ 
-    enum: FileType,
-    example: 'lecture', 
-    description: 'File type',
-    required: false 
-  })
+  @ApiProperty({ enum: FileType, example: FileType.LECTURE, description: 'Type of file being uploaded', required: false })
   @IsOptional()
   @IsEnum(FileType)
   fileType?: FileType;
 
-  @ApiProperty({ 
-    example: 'Lecture: JS Overview', 
-    description: 'File title',
-    required: false 
-  })
+  @ApiProperty({ example: 'Introduction to HTML', description: 'Title for the file', required: false })
   @IsOptional()
   @IsString()
   fileTitle?: string;
+
+  @ApiProperty({ example: true, description: 'Whether to make the file publicly accessible', required: false, default: false })
+  @IsOptional()
+  @IsBoolean()
+  makePublic?: boolean;
 } 

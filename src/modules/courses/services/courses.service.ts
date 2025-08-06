@@ -141,16 +141,7 @@ export class CoursesService {
    * Upload a file to a course's DigitalOcean bucket and update manifest
    */
   async uploadFile(courseId: string, uploadFileDto: UploadFileDto): Promise<FileResponseDto> {
-    console.log('TEST LOG - SERVICE CALLED');
-    console.log('=== DEBUG: uploadFile called ===');
-    console.log('fileType:', uploadFileDto.fileType);
-    console.log('fileType type:', typeof uploadFileDto.fileType);
-    console.log('fileType === "video":', uploadFileDto.fileType === 'video');
-    console.log('fileType === FileType.VIDEO:', uploadFileDto.fileType === FileType.VIDEO);
-    console.log('FileType.VIDEO:', FileType.VIDEO);
-    console.log('fileTitle:', uploadFileDto.fileTitle);
-    console.log('original path:', uploadFileDto.path);
-    console.log('content length:', uploadFileDto.content?.length || 0);
+
     
     // Add a simple test to see if we get here
     console.log('ABOUT TO FIND COURSE...');
@@ -196,13 +187,10 @@ export class CoursesService {
       const fileName = uploadFileDto.fileTitle.replace(/[^a-zA-Z0-9-]/g, '-').toLowerCase() + extension;
       pathParts[pathParts.length - 1] = fileName;
       actualFilePath = pathParts.join('/');
-      console.log('extension chosen:', extension);
-      console.log('fileName generated:', fileName);
-      console.log('actualFilePath:', actualFilePath);
+
     }
 
-    console.log('final actualFilePath:', actualFilePath);
-    console.log('fileType comparison:', uploadFileDto.fileType === 'video');
+
 
     let fileUrl: string;
     let fileSize: number;
@@ -214,8 +202,6 @@ export class CoursesService {
       const videoBuffer = Buffer.from(uploadFileDto.content, 'base64');
       const fileName = actualFilePath.split('/').pop()?.replace('.json', '.mp4') || 'video.mp4';
       
-      console.log('fileName for MUX:', fileName);
-      console.log('videoBuffer length:', videoBuffer.length);
       
       try {
         const muxData = await this.muxService.uploadVideo(videoBuffer, fileName);
@@ -250,17 +236,16 @@ export class CoursesService {
         throw error;
       }
     } else {
-      console.log('=== Processing as REGULAR FILE ===');
       // Handle regular file upload
       contentType = uploadFileDto.contentType || this.getContentTypeFromPath(actualFilePath);
       
-      console.log('Content type detected:', contentType);
       
       const { url, size } = await this.spacesService.uploadFile(
         bucketName,
         actualFilePath,
         uploadFileDto.content, // Pass base64 content directly
-        contentType
+        contentType,
+        uploadFileDto.makePublic || false // Pass the makePublic parameter
       );
 
       fileUrl = url;
@@ -383,9 +368,7 @@ export class CoursesService {
    */
   private getContentTypeFromPath(path: string): string {
     const extension = path.split('.').pop()?.toLowerCase() || '';
-    console.log('=== getContentTypeFromPath ===');
-    console.log('path:', path);
-    console.log('extension:', extension);
+
     
     const contentTypes: { [key: string]: string } = {
       'html': 'text/html',
