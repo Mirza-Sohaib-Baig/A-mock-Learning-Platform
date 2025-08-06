@@ -178,7 +178,21 @@ export class CoursesService {
     let actualFilePath = uploadFileDto.path;
     if (uploadFileDto.fileTitle) {
       const pathParts = uploadFileDto.path.split('/');
-      const extension = uploadFileDto.fileType === 'video' ? '.json' : '.html';
+      
+      // Determine the correct extension
+      let extension: string;
+      if (uploadFileDto.fileType === 'video') {
+        extension = '.json';
+      } else {
+        // For non-video files, preserve the original extension from the path
+        const originalExtension = uploadFileDto.path.split('.').pop()?.toLowerCase();
+        if (originalExtension && originalExtension !== 'html') {
+          extension = `.${originalExtension}`;
+        } else {
+          extension = '.html'; // Default for HTML files
+        }
+      }
+      
       const fileName = uploadFileDto.fileTitle.replace(/[^a-zA-Z0-9-]/g, '-').toLowerCase() + extension;
       pathParts[pathParts.length - 1] = fileName;
       actualFilePath = pathParts.join('/');
@@ -240,10 +254,12 @@ export class CoursesService {
       // Handle regular file upload
       contentType = uploadFileDto.contentType || this.getContentTypeFromPath(actualFilePath);
       
+      console.log('Content type detected:', contentType);
+      
       const { url, size } = await this.spacesService.uploadFile(
         bucketName,
         actualFilePath,
-        uploadFileDto.content,
+        uploadFileDto.content, // Pass base64 content directly
         contentType
       );
 
@@ -367,6 +383,9 @@ export class CoursesService {
    */
   private getContentTypeFromPath(path: string): string {
     const extension = path.split('.').pop()?.toLowerCase() || '';
+    console.log('=== getContentTypeFromPath ===');
+    console.log('path:', path);
+    console.log('extension:', extension);
     
     const contentTypes: { [key: string]: string } = {
       'html': 'text/html',
@@ -387,9 +406,23 @@ export class CoursesService {
       'mp3': 'audio/mpeg',
       'wav': 'audio/wav',
       'vtt': 'text/vtt',
+      // Add Office document extensions
+      'doc': 'application/msword',
+      'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'xls': 'application/vnd.ms-excel',
+      'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'ppt': 'application/vnd.ms-powerpoint',
+      'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      // Add more common file types
+      'zip': 'application/zip',
+      'rar': 'application/x-rar-compressed',
+      'avi': 'video/avi',
+      'mov': 'video/mov',
     };
 
-    return contentTypes[extension] || 'application/octet-stream';
+    const contentType = contentTypes[extension] || 'application/octet-stream';
+    console.log('detected contentType:', contentType);
+    return contentType;
   }
 
   async deleteFile(courseId: string, filePath: string): Promise<void> {
@@ -431,5 +464,34 @@ export class CoursesService {
         }
       }
     }
+  }
+
+  /**
+   * Check if a content type represents a binary file
+   */
+  private isBinaryFile(contentType: string): boolean {
+    const binaryTypes = [
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.ms-excel',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-powerpoint',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'image/png',
+      'image/jpeg',
+      'image/gif',
+      'image/svg+xml',
+      'video/mp4',
+      'video/avi',
+      'video/mov',
+      'audio/mpeg',
+      'audio/wav',
+      'application/zip',
+      'application/x-rar-compressed',
+      'application/octet-stream'
+    ];
+    
+    return binaryTypes.includes(contentType);
   }
 }

@@ -139,7 +139,19 @@ export class CoursesController {
     @Param('id') courseId: string,
     @Param('filePath') filePath: string,
   ): Promise<void> {
+    console.log('=== CONTROLLER: deleteFile called ===');
+    console.log('courseId:', courseId);
+    console.log('filePath (raw):', filePath);
+    
     const decodedPath = decodeURIComponent(filePath);
-    return this.coursesService.deleteFile(courseId, decodedPath);
+    console.log('filePath (decoded):', decodedPath);
+    
+    try {
+      await this.coursesService.deleteFile(courseId, decodedPath);
+      console.log('Controller: deleteFile completed successfully');
+    } catch (error) {
+      console.error('Controller: deleteFile failed:', error);
+      throw error;
+    }
   }
 }

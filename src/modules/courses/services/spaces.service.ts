@@ -151,24 +151,53 @@ export class SpacesService {
   async uploadFile(bucketName: string, filePath: string, content: string, contentType: string): Promise<{ url: string; size: number }> {
     try {
       this.logger.log(`Uploading file: ${filePath} to bucket: ${bucketName}`);
+      console.log(`=== SPACES SERVICE: uploadFile called ===`);
+      console.log(`bucketName: ${bucketName}`);
+      console.log(`filePath: ${filePath}`);
+      console.log(`contentType: ${contentType}`);
+      console.log(`content length: ${content.length}`);
+
+      // Check if this is binary content that needs to be handled as Buffer
+      const isBinaryContent = this.isBinaryContentType(contentType);
+      console.log(`isBinaryContent: ${isBinaryContent}`);
+      
+      let body: string | Buffer;
+      
+      if (isBinaryContent) {
+        // For binary files, convert base64 string to Buffer
+        body = Buffer.from(content, 'base64');
+        console.log(`Processing as binary file, converted base64 to Buffer`);
+        console.log(`Buffer length: ${body.length}`);
+        console.log(`First 50 bytes of buffer (hex):`, body.slice(0, 50).toString('hex'));
+      } else {
+        // For text files, use content as-is
+        body = content;
+        console.log(`Processing as text file`);
+        console.log(`Text content length: ${body.length}`);
+        console.log(`First 100 chars of content:`, body.substring(0, 100));
+      }
 
       const command = new PutObjectCommand({
         Bucket: bucketName,
         Key: filePath,
-        Body: content,
+        Body: body,
         ContentType: contentType,
       });
 
+      console.log('Sending upload command to S3...');
       const result = await this.s3Client.send(command);
+      console.log('Upload command result:', result);
       
       const fileUrl = `https://${bucketName}.nyc3.digitaloceanspaces.com/${filePath}`;
-      const size = Buffer.byteLength(content, 'utf8');
+      const size = isBinaryContent ? (body as Buffer).length : Buffer.byteLength(content, 'utf8');
 
       this.logger.log(`Successfully uploaded file: ${filePath}, size: ${size} bytes`);
+      console.log(`Successfully uploaded file: ${filePath}, size: ${size} bytes`);
       
       return { url: fileUrl, size };
     } catch (error) {
       this.logger.error(`Failed to upload file ${filePath} to bucket ${bucketName}:`, error);
+      console.error(`Failed to upload file ${filePath} to bucket ${bucketName}:`, error);
       throw new Error(`Failed to upload file: ${error.message}`);
     }
   }
@@ -246,17 +275,67 @@ export class SpacesService {
   async deleteFile(bucketName: string, filePath: string): Promise<void> {
     try {
       this.logger.log(`Deleting file: ${filePath} from bucket: ${bucketName}`);
+      console.log(`=== SPACES SERVICE: deleteFile called ===`);
+      console.log(`bucketName: ${bucketName}`);
+      console.log(`filePath: ${filePath}`);
 
       const command = new DeleteObjectCommand({
         Bucket: bucketName,
         Key: filePath,
       });
 
-      await this.s3Client.send(command);
+      console.log('Sending delete command to S3...');
+      const result = await this.s3Client.send(command);
+      console.log('Delete command result:', result);
+      
       this.logger.log(`Successfully deleted file: ${filePath}`);
+      console.log(`Successfully deleted file: ${filePath}`);
     } catch (error) {
       this.logger.error(`Failed to delete file ${filePath}:`, error);
+      console.error(`Failed to delete file ${filePath}:`, error);
+      console.error('Error details:', {
+        name: error.name,
+        message: error.message,
+        code: error.$metadata?.httpStatusCode,
+        requestId: error.$metadata?.requestId
+      });
       throw new Error(`Failed to delete file: ${error.message}`);
     }
+  }
+
+  /**
+   * Check if a content type represents binary content
+   */
+  private isBinaryContentType(contentType: string): boolean {
+    console.log(`=== isBinaryContentType called ===`);
+    console.log(`contentType: ${contentType}`);
+    
+    const binaryTypes = [
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.ms-excel',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-powerpoint',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'image/png',
+      'image/jpeg',
+      'image/gif',
+      'image/svg+xml',
+      'video/mp4',
+      'video/avi',
+      'video/mov',
+      'audio/mpeg',
+      'audio/wav',
+      'application/zip',
+      'application/x-rar-compressed',
+      'application/octet-stream'
+    ];
+    
+    const isBinary = binaryTypes.includes(contentType);
+    console.log(`isBinary: ${isBinary}`);
+    console.log(`binaryTypes includes ${contentType}: ${binaryTypes.includes(contentType)}`);
+    
+    return isBinary;
   }
 } 
