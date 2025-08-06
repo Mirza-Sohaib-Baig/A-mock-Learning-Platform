@@ -14,6 +14,7 @@ import { LoginDto } from '../dto/login.dto';
 import { Public } from '../../../common/decorators/public.decorator';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/common/guards/roles.guard';
+import { CreateUserDto } from 'src/modules/users/dto/create-user.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -26,6 +27,12 @@ export class AuthController {
             throw new UnauthorizedException('Invalid credentials');
         }
         return this.authService.login(user);
+    }
+
+    @Public()
+    @Post('student-signup')
+    async studentSignup(@Body() signupDto: CreateUserDto) {
+        return this.authService.studentSignup(signupDto);
     }
 
     // Redirect to Google for OAuth

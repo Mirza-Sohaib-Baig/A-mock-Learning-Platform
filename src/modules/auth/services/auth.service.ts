@@ -9,6 +9,8 @@ import {
 } from '@nestjs/common';
 import { LoginResponseDto } from '../dto/login-response.dto';
 import { User } from 'src/modules/users/entities/user.entity';
+import { CreateUserDto } from 'src/modules/users/dto/create-user.dto';
+import { RolesService } from 'src/modules/roles/services/roles.service';
 
 
 @Injectable()
@@ -16,6 +18,7 @@ export class AuthService {
   constructor(
     private userService: UsersService,
     private jwtService: JwtService,
+    private roleService: RolesService,
   ) { }
 
   async validateUser(email: string, password: string): Promise<any> {
@@ -71,6 +74,17 @@ export class AuthService {
         expiresIn: '2h',
       }),
     };
+  }
+
+  async studentSignup(signupDto: CreateUserDto) {
+    const role = await this.roleService.findByName('student');
+    Logger.log(role, 'role');
+    if (!role) {
+      throw new BadRequestException('Student role not found');
+    }
+    signupDto.roleIds = [role.id];
+    const user = await this.userService.create(signupDto);
+    return this.login(user);
   }
 
 
