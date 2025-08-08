@@ -15,6 +15,8 @@ import { QuestionLibraryModule } from './modules/question-library/question-libra
 import { ResourcesModule } from './modules/resources/resources.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { AttachmentsModule } from './modules/attachments/attachments.module';
+import { AiModule } from './modules/ai/ai.module';
+import { ThrottlerModule } from '@nestjs/throttler';
 
 @Module({
   imports: [
@@ -23,6 +25,12 @@ import { AttachmentsModule } from './modules/attachments/attachments.module';
       envFilePath: '.env',
     }),
     TypeOrmModule.forRoot(typeOrmConfig),
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60000, // 1 minute
+        limit: 10, // 10 requests per minute
+      },
+    ]),
     UsersModule,
     AuthModule,
     CoursesModule,
@@ -37,6 +45,7 @@ import { AttachmentsModule } from './modules/attachments/attachments.module';
     ResourcesModule, // Added ResourcesModule
     CategoriesModule, // Added CategoriesModule
     AttachmentsModule, // Added AttachmentsModule
+    AiModule, // Added AI Module
   ],
   controllers: [AppController],
   providers: [AppService],
