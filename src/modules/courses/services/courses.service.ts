@@ -300,37 +300,26 @@ export class CoursesService {
 
     const manifest = course.manifest;
     
-    // Parse file path: "module-1/lesson-1/lecture.html"
+    // Parse file path: "module-abc123def/lesson-xyz789ghi/file.html"
     const pathParts = filePath.split('/');
     if (pathParts.length < 3) {
       throw new Error('Invalid file path format. Expected: module-X/lesson-Y/filename');
     }
 
-    const moduleSlug = pathParts[0]; // "module-1"
-    const lessonSlug = pathParts[1]; // "lesson-1"
-    const fileName = pathParts[2]; // "lecture.html"
+    const moduleSlug = pathParts[0]; // "module-abc123def"
+    const lessonSlug = pathParts[1]; // "lesson-xyz789ghi"
+    const fileName = pathParts[2]; // "file.html"
 
-    // Extract module and lesson numbers
-    const moduleMatch = moduleSlug.match(/module-(\d+)/);
-    const lessonMatch = lessonSlug.match(/lesson-(\d+)/);
-    
-    if (!moduleMatch || !lessonMatch) {
-      throw new Error('Invalid module or lesson format in path');
-    }
-
-    const moduleOrder = parseInt(moduleMatch[1]);
-    const lessonOrder = parseInt(lessonMatch[1]);
-
-    // Find the module
-    const moduleIndex = manifest.modules.findIndex(m => m.order === moduleOrder);
+    // Find the module by slug (not by parsing order)
+    const moduleIndex = manifest.modules.findIndex(m => m.slug === moduleSlug);
     if (moduleIndex === -1) {
-      throw new Error(`Module with order ${moduleOrder} not found`);
+      throw new Error(`Module with slug ${moduleSlug} not found`);
     }
 
-    // Find the lesson
-    const lessonIndex = manifest.modules[moduleIndex].lessons.findIndex(l => l.order === lessonOrder);
+    // Find the lesson by slug (not by parsing order)
+    const lessonIndex = manifest.modules[moduleIndex].lessons.findIndex(l => l.slug === lessonSlug);
     if (lessonIndex === -1) {
-      throw new Error(`Lesson with order ${lessonOrder} not found`);
+      throw new Error(`Lesson with slug ${lessonSlug} not found`);
     }
 
     // Find existing file by path or create new one
