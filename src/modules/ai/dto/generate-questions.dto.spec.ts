@@ -10,11 +10,13 @@ import {
 } from './generate-questions.dto';
 
 describe('GenerateQuestionsDto', () => {
+  const validUUID = '550e8400-e29b-41d4-a716-446655440000';
+  
   describe('validation', () => {
     it('should pass validation with valid data', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.MULTIPLE_CHOICE,
         difficulty: DifficultyLevel.MEDIUM,
         category: QuestionCategory.PROGRAMMING,
@@ -27,7 +29,7 @@ describe('GenerateQuestionsDto', () => {
 
     it('should fail validation when courseName is missing', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.MULTIPLE_CHOICE,
         difficulty: DifficultyLevel.MEDIUM,
         category: QuestionCategory.PROGRAMMING,
@@ -42,7 +44,7 @@ describe('GenerateQuestionsDto', () => {
     it('should fail validation when courseName is empty', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: '',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.MULTIPLE_CHOICE,
         difficulty: DifficultyLevel.MEDIUM,
         category: QuestionCategory.PROGRAMMING,
@@ -86,7 +88,7 @@ describe('GenerateQuestionsDto', () => {
     it('should fail validation when questionType is missing', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         difficulty: DifficultyLevel.MEDIUM,
         category: QuestionCategory.PROGRAMMING,
         numberOfQuestions: 3,
@@ -100,7 +102,7 @@ describe('GenerateQuestionsDto', () => {
     it('should fail validation when questionType is invalid', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: 'invalid_type',
         difficulty: DifficultyLevel.MEDIUM,
         category: QuestionCategory.PROGRAMMING,
@@ -115,7 +117,7 @@ describe('GenerateQuestionsDto', () => {
     it('should fail validation when difficulty is missing', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.MULTIPLE_CHOICE,
         category: QuestionCategory.PROGRAMMING,
         numberOfQuestions: 3,
@@ -123,13 +125,13 @@ describe('GenerateQuestionsDto', () => {
 
       const errors = await validate(dto);
       expect(errors).toHaveLength(1);
-      expect(errors[0].constraints?.isEnum).toBeDefined();
+      expect(errors[0].constraints?.isNotEmpty).toBeDefined();
     });
 
     it('should fail validation when difficulty is invalid', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.MULTIPLE_CHOICE,
         difficulty: 'invalid_difficulty',
         category: QuestionCategory.PROGRAMMING,
@@ -144,7 +146,7 @@ describe('GenerateQuestionsDto', () => {
     it('should fail validation when category is missing', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.MULTIPLE_CHOICE,
         difficulty: DifficultyLevel.MEDIUM,
         numberOfQuestions: 3,
@@ -152,13 +154,13 @@ describe('GenerateQuestionsDto', () => {
 
       const errors = await validate(dto);
       expect(errors).toHaveLength(1);
-      expect(errors[0].constraints?.isEnum).toBeDefined();
+      expect(errors[0].constraints?.isNotEmpty).toBeDefined();
     });
 
     it('should fail validation when category is invalid', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.MULTIPLE_CHOICE,
         difficulty: DifficultyLevel.MEDIUM,
         category: 'invalid_category',
@@ -173,7 +175,7 @@ describe('GenerateQuestionsDto', () => {
     it('should fail validation when numberOfQuestions is missing', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.MULTIPLE_CHOICE,
         difficulty: DifficultyLevel.MEDIUM,
         category: QuestionCategory.PROGRAMMING,
@@ -181,13 +183,28 @@ describe('GenerateQuestionsDto', () => {
 
       const errors = await validate(dto);
       expect(errors).toHaveLength(1);
-      expect(errors[0].constraints?.isNumber).toBeDefined();
+      expect(errors[0].constraints?.isNotEmpty).toBeDefined();
     });
 
-    it('should fail validation when numberOfQuestions is less than 1', async () => {
+    it('should fail validation when numberOfQuestions is not a number', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
+        questionType: QuestionType.MULTIPLE_CHOICE,
+        difficulty: DifficultyLevel.MEDIUM,
+        category: QuestionCategory.PROGRAMMING,
+        numberOfQuestions: 'not_a_number',
+      });
+
+      const errors = await validate(dto);
+      expect(errors).toHaveLength(1); // Only number validation error since UUID is valid
+      expect(errors[0].constraints?.isInt).toBeDefined();
+    });
+
+    it('should fail validation when numberOfQuestions is below minimum', async () => {
+      const dto = plainToClass(GenerateQuestionsDto, {
+        courseName: 'Test Course',
+        courseId: validUUID,
         questionType: QuestionType.MULTIPLE_CHOICE,
         difficulty: DifficultyLevel.MEDIUM,
         category: QuestionCategory.PROGRAMMING,
@@ -199,10 +216,10 @@ describe('GenerateQuestionsDto', () => {
       expect(errors[0].constraints?.min).toBeDefined();
     });
 
-    it('should fail validation when numberOfQuestions is greater than 10', async () => {
+    it('should fail validation when numberOfQuestions is above maximum', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.MULTIPLE_CHOICE,
         difficulty: DifficultyLevel.MEDIUM,
         category: QuestionCategory.PROGRAMMING,
@@ -214,25 +231,10 @@ describe('GenerateQuestionsDto', () => {
       expect(errors[0].constraints?.max).toBeDefined();
     });
 
-    it('should fail validation when numberOfQuestions is not a number', async () => {
-      const dto = plainToClass(GenerateQuestionsDto, {
-        courseName: 'Test Course',
-        courseId: 'test-course-id',
-        questionType: QuestionType.MULTIPLE_CHOICE,
-        difficulty: DifficultyLevel.MEDIUM,
-        category: QuestionCategory.PROGRAMMING,
-        numberOfQuestions: 'not_a_number',
-      });
-
-      const errors = await validate(dto);
-      expect(errors).toHaveLength(1);
-      expect(errors[0].constraints?.isNumber).toBeDefined();
-    });
-
     it('should pass validation with minimum numberOfQuestions', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.MULTIPLE_CHOICE,
         difficulty: DifficultyLevel.MEDIUM,
         category: QuestionCategory.PROGRAMMING,
@@ -246,7 +248,7 @@ describe('GenerateQuestionsDto', () => {
     it('should pass validation with maximum numberOfQuestions', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.MULTIPLE_CHOICE,
         difficulty: DifficultyLevel.MEDIUM,
         category: QuestionCategory.PROGRAMMING,
@@ -262,7 +264,7 @@ describe('GenerateQuestionsDto', () => {
     it('should validate multiple_choice question type', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.MULTIPLE_CHOICE,
         difficulty: DifficultyLevel.MEDIUM,
         category: QuestionCategory.PROGRAMMING,
@@ -276,7 +278,7 @@ describe('GenerateQuestionsDto', () => {
     it('should validate true_false question type', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.TRUE_FALSE,
         difficulty: DifficultyLevel.MEDIUM,
         category: QuestionCategory.PROGRAMMING,
@@ -290,7 +292,7 @@ describe('GenerateQuestionsDto', () => {
     it('should validate essay question type', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.ESSAY,
         difficulty: DifficultyLevel.MEDIUM,
         category: QuestionCategory.PROGRAMMING,
@@ -304,7 +306,7 @@ describe('GenerateQuestionsDto', () => {
     it('should validate short_answer question type', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.SHORT_ANSWER,
         difficulty: DifficultyLevel.MEDIUM,
         category: QuestionCategory.PROGRAMMING,
@@ -318,7 +320,7 @@ describe('GenerateQuestionsDto', () => {
     it('should validate matching question type', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.MATCHING,
         difficulty: DifficultyLevel.MEDIUM,
         category: QuestionCategory.PROGRAMMING,
@@ -332,7 +334,7 @@ describe('GenerateQuestionsDto', () => {
     it('should validate fill_in_the_blank question type', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.FILL_IN_THE_BLANK,
         difficulty: DifficultyLevel.MEDIUM,
         category: QuestionCategory.PROGRAMMING,
@@ -346,7 +348,7 @@ describe('GenerateQuestionsDto', () => {
     it('should validate numerical question type', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.NUMERICAL,
         difficulty: DifficultyLevel.MEDIUM,
         category: QuestionCategory.PROGRAMMING,
@@ -362,7 +364,7 @@ describe('GenerateQuestionsDto', () => {
     it('should validate easy difficulty', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.MULTIPLE_CHOICE,
         difficulty: DifficultyLevel.EASY,
         category: QuestionCategory.PROGRAMMING,
@@ -376,7 +378,7 @@ describe('GenerateQuestionsDto', () => {
     it('should validate medium difficulty', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.MULTIPLE_CHOICE,
         difficulty: DifficultyLevel.MEDIUM,
         category: QuestionCategory.PROGRAMMING,
@@ -390,7 +392,7 @@ describe('GenerateQuestionsDto', () => {
     it('should validate hard difficulty', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
         courseName: 'Test Course',
-        courseId: 'test-course-id',
+        courseId: validUUID,
         questionType: QuestionType.MULTIPLE_CHOICE,
         difficulty: DifficultyLevel.HARD,
         category: QuestionCategory.PROGRAMMING,
@@ -426,10 +428,10 @@ describe('GenerateQuestionsDto', () => {
       it(`should validate ${category} category`, async () => {
         const dto = plainToClass(GenerateQuestionsDto, {
           courseName: 'Test Course',
-          courseId: 'test-course-id',
+          courseId: validUUID,
           questionType: QuestionType.MULTIPLE_CHOICE,
           difficulty: DifficultyLevel.MEDIUM,
-          category: category,
+          category,
           numberOfQuestions: 3,
         });
 
@@ -453,8 +455,8 @@ describe('QuestionSuggestionDto', () => {
         },
         correctAnswer: 'A',
         explanation: 'Programming is the process of writing code.',
-        difficulty: 'medium',
-        category: 'programming',
+        difficulty: DifficultyLevel.MEDIUM,
+        category: QuestionCategory.PROGRAMMING,
       });
 
       const errors = await validate(dto);
@@ -467,8 +469,8 @@ describe('QuestionSuggestionDto', () => {
         options: null,
         correctAnswer: 'Recursion is when a function calls itself...',
         explanation: 'Recursion allows functions to solve problems by breaking them into smaller sub-problems.',
-        difficulty: 'hard',
-        category: 'programming',
+        difficulty: DifficultyLevel.HARD,
+        category: QuestionCategory.PROGRAMMING,
       });
 
       const errors = await validate(dto);
@@ -479,9 +481,9 @@ describe('QuestionSuggestionDto', () => {
       const dto = plainToClass(QuestionSuggestionDto, {
         options: { A: 'Option A' },
         correctAnswer: 'A',
-        explanation: 'Test explanation',
-        difficulty: 'medium',
-        category: 'programming',
+        explanation: 'This is an explanation.',
+        difficulty: DifficultyLevel.MEDIUM,
+        category: QuestionCategory.PROGRAMMING,
       });
 
       const errors = await validate(dto);
@@ -494,9 +496,9 @@ describe('QuestionSuggestionDto', () => {
         question: '',
         options: { A: 'Option A' },
         correctAnswer: 'A',
-        explanation: 'Test explanation',
-        difficulty: 'medium',
-        category: 'programming',
+        explanation: 'This is an explanation.',
+        difficulty: DifficultyLevel.MEDIUM,
+        category: QuestionCategory.PROGRAMMING,
       });
 
       const errors = await validate(dto);
@@ -508,9 +510,9 @@ describe('QuestionSuggestionDto', () => {
       const dto = plainToClass(QuestionSuggestionDto, {
         question: 'What is programming?',
         options: { A: 'Option A' },
-        explanation: 'Test explanation',
-        difficulty: 'medium',
-        category: 'programming',
+        explanation: 'This is an explanation.',
+        difficulty: DifficultyLevel.MEDIUM,
+        category: QuestionCategory.PROGRAMMING,
       });
 
       const errors = await validate(dto);
@@ -523,9 +525,9 @@ describe('QuestionSuggestionDto', () => {
         question: 'What is programming?',
         options: { A: 'Option A' },
         correctAnswer: '',
-        explanation: 'Test explanation',
-        difficulty: 'medium',
-        category: 'programming',
+        explanation: 'This is an explanation.',
+        difficulty: DifficultyLevel.MEDIUM,
+        category: QuestionCategory.PROGRAMMING,
       });
 
       const errors = await validate(dto);
@@ -538,8 +540,8 @@ describe('QuestionSuggestionDto', () => {
         question: 'What is programming?',
         options: { A: 'Option A' },
         correctAnswer: 'A',
-        difficulty: 'medium',
-        category: 'programming',
+        difficulty: DifficultyLevel.MEDIUM,
+        category: QuestionCategory.PROGRAMMING,
       });
 
       const errors = await validate(dto);
@@ -553,8 +555,8 @@ describe('QuestionSuggestionDto', () => {
         options: { A: 'Option A' },
         correctAnswer: 'A',
         explanation: '',
-        difficulty: 'medium',
-        category: 'programming',
+        difficulty: DifficultyLevel.MEDIUM,
+        category: QuestionCategory.PROGRAMMING,
       });
 
       const errors = await validate(dto);
@@ -567,8 +569,8 @@ describe('QuestionSuggestionDto', () => {
         question: 'What is programming?',
         options: { A: 'Option A' },
         correctAnswer: 'A',
-        explanation: 'Test explanation',
-        category: 'programming',
+        explanation: 'This is an explanation.',
+        category: QuestionCategory.PROGRAMMING,
       });
 
       const errors = await validate(dto);
@@ -581,9 +583,9 @@ describe('QuestionSuggestionDto', () => {
         question: 'What is programming?',
         options: { A: 'Option A' },
         correctAnswer: 'A',
-        explanation: 'Test explanation',
+        explanation: 'This is an explanation.',
         difficulty: '',
-        category: 'programming',
+        category: QuestionCategory.PROGRAMMING,
       });
 
       const errors = await validate(dto);
@@ -596,8 +598,8 @@ describe('QuestionSuggestionDto', () => {
         question: 'What is programming?',
         options: { A: 'Option A' },
         correctAnswer: 'A',
-        explanation: 'Test explanation',
-        difficulty: 'medium',
+        explanation: 'This is an explanation.',
+        difficulty: DifficultyLevel.MEDIUM,
       });
 
       const errors = await validate(dto);
@@ -610,8 +612,8 @@ describe('QuestionSuggestionDto', () => {
         question: 'What is programming?',
         options: { A: 'Option A' },
         correctAnswer: 'A',
-        explanation: 'Test explanation',
-        difficulty: 'medium',
+        explanation: 'This is an explanation.',
+        difficulty: DifficultyLevel.MEDIUM,
         category: '',
       });
 
@@ -633,8 +635,8 @@ describe('QuestionSuggestionDto', () => {
         },
         correctAnswer: 'A',
         explanation: 'Programming is the process of writing code.',
-        difficulty: 'medium',
-        category: 'programming',
+        difficulty: DifficultyLevel.MEDIUM,
+        category: QuestionCategory.PROGRAMMING,
       });
 
       const errors = await validate(dto);
@@ -647,8 +649,8 @@ describe('QuestionSuggestionDto', () => {
         options: {},
         correctAnswer: 'A',
         explanation: 'Programming is the process of writing code.',
-        difficulty: 'medium',
-        category: 'programming',
+        difficulty: DifficultyLevel.MEDIUM,
+        category: QuestionCategory.PROGRAMMING,
       });
 
       const errors = await validate(dto);
@@ -661,8 +663,8 @@ describe('QuestionSuggestionDto', () => {
         options: null,
         correctAnswer: 'A',
         explanation: 'Programming is the process of writing code.',
-        difficulty: 'medium',
-        category: 'programming',
+        difficulty: DifficultyLevel.MEDIUM,
+        category: QuestionCategory.PROGRAMMING,
       });
 
       const errors = await validate(dto);
@@ -681,8 +683,8 @@ describe('GenerateQuestionsResponseDto', () => {
             options: { A: 'Writing code', B: 'Reading books' },
             correctAnswer: 'A',
             explanation: 'Programming is the process of writing code.',
-            difficulty: 'medium',
-            category: 'programming',
+            difficulty: DifficultyLevel.MEDIUM,
+            category: QuestionCategory.PROGRAMMING,
           },
         ],
         totalGenerated: 1,
@@ -709,7 +711,7 @@ describe('GenerateQuestionsResponseDto', () => {
 
       const errors = await validate(dto);
       expect(errors).toHaveLength(1);
-      expect(errors[0].constraints?.isArray).toBeDefined();
+      expect(errors[0].constraints?.isNotEmpty).toBeDefined();
     });
 
     it('should fail validation when totalGenerated is missing', async () => {
@@ -717,18 +719,18 @@ describe('GenerateQuestionsResponseDto', () => {
         suggestions: [
           {
             question: 'What is programming?',
-            options: { A: 'Writing code' },
+            options: { A: 'Writing code', B: 'Reading books' },
             correctAnswer: 'A',
             explanation: 'Programming is the process of writing code.',
-            difficulty: 'medium',
-            category: 'programming',
+            difficulty: DifficultyLevel.MEDIUM,
+            category: QuestionCategory.PROGRAMMING,
           },
         ],
       });
 
       const errors = await validate(dto);
       expect(errors).toHaveLength(1);
-      expect(errors[0].constraints?.isNumber).toBeDefined();
+      expect(errors[0].constraints?.isNotEmpty).toBeDefined();
     });
 
     it('should fail validation when totalGenerated is not a number', async () => {
@@ -736,11 +738,11 @@ describe('GenerateQuestionsResponseDto', () => {
         suggestions: [
           {
             question: 'What is programming?',
-            options: { A: 'Writing code' },
+            options: { A: 'Writing code', B: 'Reading books' },
             correctAnswer: 'A',
             explanation: 'Programming is the process of writing code.',
-            difficulty: 'medium',
-            category: 'programming',
+            difficulty: DifficultyLevel.MEDIUM,
+            category: QuestionCategory.PROGRAMMING,
           },
         ],
         totalGenerated: 'not_a_number',
@@ -748,7 +750,7 @@ describe('GenerateQuestionsResponseDto', () => {
 
       const errors = await validate(dto);
       expect(errors).toHaveLength(1);
-      expect(errors[0].constraints?.isNumber).toBeDefined();
+      expect(errors[0].constraints?.isInt).toBeDefined();
     });
 
     it('should fail validation when totalGenerated is negative', async () => {
@@ -756,11 +758,11 @@ describe('GenerateQuestionsResponseDto', () => {
         suggestions: [
           {
             question: 'What is programming?',
-            options: { A: 'Writing code' },
+            options: { A: 'Writing code', B: 'Reading books' },
             correctAnswer: 'A',
             explanation: 'Programming is the process of writing code.',
-            difficulty: 'medium',
-            category: 'programming',
+            difficulty: DifficultyLevel.MEDIUM,
+            category: QuestionCategory.PROGRAMMING,
           },
         ],
         totalGenerated: -1,
@@ -781,16 +783,16 @@ describe('GenerateQuestionsResponseDto', () => {
             options: { A: 'Writing code', B: 'Reading books' },
             correctAnswer: 'A',
             explanation: 'Programming is the process of writing code.',
-            difficulty: 'medium',
-            category: 'programming',
+            difficulty: DifficultyLevel.MEDIUM,
+            category: QuestionCategory.PROGRAMMING,
           },
           {
             question: 'What is a variable?',
             options: { A: 'A container for data', B: 'A type of function' },
             correctAnswer: 'A',
             explanation: 'A variable is a container that stores data values.',
-            difficulty: 'easy',
-            category: 'programming',
+            difficulty: DifficultyLevel.EASY,
+            category: QuestionCategory.PROGRAMMING,
           },
         ],
         totalGenerated: 2,
@@ -804,19 +806,30 @@ describe('GenerateQuestionsResponseDto', () => {
       const dto = plainToClass(GenerateQuestionsResponseDto, {
         suggestions: [
           {
-            question: '', // Invalid: empty question
-            options: { A: 'Writing code' },
+            question: 'What is programming?',
+            options: { A: 'Writing code', B: 'Reading books' },
             correctAnswer: 'A',
             explanation: 'Programming is the process of writing code.',
-            difficulty: 'medium',
-            category: 'programming',
+            difficulty: DifficultyLevel.MEDIUM,
+            category: QuestionCategory.PROGRAMMING,
+          },
+          {
+            // Missing required fields - this should cause validation to fail
+            question: '', // Empty question should fail @IsNotEmpty
           },
         ],
-        totalGenerated: 1,
+        totalGenerated: 2,
       });
 
       const errors = await validate(dto);
-      expect(errors.length).toBeGreaterThan(0);
+      expect(errors).toHaveLength(1);
+      // The error is in the suggestions array, so check the children
+      expect(errors[0].children).toBeDefined();
+      expect(errors[0].children?.length).toBeGreaterThan(0);
+      // Check that the nested validation caught the invalid item
+      const nestedErrors = errors[0].children?.[0]?.children || [];
+      expect(nestedErrors.length).toBeGreaterThan(0);
+      expect(nestedErrors.some(e => e.constraints?.isNotEmpty)).toBeTruthy();
     });
   });
 });

@@ -31,13 +31,14 @@ import { Public } from '../../../common/decorators/public.decorator';
 
 @ApiTags('AI Question Generation')
 @Controller('ai')
-@UseGuards(JwtAuthGuard, ThrottlerGuard)
+@UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class AiController {
   constructor(private readonly aiService: AiService) {}
 
   @Post('generate-questions')
   @HttpCode(HttpStatus.OK)
+  @UseGuards(ThrottlerGuard)
   @Throttle({ default: { ttl: 60000, limit: 10 } }) // 10 requests per minute
   @ApiOperation({
     summary: 'Generate AI-powered question suggestions',

@@ -8,14 +8,14 @@
   ],
   "transform": {
     "^.+\\.(t|j)s$": ["ts-jest", {
-      "tsconfig": "../tsconfig.json"
+      "tsconfig": "tsconfig.json"
     }]
   },
   "collectCoverageFrom": [
-    "../src/**/*.(t|j)s"
+    "src/**/*.(t|j)s"
   ],
-  "coverageDirectory": "../coverage",
-  "moduleDirectories": ["node_modules", "<rootDir>/../src"],
-  "modulePaths": ["<rootDir>/../src"],
+  "coverageDirectory": "coverage",
+  "moduleDirectories": ["node_modules", "<rootDir>/src"],
+  "modulePaths": ["<rootDir>/src"],
   "setupFilesAfterEnv": ["<rootDir>/jest.setup.ts"]
 } 
