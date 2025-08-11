@@ -193,6 +193,10 @@ export class CoursesService {
     try {
       const muxData = await this.muxService.createAssetFromUrl(signedUrl, fileName);
       
+      // ✅ SUCCESS: Video is now on MUX - clean up Digital Ocean
+      await this.spacesService.deleteFile(bucketName, key);
+      this.logger.log(`Cleaned up temporary video file: ${key}`);
+      
       // Create video metadata JSON
       const videoMetadata = {
         playbackId: muxData.playbackId,
@@ -218,6 +222,8 @@ export class CoursesService {
       contentType = 'application/json';
     } catch (e) {
       this.logger.error('MUX upload failed:', e);
+      // ❌ FAILED: Keep the file on Digital Ocean for debugging
+      this.logger.log(`Keeping temporary video file for debugging: ${key}`);
       throw new Error(`Failed to upload video: ${e.message}`);
     }
   } else {
