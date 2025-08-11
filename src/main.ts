@@ -11,36 +11,38 @@ import { ValidationPipe } from '@nestjs/common';
 import * as express from 'express';
 import { json } from 'body-parser';
 import { BadRequestException } from '@nestjs/common';
+import { join } from 'path';
+import { ThrottlerGuard } from '@nestjs/throttler';
 
 async function bootstrap() {
 
-  // const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule);
 
-  const app = await NestFactory.create(AppModule, 
-    process.env.NODE_ENV !== 'development' 
-      ? {
-          logger: WinstonModule.createLogger({
-            transports: [
-              new winston.transports.File({
-                filename: 'logs/error.log',
-                level: 'error',
-                format: winston.format.combine(
-                  winston.format.timestamp(),
-                  winston.format.json()
-                ),
-              }),
-              new winston.transports.File({
-                filename: 'logs/combined.log',
-                format: winston.format.combine(
-                  winston.format.timestamp(),
-                  winston.format.json()
-                ),
-              }),
-            ],
-          }),
-        }
-      : {}
-  );
+  // const app = await NestFactory.create(AppModule, 
+  //   process.env.NODE_ENV !== 'development' 
+  //     ? {
+  //         logger: WinstonModule.createLogger({
+  //           transports: [
+  //             new winston.transports.File({
+  //               filename: 'logs/error.log',
+  //               level: 'error',
+  //               format: winston.format.combine(
+  //                 winston.format.timestamp(),
+  //                 winston.format.json()
+  //               ),
+  //             }),
+  //             new winston.transports.File({
+  //               filename: 'logs/combined.log',
+  //               format: winston.format.combine(
+  //                 winston.format.timestamp(),
+  //                 winston.format.json()
+  //               ),
+  //             }),
+  //           ],
+  //         }),
+  //       }
+  //     : {}
+  // );
 
   // Increase body parser limit for file uploads
   app.use(express.json({ limit: '10mb' }));
@@ -49,27 +51,51 @@ async function bootstrap() {
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true, // strip unallowed properties
-      forbidNonWhitelisted: true, // throw error on unallowed props
+      forbidNonWhitelisted: false, // Allow extra properties for multipart form data
       transform: true, // transform payloads to DTO instances
+      transformOptions: {
+        enableImplicitConversion: true, // Enable implicit conversion for multipart data
+      },
     }),
   );
 
+  // Configure body parser to handle both JSON and multipart/form-data
   app.use(
     json({
       verify: (req, res, buf, encoding) => {
-        try {
-          JSON.parse(buf.toString(encoding as BufferEncoding));
-        } catch (err) {
-          throw new BadRequestException('Invalid JSON format');
+        // Only verify JSON for non-multipart requests
+        if (!req.headers['content-type']?.includes('multipart/form-data')) {
+          try {
+            JSON.parse(buf.toString(encoding as BufferEncoding));
+          } catch (err) {
+            throw new BadRequestException('Invalid JSON format');
+          }
         }
       },
     }),
   );
 
+  // Serve static files from uploads directory (only in development/local)
+  if (process.env.NODE_ENV !== 'production' || process.env.VERCEL !== '1') {
+    app.use('/uploads', express.static(join(__dirname, '..', 'uploads'), {
+      setHeaders: (res, path) => {
+        // Set proper headers for images
+        if (path.endsWith('.jpg') || path.endsWith('.jpeg') || path.endsWith('.png') || path.endsWith('.gif')) {
+          res.setHeader('Content-Type', 'image/jpeg');
+          res.setHeader('Cache-Control', 'public, max-age=31536000');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+        }
+      }
+    }));
+    console.log('📁 Static files configured for:', join(__dirname, '..', 'uploads'));
+  } else {
+    console.log('📁 Static file serving disabled for production/Vercel deployment');
+  }
+
   const reflector = app.get(Reflector);
   app.setGlobalPrefix('api');
   app.useGlobalInterceptors(new ResponseInterceptor());
-  // app.useGlobalFilters(new GlobalExceptionFilter());
+  app.useGlobalFilters(new GlobalExceptionFilter()); // Enabled: Consistent error handling
   app.useGlobalGuards(new JwtAuthGuard(reflector));
   app.useGlobalInterceptors(new LoggingInterceptor());
   app.enableCors();
@@ -77,6 +103,8 @@ async function bootstrap() {
   //   origin: process.env.CORS_ORIGIN || '*',
   // });
 
-  await app.listen(process.env.PORT ?? 3000);
+  const port = process.env.PORT || process.env.VERCEL_PORT || 3000;
+  await app.listen(port);
+  console.log(`Application is running on: http://localhost:${port}`);
 }
 bootstrap();

@@ -172,6 +172,9 @@ export class UsersService {
       queryBuilder.andWhere("user.customFields ->> 'domain' = :domain", { domain });
     }
 
+    // Order by dateCreated in descending order (newest first)
+    queryBuilder.orderBy('user.dateCreated', 'DESC');
+
     queryBuilder.skip((page - 1) * limit).take(limit);
 
     const [items, total] = await queryBuilder.getManyAndCount();
@@ -319,6 +322,7 @@ export class UsersService {
         users = await this.userRepository.find({
           where: { userId: In(exportDto.userIds) },
           relations: ['roles', 'permissions'],
+          order: { dateCreated: 'DESC' }, // Order by dateCreated in descending order
         });
 
         if (users.length !== exportDto.userIds.length) {
@@ -330,6 +334,7 @@ export class UsersService {
         // Export all users
         users = await this.userRepository.find({
           relations: ['roles', 'permissions'],
+          order: { dateCreated: 'DESC' }, // Order by dateCreated in descending order
         });
       } else {
         throw new BadRequestException('Either userIds array or "all" parameter must be provided');

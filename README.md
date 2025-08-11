@@ -447,6 +447,50 @@ Reset user password and send email.
 #### POST `/users/export-csv`
 Export users to CSV file (specific users by IDs or all users).
 
+### Exam Management Endpoints
+
+The exam module supports three types of exams with different workflows:
+
+#### **Practicum Exams** (4 tabs: Exam Details, Assessment, Rubrics, Preview & Publish)
+#### **Proctored Exams** (3 tabs: Exam Details, Questions, Preview & Publish)  
+#### **Practice Assignment Exams** (3 tabs: Exam Details, Questions, Preview & Publish)
+
+#### POST `/exams`
+Create a new exam (Practicum, Proctored, or Practice Assignment).
+
+#### GET `/exams`
+Get all exams with filtering and pagination (supports exam type filtering).
+
+#### GET `/exams/:id`
+Get exam by ID with all details.
+
+#### PATCH `/exams/:id`
+Update exam details (draft exams only).
+
+#### DELETE `/exams/:id`
+Delete exam.
+
+#### POST `/exams/:id/questions`
+Add question to exam (supports difficulty levels for Proctored/Practice exams).
+
+#### PATCH `/exams/questions/:questionId`
+Update question.
+
+#### DELETE `/exams/questions/:questionId`
+Remove question from exam.
+
+#### POST `/exams/:id/rubrics`
+Add rubric to exam (Practicum exams only).
+
+#### PATCH `/exams/rubrics/:rubricId`
+Update rubric (Practicum exams only).
+
+#### DELETE `/exams/rubrics/:rubricId`
+Remove rubric from exam (Practicum exams only).
+
+#### POST `/exams/:id/publish`
+Publish or schedule exam (validates exam type specific requirements).
+
 ### Role Management Endpoints
 
 #### POST `/roles`

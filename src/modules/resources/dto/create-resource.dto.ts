@@ -1,0 +1,53 @@
+import { IsString, IsNotEmpty, IsOptional, IsEnum, IsUUID, MinLength, MaxLength } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+import { ResourceFormat } from '../entities/resource.entity';
+
+export class CreateResourceDto {
+  @ApiProperty({
+    description: 'Resource title',
+    example: 'SQL Extraction Guide',
+    required: true,
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MinLength(2)
+  @MaxLength(255)
+  title: string;
+
+  @ApiProperty({
+    description: 'Category ID',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsUUID()
+  @IsNotEmpty()
+  categoryId: string;
+
+  @ApiProperty({
+    description: 'Resource format type',
+    enum: ResourceFormat,
+    example: ResourceFormat.ARTICLE,
+    required: true,
+  })
+  @IsEnum(ResourceFormat)
+  @IsNotEmpty()
+  format: ResourceFormat;
+
+  @ApiProperty({
+    description: 'Related course ID (optional)',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: false,
+  })
+  @IsUUID()
+  @IsOptional()
+  courseId?: string;
+
+  @ApiProperty({
+    description: 'Resource content in rich text format (markdown/HTML)',
+    example: '# SQL Extraction\n\nThis guide covers various SQL extraction methods.\n\n## Basic SELECT\n```sql\nSELECT * FROM users;\n```',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  content?: string;
+} 

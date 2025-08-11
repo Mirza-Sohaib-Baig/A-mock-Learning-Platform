@@ -1,0 +1,129 @@
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  UpdateDateColumn,
+  OneToMany,
+  Index,
+} from 'typeorm';
+import { ExamQuestion } from './exam-question.entity';
+import { ExamRubric } from './exam-rubric.entity';
+
+export enum ExamType {
+  PRACTICUM = 'practicum',
+  PROCTORED = 'proctored',
+  PRACTICE_ASSIGNMENT = 'practice_assignment',
+}
+
+export enum ExamCategory {
+  FINAL = 'final',
+  MIDTERM = 'midterm',
+  QUIZ = 'quiz',
+  ASSIGNMENT = 'assignment',
+  PRACTICAL = 'practical',
+  PROJECT = 'project',
+  HOMEWORK = 'homework',
+}
+
+export enum ExamStatus {
+  DRAFT = 'draft',
+  PUBLISHED = 'published',
+  SCHEDULED = 'scheduled',
+  ARCHIVED = 'archived',
+}
+
+@Entity('exams')
+@Index(['title'], { unique: true })
+@Index(['courseId'])
+@Index(['instructorId'])
+@Index(['status'])
+@Index(['examType'])
+export class Exam {
+  @PrimaryGeneratedColumn('uuid')
+  examId: string;
+
+  @Column({ type: 'varchar', length: 255 })
+  title: string;
+
+  @Column({ type: 'text', nullable: true })
+  description: string;
+
+  @Column({
+    type: 'enum',
+    enum: ExamType,
+    default: ExamType.PRACTICUM,
+  })
+  examType: ExamType;
+
+  @Column({
+    type: 'enum',
+    enum: ExamCategory,
+    default: ExamCategory.QUIZ,
+  })
+  examCategory: ExamCategory;
+
+  @Column({ type: 'int', default: 1 })
+  maxAttempts: number;
+
+  @Column({ type: 'uuid' })
+  courseId: string;
+
+  @Column({ type: 'decimal', precision: 5, scale: 2, default: 70.0 })
+  passingScore: number;
+
+  @Column({ type: 'int', comment: 'Duration in minutes' })
+  duration: number;
+
+  @Column({ type: 'timestamp' })
+  examDate: Date;
+
+  @Column({ type: 'text', nullable: true })
+  instructions: string;
+
+  @Column({
+    type: 'enum',
+    enum: ExamStatus,
+    default: ExamStatus.DRAFT,
+  })
+  status: ExamStatus;
+
+  @Column({ type: 'timestamp', nullable: true })
+  publishedAt: Date;
+
+  @Column({ type: 'timestamp', nullable: true })
+  scheduledFor: Date;
+
+  @Column({ type: 'boolean', default: false })
+  isActive: boolean;
+
+  @Column({ type: 'uuid' })
+  instructorId: string;
+
+  // Practicum-specific fields
+  @Column({ type: 'jsonb', nullable: true, name: 'problem' })
+  problem: any; // For practicum exams - stores problem definition
+
+  @Column({ type: 'jsonb', nullable: true, name: 'rubric' })
+  rubric: any; // For practicum exams - stores grading rubric
+
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, default: 100 })
+  examScore: number; // For practicum exams - total exam score
+
+  @CreateDateColumn()
+  createdAt: Date;
+
+  @UpdateDateColumn()
+  updatedAt: Date;
+
+  // Relations
+  @OneToMany(() => ExamQuestion, (question) => question.exam, {
+    cascade: true,
+  })
+  questions: ExamQuestion[];
+
+  @OneToMany(() => ExamRubric, (rubric) => rubric.exam, {
+    cascade: true,
+  })
+  rubrics: ExamRubric[];
+} 

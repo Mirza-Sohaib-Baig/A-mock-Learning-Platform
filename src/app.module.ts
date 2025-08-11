@@ -10,7 +10,13 @@ import { CoursesModule } from './modules/courses/courses.module';
 import { JwtModule } from '@nestjs/jwt';
 import { RolesModule } from './modules/roles/roles.module';
 import { PermissionsModule } from './modules/permissions/permissions.module';
-
+import { ExamsModule } from './modules/exams/exams.module';
+import { QuestionLibraryModule } from './modules/question-library/question-library.module';
+import { ResourcesModule } from './modules/resources/resources.module';
+import { CategoriesModule } from './modules/categories/categories.module';
+import { AttachmentsModule } from './modules/attachments/attachments.module';
+import { LearnerResourcesModule } from './modules/learner/resources/learner-resources.module';
+import { ThrottlerModule } from '@nestjs/throttler';
 
 @Module({
   imports: [
@@ -19,15 +25,27 @@ import { PermissionsModule } from './modules/permissions/permissions.module';
       envFilePath: '.env',
     }),
     TypeOrmModule.forRoot(typeOrmConfig),
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60000, // 1 minute
+        limit: 10, // 10 requests per minute
+      },
+    ]),
     UsersModule,
     AuthModule,
     CoursesModule,
     JwtModule.register({
       secret: process.env.JWT_SECRET || 'your_secret_key',
-      signOptions: { expiresIn: '1h' },
+      signOptions: { expiresIn: '2h' }, // Fixed: Consistent with auth.service.ts
     }),
     RolesModule,
     PermissionsModule,
+    QuestionLibraryModule, // added QuestionLibraryModule
+    ExamsModule, // Added ExamsModule
+    ResourcesModule, // Added ResourcesModule
+    CategoriesModule, // Added CategoriesModule
+    AttachmentsModule, // Added AttachmentsModule
+    LearnerResourcesModule, // Added LearnerResourcesModule
   ],
   controllers: [AppController],
   providers: [AppService],
