@@ -15,6 +15,7 @@ import { QuestionLibraryModule } from './modules/question-library/question-libra
 import { ResourcesModule } from './modules/resources/resources.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { AttachmentsModule } from './modules/attachments/attachments.module';
+import { LearnerResourcesModule } from './modules/learner/resources/learner-resources.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { AttachmentsModule } from './modules/attachments/attachments.module';
     ResourcesModule, // Added ResourcesModule
     CategoriesModule, // Added CategoriesModule
     AttachmentsModule, // Added AttachmentsModule
+    LearnerResourcesModule, // Added LearnerResourcesModule
   ],
   controllers: [AppController],
   providers: [AppService],
