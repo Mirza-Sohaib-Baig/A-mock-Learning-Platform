@@ -70,19 +70,22 @@ async function bootstrap() {
     }),
   );
 
-  // Serve static files from uploads directory
-  app.use('/uploads', express.static(join(__dirname, '..', 'uploads'), {
-    setHeaders: (res, path) => {
-      // Set proper headers for images
-      if (path.endsWith('.jpg') || path.endsWith('.jpeg') || path.endsWith('.png') || path.endsWith('.gif')) {
-        res.setHeader('Content-Type', 'image/jpeg');
-        res.setHeader('Cache-Control', 'public, max-age=31536000');
-        res.setHeader('Access-Control-Allow-Origin', '*');
+  // Serve static files from uploads directory (only in development/local)
+  if (process.env.NODE_ENV !== 'production' || process.env.VERCEL !== '1') {
+    app.use('/uploads', express.static(join(__dirname, '..', 'uploads'), {
+      setHeaders: (res, path) => {
+        // Set proper headers for images
+        if (path.endsWith('.jpg') || path.endsWith('.jpeg') || path.endsWith('.png') || path.endsWith('.gif')) {
+          res.setHeader('Content-Type', 'image/jpeg');
+          res.setHeader('Cache-Control', 'public, max-age=31536000');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+        }
       }
-    }
-  }));
-
-  console.log('📁 Static files configured for:', join(__dirname, '..', 'uploads'));
+    }));
+    console.log('📁 Static files configured for:', join(__dirname, '..', 'uploads'));
+  } else {
+    console.log('📁 Static file serving disabled for production/Vercel deployment');
+  }
 
   const reflector = app.get(Reflector);
   app.setGlobalPrefix('api');
@@ -95,6 +98,8 @@ async function bootstrap() {
   //   origin: process.env.CORS_ORIGIN || '*',
   // });
 
-  await app.listen(process.env.PORT ?? 3000);
+  const port = process.env.PORT || process.env.VERCEL_PORT || 3000;
+  await app.listen(port);
+  console.log(`Application is running on: http://localhost:${port}`);
 }
 bootstrap();
