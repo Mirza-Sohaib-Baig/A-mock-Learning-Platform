@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsUUID, IsNumber, IsArray, IsEnum } from 'class-validator';
+import { IsOptional, IsString, IsUUID, IsNumber, IsObject } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class UpdateCourseDto {
@@ -12,6 +12,41 @@ export class UpdateCourseDto {
   @IsString()
   description?: string;
 
+  @ApiProperty({ example: 'https://bucket.example.com/course-materials', description: 'Course bucket URL', required: false })
+  @IsOptional()
+  @IsString()
+  bucketUrl?: string;
+
+  @ApiProperty({ example: 'Online', description: 'Course delivery mode', required: false })
+  @IsOptional()
+  @IsString()
+  deliveryMode?: string;
+
+  @ApiProperty({ example: 'https://github.com/user/repo', description: 'GitHub repository URL', required: false })
+  @IsOptional()
+  @IsString()
+  githubRepoUrl?: string;
+
+  @ApiProperty({ example: 'https://example.com/course-image.jpg', description: 'Course image URL', required: false })
+  @IsOptional()
+  @IsString()
+  imageUrl?: string;
+
+  @ApiProperty({ example: 120, description: 'Course duration in minutes', required: false })
+  @IsOptional()
+  @IsNumber()
+  duration?: number;
+
+  @ApiProperty({ example: 'Beginner', description: 'Course level', required: false })
+  @IsOptional()
+  @IsString()
+  level?: string;
+
+  @ApiProperty({ example: 'English', description: 'Course language', required: false })
+  @IsOptional()
+  @IsString()
+  language?: string;
+
   @ApiProperty({ example: 'uuid-here', description: 'Instructor user ID', required: false })
   @IsOptional()
   @IsUUID()
@@ -22,24 +57,37 @@ export class UpdateCourseDto {
   @IsUUID()
   organizationId?: string;
 
-  @ApiProperty({ example: 99.99, description: 'Course price', required: false })
+  @ApiProperty({ 
+    example: {
+      course_id: "abc123",
+      title: "Intro to JavaScript",
+      modules: [
+        {
+          order: 1,
+          title: "JS Basics",
+          slug: "module-1-js-basics",
+          lessons: [
+            {
+              order: 1,
+              title: "JavaScript Overview",
+              slug: "lesson-1-js-overview",
+              files: [
+                {
+                  order: 1,
+                  title: "Lecture: JS Overview",
+                  type: "lecture",
+                  path: "module-1/lesson-1/01-lecture.html"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }, 
+    description: 'Course structure manifest in JSON format', 
+    required: false 
+  })
   @IsOptional()
-  @IsNumber()
-  price?: number;
-
-  @ApiProperty({ example: 120, description: 'Course duration in minutes', required: false })
-  @IsOptional()
-  @IsNumber()
-  duration?: number;
-
-  @ApiProperty({ example: 'beginner', description: 'Course difficulty level', required: false })
-  @IsOptional()
-  @IsString()
-  difficulty?: string;
-
-  @ApiProperty({ example: ['programming', 'javascript'], description: 'Course tags', required: false })
-  @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  tags?: string[];
+  @IsObject()
+  manifest?: any;
 }
