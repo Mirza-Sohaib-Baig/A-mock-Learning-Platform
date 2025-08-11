@@ -41,7 +41,7 @@ export class ResourcesController {
   ) {}
 
   @Post()
-  // @Roles(Role.Admin, Role.Editor) // Temporarily commented out for testing
+  @Roles(Role.Admin) // Temporarily commented out for testing
   @UseInterceptors(FileInterceptor('images'))
   @ApiOperation({ summary: 'Create a new resource' })
   @ApiResponse({
@@ -101,6 +101,7 @@ export class ResourcesController {
   }
 
   @Get()
+  // @Roles(Role.Admin)
   @ApiOperation({ summary: 'Get all resources with pagination and filtering' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number (default: 1)' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page (default: 10)' })

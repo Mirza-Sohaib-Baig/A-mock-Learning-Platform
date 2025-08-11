@@ -12,6 +12,7 @@ import * as express from 'express';
 import { json } from 'body-parser';
 import { BadRequestException } from '@nestjs/common';
 import { join } from 'path';
+import { ThrottlerGuard } from '@nestjs/throttler';
 
 async function bootstrap() {
 

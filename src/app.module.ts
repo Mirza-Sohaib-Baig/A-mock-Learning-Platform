@@ -16,6 +16,7 @@ import { ResourcesModule } from './modules/resources/resources.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { AttachmentsModule } from './modules/attachments/attachments.module';
 import { LearnerResourcesModule } from './modules/learner/resources/learner-resources.module';
+import { ThrottlerModule } from '@nestjs/throttler';
 
 @Module({
   imports: [
@@ -24,6 +25,12 @@ import { LearnerResourcesModule } from './modules/learner/resources/learner-reso
       envFilePath: '.env',
     }),
     TypeOrmModule.forRoot(typeOrmConfig),
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60000, // 1 minute
+        limit: 10, // 10 requests per minute
+      },
+    ]),
     UsersModule,
     AuthModule,
     CoursesModule,
