@@ -136,4 +136,50 @@ export class MuxService {
       throw new Error(`Failed to delete video: ${error.message}`);
     }
   }
+
+  async createAssetFromUrl(fileUrl: string, fileName: string) {
+    try {
+      this.logger.log(`Creating MUX asset from URL for ${fileName}`);
+      const asset = await this.muxClient.video.assets.create({
+        inputs: [{ url: fileUrl }],
+        playback_policy: ['public'],
+        mp4_support: 'standard',
+      });
+
+      // Poll until ready/errored (reuse your existing loop)
+      let attempts = 0;
+      const maxAttempts = 60;
+      let current = asset;
+      while (attempts < maxAttempts) {
+        const fetched = await this.muxClient.video.assets.retrieve(current.id);
+        this.logger.log(`Found asset: ${fetched.id}, status: ${fetched.status}, attempt ${attempts + 1}/${maxAttempts}`);
+        if (fetched.status === 'ready') {
+          const playbackId = fetched.playback_ids?.[0]?.id;
+          if (!playbackId) throw new Error('No playback ID available');
+          return {
+            playbackId,
+            assetId: fetched.id,
+            status: fetched.status,
+            duration: fetched.duration || 0,
+            aspectRatio: fetched.aspect_ratio || '16:9',
+            mp4Url: (fetched.static_renditions?.files?.[0] as any)?.url || undefined,
+            muxUri: `https://stream.mux.com/${playbackId}.m3u8`,
+            fileName,
+            uploadedAt: new Date().toISOString(),
+          };
+        }
+        if (fetched.status === 'errored') {
+          this.logger.error(`Asset error details: ${JSON.stringify(fetched, null, 2)}`);
+          throw new Error(`Video processing failed: Unknown error`);
+        }
+        await new Promise(r => setTimeout(r, 5000));
+        attempts++;
+        current = fetched;
+      }
+      throw new Error('Video processing timed out');
+    } catch (e) {
+      this.logger.error(`Failed to create asset from URL ${fileName}:`, e);
+      throw new Error(`Failed to upload video: ${e.message}`);
+    }
+  }
 } 
