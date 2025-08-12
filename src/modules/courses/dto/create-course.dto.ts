@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, IsOptional, IsUUID } from 'class-validator';
+import { IsNotEmpty, IsString, IsOptional, IsUUID, IsNumber, IsObject } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateCourseDto {
@@ -12,6 +12,31 @@ export class CreateCourseDto {
   @IsString()
   description?: string;
 
+  @ApiProperty({ example: 120, description: 'Course duration in minutes', required: false })
+  @IsOptional()
+  @IsNumber()
+  duration?: number;
+
+  @ApiProperty({ example: 'Beginner', description: 'Course level', required: false })
+  @IsOptional()
+  @IsString()
+  level?: string;
+
+  @ApiProperty({ example: 'English', description: 'Course language', required: false })
+  @IsOptional()
+  @IsString()
+  language?: string;
+
+  @ApiProperty({ example: 'Online', description: 'Course delivery mode', required: false })
+  @IsOptional()
+  @IsString()
+  deliveryMode?: string;
+
+  @ApiProperty({ example: 'https://example.com/course-image.jpg', description: 'Course image URL', required: false })
+  @IsOptional()
+  @IsString()
+  imageUrl?: string;
+
   @ApiProperty({ example: 'uuid-here', description: 'Instructor user ID', required: false })
   @IsOptional()
   @IsUUID()
@@ -21,4 +46,77 @@ export class CreateCourseDto {
   @IsOptional()
   @IsUUID()
   organizationId?: string;
+
+  @ApiProperty({ example: 'https://bucket.example.com/course-materials', description: 'Course bucket URL', required: false })
+  @IsOptional()
+  @IsString()
+  bucketUrl?: string;
+
+  @ApiProperty({ example: 'https://github.com/user/repo', description: 'GitHub repository URL', required: false })
+  @IsOptional()
+  @IsString()
+  githubRepoUrl?: string;
+
+  @ApiProperty({ 
+    example: {
+      course_id: "abc123",
+      title: "Intro to JavaScript",
+      modules: [
+        {
+          order: 1,
+          title: "JS Basics",
+          slug: "module-1-js-basics",
+          lessons: [
+            {
+              order: 1,
+              title: "JS Overview",
+              slug: "lesson-1-js-overview",
+              files: [
+                {
+                  order: 1,
+                  title: "Lecture: JS Overview",
+                  type: "lecture",
+                  path: "module-1/lesson-1/lecture.html"
+                },
+                {
+                  order: 2,
+                  title: "Intro Video",
+                  type: "video",
+                  path: "module-1/lesson-1/video.json",
+                  meta: {
+                    mux_playback_id: "vD12345",
+                    duration_sec: 360,
+                    thumbnail: "https://image.mux.com/vD12345/thumbnail.png",
+                    transcript: "module-1/lesson-1/transcript.vtt"
+                  }
+                },
+                {
+                  order: 3,
+                  title: "Responsive Nav Project",
+                  type: "project",
+                  path: "module-1/lesson-1/project",
+                  assets: ["index.html", "styles.css", "script.js"]
+                },
+                {
+                  order: 4,
+                  title: "JS Quiz",
+                  type: "quiz",
+                  path: "module-1/lesson-1/quiz",
+                  scorm: {
+                    completion_threshold: 0.8,
+                    sco_id: "quiz_1"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }, 
+    description: 'Course structure manifest in JSON format', 
+    required: false 
+  })
+  @IsOptional()
+  @IsObject()
+  manifest?: any;
 }

@@ -4,19 +4,20 @@ import {
   Post,
   Body,
   Patch,
+  Put,
   Param,
   Delete,
   UseGuards,
+  Query,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { CoursesService } from '../services/courses.service';
 import { CreateCourseDto } from '../dto/create-course.dto';
 import { UpdateCourseDto } from '../dto/update-course.dto';
+import { UploadFileDto } from '../dto/upload-file.dto';
+import { FileResponseDto } from '../dto/file-response.dto';
 import { Course } from '../entities/course.entity';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
-// import { RolesGuard } from '../../../common/guards/roles.guard';
-// import { Roles } from '../../../common/decorators/roles.decorator';
-// import { Role } from '../../../common/enums/role.enum';
 
 @ApiTags('Courses')
 @Controller('courses')
@@ -25,7 +26,6 @@ export class CoursesController {
 
   @Post()
   @UseGuards(JwtAuthGuard)
-  // @Roles(Role.Instructor, Role.Admin)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create a new course' })
   @ApiResponse({ status: 201, description: 'Course created successfully', type: Course })
@@ -40,8 +40,8 @@ export class CoursesController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get all courses' })
   @ApiResponse({ status: 200, description: 'List of courses', type: [Course] })
-  findAll(): Promise<Course[]> {
-    return this.coursesService.findAll();
+  findAll(@Query('search') search?: string): Promise<Course[]> {
+    return this.coursesService.findAll(search);
   }
 
   @Get(':id')
@@ -54,15 +54,31 @@ export class CoursesController {
     return this.coursesService.findOne(id);
   }
 
-  @Patch(':id')
+  @Put(':id')
   @UseGuards(JwtAuthGuard)
-  // @Roles(Role.Instructor, Role.Admin)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update a course' })
   @ApiResponse({ status: 200, description: 'Course updated successfully', type: Course })
   @ApiResponse({ status: 404, description: 'Course not found' })
-  @ApiResponse({ status: 409, description: 'Course with this public ID already exists' })
+  @ApiResponse({ status: 409, description: 'Course with this title already exists' })
   update(
+    @Param('id') id: string,
+    @Body() updateCourseDto: UpdateCourseDto,
+  ): Promise<Course> {
+    return this.coursesService.update(id, updateCourseDto);
+  }
+
+  @Patch(':id')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ 
+    summary: 'Partially update a course',
+    description: 'Update specific fields of a course. Only send the fields you want to change.'
+  })
+  @ApiResponse({ status: 200, description: 'Course partially updated successfully', type: Course })
+  @ApiResponse({ status: 404, description: 'Course not found' })
+  @ApiResponse({ status: 409, description: 'Course with this title already exists' })
+  patch(
     @Param('id') id: string,
     @Body() updateCourseDto: UpdateCourseDto,
   ): Promise<Course> {
@@ -71,12 +87,71 @@ export class CoursesController {
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard)
-  // @Roles(Role.Instructor, Role.Admin)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete a course' })
   @ApiResponse({ status: 200, description: 'Course deleted successfully' })
   @ApiResponse({ status: 404, description: 'Course not found' })
   remove(@Param('id') id: string): Promise<void> {
     return this.coursesService.remove(id);
+  }
+
+  @Post(':id/files')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Upload a file to a course bucket and update manifest' })
+  @ApiResponse({ status: 201, description: 'File uploaded successfully', type: FileResponseDto })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 404, description: 'Course not found' })
+  @ApiResponse({ status: 500, description: 'DigitalOcean Spaces error' })
+  async uploadFile(
+    @Param('id') courseId: string,
+    @Body() uploadFileDto: UploadFileDto,
+  ): Promise<FileResponseDto> {
+    console.log('TEST LOG - CONTROLLER CALLED');
+    console.log('=== CONTROLLER: uploadFile called ===');
+    console.log('courseId:', courseId);
+    console.log('uploadFileDto:', JSON.stringify(uploadFileDto, null, 2));
+    return this.coursesService.uploadFile(courseId, uploadFileDto);
+  }
+
+  @Get(':id/files/*filePath')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get a file from a course bucket' })
+  @ApiResponse({ status: 200, description: 'File content retrieved successfully' })
+  @ApiResponse({ status: 404, description: 'Course or file not found' })
+  @ApiResponse({ status: 500, description: 'DigitalOcean Spaces error' })
+  async getFile(
+    @Param('id') courseId: string,
+    @Param('filePath') filePath: string,
+  ): Promise<{ content: string; contentType: string; size: number }> {
+    const decodedPath = decodeURIComponent(filePath);
+    return this.coursesService.getFile(courseId, decodedPath);
+  }
+
+  @Delete(':id/files/*filePath')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Delete a file from a course bucket' })
+  @ApiResponse({ status: 200, description: 'File deleted successfully' })
+  @ApiResponse({ status: 404, description: 'Course or file not found' })
+  async deleteFile(
+    @Param('id') courseId: string,
+    @Param('filePath') filePath: string,
+  ): Promise<void> {
+    console.log('=== CONTROLLER: deleteFile called ===');
+    console.log('courseId:', courseId);
+    console.log('filePath (raw):', filePath);
+    
+    const decodedPath = decodeURIComponent(filePath);
+    console.log('filePath (decoded):', decodedPath);
+    
+    try {
+      await this.coursesService.deleteFile(courseId, decodedPath);
+      console.log('Controller: deleteFile completed successfully');
+    } catch (error) {
+      console.error('Controller: deleteFile failed:', error);
+      throw error;
+    }
   }
 }

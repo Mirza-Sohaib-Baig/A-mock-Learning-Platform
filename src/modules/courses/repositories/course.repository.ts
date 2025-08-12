@@ -8,12 +8,20 @@ export class CourseRepository {
   constructor(
     @InjectRepository(Course)
     private readonly repository: Repository<Course>,
-  ) {}
+  ) { }
 
-  async findAll(): Promise<Course[]> {
-    return this.repository.find({
-      relations: ['instructor'],
-    });
+  async findAll(search?: string): Promise<Course[]> {
+    const query = this.repository.createQueryBuilder('course')
+      .leftJoinAndSelect('course.instructor', 'instructor');
+
+    if (search) {
+      query.where(
+        'course.title ILIKE :search OR course.description ILIKE :search',
+        { search: `%${search}%` }
+      );
+    }
+
+    return query.getMany();
   }
 
   async findOne(courseId: string): Promise<Course | null> {

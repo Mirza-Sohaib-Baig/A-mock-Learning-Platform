@@ -44,6 +44,10 @@ async function bootstrap() {
   //     : {}
   // );
 
+  // Increase body parser limit for file uploads
+  app.use(express.json({ limit: '10mb' }));
+  app.use(express.urlencoded({ limit: '10mb', extended: true }));
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true, // strip unallowed properties

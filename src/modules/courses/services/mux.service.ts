@@ -1,0 +1,139 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import Mux from '@mux/mux-node';
+
+@Injectable()
+export class MuxService {
+  private readonly logger = new Logger(MuxService.name);
+  private readonly muxClient: Mux;
+
+  constructor(private configService: ConfigService) {
+    const tokenId = this.configService.get<string>('MUX_TOKEN_ID');
+    const tokenSecret = this.configService.get<string>('MUX_TOKEN_SECRET');
+
+    if (!tokenId || !tokenSecret) {
+      throw new Error('Missing MUX configuration');
+    }
+
+    this.muxClient = new Mux({
+      tokenId,
+      tokenSecret,
+    });
+  }
+
+  /**
+   * Upload video to MUX and return playback info
+   */
+  async uploadVideo(videoBuffer: Buffer, fileName: string): Promise<{
+    playbackId: string;
+    assetId: string;
+    status: string;
+    duration: number;
+    aspectRatio: string;
+    mp4Url?: string;
+    muxUri?: string;
+    fileName: string;
+    uploadedAt: string;
+  }> {
+    try {
+      this.logger.log(`Uploading video: ${fileName} to MUX`);
+
+      // Create a direct upload
+      const upload = await this.muxClient.video.uploads.create({
+        new_asset_settings: {
+          playback_policy: ['public'],
+          mp4_support: 'standard',
+        },
+        cors_origin: '*',
+      });
+
+      this.logger.log(`Created upload: ${upload.id}`);
+
+      // Upload the video file
+      const uploadResponse = await fetch(upload.url, {
+        method: 'PUT',
+        body: videoBuffer as any,
+        headers: {
+          'Content-Type': 'video/mp4',
+        },
+      });
+
+      if (!uploadResponse.ok) {
+        throw new Error(`Failed to upload video to MUX: ${uploadResponse.statusText}`);
+      }
+
+      this.logger.log(`Video file uploaded successfully, waiting for asset creation...`);
+
+      // Wait for asset to be created and ready
+      let asset;
+      let attempts = 0;
+      const maxAttempts = 60; // 5 minutes with 5-second intervals
+
+      while (attempts < maxAttempts) {
+        // List assets by upload_id to find the created asset
+        const assetsResponse = await this.muxClient.video.assets.list({ upload_id: upload.id });
+        
+        if (assetsResponse.data && assetsResponse.data.length > 0) {
+          asset = assetsResponse.data[0];
+          this.logger.log(`Found asset: ${asset.id}, status: ${asset.status}, attempt ${attempts + 1}/${maxAttempts}`);
+          
+          if (asset.status === 'ready') {
+            break;
+          } else if (asset.status === 'errored') {
+            const errorMessage = asset.data?.errors?.join(', ') || 
+                                asset.data?.messages?.join(', ') || 
+                                'Unknown error';
+            this.logger.error(`Asset error details: ${JSON.stringify(asset.data, null, 2)}`);
+            throw new Error(`Video processing failed: ${errorMessage}`);
+          }
+        } else {
+          this.logger.log(`No asset found yet, attempt ${attempts + 1}/${maxAttempts}`);
+        }
+
+        await new Promise(resolve => setTimeout(resolve, 5000)); // Wait 5 seconds
+        attempts++;
+      }
+
+      if (!asset || asset.status !== 'ready') {
+        throw new Error('Video processing timed out');
+      }
+
+      // Get playback ID
+      const playbackId = asset.playback_ids?.[0]?.id;
+      if (!playbackId) {
+        throw new Error('No playback ID available');
+      }
+
+      this.logger.log(`Successfully uploaded video: ${fileName}, playback ID: ${playbackId}`);
+
+      return {
+        playbackId,
+        assetId: asset.id,
+        status: asset.status,
+        duration: asset.duration || 0,
+        aspectRatio: asset.aspect_ratio || '16:9',
+        mp4Url: asset.static_renditions?.files?.[0]?.url,
+        muxUri: `https://stream.mux.com/${playbackId}.m3u8`, // Add this line
+        fileName: fileName,
+        uploadedAt: new Date().toISOString(),
+      };
+    } catch (error) {
+      this.logger.error(`Failed to upload video ${fileName}:`, error);
+      throw new Error(`Failed to upload video: ${error.message}`);
+    }
+  }
+
+  /**
+   * Delete video from MUX
+   */
+  async deleteVideo(assetId: string): Promise<void> {
+    try {
+      this.logger.log(`Deleting video asset: ${assetId} from MUX`);
+      await this.muxClient.video.assets.delete(assetId);
+      this.logger.log(`Successfully deleted video asset: ${assetId}`);
+    } catch (error) {
+      this.logger.error(`Failed to delete video asset ${assetId}:`, error);
+      throw new Error(`Failed to delete video: ${error.message}`);
+    }
+  }
+} 
