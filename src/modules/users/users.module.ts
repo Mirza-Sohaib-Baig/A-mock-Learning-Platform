@@ -8,10 +8,55 @@ import { Role } from '../roles/entities/role.entity';
 import { EmailService } from './services/email.service';
 import { UserUtilsService } from './services/user-utils.service';
 
+// Profile-related entities
+import { UserProfile } from './entities/user-profile.entity';
+import { CareerObjective } from './entities/career-objective.entity';
+import { LearningGoal } from './entities/learning-goal.entity';
+import { EmploymentHistory } from './entities/employment-history.entity';
+import { Certificate } from './entities/certificate.entity';
+import { ProfileQuestion } from './entities/profile-question.entity';
+import { ProfileQuestionAnswer } from './entities/profile-question-answer.entity';
+
+// Profile-related services
+import { ProfileService } from './services/profile.service';
+import { ProfileCompletionService } from './services/profile-completion.service';
+
+// Profile controller
+import { ProfileController } from './controllers/profile.controller';
+
 @Module({
-  imports: [TypeOrmModule.forFeature([User, UserRepository, Role])],
-  controllers: [UsersController],
-  providers: [UsersService, UserRepository, EmailService, UserUtilsService],
-  exports: [UsersService, TypeOrmModule, UserRepository],
+  imports: [
+    TypeOrmModule.forFeature([
+      User, 
+      UserRepository, 
+      Role,
+      // Profile entities
+      UserProfile,
+      CareerObjective,
+      LearningGoal,
+      EmploymentHistory,
+      Certificate,
+      ProfileQuestion,
+      ProfileQuestionAnswer
+    ])
+  ],
+  controllers: [UsersController, ProfileController],
+  providers: [
+    UsersService, 
+    UserRepository, 
+    EmailService, 
+    UserUtilsService,
+    // Profile services
+    ProfileService,
+    ProfileCompletionService
+  ],
+  exports: [
+    UsersService, 
+    TypeOrmModule, 
+    UserRepository,
+    // Export profile services for other modules if needed
+    ProfileService,
+    ProfileCompletionService
+  ],
 })
 export class UsersModule { }

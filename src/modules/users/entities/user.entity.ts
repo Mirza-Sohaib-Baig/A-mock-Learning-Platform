@@ -7,11 +7,19 @@ import {
     BeforeUpdate,
     ManyToMany,
     JoinTable,
+    OneToOne,
+    OneToMany,
 } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 import * as bcrypt from 'bcrypt';
 import { Role } from '../../roles/entities/role.entity';
 import { Permission } from '../../permissions/entities/permission.entity';
+import { UserProfile } from './user-profile.entity';
+import { CareerObjective } from './career-objective.entity';
+import { LearningGoal } from './learning-goal.entity';
+import { EmploymentHistory } from './employment-history.entity';
+import { Certificate } from './certificate.entity';
+import { ProfileQuestionAnswer } from './profile-question-answer.entity';
 
 @Entity('lms_user')
 export class User {
@@ -133,6 +141,24 @@ export class User {
         inverseJoinColumn: { name: 'permission_id', referencedColumnName: 'id' },
     })
     permissions: Permission[];
+
+    @OneToOne(() => UserProfile, (profile) => profile.user)
+    profile: UserProfile;
+
+    @OneToMany(() => CareerObjective, (careerObjective) => careerObjective.user)
+    careerObjectives: CareerObjective[];
+
+    @OneToMany(() => LearningGoal, (learningGoal) => learningGoal.user)
+    learningGoals: LearningGoal[];
+
+    @OneToMany(() => EmploymentHistory, (employmentHistory) => employmentHistory.user)
+    employmentHistory: EmploymentHistory[];
+
+    @OneToMany(() => Certificate, (certificate) => certificate.user)
+    certificates: Certificate[];
+
+    @OneToMany(() => ProfileQuestionAnswer, (answer) => answer.user)
+    profileQuestionAnswers: ProfileQuestionAnswer[];
 
     /**
      * Lifecycle Events
