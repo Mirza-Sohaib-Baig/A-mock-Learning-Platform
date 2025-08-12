@@ -202,38 +202,53 @@ export class CoursesService {
       const videoBuffer = Buffer.from(uploadFileDto.content, 'base64');
       const fileName = actualFilePath.split('/').pop()?.replace('.json', '.mp4') || 'video.mp4';
       
-      
-      try {
-        const muxData = await this.muxService.uploadVideo(videoBuffer, fileName);
-        console.log('MUX upload successful:', muxData);
-        
-        // Create video metadata JSON
-        const videoMetadata = {
-          playbackId: muxData.playbackId,
-          assetId: muxData.assetId,
-          status: muxData.status,
-          duration: muxData.duration,
-          aspectRatio: muxData.aspectRatio,
-          mp4Url: muxData.mp4Url,
-          uploadedAt: new Date().toISOString(),
-          fileName: fileName,
-        };
-
-        // Upload metadata JSON to DigitalOcean
+      // Check if MUX service is configured
+      if (!this.muxService.isServiceConfigured()) {
+        console.log('MUX service not configured, skipping video processing');
+        // Fall back to regular file upload for videos when MUX is not available
+        contentType = 'video/mp4';
         const { url, size } = await this.spacesService.uploadFile(
           bucketName,
           actualFilePath,
-          JSON.stringify(videoMetadata, null, 2),
-          'application/json'
+          videoBuffer.toString('base64'),
+          contentType,
+          uploadFileDto.makePublic || false
         );
-
         fileUrl = url;
         fileSize = size;
-        contentType = 'application/json';
-        console.log('Video metadata uploaded to DigitalOcean:', { fileUrl, fileSize, contentType });
-      } catch (error) {
-        console.error('MUX upload failed:', error);
-        throw error;
+      } else {
+        try {
+          const muxData = await this.muxService.uploadVideo(videoBuffer, fileName);
+          console.log('MUX upload successful:', muxData);
+          
+          // Create video metadata JSON
+          const videoMetadata = {
+            playbackId: muxData.playbackId,
+            assetId: muxData.assetId,
+            status: muxData.status,
+            duration: muxData.duration,
+            aspectRatio: muxData.aspectRatio,
+            mp4Url: muxData.mp4Url,
+            uploadedAt: new Date().toISOString(),
+            fileName: fileName,
+          };
+
+          // Upload metadata JSON to DigitalOcean
+          const { url, size } = await this.spacesService.uploadFile(
+            bucketName,
+            actualFilePath,
+            JSON.stringify(videoMetadata, null, 2),
+            'application/json'
+          );
+
+          fileUrl = url;
+          fileSize = size;
+          contentType = 'application/json';
+          console.log('Video metadata uploaded to DigitalOcean:', { fileUrl, fileSize, contentType });
+        } catch (error) {
+          console.error('MUX upload failed:', error);
+          throw error;
+        }
       }
     } else {
       // Handle regular file upload
