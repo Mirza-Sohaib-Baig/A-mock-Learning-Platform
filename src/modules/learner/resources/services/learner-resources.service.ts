@@ -442,7 +442,6 @@ export class LearnerResourcesService {
           ? {
               courseId: resource.course.courseId,
               title: resource.course.title,
-              publicCourseId: resource.course.publicCourseId,
             }
           : null,
         uploadedBy: resource.uploadedBy
