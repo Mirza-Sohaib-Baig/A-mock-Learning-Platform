@@ -451,7 +451,9 @@ export class SpacesService {
       'audio/wav',
       'application/zip',
       'application/x-rar-compressed',
-      'application/octet-stream'
+      'application/octet-stream',
+      'text/csv',
+      'application/csv'
     ];
     
     const isBinary = binaryTypes.includes(contentType);

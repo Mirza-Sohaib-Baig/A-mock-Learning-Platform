@@ -379,6 +379,8 @@ export class CoursesService {
       'rar': 'application/x-rar-compressed',
       'avi': 'video/avi',
       'mov': 'video/mov',
+      'text/csv': 'text/csv',
+      'application/csv': 'application/csv',
     };
 
     const contentType = contentTypes[extension] || 'application/octet-stream';

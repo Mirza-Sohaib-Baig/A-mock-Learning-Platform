@@ -338,7 +338,9 @@ export class UploadController {
       'image/svg+xml',
       'audio/mpeg',
       'audio/wav',
-      'audio/mp3'
+      'audio/mp3',
+      'text/csv',
+      'application/csv'
     ];
 
     if (!allowedTypes.includes(contentType)) {
