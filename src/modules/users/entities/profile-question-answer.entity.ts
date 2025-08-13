@@ -21,8 +21,8 @@ export class ProfileQuestionAnswer {
   @Column({ type: 'jsonb', nullable: true, name: 'answer_metadata' })
   answerMetadata: Record<string, any>; // For additional answer data
 
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP', name: 'answered_at' })
-  answeredAt: Date;
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP', name: 'created_at' })
+  createdAt: Date;
 
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP', onUpdate: 'CURRENT_TIMESTAMP', name: 'updated_at' })
   updatedAt: Date;

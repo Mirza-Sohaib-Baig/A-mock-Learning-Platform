@@ -13,7 +13,6 @@ import { UserProfile } from './entities/user-profile.entity';
 import { CareerObjective } from './entities/career-objective.entity';
 import { LearningGoal } from './entities/learning-goal.entity';
 import { EmploymentHistory } from './entities/employment-history.entity';
-import { Certificate } from './entities/certificate.entity';
 import { ProfileQuestion } from './entities/profile-question.entity';
 import { ProfileQuestionAnswer } from './entities/profile-question-answer.entity';
 
@@ -35,7 +34,6 @@ import { ProfileController } from './controllers/profile.controller';
       CareerObjective,
       LearningGoal,
       EmploymentHistory,
-      Certificate,
       ProfileQuestion,
       ProfileQuestionAnswer
     ])

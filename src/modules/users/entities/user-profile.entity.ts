@@ -1,7 +1,7 @@
 import { Column, Entity, JoinColumn, OneToOne, PrimaryColumn, PrimaryGeneratedColumn, OneToMany } from "typeorm";
 import { User } from "./user.entity";
 
-@Entity()
+@Entity("user_profile")
 export class UserProfile {
   @PrimaryColumn({
     type: 'uuid',

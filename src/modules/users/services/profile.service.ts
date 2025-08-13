@@ -1,42 +1,35 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { User } from '../entities/user.entity';
 import { UserProfile } from '../entities/user-profile.entity';
-import { ProfileQuestion } from '../entities/profile-question.entity';
-import { ProfileQuestionAnswer } from '../entities/profile-question-answer.entity';
 import { CareerObjective } from '../entities/career-objective.entity';
 import { LearningGoal } from '../entities/learning-goal.entity';
 import { EmploymentHistory } from '../entities/employment-history.entity';
-import { Certificate } from '../entities/certificate.entity';
-import { ProfileCompletionService } from './profile-completion.service';
-import { UpdateUserProfileDto } from '../dto/update-profile-completion.dto';
-import { CreateProfileQuestionAnswerDto, UpdateProfileQuestionAnswerDto } from '../dto/profile-question.dto';
+import { ProfileQuestion } from '../entities/profile-question.entity';
+import { ProfileQuestionAnswer } from '../entities/profile-question-answer.entity';
 import { CreateCareerObjectiveDto, UpdateCareerObjectiveDto } from '../dto/career-objective.dto';
 import { CreateLearningGoalDto, UpdateLearningGoalDto } from '../dto/learning-goal.dto';
 import { CreateEmploymentHistoryDto, UpdateEmploymentHistoryDto } from '../dto/employment-history.dto';
-import { CreateCertificateDto, UpdateCertificateDto } from '../dto/certificate.dto';
+import { CreateProfileQuestionAnswerDto, UpdateProfileQuestionAnswerDto } from '../dto/profile-question.dto';
+import { UpdateUserProfileDto } from '../dto/update-user-profile.dto';
+import { ProfileCompletionService } from './profile-completion.service';
 
 @Injectable()
 export class ProfileService {
   constructor(
-    @InjectRepository(User)
-    private userRepository: Repository<User>,
     @InjectRepository(UserProfile)
     private userProfileRepository: Repository<UserProfile>,
-    @InjectRepository(ProfileQuestion)
-    private profileQuestionRepository: Repository<ProfileQuestion>,
-    @InjectRepository(ProfileQuestionAnswer)
-    private profileQuestionAnswerRepository: Repository<ProfileQuestionAnswer>,
     @InjectRepository(CareerObjective)
     private careerObjectiveRepository: Repository<CareerObjective>,
     @InjectRepository(LearningGoal)
     private learningGoalRepository: Repository<LearningGoal>,
     @InjectRepository(EmploymentHistory)
     private employmentHistoryRepository: Repository<EmploymentHistory>,
-    @InjectRepository(Certificate)
-    private certificateRepository: Repository<Certificate>,
-    private profileCompletionService: ProfileCompletionService,
+    @InjectRepository(ProfileQuestion)
+    private profileQuestionRepository: Repository<ProfileQuestion>,
+    @InjectRepository(ProfileQuestionAnswer)
+    private profileQuestionAnswerRepository: Repository<ProfileQuestionAnswer>,
+    private profileCompletionService: ProfileCompletionService
   ) {}
 
   // ===== PROFILE QUESTIONS & ANSWERS =====
@@ -58,7 +51,7 @@ export class ProfileService {
     return this.profileQuestionAnswerRepository.find({
       where: { user: { userId } },
       relations: ['question'],
-      order: { answeredAt: 'ASC' }
+      order: { createdAt: 'ASC' }
     });
   }
 
@@ -359,69 +352,6 @@ export class ProfileService {
     }
   }
 
-  // ===== CERTIFICATES =====
-
-  /**
-   * Get user's certificates
-   */
-  async getCertificates(userId: string): Promise<Certificate[]> {
-    return this.certificateRepository.find({
-      where: { user: { userId } },
-      order: { sortOrder: 'ASC' }
-    });
-  }
-
-  /**
-   * Create a new certificate
-   */
-  async createCertificate(
-    userId: string, 
-    createDto: CreateCertificateDto
-  ): Promise<Certificate> {
-    const certificate = this.certificateRepository.create({
-      user: { userId },
-      ...createDto
-    });
-
-    return this.certificateRepository.save(certificate);
-  }
-
-  /**
-   * Update a certificate
-   */
-  async updateCertificate(
-    userId: string,
-    certificateId: string,
-    updateDto: UpdateCertificateDto
-  ): Promise<Certificate> {
-    const certificate = await this.certificateRepository.findOne({
-      where: { id: certificateId, user: { userId } }
-    });
-
-    if (!certificate) {
-      throw new NotFoundException('Certificate not found');
-    }
-
-    Object.assign(certificate, updateDto);
-    certificate.updatedAt = new Date();
-    
-    return this.certificateRepository.save(certificate);
-  }
-
-  /**
-   * Delete a certificate
-   */
-  async deleteCertificate(userId: string, certificateId: string): Promise<void> {
-    const result = await this.certificateRepository.delete({
-      id: certificateId,
-      user: { userId }
-    });
-
-    if (result.affected === 0) {
-      throw new NotFoundException('Certificate not found');
-    }
-  }
-
   // ===== PROFILE COMPLETION =====
 
   /**
@@ -445,7 +375,7 @@ export class ProfileService {
       careerObjectives,
       learningGoals,
       employmentHistory,
-      certificates
+      // certificates
     ] = await Promise.all([
       this.getUserProfile(userId),
       this.getProfileQuestions(),
@@ -453,7 +383,7 @@ export class ProfileService {
       this.getCareerObjectives(userId),
       this.getLearningGoals(userId),
       this.getEmploymentHistory(userId),
-      this.getCertificates(userId)
+      // this.getCertificates(userId) // Removed as per edit hint
     ]);
 
     const completionData = this.profileCompletionService.calculateProfileCompletion(questions, userAnswers);
@@ -464,7 +394,7 @@ export class ProfileService {
       careerObjectives,
       learningGoals,
       employmentHistory,
-      certificates,
+      // certificates, // Removed as per edit hint
       questionsStatus: this.profileCompletionService.getProfileQuestionsStatus(questions, userAnswers)
     };
   }

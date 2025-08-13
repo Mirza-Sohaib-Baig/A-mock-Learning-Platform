@@ -5,6 +5,12 @@ import { DataSource } from 'typeorm';
 import { User } from '../modules/users/entities/user.entity';
 import { Role } from '../modules/roles/entities/role.entity';
 import { Permission } from '../modules/permissions/entities/permission.entity';
+import { UserProfile } from '../modules/users/entities/user-profile.entity';
+import { CareerObjective } from '../modules/users/entities/career-objective.entity';
+import { LearningGoal } from '../modules/users/entities/learning-goal.entity';
+import { EmploymentHistory } from '../modules/users/entities/employment-history.entity';
+import { ProfileQuestion } from '../modules/users/entities/profile-question.entity';
+import { ProfileQuestionAnswer } from '../modules/users/entities/profile-question-answer.entity';
 
 import { UserRepository } from "../modules/users/repositories/user.repository";
 
@@ -15,7 +21,17 @@ const AppDataSource = new DataSource({
   username: process.env.DB_USER,
   password: String(process.env.DB_PASSWORD || ''),
   database: process.env.DB_NAME,
-  entities: [User, Role, Permission],
+  entities: [
+    User, 
+    Role, 
+    Permission,
+    UserProfile,
+    CareerObjective,
+    LearningGoal,
+    EmploymentHistory,
+    ProfileQuestion,
+    ProfileQuestionAnswer
+  ],
   synchronize: false,
   logging: false,
 });

@@ -18,7 +18,6 @@ import { UserProfile } from './user-profile.entity';
 import { CareerObjective } from './career-objective.entity';
 import { LearningGoal } from './learning-goal.entity';
 import { EmploymentHistory } from './employment-history.entity';
-import { Certificate } from './certificate.entity';
 import { ProfileQuestionAnswer } from './profile-question-answer.entity';
 
 @Entity('lms_user')
@@ -142,8 +141,8 @@ export class User {
     })
     permissions: Permission[];
 
-    @OneToOne(() => UserProfile, (profile) => profile.user)
-    profile: UserProfile;
+    @OneToOne(() => UserProfile, (profile) => profile.user, { nullable: true })
+    profile?: UserProfile;
 
     @OneToMany(() => CareerObjective, (careerObjective) => careerObjective.user)
     careerObjectives: CareerObjective[];
@@ -153,9 +152,6 @@ export class User {
 
     @OneToMany(() => EmploymentHistory, (employmentHistory) => employmentHistory.user)
     employmentHistory: EmploymentHistory[];
-
-    @OneToMany(() => Certificate, (certificate) => certificate.user)
-    certificates: Certificate[];
 
     @OneToMany(() => ProfileQuestionAnswer, (answer) => answer.user)
     profileQuestionAnswers: ProfileQuestionAnswer[];
