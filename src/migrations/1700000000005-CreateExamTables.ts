@@ -66,6 +66,8 @@ export class CreateExamTables1754301749659 implements MigrationInterface {
                 "order" integer NOT NULL DEFAULT 1,
                 "points" integer NOT NULL DEFAULT 1,
                 "questionLibraryId" uuid,
+                "difficultyLevel" character varying NOT NULL DEFAULT 'medium',
+                "category" character varying NOT NULL DEFAULT 'general',
                 CONSTRAINT "PK_exam_questions_id" PRIMARY KEY ("questionId")
             )
         `);
@@ -104,6 +106,8 @@ export class CreateExamTables1754301749659 implements MigrationInterface {
         await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_questions_exam" ON "exam_questions" ("examId")`);
         await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_questions_order" ON "exam_questions" ("order")`);
         await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_questions_library" ON "exam_questions" ("questionLibraryId")`);
+        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_questions_difficulty" ON "exam_questions" ("difficultyLevel")`);
+        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_questions_category" ON "exam_questions" ("category")`);
         
         await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_rubrics_exam" ON "exam_rubrics" ("examId")`);
         await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_rubrics_active" ON "exam_rubrics" ("isActive")`);
@@ -116,6 +120,8 @@ export class CreateExamTables1754301749659 implements MigrationInterface {
         // Drop indexes
         await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_rubrics_active"`);
         await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_rubrics_exam"`);
+        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_questions_category"`);
+        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_questions_difficulty"`);
         await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_questions_library"`);
         await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_questions_order"`);
         await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_questions_exam"`);

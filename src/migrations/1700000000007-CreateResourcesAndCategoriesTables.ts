@@ -96,52 +96,11 @@ export class CreateResourcesAndCategoriesTables1754301749661 implements Migratio
         await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_user_resource_interactions_resource" ON "user_resource_interactions" ("resource_id")`);
         await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_user_resource_interactions_type" ON "user_resource_interactions" ("interaction_type")`);
 
-        // Add foreign key constraints
-        await queryRunner.query(`
-            ALTER TABLE "resources" 
-            ADD CONSTRAINT "FK_resources_category_id" 
-            FOREIGN KEY ("category_id") REFERENCES "categories"("category_id") ON DELETE CASCADE ON UPDATE CASCADE
-        `);
-
-        await queryRunner.query(`
-            ALTER TABLE "resources" 
-            ADD CONSTRAINT "FK_resources_course_id" 
-            FOREIGN KEY ("course_id") REFERENCES "course"("course_id") ON DELETE SET NULL ON UPDATE CASCADE
-        `);
-
-        await queryRunner.query(`
-            ALTER TABLE "resources" 
-            ADD CONSTRAINT "FK_resources_uploaded_by_id" 
-            FOREIGN KEY ("uploaded_by_id") REFERENCES "lms_user"("user_id") ON DELETE CASCADE ON UPDATE CASCADE
-        `);
-
-        await queryRunner.query(`
-            ALTER TABLE "attachments" 
-            ADD CONSTRAINT "FK_attachments_uploaded_by_id" 
-            FOREIGN KEY ("uploaded_by_id") REFERENCES "lms_user"("user_id") ON DELETE CASCADE ON UPDATE CASCADE
-        `);
-
-        await queryRunner.query(`
-            ALTER TABLE "user_resource_interactions" 
-            ADD CONSTRAINT "FK_user_resource_interactions_user_id" 
-            FOREIGN KEY ("user_id") REFERENCES "lms_user"("user_id") ON DELETE CASCADE ON UPDATE CASCADE
-        `);
-
-        await queryRunner.query(`
-            ALTER TABLE "user_resource_interactions" 
-            ADD CONSTRAINT "FK_user_resource_interactions_resource_id" 
-            FOREIGN KEY ("resource_id") REFERENCES "resources"("resource_id") ON DELETE CASCADE ON UPDATE CASCADE
-        `);
+        // Foreign key constraints will be added in a separate migration after all tables are created
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
-        // Drop foreign key constraints
-        await queryRunner.query(`ALTER TABLE "user_resource_interactions" DROP CONSTRAINT IF EXISTS "FK_user_resource_interactions_resource_id"`);
-        await queryRunner.query(`ALTER TABLE "user_resource_interactions" DROP CONSTRAINT IF EXISTS "FK_user_resource_interactions_user_id"`);
-        await queryRunner.query(`ALTER TABLE "attachments" DROP CONSTRAINT IF EXISTS "FK_attachments_uploaded_by_id"`);
-        await queryRunner.query(`ALTER TABLE "resources" DROP CONSTRAINT IF EXISTS "FK_resources_uploaded_by_id"`);
-        await queryRunner.query(`ALTER TABLE "resources" DROP CONSTRAINT IF EXISTS "FK_resources_course_id"`);
-        await queryRunner.query(`ALTER TABLE "resources" DROP CONSTRAINT IF EXISTS "FK_resources_category_id"`);
+        // Foreign key constraints will be dropped in a separate migration
 
         // Drop indexes
         await queryRunner.query(`DROP INDEX IF EXISTS "IDX_user_resource_interactions_type"`);

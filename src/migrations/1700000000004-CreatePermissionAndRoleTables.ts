@@ -76,52 +76,11 @@ export class CreatePermissionAndRoleTables1754301749658 implements MigrationInte
         await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_user_permissions_user" ON "user_permissions" ("user_id")`);
         await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_user_permissions_permission" ON "user_permissions" ("permission_id")`);
 
-        // Add foreign key constraints
-        await queryRunner.query(`
-            ALTER TABLE "role_permissions" 
-            ADD CONSTRAINT "FK_role_permissions_role_id" 
-            FOREIGN KEY ("role_id") REFERENCES "role"("id") ON DELETE CASCADE ON UPDATE CASCADE
-        `);
-
-        await queryRunner.query(`
-            ALTER TABLE "role_permissions" 
-            ADD CONSTRAINT "FK_role_permissions_permission_id" 
-            FOREIGN KEY ("permission_id") REFERENCES "permission"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
-        `);
-
-        await queryRunner.query(`
-            ALTER TABLE "user_roles" 
-            ADD CONSTRAINT "FK_user_roles_user_id" 
-            FOREIGN KEY ("user_id") REFERENCES "lms_user"("user_id") ON DELETE CASCADE ON UPDATE CASCADE
-        `);
-
-        await queryRunner.query(`
-            ALTER TABLE "user_roles" 
-            ADD CONSTRAINT "FK_user_roles_role_id" 
-            FOREIGN KEY ("role_id") REFERENCES "role"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
-        `);
-
-        await queryRunner.query(`
-            ALTER TABLE "user_permissions" 
-            ADD CONSTRAINT "FK_user_permissions_user_id" 
-            FOREIGN KEY ("user_id") REFERENCES "lms_user"("user_id") ON DELETE CASCADE ON UPDATE CASCADE
-        `);
-
-        await queryRunner.query(`
-            ALTER TABLE "user_permissions" 
-            ADD CONSTRAINT "FK_user_permissions_permission_id" 
-            FOREIGN KEY ("permission_id") REFERENCES "permission"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
-        `);
+        // Foreign key constraints will be added in a separate migration after all tables are created
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
-        // Drop foreign key constraints
-        await queryRunner.query(`ALTER TABLE "user_permissions" DROP CONSTRAINT IF EXISTS "FK_user_permissions_permission_id"`);
-        await queryRunner.query(`ALTER TABLE "user_permissions" DROP CONSTRAINT IF EXISTS "FK_user_permissions_user_id"`);
-        await queryRunner.query(`ALTER TABLE "user_roles" DROP CONSTRAINT IF EXISTS "FK_user_roles_role_id"`);
-        await queryRunner.query(`ALTER TABLE "user_roles" DROP CONSTRAINT IF EXISTS "FK_user_roles_user_id"`);
-        await queryRunner.query(`ALTER TABLE "role_permissions" DROP CONSTRAINT IF EXISTS "FK_role_permissions_permission_id"`);
-        await queryRunner.query(`ALTER TABLE "role_permissions" DROP CONSTRAINT IF EXISTS "FK_role_permissions_role_id"`);
+        // Foreign key constraints will be dropped in a separate migration
 
         // Drop indexes
         await queryRunner.query(`DROP INDEX IF EXISTS "IDX_user_permissions_permission"`);
