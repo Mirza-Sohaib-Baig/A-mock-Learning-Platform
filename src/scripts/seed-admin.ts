@@ -59,14 +59,17 @@ async function seedAdmin() {
     await AppDataSource.initialize();
     console.log("Data Source has been initialized!");
 
-    // Get the custom repository
+    // Get repositories
     const userRepository = AppDataSource.getRepository(User).extend(
       UserRepository.prototype
     );
+    const roleRepository = AppDataSource.getRepository(Role);
+    const permissionRepository = AppDataSource.getRepository(Permission);
 
     const adminEmail = "superadmin@nebula.com";
     const existingAdmin = await userRepository.findOne({
       where: { email: adminEmail },
+      relations: ['roles'],
     });
 
     if (existingAdmin) {
@@ -75,7 +78,98 @@ async function seedAdmin() {
       return;
     }
 
-    // Create admin with correct snake_case properties
+    // Create admin role if it doesn't exist
+    let adminRole = await roleRepository.findOne({
+      where: { name: 'admin' },
+      relations: ['permissions'],
+    });
+
+    if (!adminRole) {
+      console.log("Creating admin role...");
+      adminRole = roleRepository.create({
+        name: 'admin',
+        description: 'Administrator role with full system access',
+        status: true,
+      });
+      await roleRepository.save(adminRole);
+      console.log("Admin role created successfully!");
+    }
+
+    // Create comprehensive permissions for admin role
+    const adminPermissions = [
+      // User Management
+      { name: 'user.create', module: 'User', function: 'Account', action: 'Create' },
+      { name: 'user.view', module: 'User', function: 'Account', action: 'View' },
+      { name: 'user.edit', module: 'User', function: 'Account', action: 'Edit' },
+      { name: 'user.delete', module: 'User', function: 'Account', action: 'Delete' },
+      
+      // Role Management
+      { name: 'role.create', module: 'Role', function: 'Roles', action: 'Create' },
+      { name: 'role.view', module: 'Role', function: 'Roles', action: 'View' },
+      { name: 'role.edit', module: 'Role', function: 'Roles', action: 'Edit' },
+      { name: 'role.delete', module: 'Role', function: 'Roles', action: 'Delete' },
+      
+      // Permission Management
+      { name: 'permission.create', module: 'Permission', function: 'Permissions', action: 'Create' },
+      { name: 'permission.view', module: 'Permission', function: 'Permissions', action: 'View' },
+      { name: 'permission.edit', module: 'Permission', function: 'Permissions', action: 'Edit' },
+      { name: 'permission.delete', module: 'Permission', function: 'Permissions', action: 'Delete' },
+      
+      // Course Management
+      { name: 'course.create', module: 'Course', function: 'Courses', action: 'Create' },
+      { name: 'course.view', module: 'Course', function: 'Courses', action: 'View' },
+      { name: 'course.edit', module: 'Course', function: 'Courses', action: 'Edit' },
+      { name: 'course.delete', module: 'Course', function: 'Courses', action: 'Delete' },
+      
+      // Exam Management
+      { name: 'exam.create', module: 'Exam', function: 'Exams', action: 'Create' },
+      { name: 'exam.view', module: 'Exam', function: 'Exams', action: 'View' },
+      { name: 'exam.edit', module: 'Exam', function: 'Exams', action: 'Edit' },
+      { name: 'exam.delete', module: 'Exam', function: 'Exams', action: 'Delete' },
+      
+      // Resource Management
+      { name: 'resource.create', module: 'Resource', function: 'Resources', action: 'Create' },
+      { name: 'resource.view', module: 'Resource', function: 'Resources', action: 'View' },
+      { name: 'resource.edit', module: 'Resource', function: 'Resources', action: 'Edit' },
+      { name: 'resource.delete', module: 'Resource', function: 'Resources', action: 'Delete' },
+      
+      // Question Library Management
+      { name: 'question.create', module: 'Question', function: 'QuestionLibrary', action: 'Create' },
+      { name: 'question.view', module: 'Question', function: 'QuestionLibrary', action: 'View' },
+      { name: 'question.edit', module: 'Question', function: 'QuestionLibrary', action: 'Edit' },
+      { name: 'question.delete', module: 'Question', function: 'QuestionLibrary', action: 'Delete' },
+      
+      // AI Module
+      { name: 'ai.generate', module: 'AI', function: 'AI', action: 'Generate' },
+      { name: 'ai.view', module: 'AI', function: 'AI', action: 'View' },
+      
+      // System Administration
+      { name: 'system.settings', module: 'System', function: 'Settings', action: 'Manage' },
+      { name: 'system.logs', module: 'System', function: 'Logs', action: 'View' },
+      { name: 'system.backup', module: 'System', function: 'Backup', action: 'Manage' },
+    ];
+
+    // Create permissions if they don't exist
+    const createdPermissions: Permission[] = [];
+    for (const permData of adminPermissions) {
+      let permission = await permissionRepository.findOne({
+        where: { name: permData.name },
+      });
+
+      if (!permission) {
+        permission = permissionRepository.create(permData);
+        await permissionRepository.save(permission);
+        console.log(`Permission created: ${permData.name}`);
+      }
+      createdPermissions.push(permission);
+    }
+
+    // Assign permissions to admin role
+    adminRole.permissions = createdPermissions;
+    await roleRepository.save(adminRole);
+    console.log("Permissions assigned to admin role successfully!");
+
+    // Create admin user with admin role
     const newAdmin = userRepository.create({
       firstName: 'Super',
       lastName: 'Admin',
@@ -83,10 +177,11 @@ async function seedAdmin() {
       username: 'superadmin',
       password: "test12345", // Plain text password - will be hashed by @BeforeInsert()
       subscriptionIds: ['123e4567-e89b-12d3-a456-426614174100'],
+      roles: [adminRole],
     });
 
     await userRepository.save(newAdmin);
-    console.log("Admin user created successfully!");
+    console.log("Admin user created successfully with admin role!");
   } catch (err) {
     console.error("Error during seed operation:", err);
   } finally {
