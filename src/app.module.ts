@@ -15,7 +15,7 @@ import { QuestionLibraryModule } from './modules/question-library/question-libra
 import { ResourcesModule } from './modules/resources/resources.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { AttachmentsModule } from './modules/attachments/attachments.module';
-import { LearnerResourcesModule } from './modules/learner/resources/learner-resources.module';
+import { LearnerModule } from './modules/learner/learner.module';
 import { AiModule } from './modules/ai/ai.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 
@@ -46,7 +46,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
     ResourcesModule, // Added ResourcesModule
     CategoriesModule, // Added CategoriesModule
     AttachmentsModule, // Added AttachmentsModule
-    LearnerResourcesModule, // Added LearnerResourcesModule
+    LearnerModule, // Added LearnerModule
     AiModule, // Added AiModule
   ],
   controllers: [AppController],
