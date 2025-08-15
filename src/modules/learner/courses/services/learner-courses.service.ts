@@ -19,7 +19,7 @@ export class LearnerCoursesService {
     private readonly userCourseInteractionRepository: Repository<UserCourseInteraction>,
   ) {}
 
-  async findAllCourses(filterDto: LearnerCoursesFilterDto): Promise<PaginatedLearnerCoursesResponseDto> {
+  async findAllCourses(filterDto: LearnerCoursesFilterDto, userId?: string): Promise<PaginatedLearnerCoursesResponseDto> {
     const { page = 1, limit = 10, search, level, language, deliveryMode, instructorId, sortBy = 'dateCreated', sortOrder = 'DESC' } = filterDto;
 
     try {
@@ -41,24 +41,29 @@ export class LearnerCoursesService {
       const offset = (page - 1) * limit;
       queryBuilder.skip(offset).take(limit);
 
-            // Execute query - try both approaches
+            // Execute query - try both approaches for favorites
       let courses: any[];
       try {
         // First try getMany() for entity objects
         courses = await queryBuilder.getMany();
-        console.log('Using getMany() - Entity objects');
+        console.log('Using getMany() - Entity objects for favorites');
       } catch (error) {
-        console.log('getMany() failed, falling back to getRawMany()');
+        console.log('getMany() failed for favorites, falling back to getRawMany()');
         // Fallback to raw data
         courses = await queryBuilder.getRawMany();
-        console.log('Using getRawMany() - Raw data');
+        console.log('Using getRawMany() - Raw data for favorites');
       }
 
       // Debug: Log the courses data
-      console.log('Courses data:', JSON.stringify(courses, null, 2));
+      console.log('Courses data from favorites query:', JSON.stringify(courses, null, 2));
 
       // Transform to response DTOs
-      const transformedCourses = courses.map(course => this.transformToResponseDto(course));
+      let transformedCourses = courses.map(course => this.transformToResponseDto(course));
+
+      // If userId is provided, add favorite status to each course
+      if (userId) {
+        transformedCourses = await this.addFavoriteStatusToCourses(transformedCourses, userId);
+      }
 
       // Debug: Log the transformed courses
       console.log('Transformed courses:', JSON.stringify(transformedCourses, null, 2));
@@ -116,7 +121,7 @@ export class LearnerCoursesService {
     return this.transformToResponseDto(course);
   }
 
-  async findCoursesByInstructor(instructorId: string, filterDto: LearnerCoursesFilterDto): Promise<PaginatedLearnerCoursesResponseDto> {
+  async findCoursesByInstructor(instructorId: string, filterDto: LearnerCoursesFilterDto, userId?: string): Promise<PaginatedLearnerCoursesResponseDto> {
     // Verify instructor exists
     const instructor = await this.userRepository.findOne({
       where: { userId: instructorId }
@@ -128,7 +133,7 @@ export class LearnerCoursesService {
 
     // Create filter with instructor ID
     const filterWithInstructor = { ...filterDto, instructorId };
-    return this.findAllCourses(filterWithInstructor);
+    return this.findAllCourses(filterWithInstructor, userId);
   }
 
   async getCourseStats(): Promise<{
@@ -284,8 +289,20 @@ export class LearnerCoursesService {
     // Execute query
     const courses = await queryBuilder.getRawMany();
 
+    // Debug: Log the courses data
+    console.log('Courses data from favorites query:', JSON.stringify(courses, null, 2));
+
     // Transform to response DTOs
-    const transformedCourses = courses.map(course => this.transformToResponseDto(course));
+    let transformedCourses = courses.map(course => this.transformToResponseDto(course));
+
+    // Since these are already favorite courses, set isFavorited to true directly
+    transformedCourses = transformedCourses.map(course => ({
+      ...course,
+      isFavorited: true,
+    }));
+
+    // Debug: Log the transformed courses
+    console.log('Transformed courses from favorites:', JSON.stringify(transformedCourses, null, 2));
 
     // Calculate pagination metadata
     const totalPages = Math.ceil(total / limit);
@@ -301,6 +318,35 @@ export class LearnerCoursesService {
       hasNextPage,
       hasPrevPage,
     };
+  }
+
+  private async addFavoriteStatusToCourses(courses: LearnerCourseResponseDto[], userId: string): Promise<LearnerCourseResponseDto[]> {
+    // Get all favorite course IDs for this user
+    const favoriteInteractions = await this.userCourseInteractionRepository.find({
+      where: {
+        userId,
+        interactionType: CourseInteractionType.FAVORITE,
+        isActive: true,
+      },
+      select: ['courseId'],
+    });
+
+    const favoriteCourseIds = new Set(favoriteInteractions.map(interaction => interaction.courseId));
+
+    // Debug logging
+    console.log('User ID:', userId);
+    console.log('Favorite course IDs:', Array.from(favoriteCourseIds));
+    console.log('Course IDs to check:', courses.map(c => c.courseId));
+    console.log('Courses with favorite status:', courses.map(course => ({
+      courseId: course.courseId,
+      isFavorited: favoriteCourseIds.has(course.courseId)
+    })));
+
+    // Add isFavorited property to each course
+    return courses.map(course => ({
+      ...course,
+      isFavorited: favoriteCourseIds.has(course.courseId),
+    }));
   }
 
   private applyFilters(

@@ -43,16 +43,19 @@ export class LearnerCoursesController {
   constructor(private readonly learnerCoursesService: LearnerCoursesService) {}
 
   @Get()
-  @Public()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get all courses for learners',
-    description: 'Retrieve a paginated list of courses with filtering options for learners',
+    description: 'Retrieve a paginated list of courses with filtering options for learners. Includes favorite status for authenticated users.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Courses retrieved successfully',
     type: PaginatedLearnerCoursesResponseDto,
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'User not authenticated',
   })
   @ApiQuery({ name: 'search', required: false, description: 'Search term for course title or description' })
   @ApiQuery({ name: 'level', required: false, description: 'Course level filter' })
@@ -65,8 +68,10 @@ export class LearnerCoursesController {
   @ApiQuery({ name: 'sortOrder', required: false, description: 'Sort order', example: 'DESC' })
   async getAllCourses(
     @Query() filterDto: LearnerCoursesFilterDto,
+    @Req() req: AuthenticatedRequest,
   ): Promise<PaginatedLearnerCoursesResponseDto> {
-    return this.learnerCoursesService.findAllCourses(filterDto);
+    const userId = req.user?.userId;
+    return this.learnerCoursesService.findAllCourses(filterDto, userId);
   }
 
   @Get('stats')
@@ -153,11 +158,10 @@ export class LearnerCoursesController {
   }
 
   @Get('instructor/:instructorId')
-  @Public()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get courses by instructor',
-    description: 'Retrieve courses taught by a specific instructor with filtering and pagination',
+    description: 'Retrieve courses taught by a specific instructor with filtering and pagination. Includes favorite status for authenticated users.',
   })
   @ApiParam({
     name: 'instructorId',
@@ -168,6 +172,10 @@ export class LearnerCoursesController {
     status: HttpStatus.OK,
     description: 'Instructor courses retrieved successfully',
     type: PaginatedLearnerCoursesResponseDto,
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'User not authenticated',
   })
   @ApiResponse({
     status: HttpStatus.NOT_FOUND,
@@ -184,8 +192,10 @@ export class LearnerCoursesController {
   async getCoursesByInstructor(
     @Param('instructorId') instructorId: string,
     @Query() filterDto: LearnerCoursesFilterDto,
+    @Req() req: AuthenticatedRequest,
   ): Promise<PaginatedLearnerCoursesResponseDto> {
-    return this.learnerCoursesService.findCoursesByInstructor(instructorId, filterDto);
+    const userId = req.user?.userId;
+    return this.learnerCoursesService.findCoursesByInstructor(instructorId, filterDto, userId);
   }
 
   @Post(':courseId/favorite')

@@ -12,6 +12,7 @@ This module provides a dedicated service for learners to fetch courses with adva
 - **Instructor Courses**: Find courses by specific instructor
 - **Statistics**: Get course statistics and analytics
 - **Course Favorites**: Mark courses as favorites and manage favorite lists
+- **Favorite Status**: See which courses are favorited by the current user (included in all course listing endpoints)
 
 ## API Endpoints
 
@@ -19,6 +20,8 @@ This module provides a dedicated service for learners to fetch courses with adva
 ```
 GET /learner/courses
 ```
+
+**Authentication:** Required (JWT Token) - To get favorite status for each course
 
 **Query Parameters:**
 - `search` (optional): Search term for course title or description
@@ -34,7 +37,30 @@ GET /learner/courses
 **Response:**
 ```json
 {
-  "courses": [...],
+  "courses": [
+    {
+      "courseId": "uuid",
+      "title": "Course Title",
+      "description": "Course Description",
+      "imageUrl": "https://example.com/image.jpg",
+      "duration": 120,
+      "level": "Beginner",
+      "language": "English",
+      "deliveryMode": "Online",
+      "bucketUrl": "https://bucket.example.com",
+      "githubRepoUrl": "https://github.com/repo",
+      "dateCreated": "2024-01-01T00:00:00Z",
+      "updatedAt": "2024-01-01T00:00:00Z",
+      "manifest": {...},
+      "instructor": {
+        "userId": "uuid",
+        "firstName": "John",
+        "lastName": "Doe",
+        "email": "john@example.com"
+      },
+      "isFavorited": true
+    }
+  ],
   "page": 1,
   "limit": 10,
   "total": 50,
@@ -104,6 +130,8 @@ GET /learner/courses/:courseId
 ```
 GET /learner/courses/instructor/:instructorId
 ```
+
+**Authentication:** Required (JWT Token) - To get favorite status for each course
 
 **Query Parameters:** Same as "Get All Courses"
 
@@ -198,7 +226,8 @@ GET /learner/courses/favorites
         "firstName": "John",
         "lastName": "Doe",
         "email": "john@example.com"
-      }
+      },
+      "isFavorited": true
     }
   ],
   "page": 1,
@@ -208,13 +237,16 @@ GET /learner/courses/favorites
   "hasNextPage": true,
   "hasPrevPage": false
 }
+
+**Note:** All courses in this response will have `isFavorited: true` since they are from the user's favorites list.
 ```
 
 ## Usage Examples
 
 ### Basic Course Listing
 ```bash
-curl "http://localhost:3000/learner/courses?page=1&limit=20"
+curl "http://localhost:3000/learner/courses?page=1&limit=20" \
+  -H "Authorization: Bearer YOUR_JWT_TOKEN"
 ```
 
 ### Search and Filter
@@ -229,7 +261,8 @@ curl "http://localhost:3000/learner/courses?sortBy=duration&sortOrder=ASC"
 
 ### Get Instructor Courses
 ```bash
-curl "http://localhost:3000/learner/courses/instructor/uuid-here?page=1&limit=10"
+curl "http://localhost:3000/learner/courses/instructor/uuid-here?page=1&limit=10" \
+  -H "Authorization: Bearer YOUR_JWT_TOKEN"
 ```
 
 ### Toggle Course Favorite

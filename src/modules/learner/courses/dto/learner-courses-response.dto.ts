@@ -48,6 +48,13 @@ export class LearnerCourseResponseDto {
 
   @ApiProperty({ description: 'Course manifest' })
   manifest: any;
+
+  @ApiProperty({ 
+    description: 'Whether the course is favorited by the current user',
+    required: false,
+    example: true
+  })
+  isFavorited?: boolean;
 }
 
 export class PaginatedLearnerCoursesResponseDto {
