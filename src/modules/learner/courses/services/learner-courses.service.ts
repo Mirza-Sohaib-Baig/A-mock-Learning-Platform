@@ -41,18 +41,32 @@ export class LearnerCoursesService {
       const offset = (page - 1) * limit;
       queryBuilder.skip(offset).take(limit);
 
-            // Execute query - try both approaches for favorites
-      let courses: any[];
-      try {
-        // First try getMany() for entity objects
-        courses = await queryBuilder.getMany();
-        console.log('Using getMany() - Entity objects for favorites');
-      } catch (error) {
-        console.log('getMany() failed for favorites, falling back to getRawMany()');
-        // Fallback to raw data
-        courses = await queryBuilder.getRawMany();
-        console.log('Using getRawMany() - Raw data for favorites');
-      }
+                // Execute query - try both approaches for favorites
+    let courses: any[];
+    try {
+      // First try getMany() for entity objects
+      courses = await queryBuilder.getMany();
+      console.log('Using getMany() - Entity objects for favorites');
+    } catch (error) {
+      console.log('getMany() failed for favorites, falling back to getRawMany()');
+      // Fallback to raw data
+      courses = await queryBuilder.getRawMany();
+      console.log('Using getRawMany() - Raw data for favorites');
+    }
+
+    // Debug: Log the raw courses data structure
+    if (courses.length > 0) {
+      console.log('Sample course keys:', Object.keys(courses[0]));
+      console.log('Sample course courseId field:', courses[0].courseId || courses[0].course_courseId);
+      console.log('Full sample course object:', JSON.stringify(courses[0], null, 2));
+      
+      // Check specific field variations
+      console.log('courseId variations:');
+      console.log('  - course.courseId:', courses[0].courseId);
+      console.log('  - course_courseId:', courses[0].course_courseId);
+      console.log('  - course?.courseId:', courses[0].course?.courseId);
+      console.log('  - course.course?.courseId:', courses[0].course?.courseId);
+    }
 
       // Debug: Log the courses data
       console.log('Courses data from favorites query:', JSON.stringify(courses, null, 2));
@@ -183,32 +197,63 @@ export class LearnerCoursesService {
       throw new NotFoundException(`User with ID ${userId} not found`);
     }
 
-    // Check if favorite interaction already exists
+    // Check if favorite interaction already exists (active or inactive)
     const existingInteraction = await this.userCourseInteractionRepository.findOne({
       where: {
         userId,
         courseId,
         interactionType: CourseInteractionType.FAVORITE,
-        isActive: true,
       },
     });
 
+    // Debug logging
+    console.log('Toggle favorite - User ID:', userId);
+    console.log('Toggle favorite - Course ID:', courseId);
+    console.log('Existing interaction found:', !!existingInteraction);
     if (existingInteraction) {
-      // Remove from favorites (deactivate the interaction)
-      await this.userCourseInteractionRepository.update(
-        { interactionId: existingInteraction.interactionId },
-        { isActive: false }
-      );
+      console.log('Existing interaction - ID:', existingInteraction.interactionId);
+      console.log('Existing interaction - Active:', existingInteraction.isActive);
+    }
 
-      return {
-        isFavorited: false,
-        action: 'removed_from_favorites',
-        courseId,
-        userId,
-        timestamp: new Date(),
-      };
+    if (existingInteraction) {
+      if (existingInteraction.isActive) {
+        // Remove from favorites (deactivate the interaction)
+        console.log('Deactivating existing favorite interaction');
+        await this.userCourseInteractionRepository.update(
+          { interactionId: existingInteraction.interactionId },
+          { isActive: false }
+        );
+
+        return {
+          isFavorited: false,
+          action: 'removed_from_favorites',
+          courseId,
+          userId,
+          timestamp: new Date(),
+        };
+      } else {
+        // Reactivate the existing interaction
+        console.log('Reactivating existing favorite interaction');
+        await this.userCourseInteractionRepository.update(
+          { interactionId: existingInteraction.interactionId },
+          { 
+            isActive: true,
+            metadata: metadata || existingInteraction.metadata,
+            updatedAt: new Date()
+          }
+        );
+
+        return {
+          isFavorited: true,
+          action: 'added_to_favorites',
+          courseId,
+          userId,
+          timestamp: new Date(),
+        };
+      }
     } else {
-      // Add to favorites
+      // Add to favorites (create new interaction)
+      console.log('Creating new favorite interaction');
       const newInteraction = this.userCourseInteractionRepository.create({
         userId,
         courseId,
@@ -245,39 +290,46 @@ export class LearnerCoursesService {
   async getUserFavoriteCourses(userId: string, filterDto: LearnerCoursesFilterDto): Promise<PaginatedLearnerCoursesResponseDto> {
     const { page = 1, limit = 10, search, level, language, deliveryMode, instructorId, sortBy = 'dateCreated', sortOrder = 'DESC' } = filterDto;
 
-    // Create query builder for favorite courses
-    const queryBuilder = this.userCourseInteractionRepository
-      .createQueryBuilder('interaction')
-      .leftJoinAndSelect('interaction.course', 'course')
+    // First, get the favorite course IDs
+    const favoriteInteractions = await this.userCourseInteractionRepository.find({
+      where: {
+        userId,
+        interactionType: CourseInteractionType.FAVORITE,
+        isActive: true,
+      },
+      select: ['courseId'],
+    });
+
+    if (favoriteInteractions.length === 0) {
+      return {
+        courses: [],
+        page,
+        limit,
+        total: 0,
+        totalPages: 0,
+        hasNextPage: false,
+        hasPrevPage: false,
+      };
+    }
+
+    const favoriteCourseIds = favoriteInteractions.map(interaction => interaction.courseId);
+
+    // Now fetch the actual course data using the course repository
+    const queryBuilder = this.courseRepository
+      .createQueryBuilder('course')
       .leftJoinAndSelect('course.instructor', 'instructor')
-      .where('interaction.userId = :userId', { userId })
-      .andWhere('interaction.interactionType = :interactionType', { interactionType: CourseInteractionType.FAVORITE })
-      .andWhere('interaction.isActive = :isActive', { isActive: true })
-      .select([
-        'course.courseId',
-        'course.title',
-        'course.description',
-        'course.imageUrl',
-        'course.duration',
-        'course.level',
-        'course.language',
-        'course.deliveryMode',
-        'course.bucketUrl',
-        'course.githubRepoUrl',
-        'course.dateCreated',
-        'course.updatedAt',
-        'course.manifest',
-        'instructor.userId',
-        'instructor.firstName',
-        'instructor.lastName',
-        'instructor.email',
-      ]);
+      .where('course.courseId IN (:...courseIds)', { courseIds: favoriteCourseIds });
+
+    // Debug: Log the query and parameters
+    console.log('Favorite course IDs:', favoriteCourseIds);
+    console.log('Generated SQL:', queryBuilder.getSql());
+    console.log('Query parameters:', queryBuilder.getParameters());
 
     // Apply filters for favorite courses
-    this.applyFiltersForFavorites(queryBuilder, { search, level, language, deliveryMode, instructorId });
+    this.applyFilters(queryBuilder, { search, level, language, deliveryMode, instructorId });
 
     // Apply sorting for favorite courses
-    this.applySortingForFavorites(queryBuilder, sortBy, sortOrder);
+    this.applySorting(queryBuilder, sortBy, sortOrder);
 
     // Get total count for pagination
     const total = await queryBuilder.getCount();
@@ -286,13 +338,33 @@ export class LearnerCoursesService {
     const offset = (page - 1) * limit;
     queryBuilder.skip(offset).take(limit);
 
-    // Execute query
-    const courses = await queryBuilder.getRawMany();
+    // Execute query - try both approaches
+    let courses: any[];
+    try {
+      // First try getMany() for entity objects
+      courses = await queryBuilder.getMany();
+      console.log('Using getMany() - Entity objects for favorites');
+    } catch (error) {
+      console.log('getMany() failed for favorites, falling back to getRawMany()');
+      // Fallback to raw data
+      courses = await queryBuilder.getRawMany();
+      console.log('Using getRawMany() - Raw data for favorites');
+    }
 
     // Debug: Log the courses data
-    console.log('Courses data from favorites query:', JSON.stringify(courses, null, 2));
+    console.log('Courses data from favorites query (using course repository):', JSON.stringify(courses, null, 2));
+    
+    // Additional debugging for the first course
+    if (courses.length > 0) {
+      console.log('First course object type:', typeof courses[0]);
+      console.log('First course constructor:', courses[0].constructor.name);
+      console.log('First course keys:', Object.keys(courses[0]));
+      console.log('First course courseId field:', courses[0].courseId);
+      console.log('First course course_courseId field:', courses[0].course_courseId);
+      console.log('First course course_course_id field:', courses[0].course_course_id);
+    }
 
-    // Transform to response DTOs
+    // Transform to response DTOs using the standard transformer
     let transformedCourses = courses.map(course => this.transformToResponseDto(course));
 
     // Since these are already favorite courses, set isFavorited to true directly
@@ -413,9 +485,16 @@ export class LearnerCoursesService {
   public transformToResponseDto(course: any): LearnerCourseResponseDto {
     // Debug: Log the course object to see its structure
     console.log('Transforming course object:', JSON.stringify(course, null, 2));
+    console.log('Course keys available:', Object.keys(course));
+    console.log('courseId variations:');
+    console.log('  - course.courseId:', course.courseId);
+    console.log('  - course_courseId:', course.course_courseId);
+    console.log('  - course_course_id:', course.course_course_id);
+    console.log('  - course?.courseId:', course.course?.courseId);
     
     // Handle both entity objects and raw data
     if (course.courseId) {
+      console.log('Using entity object path');
       // This is an entity object
       return {
         courseId: course.courseId,
@@ -439,29 +518,65 @@ export class LearnerCoursesService {
         },
       };
     } else {
+      console.log('Using raw data path');
       // This is raw data from getRawMany()
-      return {
-        courseId: course.course_courseId,
-        title: course.course_title,
-        description: course.course_description,
-        imageUrl: course.course_imageUrl,
-        duration: course.course_duration,
-        level: course.course_level,
-        language: course.course_language,
-        deliveryMode: course.course_deliveryMode,
-        bucketUrl: course.course_bucketUrl,
-        githubRepoUrl: course.course_githubRepoUrl,
-        dateCreated: course.course_dateCreated,
-        updatedAt: course.course_updatedAt,
-        manifest: course.course_manifest,
+      const result = {
+        courseId: course.course_course_id || course.course_courseId || course.courseId,
+        title: course.course_title || course.title,
+        description: course.course_description || course.description,
+        imageUrl: course.course_image_url || course.course_imageUrl || course.imageUrl,
+        duration: course.course_duration || course.duration,
+        level: course.course_level || course.level,
+        language: course.course_language || course.language,
+        deliveryMode: course.course_delivery_mode || course.course_deliveryMode || course.deliveryMode,
+        bucketUrl: course.course_bucket_url || course.course_bucketUrl || course.bucketUrl,
+        githubRepoUrl: course.course_github_repo_url || course.course_githubRepoUrl || course.githubRepoUrl,
+        dateCreated: course.course_date_created || course.course_dateCreated || course.dateCreated,
+        updatedAt: course.course_updated_at || course.course_updatedAt || course.updatedAt,
+        manifest: course.course_manifest || course.manifest,
         instructor: {
-          userId: course.instructor_userId,
-          firstName: course.instructor_firstName,
-          lastName: course.instructor_lastName,
-          email: course.instructor_email,
+          userId: course.instructor_user_id || course.instructor_userId || course.instructor?.userId,
+          firstName: course.instructor_first_name || course.instructor_firstName || course.instructor?.firstName,
+          lastName: course.instructor_last_name || course.instructor_lastName || course.instructor?.lastName,
+          email: course.instructor_email || course.instructor?.email,
         },
       };
+      console.log('Raw data transformation result:', JSON.stringify(result, null, 2));
+      return result;
     }
+  }
+
+  private transformFavoritesDataToResponseDto(course: any): LearnerCourseResponseDto {
+    // Debug: Log the course object to see its structure
+    console.log('Transforming favorites course object:', JSON.stringify(course, null, 2));
+    
+    // Handle favorites data structure from user_course_interactions join
+    const transformedCourse = {
+      courseId: course.course_courseId || course.courseId || course.course?.courseId,
+      title: course.course_title || course.title || course.course?.title,
+      description: course.course_description || course.description || course.course?.description,
+      imageUrl: course.course_imageUrl || course.imageUrl || course.course?.imageUrl,
+      duration: course.course_duration || course.duration || course.course?.duration,
+      level: course.course_level || course.level || course.course?.level,
+      language: course.course_language || course.language || course.course?.language,
+      deliveryMode: course.course_deliveryMode || course.deliveryMode || course.course?.deliveryMode,
+      bucketUrl: course.course_bucketUrl || course.bucketUrl || course.course?.bucketUrl,
+      githubRepoUrl: course.course_githubRepoUrl || course.githubRepoUrl || course.course?.githubRepoUrl,
+      dateCreated: course.course_dateCreated || course.dateCreated || course.course?.dateCreated,
+      updatedAt: course.course_updatedAt || course.updatedAt || course.course?.updatedAt,
+      manifest: course.course_manifest || course.manifest || course.course?.manifest,
+      instructor: {
+        userId: course.instructor_userId || course.instructor?.userId || course.course?.instructor?.userId,
+        firstName: course.instructor_firstName || course.instructor?.firstName || course.course?.instructor?.firstName,
+        lastName: course.instructor_lastName || course.instructor?.lastName || course.course?.instructor?.lastName,
+        email: course.instructor_email || course.instructor?.email || course.course?.instructor?.email,
+      },
+    };
+
+    // Debug: Log the transformed course
+    console.log('Transformed course result:', JSON.stringify(transformedCourse, null, 2));
+    
+    return transformedCourse;
   }
 
   private transformStats(stats: any[]): Record<string, number> {
