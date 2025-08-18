@@ -1,4 +1,5 @@
-import { IsString, IsUUID, IsEnum, IsInt, Min, Max, IsOptional } from 'class-validator';
+import { IsString, IsUUID, IsEnum, IsInt, Min, Max, IsOptional, IsNotEmpty, ValidateNested, IsArray } from 'class-validator';
+import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export enum QuestionType {
@@ -42,6 +43,7 @@ export class GenerateQuestionsDto {
     example: 'CS101 - Introduction to Computer Science',
   })
   @IsString()
+  @IsNotEmpty()
   courseName: string;
 
   @ApiProperty({
@@ -49,6 +51,7 @@ export class GenerateQuestionsDto {
     example: '550e8400-e29b-41d4-a716-446655440000',
   })
   @IsUUID()
+  @IsNotEmpty()
   courseId: string;
 
   @ApiProperty({
@@ -57,6 +60,7 @@ export class GenerateQuestionsDto {
     example: QuestionType.MULTIPLE_CHOICE,
   })
   @IsEnum(QuestionType)
+  @IsNotEmpty()
   questionType: QuestionType;
 
   @ApiProperty({
@@ -65,6 +69,7 @@ export class GenerateQuestionsDto {
     example: DifficultyLevel.MEDIUM,
   })
   @IsEnum(DifficultyLevel)
+  @IsNotEmpty()
   difficulty: DifficultyLevel;
 
   @ApiProperty({
@@ -73,6 +78,7 @@ export class GenerateQuestionsDto {
     example: QuestionCategory.PROGRAMMING,
   })
   @IsEnum(QuestionCategory)
+  @IsNotEmpty()
   category: QuestionCategory;
 
   @ApiProperty({
@@ -84,6 +90,7 @@ export class GenerateQuestionsDto {
   @IsInt()
   @Min(1)
   @Max(10)
+  @IsNotEmpty()
   numberOfQuestions: number;
 }
 
@@ -92,6 +99,8 @@ export class QuestionSuggestionDto {
     description: 'The question text',
     example: 'What is the primary purpose of CS101 - Introduction to Computer Science?',
   })
+  @IsString()
+  @IsNotEmpty()
   question: string;
 
   @ApiPropertyOptional({
@@ -103,18 +112,23 @@ export class QuestionSuggestionDto {
       D: 'To develop practical skills',
     },
   })
+  @IsOptional()
   options?: Record<string, string>;
 
   @ApiProperty({
     description: 'Correct answer',
     example: 'A',
   })
+  @IsString()
+  @IsNotEmpty()
   correctAnswer: string;
 
   @ApiProperty({
     description: 'Explanation for the correct answer',
     example: 'This course focuses on fundamental concepts and principles.',
   })
+  @IsString()
+  @IsNotEmpty()
   explanation: string;
 
   @ApiProperty({
@@ -122,6 +136,8 @@ export class QuestionSuggestionDto {
     enum: DifficultyLevel,
     example: DifficultyLevel.EASY,
   })
+  @IsEnum(DifficultyLevel)
+  @IsNotEmpty()
   difficulty: DifficultyLevel;
 
   @ApiProperty({
@@ -129,6 +145,8 @@ export class QuestionSuggestionDto {
     enum: QuestionCategory,
     example: QuestionCategory.GENERAL,
   })
+  @IsEnum(QuestionCategory)
+  @IsNotEmpty()
   category: QuestionCategory;
 }
 
@@ -137,11 +155,18 @@ export class GenerateQuestionsResponseDto {
     description: 'Array of generated question suggestions',
     type: [QuestionSuggestionDto],
   })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => QuestionSuggestionDto)
+  @IsNotEmpty()
   suggestions: QuestionSuggestionDto[];
 
   @ApiProperty({
     description: 'Total number of questions generated',
     example: 3,
   })
+  @IsInt()
+  @Min(0)
+  @IsNotEmpty()
   totalGenerated: number;
 } 

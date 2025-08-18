@@ -5,20 +5,36 @@ import Mux from '@mux/mux-node';
 @Injectable()
 export class MuxService {
   private readonly logger = new Logger(MuxService.name);
-  private readonly muxClient: Mux;
+  private readonly muxClient: Mux | null = null;
+  private readonly isConfigured: boolean = false;
 
   constructor(private configService: ConfigService) {
     const tokenId = this.configService.get<string>('MUX_TOKEN_ID');
     const tokenSecret = this.configService.get<string>('MUX_TOKEN_SECRET');
 
     if (!tokenId || !tokenSecret) {
-      throw new Error('Missing MUX configuration');
+      this.logger.warn('MUX configuration missing. Video uploads will not be available.');
+      this.isConfigured = false;
+    } else {
+      try {
+        this.muxClient = new Mux({
+          tokenId,
+          tokenSecret,
+        });
+        this.isConfigured = true;
+        this.logger.log('MUX service initialized successfully');
+      } catch (error) {
+        this.logger.error('Failed to initialize MUX service:', error);
+        this.isConfigured = false;
+      }
     }
+  }
 
-    this.muxClient = new Mux({
-      tokenId,
-      tokenSecret,
-    });
+  /**
+   * Check if MUX service is properly configured
+   */
+  isServiceConfigured(): boolean {
+    return this.isConfigured && this.muxClient !== null;
   }
 
   /**
@@ -35,11 +51,15 @@ export class MuxService {
     fileName: string;
     uploadedAt: string;
   }> {
+    if (!this.isServiceConfigured()) {
+      throw new Error('MUX service is not configured. Please set MUX_TOKEN_ID and MUX_TOKEN_SECRET environment variables.');
+    }
+
     try {
       this.logger.log(`Uploading video: ${fileName} to MUX`);
 
       // Create a direct upload
-      const upload = await this.muxClient.video.uploads.create({
+      const upload = await this.muxClient!.video.uploads.create({
         new_asset_settings: {
           playback_policy: ['public'],
           mp4_support: 'standard',
@@ -71,7 +91,7 @@ export class MuxService {
 
       while (attempts < maxAttempts) {
         // List assets by upload_id to find the created asset
-        const assetsResponse = await this.muxClient.video.assets.list({ upload_id: upload.id });
+        const assetsResponse = await this.muxClient!.video.assets.list({ upload_id: upload.id });
         
         if (assetsResponse.data && assetsResponse.data.length > 0) {
           asset = assetsResponse.data[0];
@@ -127,9 +147,14 @@ export class MuxService {
    * Delete video from MUX
    */
   async deleteVideo(assetId: string): Promise<void> {
+    if (!this.isServiceConfigured()) {
+      this.logger.warn('MUX service is not configured. Cannot delete video.');
+      return;
+    }
+
     try {
       this.logger.log(`Deleting video asset: ${assetId} from MUX`);
-      await this.muxClient.video.assets.delete(assetId);
+      await this.muxClient!.video.assets.delete(assetId);
       this.logger.log(`Successfully deleted video asset: ${assetId}`);
     } catch (error) {
       this.logger.error(`Failed to delete video asset ${assetId}:`, error);
