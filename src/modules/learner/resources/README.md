@@ -187,6 +187,45 @@ GET /learner/resources/favorites
 - `page` (number, default: 1): Page number
 - `limit` (number, default: 10): Items per page
 
+#### 10. Get Enrolled Courses (NEW)
+```
+GET /learner/resources/courses
+```
+
+**Query Parameters:**
+- `search` (string, optional): Search by course title or description
+
+**Response:**
+```json
+[
+  {
+    "courseId": "uuid",
+    "title": "Introduction to JavaScript",
+    "imageUrl": "https://example.com/course-images/js-intro.jpg"
+  }
+]
+```
+
+#### 11. Get Course Details (NEW)
+```
+GET /learner/resources/courses/:courseId
+```
+
+**Response:**
+```json
+{
+  "courseId": "uuid",
+  "title": "Introduction to JavaScript",
+  "description": "Learn JavaScript fundamentals...",
+  "imageUrl": "https://example.com/course-images/js-intro.jpg",
+  "duration": 120,
+  "level": "beginner",
+  "language": "English"
+}
+```
+
+> **Note:** Both course endpoints require the user to be enrolled in the course. See [detailed course API documentation](../../../docs/api/learner-courses.md) for complete usage guide.
+
 ## Database Schema
 
 ### User Resource Interactions Table

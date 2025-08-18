@@ -16,6 +16,7 @@ import {
   ApiResponse,
   ApiBearerAuth,
   ApiQuery,
+  ApiBody,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
@@ -32,6 +33,14 @@ import { ExamQuestion } from '../entities/exam-question.entity';
 import { ExamRubric } from '../entities/exam-rubric.entity';
 import { ExamStatus } from '../entities/exam.entity';
 import { DuplicateExamDto } from '../dto/duplicate-exam.dto';
+import { CreateBookingDto } from '../dto/create-booking.dto';
+import { GetAvailableExamsDto } from '../dto/get-available-exams.dto';
+import { UpcomingExamResponseDto } from '../dto/upcoming-exams-response.dto';
+import { StartExamDto } from '../dto/start-exam.dto';
+import { SubmitAnswerDto } from '../dto/submit-answer.dto';
+import { NavigateExamDto } from '../dto/navigate-exam.dto';
+import { SubmitExamDto, ExamResultResponseDto } from '../dto/submit-exam.dto';
+import { ExamSessionResponseDto } from '../dto/exam-question-response.dto';
 import { QuestionType, DifficultyLevel, QuestionCategory } from '../../question-library/entities/question-library.entity';
 
 @ApiTags('Exams')
@@ -744,5 +753,430 @@ export class ExamsController {
       difficultyLevel,
       category,
     });
+  }
+
+  // Exam Timeslot Endpoints
+  @Get('timeslots/course/:courseId')
+  @ApiOperation({ 
+    summary: 'Get exam timeslots by course',
+    description: 'Get all available exam timeslots for a specific course. Returns exams with their timeslots grouped by exam.'
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Exam timeslots retrieved successfully',
+    schema: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          examId: { type: 'string' },
+          examTitle: { type: 'string' },
+          examType: { type: 'string', enum: ['practicum', 'proctored', 'practice_assignment'] },
+          timeslots: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                timeslotId: { type: 'string' },
+                startTime: { type: 'string', format: 'date-time' },
+                endTime: { type: 'string', format: 'date-time' },
+                maxCapacity: { type: 'number' },
+                currentBookings: { type: 'number' },
+                availableSpots: { type: 'number' },
+                status: { type: 'string' }
+              }
+            }
+          }
+        }
+      }
+    }
+  })
+  @ApiResponse({ status: 404, description: 'Course not found or no exams available' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
+  async getExamTimeslotsByCourse(@Param('courseId') courseId: string): Promise<any> {
+    return this.examsService.getExamTimeslotsByCourse(courseId);
+  }
+
+  @Get(':examId/timeslots')
+  @ApiOperation({ 
+    summary: 'Get timeslots for a specific exam',
+    description: 'Get all timeslots for a specific exam'
+  })
+  @ApiResponse({ status: 200, description: 'Exam timeslots retrieved successfully' })
+  @ApiResponse({ status: 404, description: 'Exam not found' })
+  async getExamTimeslots(@Param('examId') examId: string): Promise<any> {
+    return this.examsService.getExamTimeslots(examId);
+  }
+
+  // Get Available Exams for Course
+  @Get('available/:courseId')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Learner)
+  @ApiOperation({ 
+    summary: 'Get available exams for a course',
+    description: 'Get published exams for a course that the authenticated user can take. Only includes exams from courses the user is enrolled in and excludes exams the user has already attempted.'
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Available exams retrieved successfully',
+    schema: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          examId: { type: 'string' },
+          title: { type: 'string' },
+          description: { type: 'string' },
+          examType: { type: 'string', enum: ['practicum', 'proctored', 'practice_assignment'] },
+          examCategory: { type: 'string' },
+          duration: { type: 'number' },
+          examDate: { type: 'string', format: 'date-time' },
+          maxAttempts: { type: 'number' },
+          passingScore: { type: 'number' },
+          instructions: { type: 'string' }
+        }
+      }
+    }
+  })
+  @ApiResponse({ status: 400, description: 'Bad request - user not enrolled in course' })
+  @ApiResponse({ status: 404, description: 'Course not found' })
+  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term for exam title or description' })
+  async getAvailableExamsForCourse(
+    @Param('courseId') courseId: string,
+    @Request() req: any,
+    @Query('search') search?: string
+  ): Promise<Exam[]> {
+    return this.examsService.getAvailableExamsForCourse(req.user.userId, courseId, search);
+  }
+
+  // Exam Booking Endpoints
+  @Post('bookings')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Learner)
+  @ApiOperation({ 
+    summary: 'Book an exam timeslot',
+    description: 'Book a specific timeslot for an exam. User must be enrolled in the course.'
+  })
+  @ApiResponse({ 
+    status: 201, 
+    description: 'Exam timeslot booked successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        bookingId: { type: 'string' },
+        userId: { type: 'string' },
+        courseId: { type: 'string' },
+        examId: { type: 'string' },
+        timeslotId: { type: 'string' },
+        status: { type: 'string' },
+        bookingDate: { type: 'string', format: 'date-time' },
+        exam: {
+          type: 'object',
+          properties: {
+            examId: { type: 'string' },
+            title: { type: 'string' },
+            examType: { type: 'string' }
+          }
+        },
+        timeslot: {
+          type: 'object',
+          properties: {
+            timeslotId: { type: 'string' },
+            startTime: { type: 'string', format: 'date-time' },
+            endTime: { type: 'string', format: 'date-time' }
+          }
+        }
+      }
+    }
+  })
+  @ApiResponse({ status: 400, description: 'Bad request - user not enrolled, timeslot full, or invalid data' })
+  @ApiResponse({ status: 404, description: 'Exam or timeslot not found' })
+  @ApiResponse({ status: 409, description: 'Conflict - user already has a booking for this timeslot or exam' })
+  async bookExamTimeslot(
+    @Body() createBookingDto: CreateBookingDto,
+    @Request() req: any
+  ): Promise<any> {
+    return this.examsService.bookExamTimeslot(
+      req.user.userId,
+      createBookingDto.courseId,
+      createBookingDto.examId,
+      createBookingDto.timeslotId,
+      createBookingDto.bookingDetails
+    );
+  }
+
+  @Get('bookings/my')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Learner)
+  @ApiOperation({ 
+    summary: 'Get user\'s exam bookings',
+    description: 'Get all exam bookings for the authenticated user'
+  })
+  @ApiQuery({ name: 'courseId', required: false, type: String, description: 'Filter by course ID' })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'User exam bookings retrieved successfully',
+    schema: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          bookingId: { type: 'string' },
+          status: { type: 'string' },
+          bookingDate: { type: 'string', format: 'date-time' },
+          exam: {
+            type: 'object',
+            properties: {
+              examId: { type: 'string' },
+              title: { type: 'string' },
+              examType: { type: 'string' }
+            }
+          },
+          timeslot: {
+            type: 'object',
+            properties: {
+              timeslotId: { type: 'string' },
+              startTime: { type: 'string', format: 'date-time' },
+              endTime: { type: 'string', format: 'date-time' }
+            }
+          },
+          course: {
+            type: 'object',
+            properties: {
+              courseId: { type: 'string' },
+              title: { type: 'string' }
+            }
+          }
+        }
+      }
+    }
+  })
+  async getUserBookings(
+    @Request() req: any,
+    @Query('courseId') courseId?: string
+  ): Promise<any> {
+    return this.examsService.getUserExamBookings(req.user.userId, courseId);
+  }
+
+  @Get('bookings/upcoming')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Learner)
+  @ApiOperation({ 
+    summary: 'Get upcoming booked exams for the authenticated user',
+    description: 'Get all upcoming exams that the user has booked, with computed fields for UI display like permissions and timing information.'
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Upcoming booked exams retrieved successfully',
+    type: [UpcomingExamResponseDto]
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
+  async getUpcomingBookedExams(@Request() req: any): Promise<UpcomingExamResponseDto[]> {
+    return this.examsService.getUpcomingBookedExams(req.user.userId);
+  }
+
+  @Delete('bookings/:bookingId')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Learner)
+  @ApiOperation({ 
+    summary: 'Cancel an exam booking',
+    description: 'Cancel a booked exam timeslot. Can only cancel bookings more than 24 hours before the exam.'
+  })
+  @ApiResponse({ status: 200, description: 'Booking cancelled successfully' })
+  @ApiResponse({ status: 400, description: 'Bad request - cannot cancel booking (too close to exam time or already cancelled)' })
+  @ApiResponse({ status: 404, description: 'Booking not found' })
+  async cancelBooking(
+    @Param('bookingId') bookingId: string,
+    @Request() req: any
+  ): Promise<any> {
+    return this.examsService.cancelExamBooking(req.user.userId, bookingId);
+  }
+
+  // EXAM ATTEMPT FLOW ENDPOINTS
+
+  @Post('attempt/start')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Learner)
+  @ApiOperation({ 
+    summary: 'Start an exam attempt',
+    description: 'Start taking an exam by creating a new exam instance. User must have a valid booking for the exam.'
+  })
+  @ApiResponse({ 
+    status: 201, 
+    description: 'Exam started successfully',
+    type: ExamSessionResponseDto
+  })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid booking, exam not available, or attempt limits exceeded' })
+  @ApiResponse({ status: 404, description: 'Exam or booking not found' })
+  async startExam(
+    @Body() startExamDto: StartExamDto,
+    @Request() req: any
+  ): Promise<ExamSessionResponseDto> {
+    return this.examsService.startExam(req.user.userId, startExamDto);
+  }
+
+  @Get('attempt/:instanceId/session')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Learner)
+  @ApiOperation({ 
+    summary: 'Get current exam session state',
+    description: 'Get current question, progress, and session information for an active exam attempt.'
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Exam session retrieved successfully',
+    type: ExamSessionResponseDto
+  })
+  @ApiResponse({ status: 400, description: 'Bad request - exam already submitted or expired' })
+  @ApiResponse({ status: 404, description: 'Exam instance not found' })
+  async getExamSession(
+    @Param('instanceId') instanceId: string,
+    @Request() req: any
+  ): Promise<ExamSessionResponseDto> {
+    return this.examsService.getExamSession(instanceId, req.user.userId);
+  }
+
+  @Post('attempt/:instanceId/answer')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Learner)
+  @ApiOperation({ 
+    summary: 'Submit answer for current question',
+    description: 'Submit user\'s answer for a specific question in the exam attempt.'
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Answer submitted successfully',
+    type: ExamSessionResponseDto
+  })
+  @ApiResponse({ status: 400, description: 'Bad request - exam already submitted or expired' })
+  @ApiResponse({ status: 404, description: 'Exam instance not found' })
+  async submitAnswer(
+    @Param('instanceId') instanceId: string,
+    @Body() submitAnswerDto: SubmitAnswerDto,
+    @Request() req: any
+  ): Promise<ExamSessionResponseDto> {
+    return this.examsService.submitAnswer(instanceId, req.user.userId, submitAnswerDto);
+  }
+
+  @Post('attempt/:instanceId/navigate')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Learner)
+  @ApiOperation({ 
+    summary: 'Navigate between exam questions',
+    description: 'Navigate to previous, next, or specific question in the exam attempt.'
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Navigation successful',
+    type: ExamSessionResponseDto
+  })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid navigation or exam already submitted' })
+  @ApiResponse({ status: 404, description: 'Exam instance not found' })
+  async navigateExam(
+    @Param('instanceId') instanceId: string,
+    @Body() navigateDto: NavigateExamDto,
+    @Request() req: any
+  ): Promise<ExamSessionResponseDto> {
+    return this.examsService.navigateExam(instanceId, req.user.userId, navigateDto);
+  }
+
+  @Post('attempt/:instanceId/submit')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Learner)
+  @ApiOperation({ 
+    summary: 'Submit final exam',
+    description: 'Submit the completed exam for grading. This action is irreversible.'
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Exam submitted and graded successfully',
+    type: ExamResultResponseDto
+  })
+  @ApiResponse({ status: 400, description: 'Bad request - exam already submitted or not confirmed' })
+  @ApiResponse({ status: 404, description: 'Exam instance not found' })
+  async submitExam(
+    @Param('instanceId') instanceId: string,
+    @Body() submitExamDto: SubmitExamDto,
+    @Request() req: any
+  ): Promise<ExamResultResponseDto> {
+    return this.examsService.submitExam(instanceId, req.user.userId, submitExamDto);
+  }
+
+  @Get('attempt/:instanceId/results')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Learner)
+  @ApiOperation({ 
+    summary: 'Get exam results',
+    description: 'Get results for a completed and graded exam attempt.'
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Exam results retrieved successfully',
+    type: ExamResultResponseDto
+  })
+  @ApiResponse({ status: 400, description: 'Bad request - exam not yet graded' })
+  @ApiResponse({ status: 404, description: 'Exam instance not found' })
+  async getExamResults(
+    @Param('instanceId') instanceId: string,
+    @Request() req: any
+  ): Promise<ExamResultResponseDto> {
+    return this.examsService.getExamResults(instanceId, req.user.userId);
+  }
+
+  @Post('attempt/:instanceId/regrade')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Admin, Role.Editor)
+  @ApiOperation({ 
+    summary: 'Regrade exam instance',
+    description: 'Regrade a specific exam instance with corrected grading logic. Admin/Instructor only.'
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Exam instance regraded successfully',
+    type: ExamResultResponseDto
+  })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid instance or status' })
+  @ApiResponse({ status: 404, description: 'Exam instance not found' })
+  async regradeExamInstance(
+    @Param('instanceId') instanceId: string
+  ): Promise<ExamResultResponseDto> {
+    return this.examsService.regradeExamInstance(instanceId);
+  }
+
+  @Post('regrade-affected')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Admin)
+  @ApiOperation({ 
+    summary: 'Regrade affected exam instances',
+    description: 'Regrade all exam instances that may have been affected by grading bugs. Admin only.'
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        examId: {
+          type: 'string',
+          description: 'Optional: Specific exam ID to regrade. If not provided, all affected instances will be regraded.',
+          example: 'uuid'
+        }
+      }
+    }
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Bulk regrade completed',
+    schema: {
+      type: 'object',
+      properties: {
+        regraded: { type: 'number' },
+        results: { type: 'array' }
+      }
+    }
+  })
+  async regradeAffectedInstances(
+    @Body() body: { examId?: string }
+  ): Promise<{ regraded: number; results: any[] }> {
+    return this.examsService.regradeAffectedInstances(body.examId);
   }
 } 

@@ -9,6 +9,7 @@ import {
 } from 'typeorm';
 import { ExamQuestion } from './exam-question.entity';
 import { ExamRubric } from './exam-rubric.entity';
+import { ExamTimeslot } from './exam-timeslot.entity';
 
 export enum ExamType {
   PRACTICUM = 'practicum',
@@ -126,4 +127,9 @@ export class Exam {
     cascade: true,
   })
   rubrics: ExamRubric[];
+
+  @OneToMany(() => ExamTimeslot, (timeslot) => timeslot.exam, {
+    cascade: true,
+  })
+  timeslots: ExamTimeslot[];
 } 

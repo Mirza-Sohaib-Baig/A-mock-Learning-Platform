@@ -6,11 +6,15 @@ import { ExamsService } from './services/exams.service';
 import { Exam } from './entities/exam.entity';
 import { ExamQuestion } from './entities/exam-question.entity';
 import { ExamRubric } from './entities/exam-rubric.entity';
+import { ExamTimeslot } from './entities/exam-timeslot.entity';
+import { ExamBooking } from './entities/exam-booking.entity';
+import { ExamInstance } from './entities/exam-instance.entity';
+import { CourseProgress } from '../learner/resources/entities/course-progress.entity';
 import { QuestionLibraryModule } from '../question-library/question-library.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Exam, ExamQuestion, ExamRubric]),
+    TypeOrmModule.forFeature([Exam, ExamQuestion, ExamRubric, ExamTimeslot, ExamBooking, ExamInstance, CourseProgress]),
     QuestionLibraryModule,
   ],
   controllers: [ExamsController, QuestionCategoriesController],
