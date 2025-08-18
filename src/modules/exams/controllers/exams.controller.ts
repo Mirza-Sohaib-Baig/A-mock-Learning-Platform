@@ -35,6 +35,7 @@ import { ExamStatus } from '../entities/exam.entity';
 import { DuplicateExamDto } from '../dto/duplicate-exam.dto';
 import { CreateBookingDto } from '../dto/create-booking.dto';
 import { GetAvailableExamsDto } from '../dto/get-available-exams.dto';
+import { CreateTimeslotDto, CreateMultipleTimeslotsDto, BulkTimeslotGenerationDto } from '../dto/create-timeslot.dto';
 import { UpcomingExamResponseDto } from '../dto/upcoming-exams-response.dto';
 import { StartExamDto } from '../dto/start-exam.dto';
 import { SubmitAnswerDto } from '../dto/submit-answer.dto';
@@ -806,6 +807,181 @@ export class ExamsController {
   @ApiResponse({ status: 404, description: 'Exam not found' })
   async getExamTimeslots(@Param('examId') examId: string): Promise<any> {
     return this.examsService.getExamTimeslots(examId);
+  }
+
+  @Post(':examId/timeslots')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Admin, Role.Editor)
+  @ApiOperation({ 
+    summary: 'Create a single timeslot for an exam',
+    description: 'Create a new timeslot for a specific exam. Only Admin/Editor can create timeslots.'
+  })
+  @ApiResponse({ 
+    status: 201, 
+    description: 'Timeslot created successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        timeslotId: { type: 'string' },
+        examId: { type: 'string' },
+        startTime: { type: 'string', format: 'date-time' },
+        endTime: { type: 'string', format: 'date-time' },
+        maxCapacity: { type: 'number' },
+        currentBookings: { type: 'number' },
+        status: { type: 'string' },
+        createdAt: { type: 'string', format: 'date-time' },
+        updatedAt: { type: 'string', format: 'date-time' }
+      }
+    }
+  })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid timeslot data or overlapping times' })
+  @ApiResponse({ status: 404, description: 'Exam not found' })
+  async createExamTimeslot(
+    @Param('examId') examId: string,
+    @Body() createTimeslotDto: CreateTimeslotDto
+  ): Promise<any> {
+    return this.examsService.createExamTimeslot(examId, createTimeslotDto);
+  }
+
+  @Post(':examId/timeslots/bulk')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Admin, Role.Editor)
+  @ApiOperation({ 
+    summary: 'Create multiple timeslots for an exam',
+    description: 'Create multiple timeslots at once for a specific exam. Only Admin/Editor can create timeslots.'
+  })
+  @ApiResponse({ 
+    status: 201, 
+    description: 'Timeslots created successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        created: { type: 'number' },
+        timeslots: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              timeslotId: { type: 'string' },
+              examId: { type: 'string' },
+              startTime: { type: 'string', format: 'date-time' },
+              endTime: { type: 'string', format: 'date-time' },
+              maxCapacity: { type: 'number' },
+              status: { type: 'string' }
+            }
+          }
+        }
+      }
+    }
+  })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid timeslot data or overlapping times' })
+  @ApiResponse({ status: 404, description: 'Exam not found' })
+  async createMultipleExamTimeslots(
+    @Param('examId') examId: string,
+    @Body() createMultipleTimeslotsDto: CreateMultipleTimeslotsDto
+  ): Promise<any> {
+    const timeslots = await this.examsService.createMultipleExamTimeslots(
+      examId, 
+      createMultipleTimeslotsDto.timeslots
+    );
+    
+    return {
+      created: timeslots.length,
+      timeslots
+    };
+  }
+
+  @Post(':examId/timeslots/generate')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Admin, Role.Editor)
+  @ApiOperation({ 
+    summary: 'Generate timeslots automatically',
+    description: 'Generate multiple timeslots automatically based on date range and time parameters. Only Admin/Editor can create timeslots.'
+  })
+  @ApiResponse({ 
+    status: 201, 
+    description: 'Timeslots generated successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        generated: { type: 'number' },
+        timeslots: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              timeslotId: { type: 'string' },
+              examId: { type: 'string' },
+              startTime: { type: 'string', format: 'date-time' },
+              endTime: { type: 'string', format: 'date-time' },
+              maxCapacity: { type: 'number' },
+              status: { type: 'string' }
+            }
+          }
+        }
+      }
+    }
+  })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid generation parameters' })
+  @ApiResponse({ status: 404, description: 'Exam not found' })
+  async generateExamTimeslots(
+    @Param('examId') examId: string,
+    @Body() bulkGenerationDto: BulkTimeslotGenerationDto
+  ): Promise<any> {
+    const timeslots = await this.examsService.generateExamTimeslots(examId, bulkGenerationDto);
+    
+    return {
+      generated: timeslots.length,
+      timeslots
+    };
+  }
+
+  @Patch('timeslots/:timeslotId')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Admin, Role.Editor)
+  @ApiOperation({ 
+    summary: 'Update an exam timeslot',
+    description: 'Update an existing timeslot. Cannot modify if there are existing bookings. Only Admin/Editor can update timeslots.'
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Timeslot updated successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        timeslotId: { type: 'string' },
+        examId: { type: 'string' },
+        startTime: { type: 'string', format: 'date-time' },
+        endTime: { type: 'string', format: 'date-time' },
+        maxCapacity: { type: 'number' },
+        currentBookings: { type: 'number' },
+        status: { type: 'string' },
+        updatedAt: { type: 'string', format: 'date-time' }
+      }
+    }
+  })
+  @ApiResponse({ status: 400, description: 'Bad request - cannot modify timeslot with existing bookings' })
+  @ApiResponse({ status: 404, description: 'Timeslot not found' })
+  async updateExamTimeslot(
+    @Param('timeslotId') timeslotId: string,
+    @Body() updateData: Partial<CreateTimeslotDto>
+  ): Promise<any> {
+    return this.examsService.updateExamTimeslot(timeslotId, updateData);
+  }
+
+  @Delete('timeslots/:timeslotId')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Admin, Role.Editor)
+  @ApiOperation({ 
+    summary: 'Delete an exam timeslot',
+    description: 'Delete an existing timeslot. Cannot delete if there are existing bookings. Only Admin/Editor can delete timeslots.'
+  })
+  @ApiResponse({ status: 200, description: 'Timeslot deleted successfully' })
+  @ApiResponse({ status: 400, description: 'Bad request - cannot delete timeslot with existing bookings' })
+  @ApiResponse({ status: 404, description: 'Timeslot not found' })
+  async deleteExamTimeslot(@Param('timeslotId') timeslotId: string): Promise<any> {
+    await this.examsService.deleteExamTimeslot(timeslotId);
+    return { message: 'Timeslot deleted successfully' };
   }
 
   // Get Available Exams for Course

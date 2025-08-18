@@ -7,11 +7,11 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, Not, In } from 'typeorm';
+import { Repository, DataSource, Not, In, Raw } from 'typeorm';
 import { Exam, ExamStatus, ExamType } from '../entities/exam.entity';
 import { ExamQuestion } from '../entities/exam-question.entity';
 import { ExamRubric } from '../entities/exam-rubric.entity';
-import { ExamTimeslot } from '../entities/exam-timeslot.entity';
+import { ExamTimeslot, TimeslotStatus } from '../entities/exam-timeslot.entity';
 import { ExamBooking, BookingStatus } from '../entities/exam-booking.entity';
 import { ExamInstance, ExamInstanceStatus } from '../entities/exam-instance.entity';
 import { CourseProgress } from '../../learner/resources/entities/course-progress.entity';
@@ -1236,6 +1236,393 @@ export class ExamsService {
   }
 
   // Exam Timeslot Management
+
+  /**
+   * Create a single timeslot for an exam
+   */
+  async createExamTimeslot(examId: string, createTimeslotDto: any): Promise<ExamTimeslot> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // Verify exam exists
+      const exam = await queryRunner.manager.findOne(Exam, {
+        where: { examId },
+      });
+
+      if (!exam) {
+        throw new NotFoundException(`Exam with ID ${examId} not found`);
+      }
+
+      // Validate timeslot times
+      const startTime = new Date(createTimeslotDto.startTime);
+      const endTime = new Date(createTimeslotDto.endTime);
+
+      if (startTime >= endTime) {
+        throw new BadRequestException('Start time must be before end time');
+      }
+
+      if (startTime <= new Date()) {
+        throw new BadRequestException('Start time must be in the future');
+      }
+
+      // Check for overlapping timeslots
+      const overlapping = await queryRunner.manager.findOne(ExamTimeslot, {
+        where: [
+          {
+            examId,
+            startTime: Raw(alias => `${alias} < :endTime AND ${alias} >= :startTime`, {
+              startTime: startTime.toISOString(),
+              endTime: endTime.toISOString(),
+            })
+          },
+          {
+            examId,
+            endTime: Raw(alias => `${alias} > :startTime AND ${alias} <= :endTime`, {
+              startTime: startTime.toISOString(),
+              endTime: endTime.toISOString(),
+            })
+          }
+        ]
+      });
+
+      if (overlapping) {
+        throw new BadRequestException(`Timeslot overlaps with existing timeslot: ${overlapping.timeslotId}`);
+      }
+
+      // Create timeslot
+      const timeslot = queryRunner.manager.create(ExamTimeslot, {
+        examId,
+        startTime,
+        endTime,
+        maxCapacity: createTimeslotDto.maxCapacity,
+        status: createTimeslotDto.status || TimeslotStatus.AVAILABLE,
+      });
+
+      const savedTimeslot = await queryRunner.manager.save(ExamTimeslot, timeslot);
+
+      await queryRunner.commitTransaction();
+
+      this.logger.log(`Created timeslot ${savedTimeslot.timeslotId} for exam ${examId}`);
+
+      return savedTimeslot;
+
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      this.logger.error(`Failed to create timeslot for exam ${examId}: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to create exam timeslot');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * Create multiple timeslots for an exam
+   */
+  async createMultipleExamTimeslots(examId: string, timeslots: any[]): Promise<ExamTimeslot[]> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // Verify exam exists
+      const exam = await queryRunner.manager.findOne(Exam, {
+        where: { examId },
+      });
+
+      if (!exam) {
+        throw new NotFoundException(`Exam with ID ${examId} not found`);
+      }
+
+      const createdTimeslots: ExamTimeslot[] = [];
+      const errors: string[] = [];
+
+      // Validate all timeslots first
+      for (let i = 0; i < timeslots.length; i++) {
+        const timeslotDto = timeslots[i];
+        const startTime = new Date(timeslotDto.startTime);
+        const endTime = new Date(timeslotDto.endTime);
+
+        if (startTime >= endTime) {
+          errors.push(`Timeslot ${i + 1}: Start time must be before end time`);
+        }
+
+        if (startTime <= new Date()) {
+          errors.push(`Timeslot ${i + 1}: Start time must be in the future`);
+        }
+
+        // Check for conflicts with other timeslots in the same request
+        for (let j = i + 1; j < timeslots.length; j++) {
+          const otherSlot = timeslots[j];
+          const otherStart = new Date(otherSlot.startTime);
+          const otherEnd = new Date(otherSlot.endTime);
+
+          if (
+            (startTime < otherEnd && startTime >= otherStart) ||
+            (endTime > otherStart && endTime <= otherEnd) ||
+            (startTime <= otherStart && endTime >= otherEnd)
+          ) {
+            errors.push(`Timeslots ${i + 1} and ${j + 1} overlap with each other`);
+          }
+        }
+      }
+
+      if (errors.length > 0) {
+        throw new BadRequestException(`Validation errors: ${errors.join('; ')}`);
+      }
+
+      // Create all timeslots
+      for (const timeslotDto of timeslots) {
+        const startTime = new Date(timeslotDto.startTime);
+        const endTime = new Date(timeslotDto.endTime);
+
+        // Check for overlapping with existing timeslots
+        const overlapping = await queryRunner.manager.count(ExamTimeslot, {
+          where: [
+            {
+              examId,
+              startTime: Raw(alias => `${alias} < :endTime AND ${alias} >= :startTime`, {
+                startTime: startTime.toISOString(),
+                endTime: endTime.toISOString(),
+              })
+            },
+            {
+              examId,
+              endTime: Raw(alias => `${alias} > :startTime AND ${alias} <= :endTime`, {
+                startTime: startTime.toISOString(),
+                endTime: endTime.toISOString(),
+              })
+            }
+          ]
+        });
+
+        if (overlapping > 0) {
+          throw new BadRequestException(`Timeslot ${timeslotDto.startTime} - ${timeslotDto.endTime} overlaps with existing timeslot`);
+        }
+
+        const timeslot = queryRunner.manager.create(ExamTimeslot, {
+          examId,
+          startTime,
+          endTime,
+          maxCapacity: timeslotDto.maxCapacity,
+          status: timeslotDto.status || TimeslotStatus.AVAILABLE,
+        });
+
+        const savedTimeslot = await queryRunner.manager.save(ExamTimeslot, timeslot);
+        createdTimeslots.push(savedTimeslot);
+      }
+
+      await queryRunner.commitTransaction();
+
+      this.logger.log(`Created ${createdTimeslots.length} timeslots for exam ${examId}`);
+
+      return createdTimeslots;
+
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      this.logger.error(`Failed to create multiple timeslots for exam ${examId}: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to create exam timeslots');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * Generate timeslots automatically based on date range and time parameters
+   */
+  async generateExamTimeslots(examId: string, generationDto: any): Promise<ExamTimeslot[]> {
+    try {
+      // Verify exam exists
+      const exam = await this.findOne(examId);
+
+      const timeslots: any[] = [];
+      const startDate = new Date(generationDto.startDate);
+      const endDate = new Date(generationDto.endDate);
+      const daysOfWeek = generationDto.daysOfWeek || [1, 2, 3, 4, 5]; // Monday to Friday
+
+      // Generate timeslots for each day in the range
+      for (let currentDate = new Date(startDate); currentDate <= endDate; currentDate.setDate(currentDate.getDate() + 1)) {
+        const dayOfWeek = currentDate.getDay();
+        
+        // Skip if this day is not included
+        if (!daysOfWeek.includes(dayOfWeek)) {
+          continue;
+        }
+
+        // Parse start and end times
+        const [startHour, startMinute] = generationDto.startTime.split(':').map(Number);
+        const [endHour, endMinute] = generationDto.endTime.split(':').map(Number);
+
+        let currentTime = new Date(currentDate);
+        currentTime.setHours(startHour, startMinute, 0, 0);
+
+        const dayEndTime = new Date(currentDate);
+        dayEndTime.setHours(endHour, endMinute, 0, 0);
+
+        // Generate slots for this day
+        while (currentTime < dayEndTime) {
+          const slotStart = new Date(currentTime);
+          const slotEnd = new Date(currentTime.getTime() + generationDto.slotDuration * 60 * 1000);
+
+          // Check if the slot end time exceeds the day's end time
+          if (slotEnd > dayEndTime) {
+            break;
+          }
+
+          timeslots.push({
+            startTime: slotStart.toISOString(),
+            endTime: slotEnd.toISOString(),
+            maxCapacity: generationDto.maxCapacity,
+            status: TimeslotStatus.AVAILABLE,
+          });
+
+          // Move to next slot (including break time)
+          currentTime = new Date(slotEnd.getTime() + (generationDto.breakTime || 15) * 60 * 1000);
+        }
+      }
+
+      if (timeslots.length === 0) {
+        throw new BadRequestException('No valid timeslots could be generated with the provided parameters');
+      }
+
+      this.logger.log(`Generated ${timeslots.length} timeslots for exam ${examId}`);
+
+      // Create all generated timeslots
+      return this.createMultipleExamTimeslots(examId, timeslots);
+
+    } catch (error) {
+      this.logger.error(`Failed to generate timeslots for exam ${examId}: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to generate exam timeslots');
+    }
+  }
+
+  /**
+   * Update an existing timeslot
+   */
+  async updateExamTimeslot(timeslotId: string, updateData: Partial<any>): Promise<ExamTimeslot> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const timeslot = await queryRunner.manager.findOne(ExamTimeslot, {
+        where: { timeslotId },
+      });
+
+      if (!timeslot) {
+        throw new NotFoundException(`Timeslot with ID ${timeslotId} not found`);
+      }
+
+      // Check if there are existing bookings
+      if (timeslot.currentBookings > 0 && (updateData.startTime || updateData.endTime || updateData.maxCapacity)) {
+        throw new BadRequestException('Cannot modify timeslot details when there are existing bookings');
+      }
+
+      // Validate new times if provided
+      if (updateData.startTime || updateData.endTime) {
+        const startTime = updateData.startTime ? new Date(updateData.startTime) : timeslot.startTime;
+        const endTime = updateData.endTime ? new Date(updateData.endTime) : timeslot.endTime;
+
+        if (startTime >= endTime) {
+          throw new BadRequestException('Start time must be before end time');
+        }
+
+        if (startTime <= new Date()) {
+          throw new BadRequestException('Start time must be in the future');
+        }
+      }
+
+      // Update timeslot
+      Object.assign(timeslot, updateData);
+      
+      if (updateData.startTime) {
+        timeslot.startTime = new Date(updateData.startTime);
+      }
+      
+      if (updateData.endTime) {
+        timeslot.endTime = new Date(updateData.endTime);
+      }
+
+      const updatedTimeslot = await queryRunner.manager.save(ExamTimeslot, timeslot);
+
+      await queryRunner.commitTransaction();
+
+      this.logger.log(`Updated timeslot ${timeslotId}`);
+
+      return updatedTimeslot;
+
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      this.logger.error(`Failed to update timeslot ${timeslotId}: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to update exam timeslot');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * Delete a timeslot
+   */
+  async deleteExamTimeslot(timeslotId: string): Promise<void> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const timeslot = await queryRunner.manager.findOne(ExamTimeslot, {
+        where: { timeslotId },
+      });
+
+      if (!timeslot) {
+        throw new NotFoundException(`Timeslot with ID ${timeslotId} not found`);
+      }
+
+      // Check if there are existing bookings
+      if (timeslot.currentBookings > 0) {
+        throw new BadRequestException('Cannot delete timeslot with existing bookings');
+      }
+
+      await queryRunner.manager.remove(ExamTimeslot, timeslot);
+
+      await queryRunner.commitTransaction();
+
+      this.logger.log(`Deleted timeslot ${timeslotId}`);
+
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      this.logger.error(`Failed to delete timeslot ${timeslotId}: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to delete exam timeslot');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
   async getExamTimeslotsByCourse(courseId: string): Promise<Array<{
     examId: string;
     examTitle: string;
