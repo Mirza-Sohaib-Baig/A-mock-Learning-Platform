@@ -256,6 +256,9 @@ The database follows a normalized structure with the following key tables:
 - `user_roles`: Many-to-many user-role relationship
 - `user_permissions`: Many-to-many user-permission relationship
 - `role_permissions`: Many-to-many role-permission relationship
+- `course`: Learning courses
+   - `course_progress`: User enrollment and progress tracking
+   - `exam_bookings`: User exam timeslot bookings and scheduling
 
 ## 🧪 Testing
 
@@ -490,6 +493,149 @@ Remove rubric from exam (Practicum exams only).
 
 #### POST `/exams/:id/publish`
 Publish or schedule exam (validates exam type specific requirements).
+
+### Learner Course Enrollment Endpoints
+
+#### GET `/learner/resources/courses`
+Get list of courses the authenticated learner is enrolled in.
+
+**Query Parameters:**
+- `search` (string, optional): Search by course title or description
+
+**Response:**
+```json
+[
+  {
+    "courseId": "uuid",
+    "title": "Introduction to JavaScript",
+    "imageUrl": "https://example.com/course-images/js-intro.jpg"
+  }
+]
+```
+
+#### GET `/learner/resources/courses/:courseId`
+Get detailed information about a specific enrolled course.
+
+**Response:**
+```json
+{
+  "courseId": "uuid",
+  "title": "Introduction to JavaScript",
+  "description": "Learn JavaScript fundamentals...",
+  "imageUrl": "https://example.com/course-images/js-intro.jpg",
+  "duration": 120,
+  "level": "beginner",
+  "language": "English"
+}
+```
+
+### Exam Timeslot Endpoints
+
+#### GET `/exams/timeslots/course/:courseId`
+Get all available exam timeslots for a specific course.
+
+**Response:**
+```json
+[
+  {
+    "examId": "uuid",
+    "examTitle": "Introduction to JavaScript Final Exam",
+    "examType": "proctored",
+    "timeslots": [
+      {
+        "timeslotId": "uuid",
+        "startTime": "2025-08-20T09:00:00.000Z",
+        "endTime": "2025-08-20T11:00:00.000Z",
+        "maxCapacity": 30,
+        "currentBookings": 5,
+        "availableSpots": 25,
+        "status": "available"
+      }
+    ]
+  }
+]
+```
+
+#### GET `/exams/:examId/timeslots`
+Get timeslots for a specific exam.
+
+### Exam Booking Endpoints
+
+#### POST `/exams/bookings`
+Book an exam timeslot for the authenticated user.
+
+**Request Body:**
+```json
+{
+  "courseId": "uuid",
+  "examId": "uuid", 
+  "timeslotId": "uuid",
+  "bookingDetails": {
+    "specialRequirements": "Extra time needed"
+  }
+}
+```
+
+**Response:**
+```json
+{
+  "bookingId": "uuid",
+  "userId": "uuid",
+  "courseId": "uuid",
+  "examId": "uuid",
+  "timeslotId": "uuid",
+  "status": "booked",
+  "bookingDate": "2025-08-20T10:30:00.000Z",
+  "exam": {
+    "examId": "uuid",
+    "title": "JavaScript Final Exam",
+    "examType": "proctored"
+  },
+  "timeslot": {
+    "timeslotId": "uuid",
+    "startTime": "2025-08-25T09:00:00.000Z",
+    "endTime": "2025-08-25T11:00:00.000Z"
+  }
+}
+```
+
+#### GET `/exams/bookings/my`
+Get all exam bookings for the authenticated user.
+
+**Query Parameters:**
+- `courseId` (optional): Filter bookings by course
+
+**Response:**
+```json
+[
+  {
+    "bookingId": "uuid",
+    "status": "booked",
+    "bookingDate": "2025-08-20T10:30:00.000Z",
+    "exam": {
+      "examId": "uuid", 
+      "title": "JavaScript Final Exam",
+      "examType": "proctored"
+    },
+    "timeslot": {
+      "timeslotId": "uuid",
+      "startTime": "2025-08-25T09:00:00.000Z",
+      "endTime": "2025-08-25T11:00:00.000Z"
+    },
+    "course": {
+      "courseId": "uuid",
+      "title": "Introduction to JavaScript"
+    }
+  }
+]
+```
+
+#### DELETE `/exams/bookings/:bookingId`
+Cancel an exam booking (must be more than 24 hours before exam).
+
+**Authentication:** All booking endpoints require JWT authentication and `learner` role.
+
+> 📖 **Detailed Documentation:** See [Learner Course API Documentation](docs/api/learner-courses.md) for complete usage guide, examples, and frontend integration patterns.
 
 ### Role Management Endpoints
 

@@ -28,6 +28,22 @@ import { Role } from '../../../../common/enums/role.enum';
 @Roles(Role.Learner)
 export class LearnerResourcesController {
   constructor(private readonly learnerResourcesService: LearnerResourcesService) {}
+  @Get('courses')
+  @ApiOperation({ summary: 'Get list of courses the learner is enrolled in (for listings and dropdowns)' })
+  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search by course title or description' })
+  @ApiResponse({ status: HttpStatus.OK, description: 'Courses retrieved successfully' })
+  async getLearnerCourses(@Req() req: any, @Query('search') search?: string) {
+    return this.learnerResourcesService.getLearnerCourses(req.user.userId, search);
+  }
+
+  @Get('courses/:courseId')
+  @ApiOperation({ summary: 'Get details of a specific course the learner is enrolled in' })
+  @ApiResponse({ status: HttpStatus.OK, description: 'Course detail retrieved successfully' })
+  @ApiResponse({ status: HttpStatus.FORBIDDEN, description: 'Not enrolled in this course' })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Course not found' })
+  async getLearnerCourseDetail(@Req() req: any, @Param('courseId') courseId: string) {
+    return this.learnerResourcesService.getLearnerCourseDetail(req.user.userId, courseId);
+  }
 
   @Get()
   @ApiOperation({ summary: 'Get all resources available to learners with pagination and filtering' })

@@ -1,0 +1,95 @@
+import { ApiProperty } from '@nestjs/swagger';
+
+export class UpcomingExamResponseDto {
+  @ApiProperty({
+    description: 'Booking ID',
+    example: 'aa196599-9b32-421d-9560-0cd45d885b2f',
+  })
+  bookingId: string;
+
+  @ApiProperty({
+    description: 'Booking status',
+    example: 'booked',
+    enum: ['booked', 'cancelled', 'completed', 'no_show'],
+  })
+  status: string;
+
+  @ApiProperty({
+    description: 'When the booking was made',
+    example: '2025-08-15T10:29:50.261Z',
+  })
+  bookingDate: Date;
+
+  @ApiProperty({
+    description: 'Course information',
+    example: {
+      courseId: 'b1759a1b-10ba-4c29-92b4-24719c74fc53',
+      title: 'Database Design Principles',
+    },
+  })
+  course: {
+    courseId: string;
+    title: string;
+    imageUrl?: string;
+  };
+
+  @ApiProperty({
+    description: 'Exam information',
+    example: {
+      examId: 'd8b7f828-20cb-4370-8a45-18a28d1e89d1',
+      title: 'Entity relationship diagram',
+      examType: 'proctored',
+      duration: 120,
+      maxAttempts: 3,
+      instructions: 'Read all questions carefully',
+    },
+  })
+  exam: {
+    examId: string;
+    title: string;
+    description?: string;
+    examType: string;
+    examCategory: string;
+    duration: number;
+    maxAttempts: number;
+    instructions?: string;
+    passingScore: number;
+  };
+
+  @ApiProperty({
+    description: 'Timeslot information',
+    example: {
+      timeslotId: 'e32fbd45-1efd-4e83-bbd5-2c31f75cc79f',
+      startTime: '2025-08-24T02:07:05.359Z',
+      endTime: '2025-08-24T04:07:05.359Z',
+      status: 'available',
+    },
+  })
+  timeslot: {
+    timeslotId: string;
+    startTime: Date;
+    endTime: Date;
+    status: string;
+  };
+
+  @ApiProperty({
+    description: 'Additional computed fields for UI',
+    example: {
+      questionCount: 50,
+      canStart: false,
+      canCancel: true,
+      canReschedule: true,
+      daysUntilExam: 9,
+      requiresOnlinePresence: true,
+    },
+  })
+  computed: {
+    questionCount?: number;
+    canStart: boolean;
+    canCancel: boolean;
+    canReschedule: boolean;
+    daysUntilExam: number;
+    requiresOnlinePresence: boolean;
+  };
+}
+
