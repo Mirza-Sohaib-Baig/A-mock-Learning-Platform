@@ -1,5 +1,21 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { S3Client, CreateBucketCommand, DeleteBucketCommand, ListObjectsV2Command, DeleteObjectsCommand, PutObjectCommand, GetObjectCommand, HeadObjectCommand, CopyObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { 
+  S3Client, 
+  CreateBucketCommand, 
+  DeleteBucketCommand, 
+  ListObjectsV2Command, 
+  DeleteObjectsCommand, 
+  PutObjectCommand, 
+  GetObjectCommand, 
+  HeadObjectCommand, 
+  CopyObjectCommand, 
+  DeleteObjectCommand,
+  CreateMultipartUploadCommand,
+  UploadPartCommand,
+  CompleteMultipartUploadCommand,
+  AbortMultipartUploadCommand
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { ConfigService } from '@nestjs/config';
 
 @Injectable()
@@ -19,7 +35,7 @@ export class SpacesService {
 
     this.s3Client = new S3Client({
       endpoint,
-      region: 'nyc3',
+      region: this.configService.get<string>('SPACES_REGION') || 'nyc3',
       credentials: {
         accessKeyId,
         secretAccessKey,
@@ -279,6 +295,137 @@ export class SpacesService {
   }
 
   /**
+   * Initiate a multipart upload for large files
+   */
+  async initiateMultipartUpload(fileName: string, contentType: string, bucketName?: string): Promise<{ uploadId: string; key: string }> {
+    try {
+      const targetBucket = bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
+      const key = `uploads/${Date.now()}-${fileName}`;
+      
+      this.logger.log(`Initiating multipart upload for ${fileName} in bucket ${targetBucket}`);
+
+      const command = new CreateMultipartUploadCommand({
+        Bucket: targetBucket,
+        Key: key,
+        ContentType: contentType,
+      });
+
+      const result = await this.s3Client.send(command);
+      
+      if (!result.UploadId) {
+        throw new Error('Failed to get upload ID from AWS response');
+      }
+      
+      this.logger.log(`Multipart upload initiated: ${result.UploadId}`);
+      
+      return {
+        uploadId: result.UploadId,
+        key: key,
+      };
+    } catch (error) {
+      this.logger.error(`Failed to initiate multipart upload for ${fileName}:`, error);
+      throw new Error(`Failed to initiate multipart upload: ${error.message}`);
+    }
+  }
+
+  /**
+   * Generate pre-signed URL for uploading a part
+   */
+  async generatePresignedUrl(
+    key: string,
+    uploadId: string,
+    partNumber: number,
+    bucketName?: string
+  ): Promise<string> {
+    try {
+      const targetBucket = bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
+      
+      const command = new UploadPartCommand({
+        Bucket: targetBucket,
+        Key: key,
+        UploadId: uploadId,
+        PartNumber: partNumber,
+      });
+
+      const url = await getSignedUrl(this.s3Client, command, { expiresIn: 60 * 30 }); // 30 minutes
+      
+      this.logger.log(`Generated pre-signed URL for part ${partNumber} of upload ${uploadId}`);
+      
+      return url;
+    } catch (error) {
+      this.logger.error(`Failed to generate pre-signed URL for part ${partNumber}:`, error);
+      throw new Error(`Failed to generate pre-signed URL: ${error.message}`);
+    }
+  }
+
+  /**
+   * Complete a multipart upload
+   */
+  async completeMultipartUpload(
+    key: string,
+    uploadId: string,
+    parts: { PartNumber: number; ETag: string }[],
+    bucketName?: string
+  ): Promise<{ location: string; etag: string }> {
+    try {
+      const targetBucket = bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
+      
+      this.logger.log(`Completing multipart upload ${uploadId} with ${parts.length} parts`);
+
+      const command = new CompleteMultipartUploadCommand({
+        Bucket: targetBucket,
+        Key: key,
+        UploadId: uploadId,
+        MultipartUpload: { Parts: parts },
+      });
+
+      const result = await this.s3Client.send(command);
+      
+      if (!result.Location || !result.ETag) {
+        throw new Error('Failed to get location or ETag from AWS response');
+      }
+      
+      this.logger.log(`Multipart upload completed successfully: ${result.Location}`);
+      
+      return {
+        location: result.Location,
+        etag: result.ETag,
+      };
+    } catch (error) {
+      this.logger.error(`Failed to complete multipart upload ${uploadId}:`, error);
+      throw new Error(`Failed to complete multipart upload: ${error.message}`);
+    }
+  }
+
+  /**
+   * Abort a multipart upload
+   */
+  async abortMultipartUpload(
+    key: string,
+    uploadId: string,
+    bucketName?: string
+  ): Promise<void> {
+    try {
+      const targetBucket = bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
+      
+      this.logger.log(`Aborting multipart upload ${uploadId}`);
+
+      const command = new AbortMultipartUploadCommand({
+        Bucket: targetBucket,
+        Key: key,
+        UploadId: uploadId,
+      });
+
+      await this.s3Client.send(command);
+      
+      this.logger.log(`Multipart upload ${uploadId} aborted successfully`);
+    } catch (error) {
+      this.logger.error(`Failed to abort multipart upload ${uploadId}:`, error);
+      throw new Error(`Failed to abort multipart upload: ${error.message}`);
+    }
+  }
+
+  /**
    * Check if a content type represents binary content
    */
   private isBinaryContentType(contentType: string): boolean {
@@ -304,7 +451,9 @@ export class SpacesService {
       'audio/wav',
       'application/zip',
       'application/x-rar-compressed',
-      'application/octet-stream'
+      'application/octet-stream',
+      'text/csv',
+      'application/csv'
     ];
     
     const isBinary = binaryTypes.includes(contentType);
@@ -312,5 +461,10 @@ export class SpacesService {
     console.log(`binaryTypes includes ${contentType}: ${binaryTypes.includes(contentType)}`);
     
     return isBinary;
+  }
+
+  async getDownloadUrl(bucketName: string, key: string, expiresInSeconds = 3600): Promise<string> {
+    const command = new GetObjectCommand({ Bucket: bucketName, Key: key });
+    return getSignedUrl(this.s3Client, command, { expiresIn: expiresInSeconds });
   }
 } 
