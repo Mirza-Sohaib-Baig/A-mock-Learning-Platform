@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Course } from '../entities/course.entity';
@@ -13,6 +13,8 @@ import { MuxService } from './mux.service';
 
 @Injectable()
 export class CoursesService {
+  private readonly logger = new Logger(CoursesService.name);
+  
   constructor(
     @InjectRepository(Course)
     private readonly courseRepository: Repository<Course>,
@@ -141,142 +143,115 @@ export class CoursesService {
    * Upload a file to a course's DigitalOcean bucket and update manifest
    */
   async uploadFile(courseId: string, uploadFileDto: UploadFileDto): Promise<FileResponseDto> {
+  const course = await this.findOne(courseId);
+  
+  if (!course.bucketUrl) {
+    throw new NotFoundException('Course bucket not configured');
+  }
 
+  const bucketName = this.spacesService.extractBucketNameFromUrl(course.bucketUrl);
+  if (!bucketName) {
+    throw new Error('Invalid bucket URL format');
+  }
+
+  // Generate the actual file path using fileTitle if provided
+  let actualFilePath = uploadFileDto.path;
+  if (uploadFileDto.fileTitle) {
+    const pathParts = uploadFileDto.path.split('/');
     
-    // Add a simple test to see if we get here
-    console.log('ABOUT TO FIND COURSE...');
-    
-    const course = await this.findOne(courseId);
-    
-    console.log('COURSE FOUND:', course.courseId);
-    
-    if (!course.bucketUrl) {
-      console.log('NO BUCKET URL FOUND');
-      throw new NotFoundException('Course bucket not configured');
-    }
-
-    console.log('BUCKET URL:', course.bucketUrl);
-    
-    const bucketName = this.spacesService.extractBucketNameFromUrl(course.bucketUrl);
-    if (!bucketName) {
-      console.log('INVALID BUCKET URL FORMAT');
-      throw new Error('Invalid bucket URL format');
-    }
-
-    console.log('BUCKET NAME:', bucketName);
-
-    // Generate the actual file path using fileTitle if provided
-    let actualFilePath = uploadFileDto.path;
-    if (uploadFileDto.fileTitle) {
-      const pathParts = uploadFileDto.path.split('/');
-      
-      // Determine the correct extension
-      let extension: string;
-      if (uploadFileDto.fileType === 'video') {
-        extension = '.json';
-      } else {
-        // For non-video files, preserve the original extension from the path
-        const originalExtension = uploadFileDto.path.split('.').pop()?.toLowerCase();
-        if (originalExtension && originalExtension !== 'html') {
-          extension = `.${originalExtension}`;
-        } else {
-          extension = '.html'; // Default for HTML files
-        }
-      }
-      
-      const fileName = uploadFileDto.fileTitle.replace(/[^a-zA-Z0-9-]/g, '-').toLowerCase() + extension;
-      pathParts[pathParts.length - 1] = fileName;
-      actualFilePath = pathParts.join('/');
-
-    }
-
-
-
-    let fileUrl: string;
-    let fileSize: number;
-    let contentType: string;
-
+    // Determine the correct extension
+    let extension: string;
     if (uploadFileDto.fileType === 'video') {
-      console.log('=== Processing as VIDEO ===');
-      // Handle video upload to MUX
-      const videoBuffer = Buffer.from(uploadFileDto.content, 'base64');
-      const fileName = actualFilePath.split('/').pop()?.replace('.json', '.mp4') || 'video.mp4';
-      
-      // Check if MUX service is configured
-      if (!this.muxService.isServiceConfigured()) {
-        console.log('MUX service not configured, skipping video processing');
-        // Fall back to regular file upload for videos when MUX is not available
-        contentType = 'video/mp4';
-        const { url, size } = await this.spacesService.uploadFile(
-          bucketName,
-          actualFilePath,
-          videoBuffer.toString('base64'),
-          contentType,
-          uploadFileDto.makePublic || false
-        );
-        fileUrl = url;
-        fileSize = size;
-      } else {
-        try {
-          const muxData = await this.muxService.uploadVideo(videoBuffer, fileName);
-          console.log('MUX upload successful:', muxData);
-          
-          // Create video metadata JSON
-          const videoMetadata = {
-            playbackId: muxData.playbackId,
-            assetId: muxData.assetId,
-            status: muxData.status,
-            duration: muxData.duration,
-            aspectRatio: muxData.aspectRatio,
-            mp4Url: muxData.mp4Url,
-            uploadedAt: new Date().toISOString(),
-            fileName: fileName,
-          };
-
-          // Upload metadata JSON to DigitalOcean
-          const { url, size } = await this.spacesService.uploadFile(
-            bucketName,
-            actualFilePath,
-            JSON.stringify(videoMetadata, null, 2),
-            'application/json'
-          );
-
-          fileUrl = url;
-          fileSize = size;
-          contentType = 'application/json';
-          console.log('Video metadata uploaded to DigitalOcean:', { fileUrl, fileSize, contentType });
-        } catch (error) {
-          console.error('MUX upload failed:', error);
-          throw error;
-        }
-      }
+      extension = '.json';
     } else {
-      // Handle regular file upload
-      contentType = uploadFileDto.contentType || this.getContentTypeFromPath(actualFilePath);
+      // For non-video files, preserve the original extension from the path
+      const originalExtension = uploadFileDto.path.split('.').pop()?.toLowerCase();
+      if (originalExtension && originalExtension !== 'html') {
+        extension = `.${originalExtension}`;
+      } else {
+        extension = '.html'; // Default for HTML files
+      }
+    }
+    
+    const fileName = uploadFileDto.fileTitle.replace(/[^a-zA-Z0-9-]/g, '-').toLowerCase() + extension;
+    pathParts[pathParts.length - 1] = fileName;
+    actualFilePath = pathParts.join('/');
+  }
+
+  let fileUrl: string;
+  let fileSize: number;
+  let contentType: string;
+
+  if (uploadFileDto.fileType === 'video') {
+    // content is now the Spaces key (e.g., "uploads/..mkv")
+    const key = uploadFileDto.content;
+    const fileName = actualFilePath.split('/').pop()?.replace('.json', '.mp4') || 'video.mp4';
+
+    // Generate presigned GET URL for MUX to pull from Spaces
+    const signedUrl = await this.spacesService.getDownloadUrl(bucketName, key, 3600);
+
+    try {
+      const muxData = await this.muxService.createAssetFromUrl(signedUrl, fileName);
       
+      // ✅ SUCCESS: Video is now on MUX - clean up Digital Ocean
+      await this.spacesService.deleteFile(bucketName, key);
+      this.logger.log(`Cleaned up temporary video file: ${key}`);
       
+      // Create video metadata JSON
+      const videoMetadata = {
+        playbackId: muxData.playbackId,
+        assetId: muxData.assetId,
+        status: muxData.status,
+        duration: muxData.duration,
+        aspectRatio: muxData.aspectRatio,
+        mp4Url: muxData.mp4Url,
+        uploadedAt: new Date().toISOString(),
+        fileName: fileName,
+      };
+
+      // Upload metadata JSON to DigitalOcean
       const { url, size } = await this.spacesService.uploadFile(
         bucketName,
         actualFilePath,
-        uploadFileDto.content, // Pass base64 content directly
-        contentType,
-        uploadFileDto.makePublic || false // Pass the makePublic parameter
+        JSON.stringify(videoMetadata, null, 2),
+        'application/json'
       );
 
       fileUrl = url;
       fileSize = size;
+      contentType = 'application/json';
+    } catch (e) {
+      this.logger.error('MUX upload failed:', e);
+      // ❌ FAILED: Keep the file on Digital Ocean for debugging
+      this.logger.log(`Keeping temporary video file for debugging: ${key}`);
+      throw new Error(`Failed to upload video: ${e.message}`);
     }
-
-    // Update manifest using the actual file path
-    await this.updateFileInManifest(courseId, actualFilePath, fileUrl, fileSize, contentType, uploadFileDto);
-
-    return {
-      path: actualFilePath,
-      url: fileUrl,
-      size: fileSize,
+  } else {
+    // Handle regular file upload
+    contentType = uploadFileDto.contentType || this.getContentTypeFromPath(actualFilePath);
+    
+    const { url, size } = await this.spacesService.uploadFile(
+      bucketName,
+      actualFilePath,
+      uploadFileDto.content, // Pass base64 content directly
       contentType,
-    };
+      uploadFileDto.makePublic || false // Pass the makePublic parameter
+    );
+
+    fileUrl = url;
+    fileSize = size;
   }
+
+  // Update manifest using the actual file path
+  await this.updateFileInManifest(courseId, actualFilePath, fileUrl, fileSize, contentType, uploadFileDto);
+
+  return {
+    path: actualFilePath,
+    url: fileUrl,
+    size: fileSize,
+    contentType,
+  };
+}
 
   /**
    * Get a file from a course's DigitalOcean bucket
@@ -373,7 +348,6 @@ export class CoursesService {
   private getContentTypeFromPath(path: string): string {
     const extension = path.split('.').pop()?.toLowerCase() || '';
 
-    
     const contentTypes: { [key: string]: string } = {
       'html': 'text/html',
       'htm': 'text/html',
@@ -405,10 +379,11 @@ export class CoursesService {
       'rar': 'application/x-rar-compressed',
       'avi': 'video/avi',
       'mov': 'video/mov',
+      'text/csv': 'text/csv',
+      'application/csv': 'application/csv',
     };
 
     const contentType = contentTypes[extension] || 'application/octet-stream';
-    console.log('detected contentType:', contentType);
     return contentType;
   }
 
