@@ -13,6 +13,7 @@ import { json } from 'body-parser';
 import { BadRequestException } from '@nestjs/common';
 import { join } from 'path';
 import { ThrottlerGuard } from '@nestjs/throttler';
+import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 
 async function bootstrap() {
 
@@ -102,6 +103,23 @@ async function bootstrap() {
   // ({
   //   origin: process.env.CORS_ORIGIN || '*',
   // });
+
+  const config = new DocumentBuilder()
+    .setTitle('Nebula LMS')
+    .setDescription('The Nebula LMS API description')
+    .setVersion('1.0')
+    .addTag('Nebula LMS')
+    .addBearerAuth({
+      type: 'http',
+      scheme: 'bearer',
+      bearerFormat: 'JWT',
+      name: 'JWT',
+      description: 'Enter JWT token',
+      in: 'header',
+    })
+    .build();
+  const documentFactory = () => SwaggerModule.createDocument(app, config);
+  SwaggerModule.setup('api/docs', app, documentFactory);
 
   const port = process.env.PORT || process.env.VERCEL_PORT || 3000;
   await app.listen(port);

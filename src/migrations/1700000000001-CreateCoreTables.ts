@@ -102,6 +102,7 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
                 "duration" integer DEFAULT 0,
                 "level" character varying,
                 "language" character varying,
+                "manifest" jsonb,
                 CONSTRAINT "PK_course_id" PRIMARY KEY ("course_id")
             )
         `);

@@ -1,0 +1,277 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Query,
+  Param,
+  Body,
+  UseGuards,
+  HttpStatus,
+  HttpCode,
+  UnauthorizedException,
+} from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiQuery,
+  ApiParam,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
+import { LearnerCoursesService } from '../services/learner-courses.service';
+import { LearnerCoursesFilterDto } from '../dto/learner-courses-filter.dto';
+import { PaginatedLearnerCoursesResponseDto, LearnerCourseResponseDto } from '../dto/learner-courses-response.dto';
+import { CourseFavoriteResponseDto } from '../dto/course-favorite-response.dto';
+import { ToggleCourseFavoriteDto } from '../dto/toggle-course-favorite.dto';
+import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
+import { Public } from '../../../../common/decorators/public.decorator';
+import { Request as ExpressRequest } from 'express';
+import { Req } from '@nestjs/common';
+
+interface AuthenticatedRequest extends ExpressRequest {
+  user?: {
+    userId: string;
+    [key: string]: any;
+  };
+}
+
+@ApiTags('Learner Courses')
+@Controller('learner/courses')
+@UseGuards(JwtAuthGuard)
+@ApiBearerAuth()
+export class LearnerCoursesController {
+  constructor(private readonly learnerCoursesService: LearnerCoursesService) {}
+
+  @Get()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get all courses for learners',
+    description: 'Retrieve a paginated list of courses with filtering options for learners. Includes favorite status for authenticated users.',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Courses retrieved successfully',
+    type: PaginatedLearnerCoursesResponseDto,
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'User not authenticated',
+  })
+  @ApiQuery({ name: 'search', required: false, description: 'Search term for course title or description' })
+  @ApiQuery({ name: 'level', required: false, description: 'Course level filter' })
+  @ApiQuery({ name: 'language', required: false, description: 'Course language filter' })
+  @ApiQuery({ name: 'deliveryMode', required: false, description: 'Course delivery mode filter' })
+  @ApiQuery({ name: 'instructorId', required: false, description: 'Instructor ID filter' })
+  @ApiQuery({ name: 'page', required: false, description: 'Page number for pagination', example: 1 })
+  @ApiQuery({ name: 'limit', required: false, description: 'Number of items per page', example: 10 })
+  @ApiQuery({ name: 'sortBy', required: false, description: 'Sort field', example: 'dateCreated' })
+  @ApiQuery({ name: 'sortOrder', required: false, description: 'Sort order', example: 'DESC' })
+  async getAllCourses(
+    @Query() filterDto: LearnerCoursesFilterDto,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<PaginatedLearnerCoursesResponseDto> {
+    const userId = req.user?.userId;
+    return this.learnerCoursesService.findAllCourses(filterDto, userId);
+  }
+
+  @Get('stats')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get course statistics',
+    description: 'Retrieve statistics about available courses',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Course statistics retrieved successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        totalCourses: { type: 'number' },
+        coursesByLevel: { type: 'object' },
+        coursesByLanguage: { type: 'object' },
+        coursesByDeliveryMode: { type: 'object' },
+      },
+    },
+  })
+  async getCourseStats() {
+    return this.learnerCoursesService.getCourseStats();
+  }
+
+  @Get('favorites')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get user favorite courses',
+    description: 'Retrieve all courses favorited by the current user with filtering, sorting, and pagination',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Favorite courses retrieved successfully',
+    type: PaginatedLearnerCoursesResponseDto,
+  })
+  @ApiQuery({ name: 'search', required: false, description: 'Search term for course title or description' })
+  @ApiQuery({ name: 'level', required: false, description: 'Course level filter' })
+  @ApiQuery({ name: 'language', required: false, description: 'Course language filter' })
+  @ApiQuery({ name: 'deliveryMode', required: false, description: 'Course delivery mode filter' })
+  @ApiQuery({ name: 'instructorId', required: false, description: 'Instructor ID filter' })
+  @ApiQuery({ name: 'page', required: false, description: 'Page number for pagination', example: 1 })
+  @ApiQuery({ name: 'limit', required: false, description: 'Number of items per page', example: 10 })
+  @ApiQuery({ name: 'sortBy', required: false, description: 'Sort field', example: 'dateCreated' })
+  @ApiQuery({ name: 'sortOrder', required: false, description: 'Sort order', example: 'DESC' })
+  async getUserFavoriteCourses(
+    @Query() filterDto: LearnerCoursesFilterDto,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<PaginatedLearnerCoursesResponseDto> {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('User not authenticated');
+    }
+
+    return this.learnerCoursesService.getUserFavoriteCourses(userId, filterDto);
+  }
+
+  @Get(':courseId')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get course by ID',
+    description: 'Retrieve a specific course by its ID for learners',
+  })
+  @ApiParam({
+    name: 'courseId',
+    description: 'The unique identifier of the course',
+    example: 'uuid-here',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Course retrieved successfully',
+    type: LearnerCourseResponseDto,
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Course not found',
+  })
+  async getCourseById(
+    @Param('courseId') courseId: string,
+  ): Promise<LearnerCourseResponseDto> {
+    return this.learnerCoursesService.findCourseById(courseId);
+  }
+
+  @Get('instructor/:instructorId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get courses by instructor',
+    description: 'Retrieve courses taught by a specific instructor with filtering and pagination. Includes favorite status for authenticated users.',
+  })
+  @ApiParam({
+    name: 'instructorId',
+    description: 'The unique identifier of the instructor',
+    example: 'uuid-here',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Instructor courses retrieved successfully',
+    type: PaginatedLearnerCoursesResponseDto,
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'User not authenticated',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Instructor not found',
+  })
+  @ApiQuery({ name: 'search', required: false, description: 'Search term for course title or description' })
+  @ApiQuery({ name: 'level', required: false, description: 'Course level filter' })
+  @ApiQuery({ name: 'language', required: false, description: 'Course language filter' })
+  @ApiQuery({ name: 'deliveryMode', required: false, description: 'Course delivery mode filter' })
+  @ApiQuery({ name: 'page', required: false, description: 'Page number for pagination', example: 1 })
+  @ApiQuery({ name: 'limit', required: false, description: 'Number of items per page', example: 10 })
+  @ApiQuery({ name: 'sortBy', required: false, description: 'Sort field', example: 'dateCreated' })
+  @ApiQuery({ name: 'sortOrder', required: false, description: 'Sort order', example: 'DESC' })
+  async getCoursesByInstructor(
+    @Param('instructorId') instructorId: string,
+    @Query() filterDto: LearnerCoursesFilterDto,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<PaginatedLearnerCoursesResponseDto> {
+    const userId = req.user?.userId;
+    return this.learnerCoursesService.findCoursesByInstructor(instructorId, filterDto, userId);
+  }
+
+  @Post(':courseId/favorite')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Toggle course favorite status',
+    description: 'Add or remove a course from user favorites',
+  })
+  @ApiParam({
+    name: 'courseId',
+    description: 'The unique identifier of the course',
+    example: 'uuid-here',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Course favorite status toggled successfully',
+    type: CourseFavoriteResponseDto,
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Course not found',
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'User not authenticated',
+  })
+  async toggleCourseFavorite(
+    @Param('courseId') courseId: string,
+    @Body() toggleDto: ToggleCourseFavoriteDto,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<CourseFavoriteResponseDto> {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('User not authenticated');
+    }
+
+    return this.learnerCoursesService.toggleCourseFavorite(
+      userId,
+      courseId,
+      toggleDto.metadata,
+    );
+  }
+
+  @Get(':courseId/favorite/status')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get course favorite status',
+    description: 'Check if a course is favorited by the current user',
+  })
+  @ApiParam({
+    name: 'courseId',
+    description: 'The unique identifier of the course',
+    example: 'uuid-here',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Favorite status retrieved successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        isFavorited: { type: 'boolean' },
+        courseId: { type: 'string' },
+      },
+    },
+  })
+  async getCourseFavoriteStatus(
+    @Param('courseId') courseId: string,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<{ isFavorited: boolean; courseId: string }> {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('User not authenticated');
+    }
+
+    const isFavorited = await this.learnerCoursesService.getCourseFavoriteStatus(userId, courseId);
+    return { isFavorited, courseId };
+  }
+
+} 
