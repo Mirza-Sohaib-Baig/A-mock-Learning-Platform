@@ -17,13 +17,17 @@ export class UpdateCourseTableStructure1700000000010 implements MigrationInterfa
         await queryRunner.query(`ALTER TABLE "course" DROP CONSTRAINT IF EXISTS "FK_course_organization"`);
         await queryRunner.query(`ALTER TABLE "course" DROP CONSTRAINT IF EXISTS "FK_course_access_level"`);
         
+        // Drop foreign key constraints that reference public_course_id before dropping the unique constraint
+        await queryRunner.query(`ALTER TABLE "course_progress" DROP CONSTRAINT IF EXISTS "course_progress_public_course_id_course_public_course_id_fk"`);
+        await queryRunner.query(`ALTER TABLE "certification" DROP CONSTRAINT IF EXISTS "certification_public_course_id_course_public_course_id_fk"`);
+        
         // Drop indexes
         await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_organization"`);
         await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_access_level"`);
         await queryRunner.query(`DROP INDEX IF EXISTS "idx_public_course_id"`);
         await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_public_course_id"`);
         
-        // Drop unique constraint for public_course_id
+        // Drop unique constraint for public_course_id (now safe to do)
         await queryRunner.query(`ALTER TABLE "course" DROP CONSTRAINT IF EXISTS "course_public_course_id_key"`);
         
         // Remove columns that don't exist in the current Course entity
@@ -71,6 +75,25 @@ export class UpdateCourseTableStructure1700000000010 implements MigrationInterfa
                 ALTER TABLE "course" 
                 ADD CONSTRAINT "FK_course_organization" 
                 FOREIGN KEY ("organization_id") REFERENCES "organization"("organization_id") ON DELETE CASCADE ON UPDATE CASCADE
+            `);
+        }
+        
+        // Recreate foreign key constraints that reference public_course_id
+        const courseProgressTableExists = await queryRunner.hasTable('course_progress');
+        if (courseProgressTableExists) {
+            await queryRunner.query(`
+                ALTER TABLE "course_progress" 
+                ADD CONSTRAINT "course_progress_public_course_id_course_public_course_id_fk" 
+                FOREIGN KEY ("public_course_id") REFERENCES "course"("public_course_id") ON DELETE CASCADE ON UPDATE CASCADE
+            `);
+        }
+        
+        const certificationTableExists = await queryRunner.hasTable('certification');
+        if (certificationTableExists) {
+            await queryRunner.query(`
+                ALTER TABLE "certification" 
+                ADD CONSTRAINT "certification_public_course_id_course_public_course_id_fk" 
+                FOREIGN KEY ("public_course_id") REFERENCES "course"("public_course_id") ON DELETE CASCADE ON UPDATE CASCADE
             `);
         }
     }

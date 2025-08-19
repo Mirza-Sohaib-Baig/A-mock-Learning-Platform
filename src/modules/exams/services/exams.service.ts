@@ -7,15 +7,26 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, Not, In, Raw } from 'typeorm';
 import { Exam, ExamStatus, ExamType } from '../entities/exam.entity';
 import { ExamQuestion } from '../entities/exam-question.entity';
 import { ExamRubric } from '../entities/exam-rubric.entity';
+import { ExamTimeslot, TimeslotStatus } from '../entities/exam-timeslot.entity';
+import { ExamBooking, BookingStatus } from '../entities/exam-booking.entity';
+import { ExamInstance, ExamInstanceStatus } from '../entities/exam-instance.entity';
+import { CourseProgress } from '../../learner/resources/entities/course-progress.entity';
 import { CreateExamDto } from '../dto/create-exam.dto';
 import { UpdateExamDto } from '../dto/update-exam.dto';
 import { CreateQuestionDto } from '../dto/create-question.dto';
 import { CreateRubricDto } from '../dto/create-rubric.dto';
 import { PublishExamDto } from '../dto/publish-exam.dto';
+import { GetAvailableExamsDto } from '../dto/get-available-exams.dto';
+import { UpcomingExamResponseDto } from '../dto/upcoming-exams-response.dto';
+import { StartExamDto } from '../dto/start-exam.dto';
+import { SubmitAnswerDto } from '../dto/submit-answer.dto';
+import { NavigateExamDto } from '../dto/navigate-exam.dto';
+import { SubmitExamDto, ExamResultResponseDto } from '../dto/submit-exam.dto';
+import { ExamQuestionResponseDto, ExamSessionResponseDto } from '../dto/exam-question-response.dto';
 import { QuestionLibraryService } from '../../question-library/question-library.service';
 
 @Injectable()
@@ -29,6 +40,14 @@ export class ExamsService {
     private readonly questionRepository: Repository<ExamQuestion>,
     @InjectRepository(ExamRubric)
     private readonly rubricRepository: Repository<ExamRubric>,
+    @InjectRepository(ExamTimeslot)
+    private readonly timeslotRepository: Repository<ExamTimeslot>,
+    @InjectRepository(ExamBooking)
+    private readonly bookingRepository: Repository<ExamBooking>,
+    @InjectRepository(ExamInstance)
+    private readonly examInstanceRepository: Repository<ExamInstance>,
+    @InjectRepository(CourseProgress)
+    private readonly courseProgressRepository: Repository<CourseProgress>,
     private readonly dataSource: DataSource,
     private readonly questionLibraryService: QuestionLibraryService,
   ) {}
@@ -1213,6 +1232,1578 @@ export class ExamsService {
     } finally {
       // Release the query runner
       await queryRunner.release();
+    }
+  }
+
+  // Exam Timeslot Management
+
+  /**
+   * Create a single timeslot for an exam
+   */
+  async createExamTimeslot(examId: string, createTimeslotDto: any): Promise<ExamTimeslot> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // Verify exam exists
+      const exam = await queryRunner.manager.findOne(Exam, {
+        where: { examId },
+      });
+
+      if (!exam) {
+        throw new NotFoundException(`Exam with ID ${examId} not found`);
+      }
+
+      // Validate timeslot times
+      const startTime = new Date(createTimeslotDto.startTime);
+      const endTime = new Date(createTimeslotDto.endTime);
+
+      if (startTime >= endTime) {
+        throw new BadRequestException('Start time must be before end time');
+      }
+
+      if (startTime <= new Date()) {
+        throw new BadRequestException('Start time must be in the future');
+      }
+
+      // Check for overlapping timeslots
+      const overlapping = await queryRunner.manager.findOne(ExamTimeslot, {
+        where: [
+          {
+            examId,
+            startTime: Raw(alias => `${alias} < :endTime AND ${alias} >= :startTime`, {
+              startTime: startTime.toISOString(),
+              endTime: endTime.toISOString(),
+            })
+          },
+          {
+            examId,
+            endTime: Raw(alias => `${alias} > :startTime AND ${alias} <= :endTime`, {
+              startTime: startTime.toISOString(),
+              endTime: endTime.toISOString(),
+            })
+          }
+        ]
+      });
+
+      if (overlapping) {
+        throw new BadRequestException(`Timeslot overlaps with existing timeslot: ${overlapping.timeslotId}`);
+      }
+
+      // Create timeslot
+      const timeslot = queryRunner.manager.create(ExamTimeslot, {
+        examId,
+        startTime,
+        endTime,
+        maxCapacity: createTimeslotDto.maxCapacity,
+        status: createTimeslotDto.status || TimeslotStatus.AVAILABLE,
+      });
+
+      const savedTimeslot = await queryRunner.manager.save(ExamTimeslot, timeslot);
+
+      await queryRunner.commitTransaction();
+
+      this.logger.log(`Created timeslot ${savedTimeslot.timeslotId} for exam ${examId}`);
+
+      return savedTimeslot;
+
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      this.logger.error(`Failed to create timeslot for exam ${examId}: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to create exam timeslot');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * Create multiple timeslots for an exam
+   */
+  async createMultipleExamTimeslots(examId: string, timeslots: any[]): Promise<ExamTimeslot[]> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // Verify exam exists
+      const exam = await queryRunner.manager.findOne(Exam, {
+        where: { examId },
+      });
+
+      if (!exam) {
+        throw new NotFoundException(`Exam with ID ${examId} not found`);
+      }
+
+      const createdTimeslots: ExamTimeslot[] = [];
+      const errors: string[] = [];
+
+      // Validate all timeslots first
+      for (let i = 0; i < timeslots.length; i++) {
+        const timeslotDto = timeslots[i];
+        const startTime = new Date(timeslotDto.startTime);
+        const endTime = new Date(timeslotDto.endTime);
+
+        if (startTime >= endTime) {
+          errors.push(`Timeslot ${i + 1}: Start time must be before end time`);
+        }
+
+        if (startTime <= new Date()) {
+          errors.push(`Timeslot ${i + 1}: Start time must be in the future`);
+        }
+
+        // Check for conflicts with other timeslots in the same request
+        for (let j = i + 1; j < timeslots.length; j++) {
+          const otherSlot = timeslots[j];
+          const otherStart = new Date(otherSlot.startTime);
+          const otherEnd = new Date(otherSlot.endTime);
+
+          if (
+            (startTime < otherEnd && startTime >= otherStart) ||
+            (endTime > otherStart && endTime <= otherEnd) ||
+            (startTime <= otherStart && endTime >= otherEnd)
+          ) {
+            errors.push(`Timeslots ${i + 1} and ${j + 1} overlap with each other`);
+          }
+        }
+      }
+
+      if (errors.length > 0) {
+        throw new BadRequestException(`Validation errors: ${errors.join('; ')}`);
+      }
+
+      // Create all timeslots
+      for (const timeslotDto of timeslots) {
+        const startTime = new Date(timeslotDto.startTime);
+        const endTime = new Date(timeslotDto.endTime);
+
+        // Check for overlapping with existing timeslots
+        const overlapping = await queryRunner.manager.count(ExamTimeslot, {
+          where: [
+            {
+              examId,
+              startTime: Raw(alias => `${alias} < :endTime AND ${alias} >= :startTime`, {
+                startTime: startTime.toISOString(),
+                endTime: endTime.toISOString(),
+              })
+            },
+            {
+              examId,
+              endTime: Raw(alias => `${alias} > :startTime AND ${alias} <= :endTime`, {
+                startTime: startTime.toISOString(),
+                endTime: endTime.toISOString(),
+              })
+            }
+          ]
+        });
+
+        if (overlapping > 0) {
+          throw new BadRequestException(`Timeslot ${timeslotDto.startTime} - ${timeslotDto.endTime} overlaps with existing timeslot`);
+        }
+
+        const timeslot = queryRunner.manager.create(ExamTimeslot, {
+          examId,
+          startTime,
+          endTime,
+          maxCapacity: timeslotDto.maxCapacity,
+          status: timeslotDto.status || TimeslotStatus.AVAILABLE,
+        });
+
+        const savedTimeslot = await queryRunner.manager.save(ExamTimeslot, timeslot);
+        createdTimeslots.push(savedTimeslot);
+      }
+
+      await queryRunner.commitTransaction();
+
+      this.logger.log(`Created ${createdTimeslots.length} timeslots for exam ${examId}`);
+
+      return createdTimeslots;
+
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      this.logger.error(`Failed to create multiple timeslots for exam ${examId}: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to create exam timeslots');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * Generate timeslots automatically based on date range and time parameters
+   */
+  async generateExamTimeslots(examId: string, generationDto: any): Promise<ExamTimeslot[]> {
+    try {
+      // Verify exam exists
+      const exam = await this.findOne(examId);
+
+      const timeslots: any[] = [];
+      const startDate = new Date(generationDto.startDate);
+      const endDate = new Date(generationDto.endDate);
+      const daysOfWeek = generationDto.daysOfWeek || [1, 2, 3, 4, 5]; // Monday to Friday
+
+      // Generate timeslots for each day in the range
+      for (let currentDate = new Date(startDate); currentDate <= endDate; currentDate.setDate(currentDate.getDate() + 1)) {
+        const dayOfWeek = currentDate.getDay();
+        
+        // Skip if this day is not included
+        if (!daysOfWeek.includes(dayOfWeek)) {
+          continue;
+        }
+
+        // Parse start and end times
+        const [startHour, startMinute] = generationDto.startTime.split(':').map(Number);
+        const [endHour, endMinute] = generationDto.endTime.split(':').map(Number);
+
+        let currentTime = new Date(currentDate);
+        currentTime.setHours(startHour, startMinute, 0, 0);
+
+        const dayEndTime = new Date(currentDate);
+        dayEndTime.setHours(endHour, endMinute, 0, 0);
+
+        // Generate slots for this day
+        while (currentTime < dayEndTime) {
+          const slotStart = new Date(currentTime);
+          const slotEnd = new Date(currentTime.getTime() + generationDto.slotDuration * 60 * 1000);
+
+          // Check if the slot end time exceeds the day's end time
+          if (slotEnd > dayEndTime) {
+            break;
+          }
+
+          timeslots.push({
+            startTime: slotStart.toISOString(),
+            endTime: slotEnd.toISOString(),
+            maxCapacity: generationDto.maxCapacity,
+            status: TimeslotStatus.AVAILABLE,
+          });
+
+          // Move to next slot (including break time)
+          currentTime = new Date(slotEnd.getTime() + (generationDto.breakTime || 15) * 60 * 1000);
+        }
+      }
+
+      if (timeslots.length === 0) {
+        throw new BadRequestException('No valid timeslots could be generated with the provided parameters');
+      }
+
+      this.logger.log(`Generated ${timeslots.length} timeslots for exam ${examId}`);
+
+      // Create all generated timeslots
+      return this.createMultipleExamTimeslots(examId, timeslots);
+
+    } catch (error) {
+      this.logger.error(`Failed to generate timeslots for exam ${examId}: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to generate exam timeslots');
+    }
+  }
+
+  /**
+   * Update an existing timeslot
+   */
+  async updateExamTimeslot(timeslotId: string, updateData: Partial<any>): Promise<ExamTimeslot> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const timeslot = await queryRunner.manager.findOne(ExamTimeslot, {
+        where: { timeslotId },
+      });
+
+      if (!timeslot) {
+        throw new NotFoundException(`Timeslot with ID ${timeslotId} not found`);
+      }
+
+      // Check if there are existing bookings
+      if (timeslot.currentBookings > 0 && (updateData.startTime || updateData.endTime || updateData.maxCapacity)) {
+        throw new BadRequestException('Cannot modify timeslot details when there are existing bookings');
+      }
+
+      // Validate new times if provided
+      if (updateData.startTime || updateData.endTime) {
+        const startTime = updateData.startTime ? new Date(updateData.startTime) : timeslot.startTime;
+        const endTime = updateData.endTime ? new Date(updateData.endTime) : timeslot.endTime;
+
+        if (startTime >= endTime) {
+          throw new BadRequestException('Start time must be before end time');
+        }
+
+        if (startTime <= new Date()) {
+          throw new BadRequestException('Start time must be in the future');
+        }
+      }
+
+      // Update timeslot
+      Object.assign(timeslot, updateData);
+      
+      if (updateData.startTime) {
+        timeslot.startTime = new Date(updateData.startTime);
+      }
+      
+      if (updateData.endTime) {
+        timeslot.endTime = new Date(updateData.endTime);
+      }
+
+      const updatedTimeslot = await queryRunner.manager.save(ExamTimeslot, timeslot);
+
+      await queryRunner.commitTransaction();
+
+      this.logger.log(`Updated timeslot ${timeslotId}`);
+
+      return updatedTimeslot;
+
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      this.logger.error(`Failed to update timeslot ${timeslotId}: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to update exam timeslot');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * Delete a timeslot
+   */
+  async deleteExamTimeslot(timeslotId: string): Promise<void> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const timeslot = await queryRunner.manager.findOne(ExamTimeslot, {
+        where: { timeslotId },
+      });
+
+      if (!timeslot) {
+        throw new NotFoundException(`Timeslot with ID ${timeslotId} not found`);
+      }
+
+      // Check if there are existing bookings
+      if (timeslot.currentBookings > 0) {
+        throw new BadRequestException('Cannot delete timeslot with existing bookings');
+      }
+
+      await queryRunner.manager.remove(ExamTimeslot, timeslot);
+
+      await queryRunner.commitTransaction();
+
+      this.logger.log(`Deleted timeslot ${timeslotId}`);
+
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      this.logger.error(`Failed to delete timeslot ${timeslotId}: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to delete exam timeslot');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  async getExamTimeslotsByCourse(courseId: string): Promise<Array<{
+    examId: string;
+    examTitle: string;
+    examType: ExamType;
+    timeslots: Array<{
+      timeslotId: string;
+      startTime: Date;
+      endTime: Date;
+      maxCapacity: number;
+      currentBookings: number;
+      availableSpots: number;
+      status: string;
+    }>;
+  }>> {
+    try {
+      // First, get all published exams for the course
+      const exams = await this.examRepository
+        .createQueryBuilder('exam')
+        .where('exam.courseId = :courseId', { courseId })
+        .andWhere('exam.status = :status', { status: ExamStatus.PUBLISHED })
+        .andWhere('exam.isActive = :isActive', { isActive: true })
+        .getMany();
+
+      if (exams.length === 0) {
+        return [];
+      }
+
+      // Get timeslots for all exams in this course
+      const examIds = exams.map(exam => exam.examId);
+      const timeslots = await this.timeslotRepository
+        .createQueryBuilder('timeslot')
+        .where('timeslot.examId IN (:...examIds)', { examIds })
+        .andWhere('timeslot.status = :status', { status: 'available' })
+        .andWhere('timeslot.startTime > :now', { now: new Date() })
+        .orderBy('timeslot.startTime', 'ASC')
+        .getMany();
+
+      // Group timeslots by exam
+      const examTimeslots = exams.map(exam => {
+        const examSlots = timeslots
+          .filter(slot => slot.examId === exam.examId)
+          .map(slot => ({
+            timeslotId: slot.timeslotId,
+            startTime: slot.startTime,
+            endTime: slot.endTime,
+            maxCapacity: slot.maxCapacity,
+            currentBookings: slot.currentBookings,
+            availableSpots: slot.maxCapacity - slot.currentBookings,
+            status: slot.status,
+          }));
+
+        return {
+          examId: exam.examId,
+          examTitle: exam.title,
+          examType: exam.examType,
+          timeslots: examSlots,
+        };
+      }).filter(exam => exam.timeslots.length > 0); // Only return exams that have available timeslots
+
+      return examTimeslots;
+    } catch (error) {
+      this.logger.error(`Failed to get exam timeslots for course ${courseId}: ${error.message}`, error.stack);
+      throw new InternalServerErrorException('Failed to get exam timeslots');
+    }
+  }
+
+  async getExamTimeslots(examId: string): Promise<ExamTimeslot[]> {
+    try {
+      const exam = await this.findOne(examId);
+      
+      const timeslots = await this.timeslotRepository.find({
+        where: { examId },
+        order: { startTime: 'ASC' },
+      });
+
+      return timeslots;
+    } catch (error) {
+      this.logger.error(`Failed to get timeslots for exam ${examId}: ${error.message}`, error.stack);
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new InternalServerErrorException('Failed to get exam timeslots');
+    }
+  }
+
+  // Exam Booking Management
+  async bookExamTimeslot(
+    userId: string,
+    courseId: string,
+    examId: string,
+    timeslotId: string,
+    bookingDetails?: Record<string, any>
+  ): Promise<ExamBooking> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // Check if user is enrolled in the course
+      const enrollment = await queryRunner.manager.findOne(CourseProgress, {
+        where: { userId, courseId },
+      });
+
+      if (!enrollment) {
+        throw new BadRequestException('User is not enrolled in this course');
+      }
+
+      // Check if exam exists and belongs to the course
+      const exam = await queryRunner.manager.findOne(Exam, {
+        where: { examId, courseId },
+      });
+
+      if (!exam) {
+        throw new NotFoundException('Exam not found for this course');
+      }
+
+      if (exam.status !== ExamStatus.PUBLISHED || !exam.isActive) {
+        throw new BadRequestException('Exam is not available for booking');
+      }
+
+      // Check if timeslot exists and is available
+      const timeslot = await queryRunner.manager.findOne(ExamTimeslot, {
+        where: { timeslotId, examId },
+      });
+
+      if (!timeslot) {
+        throw new NotFoundException('Timeslot not found');
+      }
+
+      if (timeslot.status !== 'available') {
+        throw new BadRequestException('Timeslot is not available');
+      }
+
+      if (timeslot.currentBookings >= timeslot.maxCapacity) {
+        throw new BadRequestException('Timeslot is fully booked');
+      }
+
+      if (timeslot.startTime <= new Date()) {
+        throw new BadRequestException('Cannot book past timeslots');
+      }
+
+      // Check if user already has a booking for this timeslot
+      const existingTimeslotBooking = await queryRunner.manager.findOne(ExamBooking, {
+        where: { userId, timeslotId },
+      });
+
+      if (existingTimeslotBooking && existingTimeslotBooking.status !== BookingStatus.CANCELLED) {
+        throw new ConflictException('User already has a booking for this timeslot');
+      }
+
+      // Check if user already has a booking for this exam (prevent multiple bookings for same exam)
+      const existingExamBooking = await queryRunner.manager.findOne(ExamBooking, {
+        where: { userId, examId },
+      });
+
+      if (existingExamBooking && existingExamBooking.status !== BookingStatus.CANCELLED) {
+        throw new ConflictException('User already has an active booking for this exam');
+      }
+
+      let savedBooking: ExamBooking;
+
+      // If user has a cancelled booking for this exact timeslot AND same exam, reactivate it
+      if (existingTimeslotBooking && 
+          existingTimeslotBooking.status === BookingStatus.CANCELLED && 
+          existingTimeslotBooking.examId === examId) {
+        // Update the existing cancelled booking
+        existingTimeslotBooking.status = BookingStatus.BOOKED;
+        existingTimeslotBooking.bookingDate = new Date();
+        existingTimeslotBooking.bookingDetails = bookingDetails || null;
+        
+        savedBooking = await queryRunner.manager.save(ExamBooking, existingTimeslotBooking);
+        
+        this.logger.log(`Reactivated cancelled booking ${existingTimeslotBooking.bookingId} for user ${userId}`);
+      } else {
+        // Create a new booking
+        const newBooking = queryRunner.manager.create(ExamBooking, {
+          userId,
+          courseId,
+          examId,
+          timeslotId,
+          status: BookingStatus.BOOKED,
+          bookingDate: new Date(),
+          bookingDetails: bookingDetails || null,
+        });
+
+        savedBooking = await queryRunner.manager.save(ExamBooking, newBooking);
+        
+        this.logger.log(`Created new booking ${savedBooking.bookingId} for user ${userId}`);
+      }
+
+      // Update timeslot capacity
+      await queryRunner.manager.update(ExamTimeslot, timeslotId, {
+        currentBookings: () => 'currentBookings + 1',
+      });
+
+      // Commit transaction
+      await queryRunner.commitTransaction();
+
+      this.logger.log(`User ${userId} booked timeslot ${timeslotId} for exam ${examId}`);
+
+      // Return booking with relations
+      const bookingWithRelations = await this.bookingRepository.findOne({
+        where: { bookingId: savedBooking.bookingId },
+        relations: ['exam', 'timeslot', 'course'],
+      });
+
+      if (!bookingWithRelations) {
+        throw new InternalServerErrorException('Failed to retrieve created booking');
+      }
+
+      return bookingWithRelations;
+
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      
+      this.logger.error(`Failed to book timeslot: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException || 
+          error instanceof BadRequestException || 
+          error instanceof ConflictException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to book exam timeslot');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  async getUserExamBookings(userId: string, courseId?: string): Promise<ExamBooking[]> {
+    try {
+      const queryBuilder = this.bookingRepository
+        .createQueryBuilder('booking')
+        .leftJoinAndSelect('booking.exam', 'exam')
+        .leftJoinAndSelect('booking.timeslot', 'timeslot')
+        .leftJoinAndSelect('booking.course', 'course')
+        .where('booking.userId = :userId', { userId });
+
+      if (courseId) {
+        queryBuilder.andWhere('booking.courseId = :courseId', { courseId });
+      }
+
+      const bookings = await queryBuilder
+        .orderBy('timeslot.startTime', 'ASC')
+        .getMany();
+
+      return bookings;
+    } catch (error) {
+      this.logger.error(`Failed to get user bookings: ${error.message}`, error.stack);
+      throw new InternalServerErrorException('Failed to get user exam bookings');
+    }
+  }
+
+  async cancelExamBooking(userId: string, bookingId: string): Promise<ExamBooking> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // Find the booking
+      const booking = await queryRunner.manager.findOne(ExamBooking, {
+        where: { bookingId, userId },
+        relations: ['timeslot'],
+      });
+
+      if (!booking) {
+        throw new NotFoundException('Booking not found');
+      }
+
+      if (booking.status !== BookingStatus.BOOKED) {
+        throw new BadRequestException('Only active bookings can be cancelled');
+      }
+
+      // Check if it's too late to cancel (e.g., less than 24 hours before exam)
+      const hoursUntilExam = (booking.timeslot.startTime.getTime() - new Date().getTime()) / (1000 * 60 * 60);
+      if (hoursUntilExam < 24) {
+        throw new BadRequestException('Cannot cancel booking less than 24 hours before exam');
+      }
+
+      // Update booking status
+      await queryRunner.manager.update(ExamBooking, bookingId, {
+        status: BookingStatus.CANCELLED,
+        updatedAt: new Date(),
+      });
+
+      // Update timeslot capacity
+      await queryRunner.manager.update(ExamTimeslot, booking.timeslotId, {
+        currentBookings: () => 'currentBookings - 1',
+      });
+
+      await queryRunner.commitTransaction();
+
+      this.logger.log(`User ${userId} cancelled booking ${bookingId}`);
+
+      // Return updated booking
+      const updatedBooking = await this.bookingRepository.findOne({
+        where: { bookingId },
+        relations: ['exam', 'timeslot', 'course'],
+      });
+
+      if (!updatedBooking) {
+        throw new InternalServerErrorException('Failed to retrieve cancelled booking');
+      }
+
+      return updatedBooking;
+
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      
+      this.logger.error(`Failed to cancel booking: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to cancel exam booking');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * Get available exams for a course that the user can take
+   * - Only published exams
+   * - Only from courses the user is enrolled in
+   * - Excluding exams the user has already attempted/booked
+   */
+  async getAvailableExamsForCourse(
+    userId: string,
+    courseId: string,
+    search?: string
+  ): Promise<Exam[]> {
+    try {
+      // First, check if user is enrolled in the course
+      const enrollment = await this.courseProgressRepository.findOne({
+        where: { userId, courseId },
+      });
+
+      if (!enrollment) {
+        throw new BadRequestException('User is not enrolled in this course');
+      }
+
+      // Get exams that user has active bookings for (exclude cancelled bookings)
+      const userActiveBookings = await this.bookingRepository.find({
+        where: { 
+          userId, 
+          courseId,
+          status: Not(BookingStatus.CANCELLED) // Exclude cancelled bookings
+        },
+        select: ['examId'],
+      });
+
+      const activeBookingExamIds = userActiveBookings.map(booking => booking.examId);
+
+      // Build query for available exams
+      const queryBuilder = this.examRepository
+        .createQueryBuilder('exam')
+        .where('exam.courseId = :courseId', { courseId })
+        .andWhere('exam.status = :status', { status: ExamStatus.PUBLISHED })
+        .andWhere('exam.isActive = :isActive', { isActive: true });
+
+      // Exclude exams with active bookings (allow cancelled bookings to be rebooked)
+      if (activeBookingExamIds.length > 0) {
+        queryBuilder.andWhere('exam.examId NOT IN (:...activeBookingExamIds)', { activeBookingExamIds });
+      }
+
+      // Add search filter if provided
+      if (search && search.trim()) {
+        queryBuilder.andWhere(
+          '(LOWER(exam.title) LIKE LOWER(:search) OR LOWER(exam.description) LIKE LOWER(:search))',
+          { search: `%${search.trim()}%` }
+        );
+      }
+
+      // Order by exam date
+      queryBuilder.orderBy('exam.examDate', 'ASC');
+
+      const availableExams = await queryBuilder.getMany();
+
+      this.logger.log(`Found ${availableExams.length} available exams for user ${userId} in course ${courseId} (excluded ${activeBookingExamIds.length} with active bookings)`);
+
+      return availableExams;
+    } catch (error) {
+      this.logger.error(`Failed to get available exams: ${error.message}`, error.stack);
+      
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to retrieve available exams');
+    }
+  }
+
+  /**
+   * Get upcoming booked exams for a user
+   * - Only booked status exams
+   * - Only future timeslots
+   * - Include computed fields for UI display
+   */
+  async getUpcomingBookedExams(userId: string): Promise<UpcomingExamResponseDto[]> {
+    try {
+      // Get user's booked exams with relations
+      const bookings = await this.bookingRepository
+        .createQueryBuilder('booking')
+        .leftJoinAndSelect('booking.exam', 'exam')
+        .leftJoinAndSelect('booking.course', 'course')
+        .leftJoinAndSelect('booking.timeslot', 'timeslot')
+        .leftJoinAndSelect('exam.questions', 'questions')
+        .where('booking.userId = :userId', { userId })
+        .andWhere('booking.status = :status', { status: BookingStatus.BOOKED })
+        .andWhere('timeslot.startTime > :now', { now: new Date() })
+        .orderBy('timeslot.startTime', 'ASC')
+        .getMany();
+
+      // Transform bookings to response DTOs with computed fields
+      const upcomingExams: UpcomingExamResponseDto[] = bookings.map(booking => {
+        const now = new Date();
+        const examStartTime = new Date(booking.timeslot.startTime);
+        const daysUntilExam = Math.ceil((examStartTime.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+        
+        // Calculate permissions based on timing and status
+        const canStart = (
+          daysUntilExam <= 1 && // Can start if exam is within 24 hours
+          examStartTime.getTime() - now.getTime() <= 15 * 60 * 1000 && // And within 15 minutes of start time
+          examStartTime.getTime() > now.getTime() // But not past start time
+        );
+        
+        const canCancel = daysUntilExam > 1; // Can cancel if more than 24 hours away
+        const canReschedule = daysUntilExam > 1; // Can reschedule if more than 24 hours away
+
+        return {
+          bookingId: booking.bookingId,
+          status: booking.status,
+          bookingDate: booking.bookingDate,
+          course: {
+            courseId: booking.course.courseId,
+            title: booking.course.title || 'Untitled Course',
+            imageUrl: booking.course.imageUrl || undefined,
+          },
+          exam: {
+            examId: booking.exam.examId,
+            title: booking.exam.title,
+            description: booking.exam.description || undefined,
+            examType: booking.exam.examType,
+            examCategory: booking.exam.examCategory,
+            duration: booking.exam.duration,
+            maxAttempts: booking.exam.maxAttempts,
+            instructions: booking.exam.instructions || undefined,
+            passingScore: Number(booking.exam.passingScore),
+          },
+          timeslot: {
+            timeslotId: booking.timeslot.timeslotId,
+            startTime: booking.timeslot.startTime,
+            endTime: booking.timeslot.endTime,
+            status: booking.timeslot.status,
+          },
+          computed: {
+            questionCount: booking.exam.questions?.length || 0,
+            canStart,
+            canCancel,
+            canReschedule,
+            daysUntilExam,
+            requiresOnlinePresence: true, // Based on exam type, could be configurable
+          },
+        };
+      });
+
+      this.logger.log(`Found ${upcomingExams.length} upcoming exams for user ${userId}`);
+
+      return upcomingExams;
+    } catch (error) {
+      this.logger.error(`Failed to get upcoming exams for user ${userId}: ${error.message}`, error.stack);
+      throw new InternalServerErrorException('Failed to retrieve upcoming exams');
+    }
+  }
+
+  /**
+   * EXAM ATTEMPT FLOW METHODS
+   */
+
+  /**
+   * Start an exam attempt for a user
+   */
+  async startExam(userId: string, startExamDto: StartExamDto): Promise<ExamSessionResponseDto> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // Verify user has a valid booking for this exam
+      const booking = await queryRunner.manager.findOne(ExamBooking, {
+        where: { 
+          bookingId: startExamDto.bookingId, 
+          userId, 
+          examId: startExamDto.examId,
+          status: BookingStatus.BOOKED 
+        },
+        relations: ['exam', 'exam.questions', 'exam.questions.questionLibrary', 'timeslot'],
+      });
+
+      if (!booking) {
+        throw new BadRequestException('Valid exam booking not found');
+      }
+
+      // Verify exam has questions
+      this.logger.log(`Exam ${booking.exam.examId} has ${booking.exam.questions?.length || 0} questions`);
+      if (!booking.exam.questions || booking.exam.questions.length === 0) {
+        throw new BadRequestException('This exam has no questions available. Please contact your instructor.');
+      }
+
+      // Check if exam can be started (within allowed time window)
+      const now = new Date();
+      const timeslotStart = new Date(booking.timeslot.startTime);
+      const allowedStartTime = new Date(timeslotStart.getTime() - 15 * 60 * 1000); // 15 minutes before
+
+      // if (now < allowedStartTime) {
+      //   throw new BadRequestException('Exam cannot be started yet. Please wait until 15 minutes before the scheduled time.');
+      // }
+
+      // Temporarily disabled for testing
+      // if (now > timeslotStart) {
+      //   throw new BadRequestException('Exam start time has passed');
+      // }
+
+      // Check for existing active instance
+      const existingInstance = await queryRunner.manager.findOne(ExamInstance, {
+        where: { 
+          userId, 
+          examId: startExamDto.examId,
+          status: In([ExamInstanceStatus.STARTED, ExamInstanceStatus.IN_PROGRESS])
+        },
+      });
+
+      if (existingInstance) {
+        // Resume existing exam
+        return this.getExamSession(existingInstance.instanceId, userId);
+      }
+
+      // Check attempt limits
+      const attemptCount = await queryRunner.manager.count(ExamInstance, {
+        where: { userId, examId: startExamDto.examId },
+      });
+
+      if (attemptCount >= booking.exam.maxAttempts) {
+        throw new BadRequestException('Maximum exam attempts exceeded');
+      }
+
+      // Create new exam instance
+      const newInstance = queryRunner.manager.create(ExamInstance, {
+        examId: startExamDto.examId,
+        userId,
+        attemptNumber: attemptCount + 1,
+        status: ExamInstanceStatus.STARTED,
+        startedAt: now,
+        currentQuestionIndex: 1,
+        answers: {},
+      });
+
+      const savedInstance = await queryRunner.manager.save(ExamInstance, newInstance);
+
+      await queryRunner.commitTransaction();
+
+      this.logger.log(`User ${userId} started exam ${startExamDto.examId}, instance ${savedInstance.instanceId}`);
+
+      return this.getExamSession(savedInstance.instanceId, userId);
+
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      this.logger.error(`Failed to start exam: ${error.message}`, error.stack);
+      
+      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to start exam');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * Get current exam session state
+   */
+  async getExamSession(instanceId: string, userId: string): Promise<ExamSessionResponseDto> {
+    try {
+      const instance = await this.examInstanceRepository.findOne({
+        where: { instanceId, userId },
+        relations: ['exam', 'exam.questions', 'exam.questions.questionLibrary'],
+      });
+
+      if (!instance) {
+        throw new NotFoundException('Exam instance not found');
+      }
+
+      if (instance.status === ExamInstanceStatus.SUBMITTED || instance.status === ExamInstanceStatus.GRADED) {
+        throw new BadRequestException('Exam has already been submitted');
+      }
+
+      // Check if exam has expired
+      if (instance.isExpired) {
+        // Auto-submit expired exam
+        await this.autoSubmitExpiredExam(instance);
+        throw new BadRequestException('Exam time has expired');
+      }
+
+      // Check if exam has questions
+      this.logger.log(`getExamSession: Exam ${instance.exam.examId} has ${instance.exam.questions?.length || 0} questions`);
+      if (!instance.exam.questions || instance.exam.questions.length === 0) {
+        throw new BadRequestException('This exam has no questions available. Please contact your instructor.');
+      }
+
+      const questions = instance.exam.questions
+        .sort((a, b) => a.order - b.order)
+        .map(eq => ({
+          ...eq.questionLibrary,
+          order: eq.order,
+          points: eq.points,
+          userAnswer: instance.answers?.[eq.questionLibrary.questionId] || null,
+        }));
+
+      // Validate currentQuestionIndex
+      if (instance.currentQuestionIndex < 1 || instance.currentQuestionIndex > questions.length) {
+        // Reset to first question if index is invalid
+        instance.currentQuestionIndex = 1;
+        await this.examInstanceRepository.save(instance);
+      }
+
+      const currentQuestion = questions[instance.currentQuestionIndex - 1];
+      if (!currentQuestion) {
+        throw new BadRequestException(`Invalid question index: ${instance.currentQuestionIndex}. Exam has ${questions.length} questions.`);
+      }
+
+      const answeredCount = Object.keys(instance.answers || {}).length;
+
+      return {
+        instanceId: instance.instanceId,
+        exam: {
+          examId: instance.exam.examId,
+          title: instance.exam.title,
+          description: instance.exam.description,
+          duration: instance.exam.duration,
+          totalQuestions: questions.length,
+          passingScore: Number(instance.exam.passingScore),
+          instructions: instance.exam.instructions,
+        },
+        currentQuestion: {
+          questionId: currentQuestion.questionId,
+          questionText: currentQuestion.questionText,
+          questionType: currentQuestion.questionType,
+          options: currentQuestion.options,
+          points: currentQuestion.points,
+          order: currentQuestion.order,
+          isRequired: currentQuestion.isRequired,
+          userAnswer: currentQuestion.userAnswer,
+        },
+        session: {
+          startedAt: instance.startedAt,
+          remainingTimeMinutes: instance.remainingTimeInMinutes,
+          currentQuestionIndex: instance.currentQuestionIndex,
+          totalQuestions: questions.length,
+          answeredQuestions: answeredCount,
+          canGoBack: instance.currentQuestionIndex > 1,
+          canGoForward: instance.currentQuestionIndex < questions.length,
+        },
+        navigation: {
+          hasPrevious: instance.currentQuestionIndex > 1,
+          hasNext: instance.currentQuestionIndex < questions.length,
+          canSubmit: answeredCount >= questions.length * 0.5, // Allow submit when 50% answered
+        },
+      };
+
+    } catch (error) {
+      this.logger.error(`Failed to get exam session: ${error.message}`, error.stack);
+      
+      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to retrieve exam session');
+    }
+  }
+
+  /**
+   * Submit answer for current question
+   */
+  async submitAnswer(instanceId: string, userId: string, submitAnswerDto: SubmitAnswerDto): Promise<ExamSessionResponseDto> {
+    try {
+      const instance = await this.examInstanceRepository.findOne({
+        where: { instanceId, userId },
+        relations: ['exam'],
+      });
+
+      if (!instance) {
+        throw new NotFoundException('Exam instance not found');
+      }
+
+      if (instance.status === ExamInstanceStatus.SUBMITTED || instance.status === ExamInstanceStatus.GRADED) {
+        throw new BadRequestException('Exam has already been submitted');
+      }
+
+      if (instance.isExpired) {
+        await this.autoSubmitExpiredExam(instance);
+        throw new BadRequestException('Exam time has expired');
+      }
+
+      // Update answers
+      const currentAnswers = instance.answers || {};
+      currentAnswers[submitAnswerDto.questionId] = {
+        answer: submitAnswerDto.answer,
+        timeSpent: submitAnswerDto.timeSpent || 0,
+        submittedAt: new Date(),
+      };
+
+      instance.answers = currentAnswers;
+      instance.status = ExamInstanceStatus.IN_PROGRESS;
+
+      await this.examInstanceRepository.save(instance);
+
+      this.logger.log(`User ${userId} submitted answer for question ${submitAnswerDto.questionId}`);
+
+      return this.getExamSession(instanceId, userId);
+
+    } catch (error) {
+      this.logger.error(`Failed to submit answer: ${error.message}`, error.stack);
+      
+      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to submit answer');
+    }
+  }
+
+  /**
+   * Navigate between questions
+   */
+  async navigateExam(instanceId: string, userId: string, navigateDto: NavigateExamDto): Promise<ExamSessionResponseDto> {
+    try {
+      const instance = await this.examInstanceRepository.findOne({
+        where: { instanceId, userId },
+        relations: ['exam', 'exam.questions'],
+      });
+
+      if (!instance) {
+        throw new NotFoundException('Exam instance not found');
+      }
+
+      if (instance.status === ExamInstanceStatus.SUBMITTED || instance.status === ExamInstanceStatus.GRADED) {
+        throw new BadRequestException('Exam has already been submitted');
+      }
+
+      const totalQuestions = instance.exam.questions.length;
+      let newQuestionIndex = instance.currentQuestionIndex;
+
+      switch (navigateDto.direction) {
+        case 'previous':
+          newQuestionIndex = Math.max(1, instance.currentQuestionIndex - 1);
+          break;
+        case 'next':
+          newQuestionIndex = Math.min(totalQuestions, instance.currentQuestionIndex + 1);
+          break;
+        case 'specific':
+          if (!navigateDto.questionNumber || navigateDto.questionNumber < 1 || navigateDto.questionNumber > totalQuestions) {
+            throw new BadRequestException('Invalid question number');
+          }
+          newQuestionIndex = navigateDto.questionNumber;
+          break;
+      }
+
+      instance.currentQuestionIndex = newQuestionIndex;
+      await this.examInstanceRepository.save(instance);
+
+      return this.getExamSession(instanceId, userId);
+
+    } catch (error) {
+      this.logger.error(`Failed to navigate exam: ${error.message}`, error.stack);
+      
+      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to navigate exam');
+    }
+  }
+
+  /**
+   * Submit final exam
+   */
+  async submitExam(instanceId: string, userId: string, submitExamDto: SubmitExamDto): Promise<ExamResultResponseDto> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const instance = await queryRunner.manager.findOne(ExamInstance, {
+        where: { instanceId, userId },
+        relations: ['exam', 'exam.questions', 'exam.questions.questionLibrary'],
+      });
+
+      if (!instance) {
+        throw new NotFoundException('Exam instance not found');
+      }
+
+      if (instance.status === ExamInstanceStatus.SUBMITTED || instance.status === ExamInstanceStatus.GRADED) {
+        throw new BadRequestException('Exam has already been submitted');
+      }
+
+      const now = new Date();
+      const timeSpent = Math.floor((now.getTime() - instance.startedAt.getTime()) / (1000 * 60)); // in minutes
+
+      // Mark as submitted
+      instance.status = ExamInstanceStatus.SUBMITTED;
+      instance.submittedAt = now;
+      instance.timeSpent = timeSpent;
+      instance.isLate = submitExamDto.isForceSubmit || false;
+
+      await queryRunner.manager.save(ExamInstance, instance);
+
+      // Grade the exam
+      const gradingResult = await this.gradeExam(instance, queryRunner);
+      
+      await queryRunner.commitTransaction();
+
+      this.logger.log(`User ${userId} submitted exam ${instance.examId}, score: ${gradingResult.result.percentage}%`);
+
+      return gradingResult;
+
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      this.logger.error(`Failed to submit exam: ${error.message}`, error.stack);
+      
+      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to submit exam');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * Grade an exam automatically
+   */
+  private async gradeExam(instance: ExamInstance, queryRunner?: any): Promise<ExamResultResponseDto> {
+    const manager = queryRunner?.manager || this.examInstanceRepository.manager;
+
+    try {
+      const questions = instance.exam.questions.sort((a, b) => a.order - b.order);
+      let totalScore = 0;
+      let maxScore = 0;
+      let correctAnswers = 0;
+
+      const grading: Record<string, any> = {};
+
+      for (const examQuestion of questions) {
+        const question = examQuestion.questionLibrary;
+        const userAnswer = instance.answers?.[question.questionId];
+        const maxPoints = examQuestion.points;
+        
+        maxScore += maxPoints;
+
+        if (userAnswer) {
+          const isCorrect = this.checkAnswer(question, userAnswer.answer);
+          const points = isCorrect ? maxPoints : 0;
+          
+          totalScore += points;
+          if (isCorrect) correctAnswers++;
+
+          grading[question.questionId] = {
+            userAnswer: userAnswer.answer,
+            correctAnswer: question.correctAnswer,
+            isCorrect,
+            points,
+            maxPoints,
+            timeSpent: userAnswer.timeSpent || 0,
+          };
+        } else {
+          grading[question.questionId] = {
+            userAnswer: null,
+            correctAnswer: question.correctAnswer,
+            isCorrect: false,
+            points: 0,
+            maxPoints,
+            timeSpent: 0,
+          };
+        }
+      }
+
+      const percentage = maxScore > 0 ? (totalScore / maxScore) * 100 : 0;
+      const passed = percentage >= Number(instance.exam.passingScore);
+
+      // Update instance with grading results
+      instance.score = totalScore;
+      instance.percentage = percentage;
+      instance.passed = passed;
+      instance.grading = grading;
+      instance.status = ExamInstanceStatus.GRADED;
+      instance.gradedAt = new Date();
+
+      await manager.save(ExamInstance, instance);
+
+      // Check remaining attempts
+      const totalAttempts = await manager.count(ExamInstance, {
+        where: { userId: instance.userId, examId: instance.examId },
+      });
+
+      const remainingAttempts = Math.max(0, instance.exam.maxAttempts - totalAttempts);
+
+      return {
+        instanceId: instance.instanceId,
+        exam: {
+          examId: instance.exam.examId,
+          title: instance.exam.title,
+        },
+        result: {
+          score: totalScore,
+          percentage: Number(percentage.toFixed(2)),
+          passed,
+          totalQuestions: questions.length,
+          correctAnswers,
+          timeSpent: instance.timeSpent || 0,
+          submittedAt: instance.submittedAt,
+          feedback: this.generateFeedback(percentage, passed),
+        },
+        nextActions: {
+          canRetake: !passed && remainingAttempts > 0,
+          remainingAttempts,
+          canViewAnswers: true,
+        },
+      };
+
+    } catch (error) {
+      this.logger.error(`Failed to grade exam: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Check if user's answer is correct
+   */
+  private checkAnswer(question: any, userAnswer: any): boolean {
+    if (!userAnswer || !question.correctAnswer) return false;
+
+    // Handle different correct answer formats
+    let correctAnswer = question.correctAnswer;
+    
+    // If correctAnswer is an object with an 'answer' property, extract it
+    if (typeof correctAnswer === 'object' && correctAnswer.answer !== undefined) {
+      correctAnswer = correctAnswer.answer;
+    }
+
+    switch (question.questionType) {
+      case 'multiple_choice':
+        return String(userAnswer).trim() === String(correctAnswer).trim();
+      
+      case 'true_false':
+        // Handle boolean comparisons more flexibly
+        const userBool = String(userAnswer).toLowerCase().trim();
+        const correctBool = String(correctAnswer).toLowerCase().trim();
+        return userBool === correctBool;
+      
+      case 'essay':
+      case 'short_answer':
+        // For text answers, basic string comparison (in real scenario, might need AI grading)
+        return String(userAnswer).toLowerCase().trim() === String(correctAnswer).toLowerCase().trim();
+      
+      case 'numerical':
+        const userNum = parseFloat(userAnswer);
+        const correctNum = parseFloat(correctAnswer);
+        return !isNaN(userNum) && !isNaN(correctNum) && userNum === correctNum;
+      
+      case 'fill_in_the_blank':
+        return String(userAnswer).toLowerCase().trim() === String(correctAnswer).toLowerCase().trim();
+      
+      default:
+        // Fallback: try string comparison
+        return String(userAnswer).trim() === String(correctAnswer).trim();
+    }
+  }
+
+  /**
+   * Generate feedback based on exam results
+   */
+  private generateFeedback(percentage: number, passed: boolean): string {
+    if (passed) {
+      if (percentage >= 90) {
+        return 'Excellent work! You have demonstrated a strong understanding of the material.';
+      } else if (percentage >= 80) {
+        return 'Good job! You have a solid grasp of the concepts.';
+      } else {
+        return 'Well done! You have met the passing requirements.';
+      }
+    } else {
+      return 'Unfortunately, you did not meet the passing requirements. Please review the material and try again.';
+    }
+  }
+
+  /**
+   * Auto-submit expired exam
+   */
+  private async autoSubmitExpiredExam(instance: ExamInstance): Promise<void> {
+    try {
+      instance.status = ExamInstanceStatus.SUBMITTED;
+      instance.submittedAt = new Date();
+      instance.isLate = true;
+      
+      const timeSpent = Math.floor((instance.submittedAt.getTime() - instance.startedAt.getTime()) / (1000 * 60));
+      instance.timeSpent = timeSpent;
+
+      await this.examInstanceRepository.save(instance);
+      
+      this.logger.log(`Auto-submitted expired exam instance ${instance.instanceId}`);
+    } catch (error) {
+      this.logger.error(`Failed to auto-submit expired exam: ${error.message}`, error.stack);
+    }
+  }
+
+  /**
+   * Regrade a specific exam instance with corrected logic
+   */
+  async regradeExamInstance(instanceId: string): Promise<ExamResultResponseDto> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const instance = await queryRunner.manager.findOne(ExamInstance, {
+        where: { instanceId },
+        relations: ['exam', 'exam.questions', 'exam.questions.questionLibrary'],
+      });
+
+      if (!instance) {
+        throw new NotFoundException('Exam instance not found');
+      }
+
+      if (instance.status !== ExamInstanceStatus.GRADED && instance.status !== ExamInstanceStatus.SUBMITTED) {
+        throw new BadRequestException('Can only regrade submitted or graded exams');
+      }
+
+      this.logger.log(`Regrading exam instance ${instanceId} for user ${instance.userId}`);
+
+      // Store original scores for comparison
+      const originalScore = instance.score;
+      const originalPercentage = instance.percentage;
+
+      // Regrade using the corrected logic
+      const gradingResult = await this.gradeExam(instance, queryRunner);
+      
+      await queryRunner.commitTransaction();
+
+      this.logger.log(`Regrade completed for instance ${instanceId}: ${originalScore} -> ${gradingResult.result.score} (${originalPercentage}% -> ${gradingResult.result.percentage}%)`);
+
+      return gradingResult;
+
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      this.logger.error(`Failed to regrade exam instance ${instanceId}: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to regrade exam instance');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * Regrade all exam instances that may have been affected by the answer comparison bug
+   */
+  async regradeAffectedInstances(examId?: string): Promise<{ regraded: number; results: any[] }> {
+    try {
+      const queryBuilder = this.examInstanceRepository
+        .createQueryBuilder('instance')
+        .where('instance.status IN (:...statuses)', { 
+          statuses: [ExamInstanceStatus.GRADED, ExamInstanceStatus.SUBMITTED] 
+        });
+
+      // If examId provided, only regrade that exam's instances
+      if (examId) {
+        queryBuilder.andWhere('instance.examId = :examId', { examId });
+      }
+
+      // Focus on instances with suspiciously low scores that might be affected
+      queryBuilder.andWhere('(instance.percentage < 50 OR instance.score = 0)');
+
+      const affectedInstances = await queryBuilder.getMany();
+
+      this.logger.log(`Found ${affectedInstances.length} potentially affected exam instances`);
+
+      const results: any[] = [];
+      let regraded = 0;
+
+      for (const instance of affectedInstances) {
+        try {
+          const result = await this.regradeExamInstance(instance.instanceId);
+          results.push({
+            instanceId: instance.instanceId,
+            userId: instance.userId,
+            beforeScore: instance.score,
+            afterScore: result.result.score,
+            beforePercentage: instance.percentage,
+            afterPercentage: result.result.percentage,
+            improved: result.result.score > (instance.score || 0)
+          });
+          regraded++;
+        } catch (error) {
+          this.logger.error(`Failed to regrade instance ${instance.instanceId}: ${error.message}`);
+          results.push({
+            instanceId: instance.instanceId,
+            userId: instance.userId,
+            error: error.message
+          });
+        }
+      }
+
+      return { regraded, results };
+
+    } catch (error) {
+      this.logger.error(`Failed to regrade affected instances: ${error.message}`, error.stack);
+      throw new InternalServerErrorException('Failed to regrade affected instances');
+    }
+  }
+
+  /**
+   * Get exam results for a completed instance
+   */
+  async getExamResults(instanceId: string, userId: string): Promise<ExamResultResponseDto> {
+    try {
+      const instance = await this.examInstanceRepository.findOne({
+        where: { instanceId, userId },
+        relations: ['exam'],
+      });
+
+      if (!instance) {
+        throw new NotFoundException('Exam instance not found');
+      }
+
+      if (instance.status !== ExamInstanceStatus.GRADED) {
+        throw new BadRequestException('Exam has not been graded yet');
+      }
+
+      const totalAttempts = await this.examInstanceRepository.count({
+        where: { userId, examId: instance.examId },
+      });
+
+      const remainingAttempts = Math.max(0, instance.exam.maxAttempts - totalAttempts);
+
+      return {
+        instanceId: instance.instanceId,
+        exam: {
+          examId: instance.exam.examId,
+          title: instance.exam.title,
+        },
+        result: {
+          score: instance.score || 0,
+          percentage: Number(instance.percentage) || 0,
+          passed: instance.passed || false,
+          totalQuestions: Object.keys(instance.grading || {}).length,
+          correctAnswers: Object.values(instance.grading || {}).filter((g: any) => g.isCorrect).length,
+          timeSpent: instance.timeSpent || 0,
+          submittedAt: instance.submittedAt,
+          feedback: instance.feedback,
+        },
+        nextActions: {
+          canRetake: !instance.passed && remainingAttempts > 0,
+          remainingAttempts,
+          canViewAnswers: true,
+        },
+      };
+
+    } catch (error) {
+      this.logger.error(`Failed to get exam results: ${error.message}`, error.stack);
+      
+      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to retrieve exam results');
     }
   }
 } 

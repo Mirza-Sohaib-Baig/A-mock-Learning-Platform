@@ -9,6 +9,7 @@ import { Course } from '../../courses/entities/course.entity';
 import { Category } from '../../categories/entities/category.entity';
 import { Attachment } from '../../attachments/entities/attachment.entity';
 import { AttachmentsModule } from '../../attachments/attachments.module';
+import { CourseProgress } from './entities/course-progress.entity';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { AttachmentsModule } from '../../attachments/attachments.module';
       Course,
       Category,
       Attachment,
+      CourseProgress,
     ]),
     AttachmentsModule,
   ],

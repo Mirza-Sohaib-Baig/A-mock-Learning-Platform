@@ -5,6 +5,7 @@ import { Resource } from '../../../resources/entities/resource.entity';
 import { UserResourceInteraction, InteractionType } from '../entities/user-resource-interaction.entity';
 import { User } from '../../../users/entities/user.entity';
 import { Course } from '../../../courses/entities/course.entity';
+import { CourseProgress } from '../entities/course-progress.entity';
 import { Category, CategoryType } from '../../../categories/entities/category.entity';
 import { Attachment } from '../../../attachments/entities/attachment.entity';
 import { LearnerResourceResponseDto } from '../dto/learner-resource-response.dto';
@@ -28,6 +29,8 @@ export class LearnerResourcesService {
     private readonly categoryRepository: Repository<Category>,
     @InjectRepository(Attachment)
     private readonly attachmentRepository: Repository<Attachment>,
+    @InjectRepository(CourseProgress)
+    private readonly courseProgressRepository: Repository<CourseProgress>,
     private readonly attachmentsService: AttachmentsService,
   ) {}
 
@@ -287,10 +290,50 @@ export class LearnerResourcesService {
   }
 
   async getUserEnrolledCourses(userId: string): Promise<string[]> {
-    // This is a placeholder - you'll need to implement actual course enrollment logic
-    // For now, we'll return an empty array
-    // In a real implementation, you would query your course enrollment table
-    return [];
+    const progresses = await this.courseProgressRepository.find({
+      where: { userId },
+      select: ['courseId'],
+    });
+    return progresses.filter(p => !!p.courseId).map(p => p.courseId as string);
+  }
+
+  async getLearnerCourses(userId: string, search?: string): Promise<Array<{ courseId: string; title: string; imageUrl: string | null }>> {
+    const subQuery = this.courseProgressRepository
+      .createQueryBuilder('cp')
+      .select('cp.courseId', 'courseId')
+      .where('cp.userId = :userId', { userId });
+
+    const qb = this.courseRepository
+      .createQueryBuilder('course')
+      .where(`course.courseId IN (${subQuery.getQuery()})`)
+      .setParameters(subQuery.getParameters());
+
+    if (search) {
+      qb.andWhere('course.title ILIKE :search OR course.description ILIKE :search', { search: `%${search}%` });
+    }
+
+    qb.orderBy('course.title', 'ASC');
+    const courses = await qb.getMany();
+    return courses.map(c => ({ courseId: c.courseId, title: c.title ?? 'Untitled', imageUrl: c.imageUrl ?? null }));
+  }
+
+  async getLearnerCourseDetail(userId: string, courseId: string): Promise<{ courseId: string; title: string; description: string | null; imageUrl: string | null; duration: number | null; level: string | null; language: string | null } | null> {
+    const enrolled = await this.courseProgressRepository.findOne({ where: { userId, courseId } });
+    if (!enrolled) {
+      throw new ForbiddenException('You are not enrolled in this course');
+    }
+    const course = await this.courseRepository.findOne({ where: { courseId } });
+    if (!course) throw new NotFoundException('Course not found');
+    const anyCourse = course as any;
+    return {
+      courseId: course.courseId,
+      title: course.title ?? 'Untitled',
+      description: course.description ?? null,
+      imageUrl: course.imageUrl ?? null,
+      duration: (course as any).duration ?? null,
+      level: (course as any).level ?? null,
+      language: (course as any).language ?? null,
+    };
   }
 
   async incrementViewCount(resourceId: string): Promise<void> {

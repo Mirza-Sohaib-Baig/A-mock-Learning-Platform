@@ -163,6 +163,10 @@ export class MuxService {
   }
 
   async createAssetFromUrl(fileUrl: string, fileName: string) {
+    if (!this.isServiceConfigured()) {
+      throw new Error('MUX service is not configured. Please set MUX_TOKEN_ID and MUX_TOKEN_SECRET environment variables.');
+    }
+
     try {
       this.logger.log(`Creating MUX asset from URL for ${fileName}`);
       if(!this.muxClient) {
@@ -178,7 +182,7 @@ export class MuxService {
       const maxAttempts = 60;
       let current = asset;
       while (attempts < maxAttempts) {
-        const fetched = await this.muxClient.video.assets.retrieve(current.id);
+        const fetched = await this.muxClient!.video.assets.retrieve(current.id);
         this.logger.log(`Found asset: ${fetched.id}, status: ${fetched.status}, attempt ${attempts + 1}/${maxAttempts}`);
         if (fetched.status === 'ready') {
           const playbackId = fetched.playback_ids?.[0]?.id;
