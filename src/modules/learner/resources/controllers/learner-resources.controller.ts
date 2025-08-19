@@ -25,7 +25,7 @@ import { Role } from '../../../../common/enums/role.enum';
 @ApiBearerAuth()
 @Controller('learner/resources')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(Role.Learner)
+@Roles(Role.Learner, Role.Admin)
 export class LearnerResourcesController {
   constructor(private readonly learnerResourcesService: LearnerResourcesService) {}
   @Get('courses')

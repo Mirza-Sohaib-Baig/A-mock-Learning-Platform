@@ -114,7 +114,7 @@ export class CreateMissingRolePermissionTables1755092000000 implements Migration
         `);
 
         if (userPermissionsTableExists.length === 0) {
-            console.log('🔑 Creating user_permissions junction table...');
+            console.log('🔐 Creating user_permissions junction table...');
             await queryRunner.query(`
                 CREATE TABLE "user_permissions" (
                     "user_id" uuid NOT NULL,
@@ -127,10 +127,10 @@ export class CreateMissingRolePermissionTables1755092000000 implements Migration
             console.log('ℹ️ User_permissions table already exists');
         }
 
-        // Add foreign key constraints only if they don't exist
-        console.log('🔗 Adding foreign key constraints...');
+        // Add foreign key constraints for role_permissions
+        console.log('🔗 Adding foreign key constraints for role_permissions...');
         
-        // First, clean up any orphaned data in role_permissions table
+        // Clean up orphaned data in role_permissions first
         console.log('🧹 Cleaning up orphaned data in role_permissions...');
         const orphanedRolePermissions = await queryRunner.query(`
             SELECT rp.role_id, rp.permission_id 
@@ -140,34 +140,16 @@ export class CreateMissingRolePermissionTables1755092000000 implements Migration
         `);
         
         if (orphanedRolePermissions.length > 0) {
-            console.log(`🗑️ Found ${orphanedRolePermissions.length} orphaned role_permissions records, removing...`);
+            console.log(`🗑️ Found ${orphanedRolePermissions.length} orphaned role references, removing...`);
             await queryRunner.query(`
                 DELETE FROM "role_permissions" 
                 WHERE role_id NOT IN (SELECT id FROM "role")
             `);
-            console.log('✅ Orphaned role_permissions cleaned up');
+            console.log('✅ Orphaned role references cleaned up');
         } else {
-            console.log('ℹ️ No orphaned role_permissions found');
+            console.log('ℹ️ No orphaned role references found');
         }
         
-        // Check and add role_permissions foreign keys
-        const rolePermissionsFKExists = await queryRunner.query(`
-            SELECT 1 FROM information_schema.table_constraints 
-            WHERE constraint_name = 'FK_role_permissions_role_id' AND table_name = 'role_permissions'
-        `);
-        
-        if (rolePermissionsFKExists.length === 0) {
-            await queryRunner.query(`
-                ALTER TABLE "role_permissions" 
-                ADD CONSTRAINT "FK_role_permissions_role_id" 
-                FOREIGN KEY ("role_id") REFERENCES "role"("id") ON DELETE CASCADE ON UPDATE CASCADE
-            `);
-            console.log('✅ FK_role_permissions_role_id constraint added');
-        } else {
-            console.log('ℹ️ FK_role_permissions_role_id constraint already exists');
-        }
-
-        // Clean up orphaned permission references
         const orphanedPermissionRefs = await queryRunner.query(`
             SELECT rp.role_id, rp.permission_id 
             FROM "role_permissions" rp 
@@ -185,7 +167,24 @@ export class CreateMissingRolePermissionTables1755092000000 implements Migration
         } else {
             console.log('ℹ️ No orphaned permission references found');
         }
+
+        // Add role_permissions foreign key constraints
+        const rolePermissionsRoleFKExists = await queryRunner.query(`
+            SELECT 1 FROM information_schema.table_constraints 
+            WHERE constraint_name = 'FK_role_permissions_role_id' AND table_name = 'role_permissions'
+        `);
         
+        if (rolePermissionsRoleFKExists.length === 0) {
+            await queryRunner.query(`
+                ALTER TABLE "role_permissions" 
+                ADD CONSTRAINT "FK_role_permissions_role_id" 
+                FOREIGN KEY ("role_id") REFERENCES "role"("id") ON DELETE CASCADE ON UPDATE CASCADE
+            `);
+            console.log('✅ FK_role_permissions_role_id constraint added');
+        } else {
+            console.log('ℹ️ FK_role_permissions_role_id constraint already exists');
+        }
+
         const rolePermissionsPermissionFKExists = await queryRunner.query(`
             SELECT 1 FROM information_schema.table_constraints 
             WHERE constraint_name = 'FK_role_permissions_permission_id' AND table_name = 'role_permissions'
@@ -200,45 +199,6 @@ export class CreateMissingRolePermissionTables1755092000000 implements Migration
             console.log('✅ FK_role_permissions_permission_id constraint added');
         } else {
             console.log('ℹ️ FK_role_permissions_permission_id constraint already exists');
-        }
-
-        // Clean up orphaned user references in user_roles
-        console.log('🧹 Cleaning up orphaned data in user_roles...');
-        const orphanedUserRoles = await queryRunner.query(`
-            SELECT ur.user_id, ur.role_id 
-            FROM "user_roles" ur 
-            LEFT JOIN "lms_user" u ON ur.user_id = u.user_id 
-            WHERE u.user_id IS NULL
-        `);
-        
-        if (orphanedUserRoles.length > 0) {
-            console.log(`🗑️ Found ${orphanedUserRoles.length} orphaned user_roles records, removing...`);
-            await queryRunner.query(`
-                DELETE FROM "user_roles" 
-                WHERE user_id NOT IN (SELECT user_id FROM "lms_user")
-            `);
-            console.log('✅ Orphaned user_roles cleaned up');
-        } else {
-            console.log('ℹ️ No orphaned user_roles found');
-        }
-        
-        // Clean up orphaned role references in user_roles
-        const orphanedUserRoleRefs = await queryRunner.query(`
-            SELECT ur.user_id, ur.role_id 
-            FROM "user_roles" ur 
-            LEFT JOIN "role" r ON ur.role_id = r.id 
-            WHERE r.id IS NULL
-        `);
-        
-        if (orphanedUserRoleRefs.length > 0) {
-            console.log(`🗑️ Found ${orphanedUserRoleRefs.length} orphaned role references, removing...`);
-            await queryRunner.query(`
-                DELETE FROM "user_roles" 
-                WHERE role_id NOT IN (SELECT id FROM "role")
-            `);
-            console.log('✅ Orphaned role references cleaned up');
-        } else {
-            console.log('ℹ️ No orphaned role references found');
         }
         
         // Check if lms_user table exists before adding foreign key constraints
@@ -268,21 +228,62 @@ export class CreateMissingRolePermissionTables1755092000000 implements Migration
             }
         }
 
-            const userRolesRoleFKExists = await queryRunner.query(`
-                SELECT 1 FROM information_schema.table_constraints 
-                WHERE constraint_name = 'FK_user_roles_role_id' AND table_name = 'user_roles'
+        // Clean up orphaned data in user_roles before adding foreign key constraints
+        console.log('🧹 Cleaning up orphaned data in user_roles...');
+        const orphanedUserRoles = await queryRunner.query(`
+            SELECT ur.user_id, ur.role_id 
+            FROM "user_roles" ur 
+            LEFT JOIN "role" r ON ur.role_id = r.id 
+            WHERE r.id IS NULL
+        `);
+        
+        if (orphanedUserRoles.length > 0) {
+            console.log(`🗑️ Found ${orphanedUserRoles.length} orphaned role references in user_roles, removing...`);
+            await queryRunner.query(`
+                DELETE FROM "user_roles" 
+                WHERE role_id NOT IN (SELECT id FROM "role")
+            `);
+            console.log('✅ Orphaned role references in user_roles cleaned up');
+        } else {
+            console.log('ℹ️ No orphaned role references found in user_roles');
+        }
+
+        // Clean up user_roles records that reference non-existent users
+        if (lmsUserTableExists.length > 0) {
+            const orphanedUserRefsInUserRoles = await queryRunner.query(`
+                SELECT ur.user_id, ur.role_id 
+                FROM "user_roles" ur 
+                LEFT JOIN "lms_user" u ON ur.user_id = u.user_id 
+                WHERE u.user_id IS NULL
             `);
             
-            if (userRolesRoleFKExists.length === 0) {
+            if (orphanedUserRefsInUserRoles.length > 0) {
+                console.log(`🗑️ Found ${orphanedUserRefsInUserRoles.length} orphaned user references in user_roles, removing...`);
                 await queryRunner.query(`
-                    ALTER TABLE "user_roles" 
-                    ADD CONSTRAINT "FK_user_roles_role_id" 
-                    FOREIGN KEY ("role_id") REFERENCES "role"("id") ON DELETE CASCADE ON UPDATE CASCADE
+                    DELETE FROM "user_roles" 
+                    WHERE user_id NOT IN (SELECT user_id FROM "lms_user")
                 `);
-                console.log('✅ FK_user_roles_role_id constraint added');
+                console.log('✅ Orphaned user references in user_roles cleaned up');
             } else {
-                console.log('ℹ️ FK_user_roles_role_id constraint already exists');
+                console.log('ℹ️ No orphaned user references found in user_roles');
             }
+        }
+
+        // Check and add user_roles role foreign key
+        const userRolesRoleFKExists = await queryRunner.query(`
+            SELECT 1 FROM information_schema.table_constraints 
+            WHERE constraint_name = 'FK_user_roles_role_id' AND table_name = 'user_roles'
+        `);
+        
+        if (userRolesRoleFKExists.length === 0) {
+            await queryRunner.query(`
+                ALTER TABLE "user_roles" 
+                ADD CONSTRAINT "FK_user_roles_role_id" 
+                FOREIGN KEY ("role_id") REFERENCES "role"("id") ON DELETE CASCADE ON UPDATE CASCADE
+            `);
+            console.log('✅ FK_user_roles_role_id constraint added');
+        } else {
+            console.log('ℹ️ FK_user_roles_role_id constraint already exists');
         }
 
         // Check and add user_permissions foreign keys
@@ -342,6 +343,8 @@ export class CreateMissingRolePermissionTables1755092000000 implements Migration
             console.log('ℹ️ No orphaned permission references found');
         }
         
+        // Check and add user_permissions permission foreign key
+        if (lmsUserTableExists.length > 0) {
             const userPermissionsPermissionFKExists = await queryRunner.query(`
                 SELECT 1 FROM information_schema.table_constraints 
                 WHERE constraint_name = 'FK_user_permissions_permission_id' AND table_name = 'user_permissions'
@@ -453,29 +456,13 @@ export class CreateMissingRolePermissionTables1755092000000 implements Migration
             { name: 'assessment.assignments.view', module: 'Assessment', function: 'Assignments', action: 'View' },
             { name: 'assessment.assignments.edit', module: 'Assessment', function: 'Assignments', action: 'Edit' },
             { name: 'assessment.assignments.delete', module: 'Assessment', function: 'Assignments', action: 'Delete' },
-            { name: 'assessment.practicum.create', module: 'Assessment', function: 'Practicum', action: 'Create' },
-            { name: 'assessment.practicum.view', module: 'Assessment', function: 'Practicum', action: 'View' },
-            { name: 'assessment.practicum.edit', module: 'Assessment', function: 'Practicum', action: 'Edit' },
-            { name: 'assessment.practicum.delete', module: 'Assessment', function: 'Practicum', action: 'Delete' },
-            { name: 'system.settings.manage', module: 'System', function: 'Settings', action: 'Manage' },
             { name: 'system.settings.view', module: 'System', function: 'Settings', action: 'View' },
+            { name: 'system.settings.edit', module: 'System', function: 'Settings', action: 'Edit' },
             { name: 'system.logs.view', module: 'System', function: 'Logs', action: 'View' },
-            { name: 'system.logs.manage', module: 'System', function: 'Logs', action: 'Manage' },
-            { name: 'system.backup.manage', module: 'System', function: 'Backup', action: 'Manage' },
-            { name: 'system.backup.view', module: 'System', function: 'Backup', action: 'View' },
-            { name: 'organization.manage', module: 'Organization', function: 'Management', action: 'Manage' },
-            { name: 'organization.view', module: 'Organization', function: 'Management', action: 'View' },
-            { name: 'subscription.manage', module: 'Subscription', function: 'Management', action: 'Manage' },
-            { name: 'subscription.view', module: 'Subscription', function: 'Management', action: 'View' },
-            { name: 'exam.manage', module: 'Exam', function: 'Management', action: 'Manage' },
-            { name: 'exam.view', module: 'Exam', function: 'Management', action: 'View' },
-            { name: 'question.library.manage', module: 'Question', function: 'Library', action: 'Manage' },
-            { name: 'question.library.view', module: 'Question', function: 'Library', action: 'View' },
-            { name: 'ai.manage', module: 'AI', function: 'Management', action: 'Manage' },
-            { name: 'ai.view', module: 'AI', function: 'Management', action: 'View' }
+            { name: 'system.backup.create', module: 'System', function: 'Backup', action: 'Create' },
+            { name: 'system.backup.restore', module: 'System', function: 'Backup', action: 'Restore' }
         ];
 
-        let permissionsCreated = 0;
         for (const perm of permissions) {
             const permExists = await queryRunner.query(`
                 SELECT 1 FROM "permission" WHERE "name" = '${perm.name}'
@@ -483,17 +470,13 @@ export class CreateMissingRolePermissionTables1755092000000 implements Migration
             
             if (permExists.length === 0) {
                 await queryRunner.query(`
-                    INSERT INTO "permission" ("name", "module", "function", "action") 
-                    VALUES ('${perm.name}', '${perm.module}', '${perm.function}', '${perm.action}')
+                    INSERT INTO "permission" ("name", "module", "function", "action", "isActive") 
+                    VALUES ('${perm.name}', '${perm.module}', '${perm.function}', '${perm.action}', true)
                 `);
-                permissionsCreated++;
+                console.log(`✅ Permission ${perm.name} created`);
+            } else {
+                console.log(`ℹ️ Permission ${perm.name} already exists`);
             }
-        }
-        
-        if (permissionsCreated > 0) {
-            console.log(`✅ ${permissionsCreated} new permissions created`);
-        } else {
-            console.log('ℹ️ All permissions already exist');
         }
 
         // Assign all permissions to admin role

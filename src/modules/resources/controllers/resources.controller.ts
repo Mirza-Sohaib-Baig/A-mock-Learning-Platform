@@ -157,6 +157,34 @@ export class ResourcesController {
       { key: 'ARTICLE', value: 'article', label: 'Article' },
       { key: 'VIDEO', value: 'video', label: 'Video' },
       { key: 'PDF', value: 'pdf', label: 'PDF' },
+
+  @Get('categories')
+  @ApiOperation({ summary: 'Get all resource categories' })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Resource categories retrieved successfully',
+    schema: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          categoryId: { type: 'string' },
+          name: { type: 'string' },
+          description: { type: 'string' },
+          type: { type: 'string' },
+          color: { type: 'string' },
+          icon: { type: 'string' },
+          sortOrder: { type: 'number' },
+          isActive: { type: 'boolean' },
+        },
+      },
+    },
+  })
+  async getCategories() {
+    // Import the categories service or use a direct query
+    // For now, let's return a simple response
+    return this.resourcesService.getResourceCategories();
+  }
       { key: 'DOCUMENT', value: 'document', label: 'Document' },
       { key: 'IMAGE', value: 'image', label: 'Image' },
       { key: 'AUDIO', value: 'audio', label: 'Audio' },
