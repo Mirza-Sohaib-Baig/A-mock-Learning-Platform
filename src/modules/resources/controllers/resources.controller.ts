@@ -157,6 +157,13 @@ export class ResourcesController {
       { key: 'ARTICLE', value: 'article', label: 'Article' },
       { key: 'VIDEO', value: 'video', label: 'Video' },
       { key: 'PDF', value: 'pdf', label: 'PDF' },
+      { key: 'DOCUMENT', value: 'document', label: 'Document' },
+      { key: 'IMAGE', value: 'image', label: 'Image' },
+      { key: 'AUDIO', value: 'audio', label: 'Audio' },
+      { key: 'LINK', value: 'link', label: 'Link' },
+      { key: 'OTHER', value: 'other', label: 'Other' },
+    ];
+  }
 
   @Get('categories')
   @ApiOperation({ summary: 'Get all resource categories' })
@@ -181,16 +188,7 @@ export class ResourcesController {
     },
   })
   async getCategories() {
-    // Import the categories service or use a direct query
-    // For now, let's return a simple response
     return this.resourcesService.getResourceCategories();
-  }
-      { key: 'DOCUMENT', value: 'document', label: 'Document' },
-      { key: 'IMAGE', value: 'image', label: 'Image' },
-      { key: 'AUDIO', value: 'audio', label: 'Audio' },
-      { key: 'LINK', value: 'link', label: 'Link' },
-      { key: 'OTHER', value: 'other', label: 'Other' },
-    ];
   }
 
   @Get(':id')
