@@ -1721,14 +1721,15 @@ export class ExamsService {
     await queryRunner.startTransaction();
 
     try {
+      // TODO: TEMPORARILY COMMENTED OUT FOR TESTING - COURSES PART NOT COMPLETE
       // Check if user is enrolled in the course
-      const enrollment = await queryRunner.manager.findOne(CourseProgress, {
-        where: { userId, courseId },
-      });
+      // const enrollment = await queryRunner.manager.findOne(CourseProgress, {
+      //   where: { userId, courseId },
+      // });
 
-      if (!enrollment) {
-        throw new BadRequestException('User is not enrolled in this course');
-      }
+      // if (!enrollment) {
+      //   throw new BadRequestException('User is not enrolled in this course');
+      // }
 
       // Check if exam exists and belongs to the course
       const exam = await queryRunner.manager.findOne(Exam, {
@@ -1956,14 +1957,15 @@ export class ExamsService {
     search?: string
   ): Promise<Exam[]> {
     try {
+      // TODO: TEMPORARILY COMMENTED OUT FOR TESTING - COURSES PART NOT COMPLETE
       // First, check if user is enrolled in the course
-      const enrollment = await this.courseProgressRepository.findOne({
-        where: { userId, courseId },
-      });
+      // const enrollment = await this.courseProgressRepository.findOne({
+      //   where: { userId, courseId },
+      // });
 
-      if (!enrollment) {
-        throw new BadRequestException('User is not enrolled in this course');
-      }
+      // if (!enrollment) {
+      //   throw new BadRequestException('User is not enrolled in this course');
+      // }
 
       // Get exams that user has active bookings for (exclude cancelled bookings)
       const userActiveBookings = await this.bookingRepository.find({

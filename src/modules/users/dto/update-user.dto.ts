@@ -1,6 +1,7 @@
-import { IsEmail, IsString, IsOptional, IsArray, IsDate, IsNumber, IsIn } from 'class-validator';
+import { IsEmail, IsString, IsOptional, IsArray, IsDate, IsNumber, IsIn, Validate } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type, Transform } from 'class-transformer';
+import { IsValidStatus } from '../validators/is-valid-status.validator';
 
 export class UpdateUserDto {
   @ApiProperty({ example: 'John', description: 'First name', required: false })
@@ -56,13 +57,8 @@ export class UpdateUserDto {
 
   @ApiProperty({ example: 1, description: 'User status (1=active, 0=inactive)', required: false })
   @IsOptional()
-  @IsIn([0, 1])
-  @Transform(({ value }) => {
-    if (value === 'active') return 1;
-    if (value === 'inactive') return 0;
-    return value;
-  })
-  status?: number;
+  @Validate(IsValidStatus)
+  status?: number | string;
 
   @ApiProperty({ example: { key: 'updated' }, description: 'Custom fields', required: false })
   @IsOptional()

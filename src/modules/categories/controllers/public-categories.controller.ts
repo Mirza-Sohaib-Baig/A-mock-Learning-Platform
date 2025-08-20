@@ -51,3 +51,4 @@ export class PublicCategoriesController {
     return this.categoriesService.getByType(CategoryType.RESOURCE);
   }
 }
+
