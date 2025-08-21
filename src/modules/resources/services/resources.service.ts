@@ -6,7 +6,7 @@ import { Resource } from '../entities/resource.entity';
 import { CreateResourceDto } from '../dto/create-resource.dto';
 import { UpdateResourceDto } from '../dto/update-resource.dto';
 import { ResourceResponseDto } from '../dto/resource-response.dto';
-import { Category } from '../../categories/entities/category.entity';
+import { Category, CategoryType } from '../../categories/entities/category.entity';
 import { AttachmentsService } from '../../attachments/services/attachments.service';
 
 @Injectable()
@@ -644,5 +644,25 @@ export class ResourcesService {
         staticUrl: `http://localhost:3000/uploads/resource/${attachment.fileName}`, // Static file access
       })),
     };
+  }
+
+  async getResourceCategories(): Promise<Category[]> {
+    try {
+      const categories = await this.categoryRepository.find({
+        where: {
+          type: CategoryType.RESOURCE,
+          isActive: true,
+        },
+        order: {
+          sortOrder: 'ASC',
+          name: 'ASC',
+        },
+      });
+      
+      return categories;
+    } catch (error) {
+      this.logger.error(`Failed to fetch resource categories: ${error.message}`);
+      throw new InternalServerErrorException('Failed to fetch resource categories');
+    }
   }
 } 

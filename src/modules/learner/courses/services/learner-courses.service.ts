@@ -26,7 +26,26 @@ export class LearnerCoursesService {
       // Create query builder
       const queryBuilder = this.courseRepository
         .createQueryBuilder('course')
-        .leftJoinAndSelect('course.instructor', 'instructor');
+        .leftJoin('course.instructor', 'instructor')
+        .addSelect([
+          'course.courseId',
+          'course.title',
+          'course.description',
+          'course.imageUrl',
+          'course.duration',
+          'course.level',
+          'course.language',
+          'course.deliveryMode',
+          'course.bucketUrl',
+          'course.githubRepoUrl',
+          'course.dateCreated',
+          'course.updatedAt',
+          'course.manifest',
+          'instructor.userId',
+          'instructor.firstName',
+          'instructor.lastName',
+          'instructor.email'
+        ]);
 
       // Apply filters
       this.applyFilters(queryBuilder, { search, level, language, deliveryMode, instructorId });

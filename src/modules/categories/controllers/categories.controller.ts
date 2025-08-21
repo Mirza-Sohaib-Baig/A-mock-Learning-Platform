@@ -75,6 +75,17 @@ export class CategoriesController {
     return this.categoriesService.getByType(CategoryType.RESOURCE);
   }
 
+  @Get('resources')
+  @ApiOperation({ summary: 'Get all resource categories (alternative endpoint)' })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Resource categories retrieved successfully',
+    type: [Category],
+  })
+  async getResourceCategoriesAlt(): Promise<Category[]> {
+    return this.categoriesService.getByType(CategoryType.RESOURCE);
+  }
+
   @Get('exam')
   @ApiOperation({ summary: 'Get all exam categories' })
   @ApiResponse({

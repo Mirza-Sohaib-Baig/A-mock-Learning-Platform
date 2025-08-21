@@ -165,6 +165,32 @@ export class ResourcesController {
     ];
   }
 
+  @Get('categories')
+  @ApiOperation({ summary: 'Get all resource categories' })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Resource categories retrieved successfully',
+    schema: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          categoryId: { type: 'string' },
+          name: { type: 'string' },
+          description: { type: 'string' },
+          type: { type: 'string' },
+          color: { type: 'string' },
+          icon: { type: 'string' },
+          sortOrder: { type: 'number' },
+          isActive: { type: 'boolean' },
+        },
+      },
+    },
+  })
+  async getCategories() {
+    return this.resourcesService.getResourceCategories();
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get a resource by ID' })
   @ApiResponse({

@@ -205,40 +205,79 @@ export class UsersService {
 
   async update(userId: string, updateUserDto: UpdateUserDto): Promise<User> {
     try {
+      this.logger.log(`Updating user ${userId} with data:`, updateUserDto);
+      
       const user = await this.findOne(userId);
+      this.logger.log(`Found user:`, { userId: user.userId, email: user.email });
 
       if (updateUserDto.email || updateUserDto.username) {
         await this.checkUniqueConstraints(updateUserDto, userId);
       }
 
-      const { roleIds, roleId, fullName, ...updateData } = updateUserDto;
+      const { roleIds, roleId, fullName, status, ...updateData } = updateUserDto;
       
       // Handle fullName by splitting into firstName and lastName
       if (fullName) {
         const { firstName, lastName } = this.userUtilsService.splitFullName(fullName);
         updateData.firstName = firstName;
         updateData.lastName = lastName;
+        this.logger.log(`Split fullName: ${fullName} -> firstName: ${firstName}, lastName: ${lastName}`);
       }
       
+      // Handle status conversion
+      let processedStatus: number | undefined;
+      if (status !== undefined) {
+        if (status === 'active') {
+          processedStatus = 1;
+        } else if (status === 'inactive') {
+          processedStatus = 0;
+        } else {
+          processedStatus = status as number;
+        }
+        this.logger.log(`Status conversion: ${status} -> ${processedStatus}`);
+      }
+      
+      this.logger.log(`Update data after processing:`, updateData);
       Object.assign(user, updateData);
+      
+      // Assign processed status separately
+      if (processedStatus !== undefined) {
+        user.status = processedStatus;
+      }
 
       // Handle role assignment
       if (roleId) {
+        this.logger.log(`Looking for role with ID: ${roleId}`);
         const role = await this.roleRepo.findOne({ where: { id: roleId } });
         if (!role) {
           throw new NotFoundException(`Role with ID ${roleId} not found`);
         }
+        this.logger.log(`Found role:`, { id: role.id, name: role.name });
         user.roles = [role];
       } else if (roleIds?.length) {
+        this.logger.log(`Looking for roles with IDs: ${roleIds}`);
         user.roles = await this.roleRepo.findBy({ id: In(roleIds) });
+        this.logger.log(`Found roles:`, user.roles.map(r => ({ id: r.id, name: r.name })));
       }
 
-      return await this.userRepository.save(user);
+      this.logger.log(`Saving user with final data:`, {
+        userId: user.userId,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        status: user.status,
+        roles: user.roles?.map(r => r.name)
+      });
+
+      const savedUser = await this.userRepository.save(user);
+      this.logger.log(`User updated successfully:`, { userId: savedUser.userId });
+      
+      return savedUser;
     } catch (error) {
+      this.logger.error(`Failed to update user ${userId}:`, error.message, error.stack);
       if (error instanceof ConflictException || error instanceof NotFoundException) {
         throw error;
       }
-      throw new InternalServerErrorException('Failed to update user');
+      throw new InternalServerErrorException(`Failed to update user: ${error.message}`);
     }
   }
 
