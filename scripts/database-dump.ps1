@@ -14,12 +14,11 @@ if (!(Test-Path $dumpsDir)) {
     New-Item -ItemType Directory -Path $dumpsDir -Force
 }
 
-# Generate timestamp for the dump file
-$timestamp = Get-Date -Format "yyyy-MM-dd_HH-mm-ss"
-$dumpFileName = "nebula_lms_full_dump_$timestamp.sql"
+# Generate dump file name in the requested format
+$dumpFileName = "dump-nebula_lms.dump"
 $dumpFilePath = Join-Path $dumpsDir $dumpFileName
 
-Write-Host "Starting full database dump (schema + data)..." -ForegroundColor Green
+Write-Host "Starting custom format database dump (schema + data)..." -ForegroundColor Green
 Write-Host "Database: $DB_NAME" -ForegroundColor Yellow
 Write-Host "Output file: $dumpFilePath" -ForegroundColor Yellow
 Write-Host ""
@@ -27,28 +26,48 @@ Write-Host ""
 # Set environment variable for pg_dump
 $env:PGPASSWORD = $DB_PASSWORD
 
-# Build pg_dump command for full dump (schema + data)
-$pgDumpCommand = "pg_dump -h $DB_HOST -p $DB_PORT -U $DB_USER -d $DB_NAME --verbose --no-owner --no-privileges"
+# Try to find PostgreSQL installation path
+$possiblePaths = @(
+    "C:\Program Files\PostgreSQL\15\bin\pg_dump.exe",
+    "C:\Program Files\PostgreSQL\14\bin\pg_dump.exe",
+    "C:\Program Files\PostgreSQL\13\bin\pg_dump.exe",
+    "C:\Program Files\PostgreSQL\12\bin\pg_dump.exe",
+    "C:\Program Files\PostgreSQL\11\bin\pg_dump.exe"
+)
+
+$pgDumpPath = "pg_dump" # fallback to PATH
+foreach ($path in $possiblePaths) {
+    if (Test-Path $path) {
+        $pgDumpPath = $path
+        break
+    }
+}
+
+Write-Host "Using pg_dump from: $pgDumpPath" -ForegroundColor Cyan
+
+# Build pg_dump command for custom format dump
+$pgDumpCommand = "`"$pgDumpPath`" -h $DB_HOST -p $DB_PORT -U $DB_USER -d $DB_NAME --format=custom --verbose --file=`"$dumpFilePath`""
 
 try {
-    # Execute pg_dump and redirect output to file
-    & cmd /c "$pgDumpCommand > `"$dumpFilePath`" 2>&1"
+    # Execute pg_dump command
+    & cmd /c "$pgDumpCommand"
     
     if ($LASTEXITCODE -eq 0) {
-        Write-Host "✅ Full database dump completed successfully!" -ForegroundColor Green
+        Write-Host "✅ Custom format database dump completed successfully!" -ForegroundColor Green
         Write-Host "📁 Dump file saved to: $dumpFilePath" -ForegroundColor Green
         Write-Host ""
-        Write-Host "This dump includes:" -ForegroundColor Cyan
+        Write-Host "This custom format dump includes:" -ForegroundColor Cyan
         Write-Host "• Database schema (tables, indexes, constraints)" -ForegroundColor White
         Write-Host "• All data in tables" -ForegroundColor White
         Write-Host "• Sequences and other database objects" -ForegroundColor White
+        Write-Host "• Compressed format for smaller file size" -ForegroundColor White
         Write-Host ""
         Write-Host "To restore this database dump, you can use:" -ForegroundColor Yellow
-        Write-Host "psql -h $DB_HOST -p $DB_PORT -U $DB_USER -d $DB_NAME < `"$dumpFilePath`"" -ForegroundColor White
+        Write-Host "pg_restore -h $DB_HOST -p $DB_PORT -U $DB_USER -d $DB_NAME --verbose `"$dumpFilePath`"" -ForegroundColor White
         Write-Host ""
         Write-Host "Or create a new database and restore:" -ForegroundColor Yellow
         Write-Host "createdb -h $DB_HOST -p $DB_PORT -U $DB_USER new_database_name" -ForegroundColor White
-        Write-Host "psql -h $DB_HOST -p $DB_PORT -U $DB_USER -d new_database_name < `"$dumpFilePath`"" -ForegroundColor White
+        Write-Host "pg_restore -h $DB_HOST -p $DB_PORT -U $DB_USER -d new_database_name --verbose `"$dumpFilePath`"" -ForegroundColor White
     } else {
         Write-Host "❌ Database dump failed with exit code: $LASTEXITCODE" -ForegroundColor Red
     }

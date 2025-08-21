@@ -19,3 +19,4 @@ export class IsValidStatus implements ValidatorConstraintInterface {
     return 'Status must be one of: active, inactive, 1, or 0';
   }
 }
+

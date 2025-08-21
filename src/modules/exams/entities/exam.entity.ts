@@ -6,10 +6,13 @@ import {
   UpdateDateColumn,
   OneToMany,
   Index,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
 import { ExamQuestion } from './exam-question.entity';
 import { ExamRubric } from './exam-rubric.entity';
 import { ExamTimeslot } from './exam-timeslot.entity';
+import { Course } from '../../courses/entities/course.entity';
 
 export enum ExamType {
   PRACTICUM = 'practicum',
@@ -118,6 +121,10 @@ export class Exam {
   updatedAt: Date;
 
   // Relations
+  @ManyToOne(() => Course, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'courseId' })
+  course: Course;
+
   @OneToMany(() => ExamQuestion, (question) => question.exam, {
     cascade: true,
   })

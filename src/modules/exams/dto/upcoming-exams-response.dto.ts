@@ -60,15 +60,15 @@ export class UpcomingExamResponseDto {
     description: 'Timeslot information',
     example: {
       timeslotId: 'e32fbd45-1efd-4e83-bbd5-2c31f75cc79f',
-      startTime: '2025-08-24T02:07:05.359Z',
-      endTime: '2025-08-24T04:07:05.359Z',
+      startTime: '10:00',
+      endTime: '12:00',
       status: 'available',
     },
   })
   timeslot: {
     timeslotId: string;
-    startTime: Date;
-    endTime: Date;
+    startTime: string;
+    endTime: string;
     status: string;
   };
 

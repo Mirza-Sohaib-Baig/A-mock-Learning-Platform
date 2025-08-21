@@ -39,6 +39,34 @@ export class ExamResultResponseDto {
   };
 
   @ApiProperty({
+    description: 'Course information',
+    example: {
+      courseId: 'course-uuid-here',
+      title: 'Introduction to Python Programming',
+    },
+  })
+  course: {
+    courseId: string;
+    title: string;
+  };
+
+  @ApiProperty({
+    description: 'User information',
+    example: {
+      userId: 'user-uuid-here',
+      firstName: 'John',
+      lastName: 'Doe',
+      username: 'john_doe',
+    },
+  })
+  user: {
+    userId: string;
+    firstName: string;
+    lastName: string;
+    username: string;
+  };
+
+  @ApiProperty({
     description: 'Exam results',
     example: {
       score: 85.5,

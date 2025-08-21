@@ -27,6 +27,8 @@ import { SubmitAnswerDto } from '../dto/submit-answer.dto';
 import { NavigateExamDto } from '../dto/navigate-exam.dto';
 import { SubmitExamDto, ExamResultResponseDto } from '../dto/submit-exam.dto';
 import { ExamQuestionResponseDto, ExamSessionResponseDto } from '../dto/exam-question-response.dto';
+import { TimeslotPaginationDto, TimeslotSortBy, SortOrder } from '../dto/timeslot-pagination.dto';
+import { PaginatedTimeslotsResponseDto } from '../dto/paginated-timeslots-response.dto';
 import { QuestionLibraryService } from '../../question-library/question-library.service';
 
 @Injectable()
@@ -51,6 +53,23 @@ export class ExamsService {
     private readonly dataSource: DataSource,
     private readonly questionLibraryService: QuestionLibraryService,
   ) {}
+
+  // Helper method to safely convert date to string format
+  private formatDateForResponse(date: any): string {
+    if (date instanceof Date) {
+      return date.toISOString().split('T')[0];
+    }
+    // If it's already a string, return as is
+    if (typeof date === 'string') {
+      return date;
+    }
+    // Fallback: try to create a Date object
+    try {
+      return new Date(date).toISOString().split('T')[0];
+    } catch {
+      return String(date);
+    }
+  }
 
   // Exam CRUD Operations
   async create(createExamDto: CreateExamDto, instructorId: string): Promise<Exam> {
@@ -1255,47 +1274,46 @@ export class ExamsService {
         throw new NotFoundException(`Exam with ID ${examId} not found`);
       }
 
-      // Validate timeslot times
-      const startTime = new Date(createTimeslotDto.startTime);
-      const endTime = new Date(createTimeslotDto.endTime);
+      // Validate timeslot data
+      if (!createTimeslotDto.date) {
+        throw new BadRequestException('Date is required');
+      }
 
-      if (startTime >= endTime) {
+      if (!createTimeslotDto.startTime || !createTimeslotDto.endTime) {
+        throw new BadRequestException('Start time and end time are required');
+      }
+
+      // Check if start time is before end time
+      if (createTimeslotDto.startTime >= createTimeslotDto.endTime) {
         throw new BadRequestException('Start time must be before end time');
       }
 
-      if (startTime <= new Date()) {
-        throw new BadRequestException('Start time must be in the future');
+      // Check if date is in the future
+      const slotDate = new Date(createTimeslotDto.date);
+      if (slotDate <= new Date()) {
+        throw new BadRequestException('Date must be in the future');
       }
 
-      // Check for overlapping timeslots
-      const overlapping = await queryRunner.manager.findOne(ExamTimeslot, {
-        where: [
-          {
-            examId,
-            startTime: Raw(alias => `${alias} < :endTime AND ${alias} >= :startTime`, {
-              startTime: startTime.toISOString(),
-              endTime: endTime.toISOString(),
-            })
-          },
-          {
-            examId,
-            endTime: Raw(alias => `${alias} > :startTime AND ${alias} <= :endTime`, {
-              startTime: startTime.toISOString(),
-              endTime: endTime.toISOString(),
-            })
-          }
-        ]
+      // Check for duplicate timeslots within the same exam (same date + time)
+      const duplicateTimeslot = await queryRunner.manager.findOne(ExamTimeslot, {
+        where: {
+          examId,
+          date: new Date(createTimeslotDto.date),
+          startTime: createTimeslotDto.startTime,
+          endTime: createTimeslotDto.endTime,
+        }
       });
 
-      if (overlapping) {
-        throw new BadRequestException(`Timeslot overlaps with existing timeslot: ${overlapping.timeslotId}`);
+      if (duplicateTimeslot) {
+        throw new BadRequestException(`Timeslot with same date and time already exists for this exam`);
       }
 
       // Create timeslot
       const timeslot = queryRunner.manager.create(ExamTimeslot, {
         examId,
-        startTime,
-        endTime,
+        date: new Date(createTimeslotDto.date),
+        startTime: createTimeslotDto.startTime,
+        endTime: createTimeslotDto.endTime,
         maxCapacity: createTimeslotDto.maxCapacity,
         status: createTimeslotDto.status || TimeslotStatus.AVAILABLE,
       });
@@ -1346,31 +1364,30 @@ export class ExamsService {
       // Validate all timeslots first
       for (let i = 0; i < timeslots.length; i++) {
         const timeslotDto = timeslots[i];
-        const startTime = new Date(timeslotDto.startTime);
-        const endTime = new Date(timeslotDto.endTime);
+        
+        // Validate date format
+        if (!timeslotDto.date) {
+          errors.push(`Timeslot ${i + 1}: Date is required`);
+        }
 
-        if (startTime >= endTime) {
+        // Validate time format (HH:MM)
+        if (!timeslotDto.startTime || !timeslotDto.endTime) {
+          errors.push(`Timeslot ${i + 1}: Start time and end time are required`);
+        }
+
+        // Check if start time is before end time
+        if (timeslotDto.startTime >= timeslotDto.endTime) {
           errors.push(`Timeslot ${i + 1}: Start time must be before end time`);
         }
 
-        if (startTime <= new Date()) {
-          errors.push(`Timeslot ${i + 1}: Start time must be in the future`);
+        // Check if date is in the future
+        const slotDate = new Date(timeslotDto.date);
+        if (slotDate <= new Date()) {
+          errors.push(`Timeslot ${i + 1}: Date must be in the future`);
         }
 
-        // Check for conflicts with other timeslots in the same request
-        for (let j = i + 1; j < timeslots.length; j++) {
-          const otherSlot = timeslots[j];
-          const otherStart = new Date(otherSlot.startTime);
-          const otherEnd = new Date(otherSlot.endTime);
-
-          if (
-            (startTime < otherEnd && startTime >= otherStart) ||
-            (endTime > otherStart && endTime <= otherEnd) ||
-            (startTime <= otherStart && endTime >= otherEnd)
-          ) {
-            errors.push(`Timeslots ${i + 1} and ${j + 1} overlap with each other`);
-          }
-        }
+        // TODO: Overlapping validation removed - different exams can have timeslots at same time
+        // User-level booking conflict validation will be handled during booking process
       }
 
       if (errors.length > 0) {
@@ -1379,37 +1396,27 @@ export class ExamsService {
 
       // Create all timeslots
       for (const timeslotDto of timeslots) {
-        const startTime = new Date(timeslotDto.startTime);
-        const endTime = new Date(timeslotDto.endTime);
-
-        // Check for overlapping with existing timeslots
-        const overlapping = await queryRunner.manager.count(ExamTimeslot, {
-          where: [
-            {
-              examId,
-              startTime: Raw(alias => `${alias} < :endTime AND ${alias} >= :startTime`, {
-                startTime: startTime.toISOString(),
-                endTime: endTime.toISOString(),
-              })
-            },
-            {
-              examId,
-              endTime: Raw(alias => `${alias} > :startTime AND ${alias} <= :endTime`, {
-                startTime: startTime.toISOString(),
-                endTime: endTime.toISOString(),
-              })
-            }
-          ]
+        // Check for duplicate timeslots within the same exam (same date + time)
+        const duplicateTimeslot = await queryRunner.manager.findOne(ExamTimeslot, {
+          where: {
+            examId,
+            date: new Date(timeslotDto.date),
+            startTime: timeslotDto.startTime,
+            endTime: timeslotDto.endTime,
+          }
         });
 
-        if (overlapping > 0) {
-          throw new BadRequestException(`Timeslot ${timeslotDto.startTime} - ${timeslotDto.endTime} overlaps with existing timeslot`);
+        if (duplicateTimeslot) {
+          throw new BadRequestException(`Timeslot with same date and time already exists for this exam`);
         }
+
+        // Creating timeslot with new date + time format
 
         const timeslot = queryRunner.manager.create(ExamTimeslot, {
           examId,
-          startTime,
-          endTime,
+          date: new Date(timeslotDto.date),
+          startTime: timeslotDto.startTime,
+          endTime: timeslotDto.endTime,
           maxCapacity: timeslotDto.maxCapacity,
           status: timeslotDto.status || TimeslotStatus.AVAILABLE,
         });
@@ -1480,12 +1487,17 @@ export class ExamsService {
             break;
           }
 
-          timeslots.push({
-            startTime: slotStart.toISOString(),
-            endTime: slotEnd.toISOString(),
+          const timeslotData = {
+            date: currentDate.toISOString().split('T')[0], // YYYY-MM-DD format
+            startTime: `${String(slotStart.getHours()).padStart(2, '0')}:${String(slotStart.getMinutes()).padStart(2, '0')}`, // HH:MM format
+            endTime: `${String(slotEnd.getHours()).padStart(2, '0')}:${String(slotEnd.getMinutes()).toString().padStart(2, '0')}`, // HH:MM format
             maxCapacity: generationDto.maxCapacity,
             status: TimeslotStatus.AVAILABLE,
-          });
+          };
+          
+          // Generated timeslot with date + time format
+          
+          timeslots.push(timeslotData);
 
           // Move to next slot (including break time)
           currentTime = new Date(slotEnd.getTime() + (generationDto.breakTime || 15) * 60 * 1000);
@@ -1536,28 +1548,26 @@ export class ExamsService {
 
       // Validate new times if provided
       if (updateData.startTime || updateData.endTime) {
-        const startTime = updateData.startTime ? new Date(updateData.startTime) : timeslot.startTime;
-        const endTime = updateData.endTime ? new Date(updateData.endTime) : timeslot.endTime;
+        const startTime = updateData.startTime || timeslot.startTime;
+        const endTime = updateData.endTime || timeslot.endTime;
 
         if (startTime >= endTime) {
           throw new BadRequestException('Start time must be before end time');
         }
 
-        if (startTime <= new Date()) {
-          throw new BadRequestException('Start time must be in the future');
+        // For time validation, we need to check if the date is in the future
+        if (updateData.date) {
+          const slotDate = new Date(updateData.date);
+          if (slotDate <= new Date()) {
+            throw new BadRequestException('Date must be in the future');
+          }
         }
       }
 
       // Update timeslot
       Object.assign(timeslot, updateData);
       
-      if (updateData.startTime) {
-        timeslot.startTime = new Date(updateData.startTime);
-      }
-      
-      if (updateData.endTime) {
-        timeslot.endTime = new Date(updateData.endTime);
-      }
+      // No need to convert times to Date objects anymore - they're stored as TIME type
 
       const updatedTimeslot = await queryRunner.manager.save(ExamTimeslot, timeslot);
 
@@ -1623,21 +1633,17 @@ export class ExamsService {
     }
   }
 
-  async getExamTimeslotsByCourse(courseId: string): Promise<Array<{
-    examId: string;
-    examTitle: string;
-    examType: ExamType;
-    timeslots: Array<{
-      timeslotId: string;
-      startTime: Date;
-      endTime: Date;
-      maxCapacity: number;
-      currentBookings: number;
-      availableSpots: number;
-      status: string;
-    }>;
-  }>> {
+  async getExamTimeslotsByCourse(
+    courseId: string,
+    paginationDto: TimeslotPaginationDto = new TimeslotPaginationDto()
+  ): Promise<PaginatedTimeslotsResponseDto> {
     try {
+      // Ensure default values
+      const page = paginationDto.page || 1;
+      const limit = paginationDto.limit || 10;
+      const sortBy = paginationDto.sortBy || TimeslotSortBy.DATE;
+      const sortOrder = paginationDto.sortOrder || SortOrder.DESC;
+
       // First, get all published exams for the course
       const exams = await this.examRepository
         .createQueryBuilder('exam')
@@ -1647,58 +1653,203 @@ export class ExamsService {
         .getMany();
 
       if (exams.length === 0) {
-        return [];
+        return {
+          data: [],
+          page,
+          limit,
+          total: 0,
+          totalPages: 0,
+          hasNextPage: false,
+          hasPrevPage: false,
+          nextPage: null,
+          prevPage: null,
+          startItem: 0,
+          endItem: 0,
+        };
       }
 
-      // Get timeslots for all exams in this course
+      // Get timeslots for all exams in this course with pagination
       const examIds = exams.map(exam => exam.examId);
-      const timeslots = await this.timeslotRepository
+      const queryBuilder = this.timeslotRepository
         .createQueryBuilder('timeslot')
         .where('timeslot.examId IN (:...examIds)', { examIds })
         .andWhere('timeslot.status = :status', { status: 'available' })
-        .andWhere('timeslot.startTime > :now', { now: new Date() })
-        .orderBy('timeslot.startTime', 'ASC')
-        .getMany();
+        .andWhere('timeslot.date >= :today', { today: new Date().toISOString().split('T')[0] });
 
-      // Group timeslots by exam
-      const examTimeslots = exams.map(exam => {
-        const examSlots = timeslots
-          .filter(slot => slot.examId === exam.examId)
-          .map(slot => ({
-            timeslotId: slot.timeslotId,
-            startTime: slot.startTime,
-            endTime: slot.endTime,
-            maxCapacity: slot.maxCapacity,
-            currentBookings: slot.currentBookings,
-            availableSpots: slot.maxCapacity - slot.currentBookings,
-            status: slot.status,
-          }));
+      // Apply filters
+      if (paginationDto.status) {
+        queryBuilder.andWhere('timeslot.status = :status', { status: paginationDto.status });
+      }
 
-        return {
-          examId: exam.examId,
-          examTitle: exam.title,
-          examType: exam.examType,
-          timeslots: examSlots,
-        };
-      }).filter(exam => exam.timeslots.length > 0); // Only return exams that have available timeslots
+      if (paginationDto.date) {
+        queryBuilder.andWhere('timeslot.date = :date', { date: new Date(paginationDto.date) });
+      }
 
-      return examTimeslots;
+      if (paginationDto.startTime) {
+        queryBuilder.andWhere('timeslot.startTime >= :startTime', { startTime: paginationDto.startTime });
+      }
+
+      if (paginationDto.endTime) {
+        queryBuilder.andWhere('timeslot.endTime <= :endTime', { endTime: paginationDto.endTime });
+      }
+
+      if (paginationDto.minCapacity !== undefined) {
+        queryBuilder.andWhere('timeslot.maxCapacity >= :minCapacity', { minCapacity: paginationDto.minCapacity });
+      }
+
+      if (paginationDto.maxCapacity !== undefined) {
+        queryBuilder.andWhere('timeslot.maxCapacity <= :maxCapacity', { maxCapacity: paginationDto.maxCapacity });
+      }
+
+      // Get total count for pagination
+      const total = await queryBuilder.getCount();
+
+      // Apply sorting
+      queryBuilder.orderBy(`timeslot.${sortBy}`, sortOrder);
+      
+      // Apply pagination
+      queryBuilder
+        .skip((page - 1) * limit)
+        .take(limit);
+
+      const timeslots = await queryBuilder.getMany();
+
+      // Transform timeslots to include computed fields
+      const transformedTimeslots = timeslots.map(timeslot => ({
+        timeslotId: timeslot.timeslotId,
+        examId: timeslot.examId,
+        date: String(timeslot.date).split('T')[0],
+        startTime: timeslot.startTime,
+        endTime: timeslot.endTime,
+        maxCapacity: timeslot.maxCapacity,
+        currentBookings: timeslot.currentBookings,
+        status: timeslot.status,
+        createdAt: timeslot.createdAt,
+        updatedAt: timeslot.updatedAt,
+        availableSpots: timeslot.maxCapacity - timeslot.currentBookings,
+      }));
+
+      // Calculate pagination metadata
+      const totalPages = Math.ceil(total / limit);
+      const hasNextPage = page < totalPages;
+      const hasPrevPage = page > 1;
+      const nextPage = hasNextPage ? page + 1 : null;
+      const prevPage = hasPrevPage ? page - 1 : null;
+      const startItem = (page - 1) * limit + 1;
+      const endItem = Math.min(page * limit, total);
+
+      return {
+        data: transformedTimeslots,
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNextPage,
+        hasPrevPage,
+        nextPage,
+        prevPage,
+        startItem,
+        endItem,
+      };
     } catch (error) {
       this.logger.error(`Failed to get exam timeslots for course ${courseId}: ${error.message}`, error.stack);
       throw new InternalServerErrorException('Failed to get exam timeslots');
     }
   }
 
-  async getExamTimeslots(examId: string): Promise<ExamTimeslot[]> {
+  async getExamTimeslots(
+    examId: string, 
+    paginationDto: TimeslotPaginationDto = new TimeslotPaginationDto()
+  ): Promise<PaginatedTimeslotsResponseDto> {
     try {
       const exam = await this.findOne(examId);
       
-      const timeslots = await this.timeslotRepository.find({
-        where: { examId },
-        order: { startTime: 'ASC' },
-      });
+      // Ensure default values
+      const page = paginationDto.page || 1;
+      const limit = paginationDto.limit || 10;
+      const sortBy = paginationDto.sortBy || TimeslotSortBy.DATE;
+      const sortOrder = paginationDto.sortOrder || SortOrder.DESC;
+      
+      // Build query with filters
+      const queryBuilder = this.timeslotRepository
+        .createQueryBuilder('timeslot')
+        .where('timeslot.examId = :examId', { examId });
 
-      return timeslots;
+      // Apply filters
+      if (paginationDto.status) {
+        queryBuilder.andWhere('timeslot.status = :status', { status: paginationDto.status });
+      }
+
+      if (paginationDto.date) {
+        queryBuilder.andWhere('timeslot.date = :date', { date: new Date(paginationDto.date) });
+      }
+
+      if (paginationDto.startTime) {
+        queryBuilder.andWhere('timeslot.startTime >= :startTime', { startTime: paginationDto.startTime });
+      }
+
+      if (paginationDto.endTime) {
+        queryBuilder.andWhere('timeslot.endTime <= :endTime', { endTime: paginationDto.endTime });
+      }
+
+      if (paginationDto.minCapacity !== undefined) {
+        queryBuilder.andWhere('timeslot.maxCapacity >= :minCapacity', { minCapacity: paginationDto.minCapacity });
+      }
+
+      if (paginationDto.maxCapacity !== undefined) {
+        queryBuilder.andWhere('timeslot.maxCapacity <= :maxCapacity', { maxCapacity: paginationDto.maxCapacity });
+      }
+
+      // Get total count for pagination
+      const total = await queryBuilder.getCount();
+
+      // Apply sorting
+      queryBuilder.orderBy(`timeslot.${sortBy}`, sortOrder);
+      
+      // Apply pagination
+      queryBuilder
+        .skip((page - 1) * limit)
+        .take(limit);
+
+      const timeslots = await queryBuilder.getMany();
+
+      // Transform timeslots to include computed fields
+      const transformedTimeslots = timeslots.map(timeslot => ({
+        timeslotId: timeslot.timeslotId,
+        examId: timeslot.examId,
+        date: String(timeslot.date).split('T')[0],
+        startTime: timeslot.startTime,
+        endTime: timeslot.endTime,
+        maxCapacity: timeslot.maxCapacity,
+        currentBookings: timeslot.currentBookings,
+        status: timeslot.status,
+        createdAt: timeslot.createdAt,
+        updatedAt: timeslot.updatedAt,
+        availableSpots: timeslot.maxCapacity - timeslot.currentBookings,
+      }));
+
+      // Calculate pagination metadata
+      const totalPages = Math.ceil(total / limit);
+      const hasNextPage = page < totalPages;
+      const hasPrevPage = page > 1;
+      const nextPage = hasNextPage ? page + 1 : null;
+      const prevPage = hasPrevPage ? page - 1 : null;
+      const startItem = (page - 1) * limit + 1;
+      const endItem = Math.min(page * limit, total);
+
+      return {
+        data: transformedTimeslots,
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNextPage,
+        hasPrevPage,
+        nextPage,
+        prevPage,
+        startItem,
+        endItem,
+      };
     } catch (error) {
       this.logger.error(`Failed to get timeslots for exam ${examId}: ${error.message}`, error.stack);
       if (error instanceof NotFoundException) {
@@ -1761,7 +1912,10 @@ export class ExamsService {
         throw new BadRequestException('Timeslot is fully booked');
       }
 
-      if (timeslot.startTime <= new Date()) {
+      // Check if timeslot date is in the past
+      const now = new Date();
+      const timeslotDate = new Date(timeslot.date);
+      if (timeslotDate <= now) {
         throw new BadRequestException('Cannot book past timeslots');
       }
 
@@ -1781,6 +1935,46 @@ export class ExamsService {
 
       if (existingExamBooking && existingExamBooking.status !== BookingStatus.CANCELLED) {
         throw new ConflictException('User already has an active booking for this exam');
+      }
+
+      // Check for user-level time conflicts - user cannot book overlapping timeslots
+      const userActiveBookings = await queryRunner.manager.find(ExamBooking, {
+        where: { 
+          userId, 
+          status: Not(BookingStatus.CANCELLED) // Only check active bookings
+        },
+        relations: ['timeslot'],
+      });
+
+      // Check if any existing booking conflicts with the new timeslot
+      for (const existingBooking of userActiveBookings) {
+        const existingTimeslot = existingBooking.timeslot;
+        
+        // Skip if it's the same timeslot (already handled above)
+        if (existingTimeslot.timeslotId === timeslotId) {
+          continue;
+        }
+
+        // Check if dates are the same
+        if (existingTimeslot.date.getTime() === timeslot.date.getTime()) {
+          // Check if times overlap
+          const existingStart = existingTimeslot.startTime;
+          const existingEnd = existingTimeslot.endTime;
+          const newStart = timeslot.startTime;
+          const newEnd = timeslot.endTime;
+
+          // Check for time overlap (HH:MM format)
+          if (
+            (newStart < existingEnd && newStart >= existingStart) ||
+            (newEnd > existingStart && newEnd <= existingEnd) ||
+            (newStart <= existingStart && newEnd >= existingEnd)
+          ) {
+            throw new ConflictException(
+              `You already have a booking at ${existingStart}-${existingEnd} on ${existingTimeslot.date.toDateString()}. ` +
+              `Cannot book overlapping timeslot ${newStart}-${newEnd}.`
+            );
+          }
+        }
       }
 
       let savedBooking: ExamBooking;
@@ -1898,7 +2092,10 @@ export class ExamsService {
       }
 
       // Check if it's too late to cancel (e.g., less than 24 hours before exam)
-      const hoursUntilExam = (booking.timeslot.startTime.getTime() - new Date().getTime()) / (1000 * 60 * 60);
+      const examDateTime = new Date(booking.timeslot.date);
+      const [startHour, startMinute] = booking.timeslot.startTime.split(':').map(Number);
+      examDateTime.setHours(startHour, startMinute, 0, 0);
+      const hoursUntilExam = (examDateTime.getTime() - new Date().getTime()) / (1000 * 60 * 60);
       if (hoursUntilExam < 24) {
         throw new BadRequestException('Cannot cancel booking less than 24 hours before exam');
       }
@@ -2035,21 +2232,27 @@ export class ExamsService {
         .leftJoinAndSelect('exam.questions', 'questions')
         .where('booking.userId = :userId', { userId })
         .andWhere('booking.status = :status', { status: BookingStatus.BOOKED })
-        .andWhere('timeslot.startTime > :now', { now: new Date() })
-        .orderBy('timeslot.startTime', 'ASC')
+        .andWhere('timeslot.date >= :today', { today: new Date().toISOString().split('T')[0] })
+        .orderBy('timeslot.date', 'DESC')
+        .addOrderBy('timeslot.startTime', 'DESC')
         .getMany();
 
       // Transform bookings to response DTOs with computed fields
-      const upcomingExams: UpcomingExamResponseDto[] = bookings.map(booking => {
+      const upcomingExams = bookings.map(booking => {
         const now = new Date();
-        const examStartTime = new Date(booking.timeslot.startTime);
-        const daysUntilExam = Math.ceil((examStartTime.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+        
+        // Combine date and time to create proper datetime
+        const examDate = new Date(booking.timeslot.date);
+        const [startHour, startMinute] = booking.timeslot.startTime.split(':').map(Number);
+        examDate.setHours(startHour, startMinute, 0, 0);
+        
+        const daysUntilExam = Math.ceil((examDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
         
         // Calculate permissions based on timing and status
         const canStart = (
           daysUntilExam <= 1 && // Can start if exam is within 24 hours
-          examStartTime.getTime() - now.getTime() <= 15 * 60 * 1000 && // And within 15 minutes of start time
-          examStartTime.getTime() > now.getTime() // But not past start time
+          examDate.getTime() - now.getTime() <= 15 * 60 * 1000 && // And within 15 minutes of start time
+          examDate.getTime() > now.getTime() // But not past start time
         );
         
         const canCancel = daysUntilExam > 1; // Can cancel if more than 24 hours away
@@ -2094,7 +2297,7 @@ export class ExamsService {
 
       this.logger.log(`Found ${upcomingExams.length} upcoming exams for user ${userId}`);
 
-      return upcomingExams;
+      return upcomingExams as UpcomingExamResponseDto[];
     } catch (error) {
       this.logger.error(`Failed to get upcoming exams for user ${userId}: ${error.message}`, error.stack);
       throw new InternalServerErrorException('Failed to retrieve upcoming exams');
@@ -2137,15 +2340,20 @@ export class ExamsService {
 
       // Check if exam can be started (within allowed time window)
       const now = new Date();
-      const timeslotStart = new Date(booking.timeslot.startTime);
-      const allowedStartTime = new Date(timeslotStart.getTime() - 15 * 60 * 1000); // 15 minutes before
+      
+      // Combine date and time to create proper datetime
+      const timeslotDate = new Date(booking.timeslot.date);
+      const [startHour, startMinute] = booking.timeslot.startTime.split(':').map(Number);
+      timeslotDate.setHours(startHour, startMinute, 0, 0);
+      
+      const allowedStartTime = new Date(timeslotDate.getTime() - 15 * 60 * 1000); // 15 minutes before
 
       // if (now < allowedStartTime) {
       //   throw new BadRequestException('Exam cannot be started yet. Please wait until 15 minutes before the scheduled time.');
       // }
 
       // Temporarily disabled for testing
-      // if (now > timeslotStart) {
+      // if (now > timeslotDate) {
       //   throw new BadRequestException('Exam start time has passed');
       // }
 
@@ -2421,7 +2629,7 @@ export class ExamsService {
     try {
       const instance = await queryRunner.manager.findOne(ExamInstance, {
         where: { instanceId, userId },
-        relations: ['exam', 'exam.questions', 'exam.questions.questionLibrary'],
+        relations: ['exam', 'exam.questions', 'exam.questions.questionLibrary', 'exam.course', 'user'],
       });
 
       if (!instance) {
@@ -2540,6 +2748,16 @@ export class ExamsService {
           examId: instance.exam.examId,
           title: instance.exam.title,
         },
+        course: {
+          courseId: instance.exam.course?.courseId || '',
+          title: instance.exam.course?.title || 'Unknown Course',
+        },
+        user: {
+          userId: instance.user?.userId || '',
+          firstName: instance.user?.firstName || '',
+          lastName: instance.user?.lastName || '',
+          username: instance.user?.username || '',
+        },
         result: {
           score: totalScore,
           percentage: Number(percentage.toFixed(2)),
@@ -2654,7 +2872,7 @@ export class ExamsService {
     try {
       const instance = await queryRunner.manager.findOne(ExamInstance, {
         where: { instanceId },
-        relations: ['exam', 'exam.questions', 'exam.questions.questionLibrary'],
+        relations: ['exam', 'exam.questions', 'exam.questions.questionLibrary', 'exam.course', 'user'],
       });
 
       if (!instance) {
@@ -2758,7 +2976,7 @@ export class ExamsService {
     try {
       const instance = await this.examInstanceRepository.findOne({
         where: { instanceId, userId },
-        relations: ['exam'],
+        relations: ['exam', 'exam.course', 'user'],
       });
 
       if (!instance) {
@@ -2780,6 +2998,16 @@ export class ExamsService {
         exam: {
           examId: instance.exam.examId,
           title: instance.exam.title,
+        },
+        course: {
+          courseId: instance.exam.course?.courseId || '',
+          title: instance.exam.course?.title || 'Unknown Course',
+        },
+        user: {
+          userId: instance.user?.userId || '',
+          firstName: instance.user?.firstName || '',
+          lastName: instance.user?.lastName || '',
+          username: instance.user?.username || '',
         },
         result: {
           score: instance.score || 0,
