@@ -19,9 +19,10 @@ export enum TimeslotStatus {
 
 @Entity('exam_timeslots')
 @Index(['examId'])
+@Index(['date'])
 @Index(['startTime'])
 @Index(['status'])
-@Index(['examId', 'startTime'], { unique: true })
+// Removed unique constraint - different exams can have timeslots at same time
 export class ExamTimeslot {
   @PrimaryGeneratedColumn('uuid')
   timeslotId: string;
@@ -29,11 +30,14 @@ export class ExamTimeslot {
   @Column({ type: 'uuid' })
   examId: string;
 
-  @Column({ type: 'timestamp' })
-  startTime: Date;
+  @Column({ type: 'date' })
+  date: Date;
 
-  @Column({ type: 'timestamp' })
-  endTime: Date;
+  @Column({ type: 'time' })
+  startTime: string;
+
+  @Column({ type: 'time' })
+  endTime: string;
 
   @Column({ type: 'int', default: 1 })
   maxCapacity: number;
@@ -63,10 +67,15 @@ export class ExamTimeslot {
 
   // Computed properties
   get isAvailable(): boolean {
+    const now = new Date();
+    const slotDateTime = new Date(this.date);
+    const [startHour, startMinute] = this.startTime.split(':').map(Number);
+    slotDateTime.setHours(startHour, startMinute, 0, 0);
+    
     return (
       this.status === TimeslotStatus.AVAILABLE &&
       this.currentBookings < this.maxCapacity &&
-      this.startTime > new Date()
+      slotDateTime > now
     );
   }
 

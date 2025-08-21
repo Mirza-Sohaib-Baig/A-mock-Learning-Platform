@@ -36,6 +36,8 @@ import { DuplicateExamDto } from '../dto/duplicate-exam.dto';
 import { CreateBookingDto } from '../dto/create-booking.dto';
 import { GetAvailableExamsDto } from '../dto/get-available-exams.dto';
 import { CreateTimeslotDto, CreateMultipleTimeslotsDto, BulkTimeslotGenerationDto } from '../dto/create-timeslot.dto';
+import { TimeslotPaginationDto } from '../dto/timeslot-pagination.dto';
+import { PaginatedTimeslotsResponseDto } from '../dto/paginated-timeslots-response.dto';
 import { UpcomingExamResponseDto } from '../dto/upcoming-exams-response.dto';
 import { StartExamDto } from '../dto/start-exam.dto';
 import { SubmitAnswerDto } from '../dto/submit-answer.dto';
@@ -759,54 +761,39 @@ export class ExamsController {
   // Exam Timeslot Endpoints
   @Get('timeslots/course/:courseId')
   @ApiOperation({ 
-    summary: 'Get exam timeslots by course',
-    description: 'Get all available exam timeslots for a specific course. Returns exams with their timeslots grouped by exam.'
+    summary: 'Get exam timeslots by course with pagination',
+    description: 'Get paginated available exam timeslots for a specific course with filtering and sorting options'
   })
   @ApiResponse({ 
     status: 200, 
     description: 'Exam timeslots retrieved successfully',
-    schema: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          examId: { type: 'string' },
-          examTitle: { type: 'string' },
-          examType: { type: 'string', enum: ['practicum', 'proctored', 'practice_assignment'] },
-          timeslots: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                timeslotId: { type: 'string' },
-                startTime: { type: 'string', format: 'date-time' },
-                endTime: { type: 'string', format: 'date-time' },
-                maxCapacity: { type: 'number' },
-                currentBookings: { type: 'number' },
-                availableSpots: { type: 'number' },
-                status: { type: 'string' }
-              }
-            }
-          }
-        }
-      }
-    }
+    type: PaginatedTimeslotsResponseDto
   })
   @ApiResponse({ status: 404, description: 'Course not found or no exams available' })
   @ApiResponse({ status: 500, description: 'Internal server error' })
-  async getExamTimeslotsByCourse(@Param('courseId') courseId: string): Promise<any> {
-    return this.examsService.getExamTimeslotsByCourse(courseId);
+  async getExamTimeslotsByCourse(
+    @Param('courseId') courseId: string,
+    @Query() paginationDto: TimeslotPaginationDto
+  ): Promise<PaginatedTimeslotsResponseDto> {
+    return this.examsService.getExamTimeslotsByCourse(courseId, paginationDto);
   }
 
   @Get(':examId/timeslots')
   @ApiOperation({ 
-    summary: 'Get timeslots for a specific exam',
-    description: 'Get all timeslots for a specific exam'
+    summary: 'Get timeslots for a specific exam with pagination',
+    description: 'Get paginated timeslots for a specific exam with filtering and sorting options'
   })
-  @ApiResponse({ status: 200, description: 'Exam timeslots retrieved successfully' })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Exam timeslots retrieved successfully',
+    type: PaginatedTimeslotsResponseDto
+  })
   @ApiResponse({ status: 404, description: 'Exam not found' })
-  async getExamTimeslots(@Param('examId') examId: string): Promise<any> {
-    return this.examsService.getExamTimeslots(examId);
+  async getExamTimeslots(
+    @Param('examId') examId: string,
+    @Query() paginationDto: TimeslotPaginationDto
+  ): Promise<PaginatedTimeslotsResponseDto> {
+    return this.examsService.getExamTimeslots(examId, paginationDto);
   }
 
   @Post(':examId/timeslots')

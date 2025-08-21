@@ -10,24 +10,31 @@ import {
   ValidateNested,
   IsArray,
   ArrayMinSize,
+  Matches,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { TimeslotStatus } from '../entities/exam-timeslot.entity';
 
 export class CreateTimeslotDto {
   @ApiProperty({
-    description: 'Start time of the timeslot',
-    example: '2024-03-15T10:00:00Z',
+    description: 'Date of the timeslot',
+    example: '2024-03-15',
   })
-  @IsDateString()
+  @IsNotEmpty()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Date must be in YYYY-MM-DD format' })
+  date: string;
+
+  @ApiProperty({
+    description: 'Start time of the timeslot (24-hour format)',
+    example: '10:00',
+  })
   @IsNotEmpty()
   startTime: string;
 
   @ApiProperty({
-    description: 'End time of the timeslot',
-    example: '2024-03-15T12:00:00Z',
+    description: 'End time of the timeslot (24-hour format)',
+    example: '12:00',
   })
-  @IsDateString()
   @IsNotEmpty()
   endTime: string;
 
@@ -59,14 +66,16 @@ export class CreateMultipleTimeslotsDto {
     type: [CreateTimeslotDto],
     example: [
       {
-        startTime: '2024-03-15T10:00:00Z',
-        endTime: '2024-03-15T12:00:00Z',
+        date: '2024-03-15',
+        startTime: '10:00',
+        endTime: '12:00',
         maxCapacity: 30,
         status: 'available'
       },
       {
-        startTime: '2024-03-15T14:00:00Z',
-        endTime: '2024-03-15T16:00:00Z',
+        date: '2024-03-15',
+        startTime: '14:00',
+        endTime: '16:00',
         maxCapacity: 25,
         status: 'available'
       }

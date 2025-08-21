@@ -36,6 +36,7 @@
     "typeorm": "ts-node -r tsconfig-paths/register node_modules/typeorm/cli.js",
     "migration:run": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:run -d ./data-source.ts",
     "migration:generate": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:generate -d ./data-source.ts",
+    "cleanup:duplicates": "node scripts/cleanup-duplicate-timeslots.js",
     "docs": "compodoc -p tsconfig.json -d docs",
     "docs:serve": "compodoc -s -d docs"
   },

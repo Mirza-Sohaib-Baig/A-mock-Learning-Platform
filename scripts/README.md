@@ -100,3 +100,74 @@ psql -h localhost -p 5432 -U postgres -d new_database_name < "path/to/dump_file.
 - Check PostgreSQL logs for detailed error messages
 - Verify database connection with `psql` command
 - Ensure all environment variables are set correctly
+
+# Database Cleanup Scripts
+
+## Cleanup Duplicate Timeslots
+
+This script removes duplicate timeslots from the database to maintain data integrity.
+
+### What it does:
+- Finds timeslots with identical `examId`, `date`, `startTime`, and `endTime`
+- Keeps the first occurrence and deletes duplicates
+- Checks for existing bookings before deletion (preserves data integrity)
+- Provides detailed logging of the cleanup process
+
+### Usage:
+
+#### Option 1: Using npm script
+```bash
+npm run cleanup:duplicates
+```
+
+#### Option 2: Direct execution
+```bash
+node scripts/cleanup-duplicate-timeslots.js
+```
+
+#### Option 3: With custom database configuration
+```bash
+DB_HOST=localhost DB_PORT=5432 DB_NAME=stellar_lms DB_USER=postgres DB_PASSWORD=your_password node scripts/cleanup-duplicate-timeslots.js
+```
+
+### Environment Variables:
+- `DB_HOST`: Database host (default: localhost)
+- `DB_PORT`: Database port (default: 5432)
+- `DB_NAME`: Database name (default: stellar_lms)
+- `DB_USER`: Database user (default: postgres)
+- `DB_PASSWORD`: Database password (default: password)
+
+### Safety Features:
+- ✅ Only deletes timeslots without existing bookings
+- ✅ Preserves the first occurrence of each duplicate
+- ✅ Provides detailed logging and verification
+- ✅ Transaction-safe operations
+
+### Example Output:
+```
+🔌 Connecting to database...
+✅ Connected to database
+🔍 Finding duplicate timeslots...
+📊 Found 3 groups of duplicate timeslots:
+
+📅 Exam: f4b72bee-8c5b-4450-a476-0bc0e5e46f19
+   Date: 2025-08-22, Time: 08:00-08:30
+   Duplicates: 2 timeslots
+   IDs: 63041d20-8e9e-457a-a0ca-b3d2936984e0, 2b4eb597-c233-4788-b210-1c8b39e25a76
+   🗑️  Deleted 1 duplicate timeslots
+
+🎉 Cleanup completed!
+📊 Total duplicate timeslots deleted: 1
+🔍 Verifying cleanup...
+✅ All duplicates have been successfully removed
+🏁 Script execution completed
+```
+
+### When to run:
+- After bulk timeslot generation operations
+- When you notice duplicate timeslots in the admin panel
+- As part of regular database maintenance
+- Before major data migrations
+
+### Note:
+This script is safe to run multiple times. It will only delete actual duplicates and will skip any timeslots that have existing bookings.
