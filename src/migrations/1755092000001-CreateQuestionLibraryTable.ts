@@ -62,13 +62,24 @@ export class CreateQuestionLibraryTable1755092000001 implements MigrationInterfa
                 console.log('ℹ️ No orphaned question references found');
             }
             
-            console.log('🔗 Adding foreign key constraint to exam_questions table...');
-            await queryRunner.query(`
-                ALTER TABLE "exam_questions" 
-                ADD CONSTRAINT "FK_exam_questions_question_library" 
-                FOREIGN KEY ("questionLibraryId") REFERENCES "question_library"("questionId") ON DELETE SET NULL ON UPDATE CASCADE
+            // Check if the constraint already exists before adding it
+            const constraintExists = await queryRunner.query(`
+                SELECT 1 FROM information_schema.table_constraints 
+                WHERE constraint_name = 'FK_exam_questions_question_library' 
+                AND table_name = 'exam_questions'
             `);
-            console.log('✅ Foreign key constraint added');
+            
+            if (constraintExists.length === 0) {
+                console.log('🔗 Adding foreign key constraint to exam_questions table...');
+                await queryRunner.query(`
+                    ALTER TABLE "exam_questions" 
+                    ADD CONSTRAINT "FK_exam_questions_question_library" 
+                    FOREIGN KEY ("questionLibraryId") REFERENCES "question_library"("questionId") ON DELETE SET NULL ON UPDATE CASCADE
+                `);
+                console.log('✅ Foreign key constraint added');
+            } else {
+                console.log('ℹ️ Foreign key constraint already exists, skipping...');
+            }
         } else {
             console.log('ℹ️ exam_questions table does not exist, skipping foreign key constraint');
         }
@@ -82,8 +93,20 @@ export class CreateQuestionLibraryTable1755092000001 implements MigrationInterfa
         // Drop foreign key constraint if it exists
         const examQuestionsTableExists = await queryRunner.hasTable('exam_questions');
         if (examQuestionsTableExists) {
-            console.log('🔗 Dropping foreign key constraint...');
-            await queryRunner.query(`ALTER TABLE "exam_questions" DROP CONSTRAINT IF EXISTS "FK_exam_questions_question_library"`);
+            // Check if the constraint exists before dropping it
+            const constraintExists = await queryRunner.query(`
+                SELECT 1 FROM information_schema.table_constraints 
+                WHERE constraint_name = 'FK_exam_questions_question_library' 
+                AND table_name = 'exam_questions'
+            `);
+            
+            if (constraintExists.length > 0) {
+                console.log('🔗 Dropping foreign key constraint...');
+                await queryRunner.query(`ALTER TABLE "exam_questions" DROP CONSTRAINT "FK_exam_questions_question_library"`);
+                console.log('✅ Foreign key constraint dropped');
+            } else {
+                console.log('ℹ️ Foreign key constraint does not exist, skipping...');
+            }
         }
 
         // Drop indexes
