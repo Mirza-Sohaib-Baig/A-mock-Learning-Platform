@@ -16,6 +16,7 @@ import { ProfileCompletionService } from './profile-completion.service';
 import { User } from '../entities/user.entity';
 import { AttachmentsService } from '../../attachments/services/attachments.service';
 import { UploadResumeDto, ResumeResponseDto } from '../dto/resume.dto';
+import { ProfileImageResponseDto, BannerImageResponseDto, UserImagesResponseDto } from '../dto/profile-image.dto';
 
 @Injectable()
 export class ProfileService {
@@ -32,6 +33,8 @@ export class ProfileService {
     private profileQuestionRepository: Repository<ProfileQuestion>,
     @InjectRepository(ProfileQuestionAnswer)
     private profileQuestionAnswerRepository: Repository<ProfileQuestionAnswer>,
+    @InjectRepository(User)
+    private userRepository: Repository<User>,
     private profileCompletionService: ProfileCompletionService,
     private attachmentsService: AttachmentsService
   ) {}
@@ -174,6 +177,7 @@ export class ProfileService {
           lastName: true,
           imageUrl: true,
           roles: true,
+          bannerUrl: true,
         }
       }
     });
@@ -498,7 +502,7 @@ export class ProfileService {
       fileSize: attachment.fileSize,
       mimeType: attachment.mimeType,
       uploadedAt: attachment.createdAt,
-      downloadUrl: `/api/attachments/${attachment.attachmentId}`,
+      downloadUrl: `/api/uploads/${attachment.filePath}`,
     };
   }
 
@@ -529,7 +533,7 @@ export class ProfileService {
       fileSize: resumeAttachment.fileSize,
       mimeType: resumeAttachment.mimeType,
       uploadedAt: resumeAttachment.createdAt,
-      downloadUrl: `/api/attachments/${resumeAttachment.attachmentId}`,
+      downloadUrl: `/api/uploads/${profile.resumePath}`,
     };
   }
 
@@ -555,5 +559,232 @@ export class ProfileService {
     // Clear resume path from profile
     profile.resumePath = null;
     await this.userProfileRepository.save(profile);
+  }
+
+  // ===== PROFILE IMAGE MANAGEMENT =====
+
+  /**
+   * Helper method to get file extension from file path
+   */
+  private getFileExtension(filePath: string): string {
+    const parts = filePath.split('.');
+    return parts[parts.length - 1] || 'jpg';
+  }
+
+  /**
+   * Helper method to get the actual filename from file path
+   */
+  private getFileNameFromPath(filePath: string): string {
+    const parts = filePath.split('/');
+    return parts[parts.length - 1] || 'unknown';
+  }
+
+  /**
+   * Upload a profile image for the user
+   */
+  async uploadProfileImage(
+    userId: string, 
+    file: Express.Multer.File
+  ): Promise<ProfileImageResponseDto> {
+    // Get user entity to update imageUrl
+    const user = await this.userRepository.findOne({ where: { userId } });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    // Upload the profile image file using attachments service
+    const attachment = await this.attachmentsService.uploadAttachment({
+      file,
+      attachableType: 'User',
+      attachableId: userId,
+      field: 'avatar',
+      uploadedById: userId,
+    });
+
+    // Update user's imageUrl field
+    user.imageUrl = attachment.filePath;
+    await this.userRepository.save(user);
+
+    // Get image dimensions (basic implementation - you might want to use sharp library for this)
+    const dimensions = { width: 400, height: 400 }; // Default dimensions
+
+    // Return profile image response
+    return {
+      imageUrl: attachment.filePath,
+      fileName: attachment.fileName,
+      originalName: attachment.originalName,
+      fileSize: attachment.fileSize,
+      mimeType: attachment.mimeType,
+      dimensions,
+      uploadedAt: attachment.createdAt,
+      displayUrl: `/api/uploads/${attachment.filePath}`,
+    };
+  }
+
+  /**
+   * Get user's current profile image information
+   */
+  async getProfileImage(userId: string): Promise<ProfileImageResponseDto | null> {
+    const user = await this.userRepository.findOne({ where: { userId } });
+    if (!user || !user.imageUrl) {
+      return null;
+    }
+
+    // Get attachment details from the file path
+    const attachments = await this.attachmentsService.getAttachments('User', userId, 'avatar');
+    const profileImageAttachment = attachments[0]; // Should be only one profile image per user
+
+    if (!profileImageAttachment) {
+      return null;
+    }
+
+    // Get image dimensions (basic implementation)
+    const dimensions = { width: 400, height: 400 }; // Default dimensions
+
+    return {
+      imageUrl: user.imageUrl,
+      fileName: profileImageAttachment.fileName,
+      originalName: profileImageAttachment.originalName,
+      fileSize: profileImageAttachment.fileSize,
+      mimeType: profileImageAttachment.mimeType,
+      dimensions,
+      uploadedAt: profileImageAttachment.createdAt,
+      displayUrl: `/api/uploads/${user.imageUrl}`,
+    };
+  }
+
+  /**
+   * Delete user's current profile image
+   */
+  async deleteProfileImage(userId: string): Promise<void> {
+    const user = await this.userRepository.findOne({ where: { userId } });
+    if (!user || !user.imageUrl) {
+      throw new NotFoundException('No profile image found to delete');
+    }
+
+    // Get attachment to delete the file
+    const attachments = await this.attachmentsService.getAttachments('User', userId, 'avatar');
+    const profileImageAttachment = attachments[0];
+
+    if (profileImageAttachment) {
+      // Delete the attachment (this will also delete the file)
+      await this.attachmentsService.deleteAttachment(profileImageAttachment.attachmentId);
+    }
+
+    // Clear imageUrl from user
+    user.imageUrl = null;
+    await this.userRepository.save(user);
+  }
+
+  // ===== BANNER IMAGE MANAGEMENT =====
+
+  /**
+   * Upload a banner image for the user
+   */
+  async uploadBannerImage(
+    userId: string, 
+    file: Express.Multer.File
+  ): Promise<BannerImageResponseDto> {
+    // Get user entity to update bannerUrl
+    const user = await this.userRepository.findOne({ where: { userId } });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    // Upload the banner image file using attachments service
+    const attachment = await this.attachmentsService.uploadAttachment({
+      file,
+      attachableType: 'User',
+      attachableId: userId,
+      field: 'banner',
+      uploadedById: userId,
+    });
+
+    // Update user's bannerUrl field
+    user.bannerUrl = attachment.filePath;
+    await this.userRepository.save(user);
+
+    // Get image dimensions (basic implementation - you might want to use sharp library for this)
+    const dimensions = { width: 1200, height: 400 }; // Default dimensions for banner
+
+    // Return banner image response
+    return {
+      bannerUrl: attachment.filePath,
+      fileName: attachment.fileName,
+      originalName: attachment.originalName,
+      fileSize: attachment.fileSize,
+      mimeType: attachment.mimeType,
+      dimensions,
+      uploadedAt: attachment.createdAt,
+      displayUrl: `/api/uploads/${attachment.filePath}`,
+    };
+  }
+
+  /**
+   * Get user's current banner image information
+   */
+  async getBannerImage(userId: string): Promise<BannerImageResponseDto | null> {
+    const user = await this.userRepository.findOne({ where: { userId } });
+    if (!user || !user.bannerUrl) {
+      return null;
+    }
+
+    // Get attachment details from the file path
+    const attachments = await this.attachmentsService.getAttachments('User', userId, 'banner');
+    const bannerImageAttachment = attachments[0]; // Should be only one banner image per user
+
+    if (!bannerImageAttachment) {
+      return null;
+    }
+
+    // Get image dimensions (basic implementation)
+    const dimensions = { width: 1200, height: 400 }; // Default dimensions
+
+    return {
+      bannerUrl: user.bannerUrl,
+      fileName: bannerImageAttachment.fileName,
+      originalName: bannerImageAttachment.originalName,
+      fileSize: bannerImageAttachment.fileSize,
+      mimeType: bannerImageAttachment.mimeType,
+      dimensions,
+      uploadedAt: bannerImageAttachment.createdAt,
+      displayUrl: `/api/uploads/${user.bannerUrl}`,
+    };
+  }
+
+  /**
+   * Delete user's current banner image
+   */
+  async deleteBannerImage(userId: string): Promise<void> {
+    const user = await this.userRepository.findOne({ where: { userId } });
+    if (!user || !user.bannerUrl) {
+      throw new NotFoundException('No banner image found to delete');
+    }
+
+    // Get attachment to delete the file
+    const attachments = await this.attachmentsService.getAttachments('User', userId, 'banner');
+    const bannerImageAttachment = attachments[0];
+
+    if (bannerImageAttachment) {
+      // Delete the attachment (this will also delete the file)
+      await this.attachmentsService.deleteAttachment(bannerImageAttachment.attachmentId);
+    }
+
+    // Clear bannerUrl from user
+    user.bannerUrl = null;
+    await this.userRepository.save(user);
+  }
+
+  /**
+   * Get all user images (profile and banner)
+   */
+  async getUserImages(userId: string): Promise<UserImagesResponseDto> {
+    const profileImage = await this.getProfileImage(userId);
+    const bannerImage = await this.getBannerImage(userId);
+
+    return {
+      profileImage: profileImage || undefined,
+      bannerImage: bannerImage || undefined,
+    };
   }
 } 
