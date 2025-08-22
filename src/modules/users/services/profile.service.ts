@@ -533,7 +533,7 @@ export class ProfileService {
       fileSize: resumeAttachment.fileSize,
       mimeType: resumeAttachment.mimeType,
       uploadedAt: resumeAttachment.createdAt,
-      downloadUrl: `/api/${profile.resumePath}`,
+      downloadUrl: `/${profile.resumePath}`,
     };
   }
 
