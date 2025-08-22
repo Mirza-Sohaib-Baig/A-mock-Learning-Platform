@@ -15,6 +15,7 @@ import { ExamTimeslot, TimeslotStatus } from '../entities/exam-timeslot.entity';
 import { ExamBooking, BookingStatus } from '../entities/exam-booking.entity';
 import { ExamInstance, ExamInstanceStatus } from '../entities/exam-instance.entity';
 import { CourseProgress } from '../../learner/resources/entities/course-progress.entity';
+import { Course } from '../../courses/entities/course.entity';
 import { CreateExamDto } from '../dto/create-exam.dto';
 import { UpdateExamDto } from '../dto/update-exam.dto';
 import { CreateQuestionDto } from '../dto/create-question.dto';
@@ -1938,6 +1939,15 @@ export class ExamsService {
         throw new ConflictException('User already has an active booking for this exam');
       }
 
+      // If user has a cancelled booking for the same exam, they can only reactivate that specific booking
+      // or book a different timeslot for the same exam (which would be a reschedule scenario)
+      if (existingExamBooking && existingExamBooking.status === BookingStatus.CANCELLED) {
+        // Only allow reactivation if it's the same timeslot
+        if (existingExamBooking.timeslotId !== timeslotId) {
+          throw new ConflictException('You have a cancelled booking for this exam. Please reschedule your existing booking instead of creating a new one.');
+        }
+      }
+
       // Check for user-level time conflicts - user cannot book overlapping timeslots
       const userActiveBookings = await queryRunner.manager.find(ExamBooking, {
         where: { 
@@ -2049,6 +2059,300 @@ export class ExamsService {
       throw new InternalServerErrorException('Failed to book exam timeslot');
     } finally {
       await queryRunner.release();
+    }
+  }
+
+  /**
+   * Reschedule an existing exam booking to a different timeslot
+   * - Only allows rescheduling if more than 24 hours before exam
+   * - Updates the existing booking with new timeslot
+   * - Handles capacity updates for old and new timeslots
+   */
+  async rescheduleExamBooking(
+    userId: string,
+    bookingId: string,
+    newTimeslotId: string
+  ): Promise<ExamBooking> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // Get the existing booking
+      const existingBooking = await queryRunner.manager.findOne(ExamBooking, {
+        where: { bookingId, userId },
+        relations: ['timeslot', 'exam', 'course'],
+      });
+
+      if (!existingBooking) {
+        throw new NotFoundException('Booking not found');
+      }
+
+      if (existingBooking.status !== BookingStatus.BOOKED) {
+        throw new BadRequestException('Only active bookings can be rescheduled');
+      }
+
+      // Check if rescheduling is allowed (more than 24 hours before exam)
+      const now = new Date();
+      const examDate = new Date(existingBooking.timeslot.date);
+      const [startHour, startMinute] = existingBooking.timeslot.startTime.split(':').map(Number);
+      examDate.setHours(startHour, startMinute, 0, 0);
+      
+      const hoursUntilExam = (examDate.getTime() - now.getTime()) / (1000 * 60 * 60);
+      if (hoursUntilExam <= 24) {
+        throw new BadRequestException('Cannot reschedule exam within 24 hours of the scheduled time');
+      }
+
+      // Get the new timeslot
+      const newTimeslot = await queryRunner.manager.findOne(ExamTimeslot, {
+        where: { timeslotId: newTimeslotId, examId: existingBooking.examId },
+      });
+
+      if (!newTimeslot) {
+        throw new NotFoundException('New timeslot not found');
+      }
+
+      // Check if user is trying to reschedule to the same timeslot
+      if (newTimeslotId === existingBooking.timeslotId) {
+        throw new BadRequestException('Cannot reschedule to the same timeslot');
+      }
+
+      if (newTimeslot.status !== 'available') {
+        throw new BadRequestException('New timeslot is not available');
+      }
+
+      if (newTimeslot.currentBookings >= newTimeslot.maxCapacity) {
+        throw new BadRequestException('New timeslot is fully booked');
+      }
+
+      // Check if new timeslot is in the past
+      const newTimeslotDate = new Date(newTimeslot.date);
+      if (newTimeslotDate <= now) {
+        throw new BadRequestException('Cannot reschedule to a past timeslot');
+      }
+
+      // Check for time conflicts with other user bookings
+      const userActiveBookings = await queryRunner.manager.find(ExamBooking, {
+        where: { 
+          userId, 
+          status: Not(BookingStatus.CANCELLED),
+          bookingId: Not(bookingId) // Exclude current booking
+        },
+        relations: ['timeslot'],
+      });
+
+      for (const otherBooking of userActiveBookings) {
+        const otherTimeslot = otherBooking.timeslot;
+        const otherDate = new Date(otherTimeslot.date);
+        const newDate = new Date(newTimeslot.date);
+
+        // Check if dates are the same
+        if (otherDate.getTime() === newDate.getTime()) {
+          // Check if times overlap
+          const otherStart = otherTimeslot.startTime;
+          const otherEnd = otherTimeslot.endTime;
+          const newStart = newTimeslot.startTime;
+          const newEnd = newTimeslot.endTime;
+
+          if (
+            (newStart < otherEnd && newStart >= otherStart) ||
+            (newEnd > otherStart && newEnd <= otherEnd) ||
+            (newStart <= otherStart && newEnd >= otherEnd)
+          ) {
+            throw new ConflictException(
+              `You already have a booking at ${otherStart}-${otherEnd} on ${otherDate.toDateString()}. ` +
+              `Cannot reschedule to overlapping timeslot ${newStart}-${newEnd}.`
+            );
+          }
+        }
+      }
+
+      // Store the old timeslot ID before updating
+      const oldTimeslotId = existingBooking.timeslotId;
+      
+      this.logger.log(`Rescheduling booking ${bookingId} from timeslot ${oldTimeslotId} to ${newTimeslotId}`);
+      
+      // Decrease capacity for old timeslot
+      await queryRunner.manager.update(ExamTimeslot, oldTimeslotId, {
+        currentBookings: () => 'currentBookings - 1',
+      });
+
+      // Increase capacity for new timeslot
+      await queryRunner.manager.update(ExamTimeslot, newTimeslotId, {
+        currentBookings: () => 'currentBookings + 1',
+      });
+
+      // Update the existing booking directly with new values
+      const updatedBookingDetails = {
+        ...existingBooking.bookingDetails,
+        rescheduledAt: new Date(),
+        previousTimeslotId: oldTimeslotId,
+      };
+
+      // Use a more direct approach to update the booking
+      await queryRunner.manager
+        .createQueryBuilder()
+        .update(ExamBooking)
+        .set({
+          timeslotId: newTimeslotId,
+          bookingDate: new Date(),
+          bookingDetails: updatedBookingDetails,
+        })
+        .where('bookingId = :bookingId', { bookingId })
+        .execute();
+
+      // Fetch the updated booking to verify changes
+      const updatedBooking = await queryRunner.manager.findOne(ExamBooking, {
+        where: { bookingId },
+      });
+
+      if (!updatedBooking) {
+        throw new InternalServerErrorException('Failed to retrieve updated booking after reschedule');
+      }
+
+      this.logger.log(`After update - updatedBooking.timeslotId: ${updatedBooking.timeslotId}`);
+      this.logger.log(`Expected timeslotId: ${newTimeslotId}`);
+      this.logger.log(`Timeslot IDs match: ${updatedBooking.timeslotId === newTimeslotId}`);
+      
+      this.logger.log(`After save - updatedBooking.timeslotId: ${updatedBooking.timeslotId}`);
+      
+      // Verify the update was successful
+      if (updatedBooking.timeslotId !== newTimeslotId) {
+        throw new InternalServerErrorException('Failed to update timeslot ID during reschedule');
+      }
+
+      // Commit transaction
+      await queryRunner.commitTransaction();
+
+      this.logger.log(`User ${userId} rescheduled booking ${bookingId} to timeslot ${newTimeslotId}`);
+      this.logger.log(`Updated booking timeslotId: ${updatedBooking.timeslotId}`);
+
+      // Instead of querying again, get the relations separately and build the response
+      const exam = await queryRunner.manager.findOne(Exam, { where: { examId: existingBooking.examId } });
+      const course = await queryRunner.manager.findOne(Course, { where: { courseId: existingBooking.courseId } });
+      const timeslotData = await queryRunner.manager.findOne(ExamTimeslot, { where: { timeslotId: newTimeslotId } });
+
+      if (!exam || !course || !timeslotData) {
+        throw new InternalServerErrorException('Failed to retrieve related data');
+      }
+
+      // Build the response manually with updated data
+      const bookingWithRelations = {
+        ...updatedBooking,
+        exam,
+        course,
+        timeslot: timeslotData,
+      };
+
+      this.logger.log(`Manual response - booking timeslotId: ${bookingWithRelations.timeslotId}`);
+
+      return bookingWithRelations;
+
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      
+      this.logger.error(`Failed to reschedule booking: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException || 
+          error instanceof BadRequestException || 
+          error instanceof ConflictException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to reschedule exam booking');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * Get available timeslots for rescheduling a specific exam
+   * - Excludes the current timeslot
+   * - Only shows available timeslots
+   * - Includes capacity information
+   */
+  async getAvailableTimeslotsForReschedule(
+    userId: string,
+    bookingId: string
+  ): Promise<{
+    currentTimeslot: any;
+    availableTimeslots: any[];
+  }> {
+    try {
+      // Get the current booking
+      const currentBooking = await this.bookingRepository.findOne({
+        where: { bookingId, userId },
+        relations: ['timeslot', 'exam'],
+      });
+
+      if (!currentBooking) {
+        throw new NotFoundException('Booking not found');
+      }
+
+      if (currentBooking.status !== BookingStatus.BOOKED) {
+        throw new BadRequestException('Only active bookings can be rescheduled');
+      }
+
+      // Check if rescheduling is allowed (more than 24 hours before exam)
+      const now = new Date();
+      const examDate = new Date(currentBooking.timeslot.date);
+      const [startHour, startMinute] = currentBooking.timeslot.startTime.split(':').map(Number);
+      examDate.setHours(startHour, startMinute, 0, 0);
+      
+      const hoursUntilExam = (examDate.getTime() - now.getTime()) / (1000 * 60 * 60);
+      if (hoursUntilExam <= 24) {
+        throw new BadRequestException('Cannot reschedule exam within 24 hours of the scheduled time');
+      }
+
+      // Get all available timeslots for the same exam, excluding current one
+      const availableTimeslots = await this.timeslotRepository.find({
+        where: {
+          examId: currentBooking.examId,
+          status: TimeslotStatus.AVAILABLE,
+          timeslotId: Not(currentBooking.timeslotId),
+        },
+        order: {
+          date: 'ASC',
+          startTime: 'ASC',
+        },
+      });
+
+      // Filter out past timeslots and add capacity info
+      const validTimeslots = availableTimeslots
+        .filter(timeslot => {
+          const timeslotDate = new Date(timeslot.date);
+          const [startHour, startMinute] = timeslot.startTime.split(':').map(Number);
+          timeslotDate.setHours(startHour, startMinute, 0, 0);
+          return timeslotDate > now;
+        })
+        .map(timeslot => ({
+          timeslotId: timeslot.timeslotId,
+          date: timeslot.date,
+          startTime: timeslot.startTime,
+          endTime: timeslot.endTime,
+          maxCapacity: timeslot.maxCapacity,
+          currentBookings: timeslot.currentBookings,
+          availableSpots: timeslot.maxCapacity - timeslot.currentBookings,
+        }));
+
+      return {
+        currentTimeslot: {
+          timeslotId: currentBooking.timeslot.timeslotId,
+          date: currentBooking.timeslot.date,
+          startTime: currentBooking.timeslot.startTime,
+          endTime: currentBooking.timeslot.endTime,
+        },
+        availableTimeslots: validTimeslots,
+      };
+
+    } catch (error) {
+      this.logger.error(`Failed to get available timeslots for reschedule: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to get available timeslots for reschedule');
     }
   }
 
@@ -2271,9 +2575,14 @@ export class ExamsService {
         .addOrderBy('timeslot.startTime', 'ASC')
         .getMany();
 
+      // Ensure we get fresh data by using a raw query approach
+
       // Transform bookings to response DTOs with computed fields
       const upcomingExams = bookings.map(booking => {
         const now = new Date();
+        
+        // Debug: Log the type and value of the date field
+        this.logger.log(`Date field type: ${typeof booking.timeslot.date}, value: ${booking.timeslot.date}`);
         
         // Combine date and time to create proper datetime
         const examDate = new Date(booking.timeslot.date);
@@ -2313,7 +2622,8 @@ export class ExamsService {
             passingScore: Number(booking.exam.passingScore),
           },
           timeslot: {
-            timeslotId: booking.timeslot.timeslotId,
+            timeslotId: booking.timeslotId, // Use the booking's timeslotId directly
+            date: typeof booking.timeslot.date === 'string' ? booking.timeslot.date : booking.timeslot.date.toISOString().split('T')[0], // Handle both string and Date types
             startTime: booking.timeslot.startTime,
             endTime: booking.timeslot.endTime,
             status: booking.timeslot.status,

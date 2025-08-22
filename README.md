@@ -643,6 +643,28 @@ GET /exams/bookings/past?courseId=123&status=completed
 
 **Response:** Array of past exam bookings with computed permissions (canRetake, canViewResults, canBookAgain)
 
+#### GET `/exams/bookings/:bookingId/available-timeslots`
+Get available timeslots for rescheduling a specific exam booking.
+
+**Response:** Current timeslot and list of available alternative timeslots with capacity information
+
+#### PATCH `/exams/bookings/:bookingId/reschedule`
+Reschedule an existing exam booking to a different timeslot.
+
+**Description:**
+- Only allowed if more than 24 hours before the exam
+- Automatically handles capacity updates for old and new timeslots
+- Prevents overlapping timeslot conflicts
+
+**Request Body:**
+```json
+{
+  "newTimeslotId": "uuid-of-new-timeslot"
+}
+```
+
+**Response:** Updated booking with new timeslot information
+
 #### GET `/exams/bookings/my`
 Get all exam bookings for the authenticated user.
 

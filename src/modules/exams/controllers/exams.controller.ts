@@ -32,6 +32,7 @@ import { Exam, ExamType } from '../entities/exam.entity';
 import { ExamQuestion } from '../entities/exam-question.entity';
 import { ExamRubric } from '../entities/exam-rubric.entity';
 import { ExamStatus } from '../entities/exam.entity';
+import { ExamBooking } from '../entities/exam-booking.entity';
 import { DuplicateExamDto } from '../dto/duplicate-exam.dto';
 import { CreateBookingDto } from '../dto/create-booking.dto';
 import { GetAvailableExamsDto } from '../dto/get-available-exams.dto';
@@ -1181,6 +1182,70 @@ export class ExamsController {
       status: status ? status.split(',') as any : undefined
     };
     return this.examsService.getPastBookedExams(req.user.userId, filters);
+  }
+
+  @Get('bookings/:bookingId/available-timeslots')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Learner, Role.Student)
+  @ApiOperation({ 
+    summary: 'Get available timeslots for rescheduling',
+    description: 'Get all available timeslots for rescheduling a specific exam booking. Only shows timeslots that are available and not in the past.'
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Available timeslots retrieved successfully'
+  })
+  @ApiResponse({ status: 400, description: 'Cannot reschedule within 24 hours of exam' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Booking not found' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
+  async getAvailableTimeslotsForReschedule(
+    @Param('bookingId') bookingId: string,
+    @Request() req: any
+  ): Promise<any> {
+    return this.examsService.getAvailableTimeslotsForReschedule(req.user.userId, bookingId);
+  }
+
+  @Patch('bookings/:bookingId/reschedule')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Learner, Role.Student)
+  @ApiOperation({ 
+    summary: 'Reschedule an exam booking',
+    description: 'Reschedule an existing exam booking to a different timeslot. Only allowed if more than 24 hours before the exam.'
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        newTimeslotId: {
+          type: 'string',
+          description: 'ID of the new timeslot to reschedule to',
+          example: 'uuid-of-new-timeslot'
+        }
+      },
+      required: ['newTimeslotId']
+    }
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Booking rescheduled successfully',
+    type: ExamBooking
+  })
+  @ApiResponse({ status: 400, description: 'Cannot reschedule within 24 hours of exam or invalid timeslot' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Booking or timeslot not found' })
+  @ApiResponse({ status: 409, description: 'Timeslot conflict or fully booked' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
+  async rescheduleExamBooking(
+    @Param('bookingId') bookingId: string,
+    @Body() rescheduleDto: { newTimeslotId: string },
+    @Request() req: any
+): Promise<ExamBooking> {
+    return this.examsService.rescheduleExamBooking(
+      req.user.userId,
+      bookingId,
+      rescheduleDto.newTimeslotId
+    );
   }
 
   @Delete('bookings/:bookingId')

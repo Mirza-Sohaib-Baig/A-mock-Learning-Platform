@@ -190,6 +190,59 @@ GET /exams/bookings/past?examTitle=midterm&courseTitle=javascript
 
 **Response**: Array of past exam bookings with computed permissions (canRetake, canViewResults, canBookAgain)
 
+### Get Available Timeslots for Rescheduling
+```http
+GET /exams/bookings/:bookingId/available-timeslots
+```
+**Description**: Get all available timeslots for rescheduling a specific exam booking.
+
+**Response**: 
+```json
+{
+  "currentTimeslot": {
+    "timeslotId": "uuid",
+    "date": "2025-08-29",
+    "startTime": "15:45:00",
+    "endTime": "16:15:00"
+  },
+  "availableTimeslots": [
+    {
+      "timeslotId": "uuid",
+      "date": "2025-08-30",
+      "startTime": "10:00:00",
+      "endTime": "10:30:00",
+      "maxCapacity": 30,
+      "currentBookings": 5,
+      "availableSpots": 25
+    }
+  ]
+}
+```
+
+### Reschedule Exam Booking
+```http
+PATCH /exams/bookings/:bookingId/reschedule
+```
+**Description**: Reschedule an existing exam booking to a different timeslot. Only allowed if more than 24 hours before the exam.
+
+**Request Body:**
+```json
+{
+  "newTimeslotId": "uuid-of-new-timeslot"
+}
+```
+
+**Parameters:**
+- `newTimeslotId` (required): ID of the new timeslot to reschedule to
+
+**Response**: Updated booking with new timeslot information
+
+**Rules:**
+- Can only reschedule if more than 24 hours before exam
+- New timeslot must be available and not fully booked
+- Cannot reschedule to overlapping timeslots
+- Automatically handles capacity updates for old and new timeslots
+
 ## Sorting & Pagination
 - **Get APIs return timeslots in descending order** by date and time (default)
 - **Pagination support** with configurable page size (1-100 items per page)
