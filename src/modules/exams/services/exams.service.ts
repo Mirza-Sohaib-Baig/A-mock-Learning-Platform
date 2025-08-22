@@ -22,6 +22,7 @@ import { CreateRubricDto } from '../dto/create-rubric.dto';
 import { PublishExamDto } from '../dto/publish-exam.dto';
 import { GetAvailableExamsDto } from '../dto/get-available-exams.dto';
 import { UpcomingExamResponseDto } from '../dto/upcoming-exams-response.dto';
+import { PastExamResponseDto } from '../dto/past-exams-response.dto';
 import { StartExamDto } from '../dto/start-exam.dto';
 import { SubmitAnswerDto } from '../dto/submit-answer.dto';
 import { NavigateExamDto } from '../dto/navigate-exam.dto';
@@ -1955,8 +1956,12 @@ export class ExamsService {
           continue;
         }
 
+        // Ensure dates are Date objects before calling getTime()
+        const existingTimeslotDate = new Date(existingTimeslot.date);
+        const newTimeslotDate = new Date(timeslot.date);
+
         // Check if dates are the same
-        if (existingTimeslot.date.getTime() === timeslot.date.getTime()) {
+        if (existingTimeslotDate.getTime() === newTimeslotDate.getTime()) {
           // Check if times overlap
           const existingStart = existingTimeslot.startTime;
           const existingEnd = existingTimeslot.endTime;
@@ -1970,7 +1975,7 @@ export class ExamsService {
             (newStart <= existingStart && newEnd >= existingEnd)
           ) {
             throw new ConflictException(
-              `You already have a booking at ${existingStart}-${existingEnd} on ${existingTimeslot.date.toDateString()}. ` +
+              `You already have a booking at ${existingStart}-${existingEnd} on ${existingTimeslotDate.toDateString()}. ` +
               `Cannot book overlapping timeslot ${newStart}-${newEnd}.`
             );
           }
@@ -2221,10 +2226,21 @@ export class ExamsService {
    * - Only future timeslots
    * - Include computed fields for UI display
    */
-  async getUpcomingBookedExams(userId: string): Promise<UpcomingExamResponseDto[]> {
+  async getUpcomingBookedExams(
+    userId: string, 
+    filters?: {
+      courseId?: string;
+      examTitle?: string;
+      courseTitle?: string;
+    }
+  ): Promise<UpcomingExamResponseDto[]> {
     try {
-      // Get user's booked exams with relations
-      const bookings = await this.bookingRepository
+      const now = new Date();
+      const today = now.toISOString().split('T')[0];
+      const currentTime = now.toTimeString().split(' ')[0]; // HH:MM:SS format
+      
+      // Build query with filters
+      const queryBuilder = this.bookingRepository
         .createQueryBuilder('booking')
         .leftJoinAndSelect('booking.exam', 'exam')
         .leftJoinAndSelect('booking.course', 'course')
@@ -2232,9 +2248,27 @@ export class ExamsService {
         .leftJoinAndSelect('exam.questions', 'questions')
         .where('booking.userId = :userId', { userId })
         .andWhere('booking.status = :status', { status: BookingStatus.BOOKED })
-        .andWhere('timeslot.date >= :today', { today: new Date().toISOString().split('T')[0] })
-        .orderBy('timeslot.date', 'DESC')
-        .addOrderBy('timeslot.startTime', 'DESC')
+        .andWhere(
+          '(timeslot.date > :today OR (timeslot.date = :today AND timeslot.startTime > :currentTime))',
+          { today, currentTime }
+        );
+
+      // Apply filters
+      if (filters?.courseId) {
+        queryBuilder.andWhere('course.courseId = :courseId', { courseId: filters.courseId });
+      }
+
+      if (filters?.examTitle) {
+        queryBuilder.andWhere('exam.title ILIKE :examTitle', { examTitle: `%${filters.examTitle}%` });
+      }
+
+      if (filters?.courseTitle) {
+        queryBuilder.andWhere('course.title ILIKE :courseTitle', { courseTitle: `%${filters.courseTitle}%` });
+      }
+
+      const bookings = await queryBuilder
+        .orderBy('timeslot.date', 'ASC')
+        .addOrderBy('timeslot.startTime', 'ASC')
         .getMany();
 
       // Transform bookings to response DTOs with computed fields
@@ -2301,6 +2335,128 @@ export class ExamsService {
     } catch (error) {
       this.logger.error(`Failed to get upcoming exams for user ${userId}: ${error.message}`, error.stack);
       throw new InternalServerErrorException('Failed to retrieve upcoming exams');
+    }
+  }
+
+  /**
+   * Get past/completed booked exams for a user
+   * - Includes completed, cancelled, no_show status exams
+   * - Includes booked exams where time has passed
+   * - Include computed fields for UI display
+   */
+  async getPastBookedExams(
+    userId: string,
+    filters?: {
+      courseId?: string;
+      examTitle?: string;
+      courseTitle?: string;
+      status?: BookingStatus[];
+    }
+  ): Promise<PastExamResponseDto[]> {
+    try {
+      const now = new Date();
+      const today = now.toISOString().split('T')[0];
+      const currentTime = now.toTimeString().split(' ')[0]; // HH:MM:SS format
+      
+      // Build query with filters
+      const queryBuilder = this.bookingRepository
+        .createQueryBuilder('booking')
+        .leftJoinAndSelect('booking.exam', 'exam')
+        .leftJoinAndSelect('booking.course', 'course')
+        .leftJoinAndSelect('booking.timeslot', 'timeslot')
+        .leftJoinAndSelect('exam.questions', 'questions')
+        .where('booking.userId = :userId', { userId });
+
+      // Apply status filter or default to all past statuses
+      const pastStatuses = filters?.status || [BookingStatus.COMPLETED, BookingStatus.CANCELLED, BookingStatus.NO_SHOW];
+      
+      queryBuilder.andWhere(
+        '(booking.status IN (:...pastStatuses) OR (timeslot.date < :today) OR (timeslot.date = :today AND timeslot.startTime <= :currentTime))',
+        { 
+          pastStatuses,
+          today, 
+          currentTime 
+        }
+      );
+
+      // Apply other filters
+      if (filters?.courseId) {
+        queryBuilder.andWhere('course.courseId = :courseId', { courseId: filters.courseId });
+      }
+
+      if (filters?.examTitle) {
+        queryBuilder.andWhere('exam.title ILIKE :examTitle', { examTitle: `%${filters.examTitle}%` });
+      }
+
+      if (filters?.courseTitle) {
+        queryBuilder.andWhere('course.title ILIKE :courseTitle', { courseTitle: `%${filters.courseTitle}%` });
+      }
+
+      const bookings = await queryBuilder
+        .orderBy('timeslot.date', 'DESC')
+        .addOrderBy('timeslot.startTime', 'DESC')
+        .getMany();
+
+      // Transform bookings to response DTOs with computed fields
+      const pastExams = bookings.map(booking => {
+        const examDate = new Date(booking.timeslot.date);
+        const [startHour, startMinute] = booking.timeslot.startTime.split(':').map(Number);
+        examDate.setHours(startHour, startMinute, 0, 0);
+        
+        const daysSinceExam = Math.ceil((now.getTime() - examDate.getTime()) / (1000 * 60 * 60 * 24));
+        
+        // Calculate permissions based on timing and status
+        const canRetake = (
+          booking.status === BookingStatus.COMPLETED && 
+          daysSinceExam <= 30 // Can retake if completed within 30 days
+        );
+        
+        const canViewResults = booking.status === BookingStatus.COMPLETED;
+        const canBookAgain = booking.status === BookingStatus.CANCELLED || booking.status === BookingStatus.NO_SHOW;
+
+        return {
+          bookingId: booking.bookingId,
+          status: booking.status,
+          bookingDate: booking.bookingDate,
+          course: {
+            courseId: booking.course.courseId,
+            title: booking.course.title || 'Untitled Course',
+            imageUrl: booking.course.imageUrl || undefined,
+          },
+          exam: {
+            examId: booking.exam.examId,
+            title: booking.exam.title,
+            description: booking.exam.description || undefined,
+            examType: booking.exam.examType,
+            examCategory: booking.exam.examCategory,
+            duration: booking.exam.duration,
+            maxAttempts: booking.exam.maxAttempts,
+            instructions: booking.exam.instructions || undefined,
+            passingScore: Number(booking.exam.passingScore),
+          },
+          timeslot: {
+            timeslotId: booking.timeslot.timeslotId,
+            startTime: booking.timeslot.startTime,
+            endTime: booking.timeslot.endTime,
+            status: booking.timeslot.status,
+          },
+          computed: {
+            questionCount: booking.exam.questions?.length || 0,
+            canRetake,
+            canViewResults,
+            canBookAgain,
+            daysSinceExam,
+            requiresOnlinePresence: true, // Based on exam type, could be configurable
+          },
+        };
+      });
+
+      this.logger.log(`Found ${pastExams.length} past exams for user ${userId}`);
+
+      return pastExams as PastExamResponseDto[];
+    } catch (error) {
+      this.logger.error(`Failed to get past exams for user ${userId}: ${error.message}`, error.stack);
+      throw new InternalServerErrorException('Failed to retrieve past exams');
     }
   }
 

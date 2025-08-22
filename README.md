@@ -599,6 +599,50 @@ Book an exam timeslot for the authenticated user.
 }
 ```
 
+#### GET `/exams/bookings/upcoming`
+Get upcoming booked exams for the authenticated user. Only shows exams where time has not passed.
+
+**Description:**
+- **Future dates**: Shows all exams on future dates
+- **Today's exams**: Only shows exams where the start time hasn't passed yet
+- **Example**: If it's 2 PM today and you have a 3 PM exam, it will show. If you have a 9 AM exam, it won't show.
+
+**Query Parameters:**
+- `courseId` (optional): Filter by specific course ID
+- `examTitle` (optional): Search by exam title (partial match)
+- `courseTitle` (optional): Search by course title (partial match)
+
+**Examples:**
+```http
+GET /exams/bookings/upcoming?courseId=123&examTitle=javascript
+GET /exams/bookings/upcoming?courseTitle=database
+```
+
+**Response:** Array of upcoming exam bookings with computed permissions (canStart, canCancel, canReschedule)
+
+#### GET `/exams/bookings/past`
+Get past/completed booked exams for the authenticated user.
+
+**Description:**
+- **Completed exams**: Status = 'completed'
+- **Cancelled exams**: Status = 'cancelled' 
+- **No-show exams**: Status = 'no_show'
+- **Past time exams**: Booked exams where the scheduled time has already passed
+
+**Query Parameters:**
+- `courseId` (optional): Filter by specific course ID
+- `examTitle` (optional): Search by exam title (partial match)
+- `courseTitle` (optional): Search by course title (partial match)
+- `status` (optional): Filter by booking status (comma-separated: completed,cancelled,no_show)
+
+**Examples:**
+```http
+GET /exams/bookings/past?status=completed,cancelled
+GET /exams/bookings/past?courseId=123&status=completed
+```
+
+**Response:** Array of past exam bookings with computed permissions (canRetake, canViewResults, canBookAgain)
+
 #### GET `/exams/bookings/my`
 Get all exam bookings for the authenticated user.
 

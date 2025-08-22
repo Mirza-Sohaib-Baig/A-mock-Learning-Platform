@@ -39,6 +39,7 @@ import { CreateTimeslotDto, CreateMultipleTimeslotsDto, BulkTimeslotGenerationDt
 import { TimeslotPaginationDto } from '../dto/timeslot-pagination.dto';
 import { PaginatedTimeslotsResponseDto } from '../dto/paginated-timeslots-response.dto';
 import { UpcomingExamResponseDto } from '../dto/upcoming-exams-response.dto';
+import { PastExamResponseDto } from '../dto/past-exams-response.dto';
 import { StartExamDto } from '../dto/start-exam.dto';
 import { SubmitAnswerDto } from '../dto/submit-answer.dto';
 import { NavigateExamDto } from '../dto/navigate-exam.dto';
@@ -1126,8 +1127,11 @@ export class ExamsController {
   @Roles(Role.Learner, Role.Student)
   @ApiOperation({ 
     summary: 'Get upcoming booked exams for the authenticated user',
-    description: 'Get all upcoming exams that the user has booked, with computed fields for UI display like permissions and timing information.'
+    description: 'Get all upcoming exams that the user has booked, with computed fields for UI display like permissions and timing information. Only shows exams where time has not passed.'
   })
+  @ApiQuery({ name: 'courseId', required: false, description: 'Filter by specific course ID' })
+  @ApiQuery({ name: 'examTitle', required: false, description: 'Search by exam title (partial match)' })
+  @ApiQuery({ name: 'courseTitle', required: false, description: 'Search by course title (partial match)' })
   @ApiResponse({ 
     status: 200, 
     description: 'Upcoming booked exams retrieved successfully',
@@ -1135,8 +1139,48 @@ export class ExamsController {
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 500, description: 'Internal server error' })
-  async getUpcomingBookedExams(@Request() req: any): Promise<UpcomingExamResponseDto[]> {
-    return this.examsService.getUpcomingBookedExams(req.user.userId);
+  async getUpcomingBookedExams(
+    @Request() req: any,
+    @Query('courseId') courseId?: string,
+    @Query('examTitle') examTitle?: string,
+    @Query('courseTitle') courseTitle?: string
+  ): Promise<UpcomingExamResponseDto[]> {
+    const filters = { courseId, examTitle, courseTitle };
+    return this.examsService.getUpcomingBookedExams(req.user.userId, filters);
+  }
+
+  @Get('bookings/past')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Learner, Role.Student)
+  @ApiOperation({ 
+    summary: 'Get past/completed booked exams for the authenticated user',
+    description: 'Get all past exams that the user has booked, including completed, cancelled, no_show status exams and exams where time has passed.'
+  })
+  @ApiQuery({ name: 'courseId', required: false, description: 'Filter by specific course ID' })
+  @ApiQuery({ name: 'examTitle', required: false, description: 'Search by exam title (partial match)' })
+  @ApiQuery({ name: 'courseTitle', required: false, description: 'Search by course title (partial match)' })
+  @ApiQuery({ name: 'status', required: false, description: 'Filter by booking status (comma-separated: completed,cancelled,no_show)', example: 'completed,cancelled' })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Past booked exams retrieved successfully',
+    type: [PastExamResponseDto]
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
+  async getPastBookedExams(
+    @Request() req: any,
+    @Query('courseId') courseId?: string,
+    @Query('examTitle') examTitle?: string,
+    @Query('courseTitle') courseTitle?: string,
+    @Query('status') status?: string
+  ): Promise<PastExamResponseDto[]> {
+    const filters = { 
+      courseId, 
+      examTitle, 
+      courseTitle,
+      status: status ? status.split(',') as any : undefined
+    };
+    return this.examsService.getPastBookedExams(req.user.userId, filters);
   }
 
   @Delete('bookings/:bookingId')

@@ -74,3 +74,4 @@ export class UpdateExamTimeslotsAddDateField1755094000000 implements MigrationIn
         await queryRunner.query(`CREATE UNIQUE INDEX "IDX_exam_timeslots_exam_start" ON "exam_timeslots" ("examId", "startTime")`);
     }
 }
+
