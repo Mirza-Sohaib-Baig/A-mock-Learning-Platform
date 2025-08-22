@@ -652,7 +652,8 @@ Get available timeslots for rescheduling a specific exam booking.
 Reschedule an existing exam booking to a different timeslot.
 
 **Description:**
-- Only allowed if more than 24 hours before the exam
+- No time restrictions - can reschedule anytime
+- Allows rescheduling for any booking status (booked, cancelled, completed, etc.)
 - Automatically handles capacity updates for old and new timeslots
 - Prevents overlapping timeslot conflicts
 

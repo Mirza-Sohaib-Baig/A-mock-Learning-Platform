@@ -2064,7 +2064,10 @@ export class ExamsService {
 
   /**
    * Reschedule an existing exam booking to a different timeslot
-   * - Only allows rescheduling if more than 24 hours before exam
+   * - No time restrictions - can reschedule anytime
+   * - No date restrictions - can reschedule to any timeslot (including past ones)
+   * - Allows rescheduling for any booking status (booked, cancelled, completed, etc.)
+   * - Always resets status to 'booked' when rescheduling
    * - Updates the existing booking with new timeslot
    * - Handles capacity updates for old and new timeslots
    */
@@ -2088,20 +2091,9 @@ export class ExamsService {
         throw new NotFoundException('Booking not found');
       }
 
-      if (existingBooking.status !== BookingStatus.BOOKED) {
-        throw new BadRequestException('Only active bookings can be rescheduled');
-      }
-
-      // Check if rescheduling is allowed (more than 24 hours before exam)
+      // Allow rescheduling for any booking status (booked, cancelled, completed, etc.)
+      // Remove 24-hour restriction - users can reschedule anytime
       const now = new Date();
-      const examDate = new Date(existingBooking.timeslot.date);
-      const [startHour, startMinute] = existingBooking.timeslot.startTime.split(':').map(Number);
-      examDate.setHours(startHour, startMinute, 0, 0);
-      
-      const hoursUntilExam = (examDate.getTime() - now.getTime()) / (1000 * 60 * 60);
-      if (hoursUntilExam <= 24) {
-        throw new BadRequestException('Cannot reschedule exam within 24 hours of the scheduled time');
-      }
 
       // Get the new timeslot
       const newTimeslot = await queryRunner.manager.findOne(ExamTimeslot, {
@@ -2125,11 +2117,8 @@ export class ExamsService {
         throw new BadRequestException('New timeslot is fully booked');
       }
 
-      // Check if new timeslot is in the past
-      const newTimeslotDate = new Date(newTimeslot.date);
-      if (newTimeslotDate <= now) {
-        throw new BadRequestException('Cannot reschedule to a past timeslot');
-      }
+      // Allow rescheduling to past timeslots - users can choose any available timeslot
+      // No date restrictions - users can reschedule to any timeslot they want
 
       // Check for time conflicts with other user bookings
       const userActiveBookings = await queryRunner.manager.find(ExamBooking, {
@@ -2190,11 +2179,13 @@ export class ExamsService {
       };
 
       // Use a more direct approach to update the booking
+      // Always set status to 'booked' when rescheduling (regardless of previous status)
       await queryRunner.manager
         .createQueryBuilder()
         .update(ExamBooking)
         .set({
           timeslotId: newTimeslotId,
+          status: BookingStatus.BOOKED, // Reset status to booked when rescheduling
           bookingDate: new Date(),
           bookingDetails: updatedBookingDetails,
         })
@@ -2226,6 +2217,7 @@ export class ExamsService {
 
       this.logger.log(`User ${userId} rescheduled booking ${bookingId} to timeslot ${newTimeslotId}`);
       this.logger.log(`Updated booking timeslotId: ${updatedBooking.timeslotId}`);
+      this.logger.log(`Updated booking status: ${updatedBooking.status}`);
 
       // Instead of querying again, get the relations separately and build the response
       const exam = await queryRunner.manager.findOne(Exam, { where: { examId: existingBooking.examId } });
@@ -2268,7 +2260,8 @@ export class ExamsService {
   /**
    * Get available timeslots for rescheduling a specific exam
    * - Excludes the current timeslot
-   * - Only shows available timeslots
+   * - Shows all available timeslots (including past ones)
+   * - No date restrictions - users can choose any timeslot
    * - Includes capacity information
    */
   async getAvailableTimeslotsForReschedule(
@@ -2289,20 +2282,9 @@ export class ExamsService {
         throw new NotFoundException('Booking not found');
       }
 
-      if (currentBooking.status !== BookingStatus.BOOKED) {
-        throw new BadRequestException('Only active bookings can be rescheduled');
-      }
-
-      // Check if rescheduling is allowed (more than 24 hours before exam)
+      // Allow rescheduling for any booking status (booked, cancelled, completed, etc.)
+      // Remove 24-hour restriction - users can reschedule anytime
       const now = new Date();
-      const examDate = new Date(currentBooking.timeslot.date);
-      const [startHour, startMinute] = currentBooking.timeslot.startTime.split(':').map(Number);
-      examDate.setHours(startHour, startMinute, 0, 0);
-      
-      const hoursUntilExam = (examDate.getTime() - now.getTime()) / (1000 * 60 * 60);
-      if (hoursUntilExam <= 24) {
-        throw new BadRequestException('Cannot reschedule exam within 24 hours of the scheduled time');
-      }
 
       // Get all available timeslots for the same exam, excluding current one
       const availableTimeslots = await this.timeslotRepository.find({
@@ -2317,14 +2299,8 @@ export class ExamsService {
         },
       });
 
-      // Filter out past timeslots and add capacity info
+      // Include all available timeslots (including past ones) - no date restrictions
       const validTimeslots = availableTimeslots
-        .filter(timeslot => {
-          const timeslotDate = new Date(timeslot.date);
-          const [startHour, startMinute] = timeslot.startTime.split(':').map(Number);
-          timeslotDate.setHours(startHour, startMinute, 0, 0);
-          return timeslotDate > now;
-        })
         .map(timeslot => ({
           timeslotId: timeslot.timeslotId,
           date: timeslot.date,
@@ -2541,9 +2517,8 @@ export class ExamsService {
     try {
       const now = new Date();
       const today = now.toISOString().split('T')[0];
-      const currentTime = now.toTimeString().split(' ')[0]; // HH:MM:SS format
       
-      // Build query with filters
+      // Build query with filters - use more flexible date/time filtering
       const queryBuilder = this.bookingRepository
         .createQueryBuilder('booking')
         .leftJoinAndSelect('booking.exam', 'exam')
@@ -2553,8 +2528,18 @@ export class ExamsService {
         .where('booking.userId = :userId', { userId })
         .andWhere('booking.status = :status', { status: BookingStatus.BOOKED })
         .andWhere(
-          '(timeslot.date > :today OR (timeslot.date = :today AND timeslot.startTime > :currentTime))',
-          { today, currentTime }
+          // Show all future dates, and for today show all timeslots
+          // This allows rescheduled exams to appear properly
+          'timeslot.date >= :today',
+          { today }
+        )
+        // Exclude exams that have already been attempted by the user
+        .andWhere(
+          'NOT EXISTS (SELECT 1 FROM exam_instances ei WHERE ei."examId" = exam."examId" AND ei."userId" = :userId AND ei.status IN (:...attemptedStatuses))',
+          { 
+            userId,
+            attemptedStatuses: ['started', 'submitted', 'graded']
+          }
         );
 
       // Apply filters
@@ -2574,6 +2559,12 @@ export class ExamsService {
         .orderBy('timeslot.date', 'ASC')
         .addOrderBy('timeslot.startTime', 'ASC')
         .getMany();
+
+      // Debug: Log what bookings were found
+      this.logger.log(`Found ${bookings.length} bookings for user ${userId}`);
+      bookings.forEach(booking => {
+        this.logger.log(`Booking ${booking.bookingId}: date=${booking.timeslot.date}, time=${booking.timeslot.startTime}, status=${booking.status}`);
+      });
 
       // Ensure we get fresh data by using a raw query approach
 
@@ -2666,7 +2657,6 @@ export class ExamsService {
     try {
       const now = new Date();
       const today = now.toISOString().split('T')[0];
-      const currentTime = now.toTimeString().split(' ')[0]; // HH:MM:SS format
       
       // Build query with filters
       const queryBuilder = this.bookingRepository
@@ -2681,11 +2671,12 @@ export class ExamsService {
       const pastStatuses = filters?.status || [BookingStatus.COMPLETED, BookingStatus.CANCELLED, BookingStatus.NO_SHOW];
       
       queryBuilder.andWhere(
-        '(booking.status IN (:...pastStatuses) OR (timeslot.date < :today) OR (timeslot.date = :today AND timeslot.startTime <= :currentTime))',
+        '(booking.status IN (:...pastStatuses) OR (timeslot.date < :today) OR EXISTS (SELECT 1 FROM exam_instances ei WHERE ei."examId" = exam."examId" AND ei."userId" = :userId AND ei.status IN (:...attemptedStatuses)))',
         { 
           pastStatuses,
           today, 
-          currentTime 
+          userId,
+          attemptedStatuses: ['started', 'submitted', 'graded']
         }
       );
 
@@ -2746,6 +2737,7 @@ export class ExamsService {
           },
           timeslot: {
             timeslotId: booking.timeslot.timeslotId,
+            date: typeof booking.timeslot.date === 'string' ? booking.timeslot.date : booking.timeslot.date.toISOString().split('T')[0], // Handle both string and Date types
             startTime: booking.timeslot.startTime,
             endTime: booking.timeslot.endTime,
             status: booking.timeslot.status,

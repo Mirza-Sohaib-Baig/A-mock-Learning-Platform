@@ -1211,7 +1211,7 @@ export class ExamsController {
   @Roles(Role.Learner, Role.Student)
   @ApiOperation({ 
     summary: 'Reschedule an exam booking',
-    description: 'Reschedule an existing exam booking to a different timeslot. Only allowed if more than 24 hours before the exam.'
+    description: 'Reschedule an existing exam booking to a different timeslot. No time restrictions - can reschedule anytime.'
   })
   @ApiBody({
     schema: {
@@ -1231,7 +1231,7 @@ export class ExamsController {
     description: 'Booking rescheduled successfully',
     type: ExamBooking
   })
-  @ApiResponse({ status: 400, description: 'Cannot reschedule within 24 hours of exam or invalid timeslot' })
+  @ApiResponse({ status: 400, description: 'Invalid timeslot or booking not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'Booking or timeslot not found' })
   @ApiResponse({ status: 409, description: 'Timeslot conflict or fully booked' })

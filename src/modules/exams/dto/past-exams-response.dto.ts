@@ -60,6 +60,7 @@ export class PastExamResponseDto {
     description: 'Timeslot information',
     example: {
       timeslotId: 'e32fbd45-1efd-4e83-bbd5-2c31f75cc79f',
+      date: '2025-08-25',
       startTime: '10:00',
       endTime: '12:00',
       status: 'completed',
@@ -67,6 +68,7 @@ export class PastExamResponseDto {
   })
   timeslot: {
     timeslotId: string;
+    date: string;
     startTime: string;
     endTime: string;
     status: string;
