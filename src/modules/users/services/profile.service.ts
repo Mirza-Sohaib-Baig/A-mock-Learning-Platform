@@ -502,7 +502,7 @@ export class ProfileService {
       fileSize: attachment.fileSize,
       mimeType: attachment.mimeType,
       uploadedAt: attachment.createdAt,
-      downloadUrl: `/api/uploads/${attachment.filePath}`,
+      downloadUrl: `/uploads/${attachment.filePath}`,
     };
   }
 
@@ -533,7 +533,7 @@ export class ProfileService {
       fileSize: resumeAttachment.fileSize,
       mimeType: resumeAttachment.mimeType,
       uploadedAt: resumeAttachment.createdAt,
-      downloadUrl: `/api/uploads/${profile.resumePath}`,
+      downloadUrl: `/api/${profile.resumePath}`,
     };
   }
 
@@ -617,7 +617,7 @@ export class ProfileService {
       mimeType: attachment.mimeType,
       dimensions,
       uploadedAt: attachment.createdAt,
-      displayUrl: `/api/uploads/${attachment.filePath}`,
+      displayUrl: `/uploads/${attachment.filePath}`,
     };
   }
 
@@ -649,7 +649,7 @@ export class ProfileService {
       mimeType: profileImageAttachment.mimeType,
       dimensions,
       uploadedAt: profileImageAttachment.createdAt,
-      displayUrl: `/api/uploads/${user.imageUrl}`,
+      displayUrl: `/uploads/${user.imageUrl}`,
     };
   }
 
@@ -716,7 +716,7 @@ export class ProfileService {
       mimeType: attachment.mimeType,
       dimensions,
       uploadedAt: attachment.createdAt,
-      displayUrl: `/api/uploads/${attachment.filePath}`,
+      displayUrl: `/uploads/${attachment.filePath}`,
     };
   }
 
@@ -748,7 +748,7 @@ export class ProfileService {
       mimeType: bannerImageAttachment.mimeType,
       dimensions,
       uploadedAt: bannerImageAttachment.createdAt,
-      displayUrl: `/api/uploads/${user.bannerUrl}`,
+      displayUrl: `/uploads/${user.bannerUrl}`,
     };
   }
 
