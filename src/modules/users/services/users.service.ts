@@ -17,6 +17,7 @@ import { ILike } from 'typeorm';
 import { EmailService } from './email.service';
 import { UserUtilsService } from './user-utils.service';
 import { ExportUsersCsvDto } from '../dto/export-users-csv.dto';
+import { UserProfile } from '../entities/user-profile.entity';
 
 @Injectable()
 export class UsersService {
@@ -27,6 +28,8 @@ export class UsersService {
     private readonly userRepository: Repository<User>,
     @InjectRepository(Role)
     private readonly roleRepo: Repository<Role>,
+    @InjectRepository(UserProfile)
+    private readonly userProfileRepository: Repository<UserProfile>,
     private readonly emailService: EmailService,
     private readonly userUtilsService: UserUtilsService,
   ) { }
@@ -42,7 +45,12 @@ export class UsersService {
         user.roles = await this.roleRepo.findBy({ id: In(roleIds) });
       }
 
-      return await this.userRepository.save(user);
+      const savedUser = await this.userRepository.save(user);
+
+      // Automatically create a user profile for the new user
+      await this.createDefaultUserProfile(savedUser.userId);
+
+      return savedUser;
     } catch (error) {
       if (error instanceof ConflictException) {
         throw error;
@@ -103,6 +111,9 @@ export class UsersService {
       const user = this.userRepository.create(userData);
       const savedUser = await this.userRepository.save(user);
 
+      // Automatically create a user profile for the new admin user
+      await this.createDefaultUserProfile(savedUser.userId);
+
       // Send email with credentials
       try {
         console.log('📧 Attempting to send email to:', createUserAdminDto.email);
@@ -137,7 +148,7 @@ export class UsersService {
       if (error instanceof ConflictException || error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
       }
-      throw new InternalServerErrorException('Failed to create user');
+      throw new InternalServerErrorException('Failed to create admin user');
     }
   }
 
@@ -546,5 +557,25 @@ export class UsersService {
     
     // Combine and remove duplicates
     return [...new Set([...rolePermissions, ...directPermissions])];
+  }
+
+  /**
+   * Create a default user profile for a new user
+   */
+  private async createDefaultUserProfile(userId: string): Promise<UserProfile> {
+    try {
+      const defaultProfile = this.userProfileRepository.create({
+        user: { userId },
+        careerStage: 'Learner', // Default career stage
+        skillsAndInterests: [], // Empty array for skills
+        // Other fields will be null by default
+      });
+
+      return await this.userProfileRepository.save(defaultProfile);
+    } catch (error) {
+      this.logger.error(`Failed to create default profile for user ${userId}:`, error);
+      // Don't throw error here as profile creation failure shouldn't fail user creation
+      throw error;
+    }
   }
 }

@@ -11,6 +11,7 @@ export enum EmploymentType {
 
 export enum WorkMode {
   ON_SITE = 'On Site',
+  ON_SITE_ALT = 'On-site',
   REMOTE = 'Remote',
   HYBRID = 'Hybrid',
 }
@@ -40,25 +41,25 @@ export class EmploymentHistory {
   startDate: Date;
 
   @Column({ type: 'date', nullable: true, name: 'end_date' })
-  endDate: Date;
+  endDate: Date | null;
 
   @Column({ type: 'boolean', default: false, name: 'is_current' })
   isCurrent: boolean;
 
   @Column({ type: 'varchar', nullable: true, name: 'location' })
-  location: string;
+  location: string | null;
 
   @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, name: 'salary' })
-  salary: number;
+  salary: number | null;
 
   @Column({ type: 'varchar', nullable: true, name: 'salary_currency', default: 'USD' })
-  salaryCurrency: string;
+  salaryCurrency: string | null;
 
   @Column({ type: 'text', nullable: true, name: 'description' })
-  description: string;
+  description: string | null;
 
   @Column({ type: 'text', nullable: true, name: 'responsibilities' })
-  responsibilities: string;
+  responsibilities: string | null;
 
   @Column({ type: 'int', default: 1, name: 'sort_order' })
   sortOrder: number;

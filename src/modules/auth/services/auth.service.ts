@@ -104,6 +104,7 @@ export class AuthService {
         password: '', // No password for OAuth user
         // Add any other required fields here
       });
+      // Note: User profile will be automatically created by UsersService.create()
     }
 
     const payload = {
