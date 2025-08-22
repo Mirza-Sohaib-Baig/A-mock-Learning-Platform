@@ -14,6 +14,8 @@ import { CreateProfileQuestionAnswerDto, UpdateProfileQuestionAnswerDto } from '
 import { UpdateUserProfileDto } from '../dto/update-user-profile.dto';
 import { ProfileCompletionService } from './profile-completion.service';
 import { User } from '../entities/user.entity';
+import { AttachmentsService } from '../../attachments/services/attachments.service';
+import { UploadResumeDto, ResumeResponseDto } from '../dto/resume.dto';
 
 @Injectable()
 export class ProfileService {
@@ -30,7 +32,8 @@ export class ProfileService {
     private profileQuestionRepository: Repository<ProfileQuestion>,
     @InjectRepository(ProfileQuestionAnswer)
     private profileQuestionAnswerRepository: Repository<ProfileQuestionAnswer>,
-    private profileCompletionService: ProfileCompletionService
+    private profileCompletionService: ProfileCompletionService,
+    private attachmentsService: AttachmentsService
   ) {}
 
   // ===== PROFILE QUESTIONS & ANSWERS =====
@@ -457,5 +460,100 @@ export class ProfileService {
       // certificates, // Removed as per edit hint
       questionsStatus: this.profileCompletionService.getProfileQuestionsStatus(questions, userAnswers)
     };
+  }
+
+  // ===== RESUME MANAGEMENT =====
+
+  /**
+   * Upload a resume for the user
+   */
+  async uploadResume(
+    userId: string, 
+    file: Express.Multer.File, 
+    uploadDto: UploadResumeDto
+  ): Promise<ResumeResponseDto> {
+    // Get or create user profile
+    const profile = await this.getOrCreateUserProfile(userId);
+
+    // Upload the resume file using attachments service
+    const attachment = await this.attachmentsService.uploadAttachment({
+      file,
+      attachableType: 'User',
+      attachableId: userId,
+      field: 'resume',
+      uploadedById: userId,
+    });
+
+    // Update profile with resume path
+    profile.resumePath = attachment.filePath;
+    await this.userProfileRepository.save(profile);
+
+    // Return resume response
+    return {
+      resumePath: attachment.filePath,
+      title: uploadDto.title,
+      description: uploadDto.description,
+      fileName: attachment.fileName,
+      originalName: attachment.originalName,
+      fileSize: attachment.fileSize,
+      mimeType: attachment.mimeType,
+      uploadedAt: attachment.createdAt,
+      downloadUrl: `/api/attachments/${attachment.attachmentId}`,
+    };
+  }
+
+  /**
+   * Get user's current resume information
+   */
+  async getResume(userId: string): Promise<ResumeResponseDto | null> {
+    const profile = await this.getOrCreateUserProfile(userId);
+    
+    if (!profile.resumePath) {
+      return null;
+    }
+
+    // Get attachment details from the file path
+    const attachments = await this.attachmentsService.getAttachments('User', userId, 'resume');
+    const resumeAttachment = attachments[0]; // Should be only one resume per user
+
+    if (!resumeAttachment) {
+      return null;
+    }
+
+    return {
+      resumePath: profile.resumePath,
+      title: 'Resume', // Default title since we don't store it separately
+      description: undefined,
+      fileName: resumeAttachment.fileName,
+      originalName: resumeAttachment.originalName,
+      fileSize: resumeAttachment.fileSize,
+      mimeType: resumeAttachment.mimeType,
+      uploadedAt: resumeAttachment.createdAt,
+      downloadUrl: `/api/attachments/${resumeAttachment.attachmentId}`,
+    };
+  }
+
+  /**
+   * Delete user's current resume
+   */
+  async deleteResume(userId: string): Promise<void> {
+    const profile = await this.getOrCreateUserProfile(userId);
+    
+    if (!profile.resumePath) {
+      throw new NotFoundException('No resume found to delete');
+    }
+
+    // Get attachment to delete the file
+    const attachments = await this.attachmentsService.getAttachments('User', userId, 'resume');
+    const resumeAttachment = attachments[0];
+
+    if (resumeAttachment) {
+      // Delete the attachment (this will also delete the file)
+      await this.attachmentsService.deleteAttachment(resumeAttachment.attachmentId);
+    }
+
+    // Clear resume path from profile
+    profile.resumePath = null;
+    await this.userProfileRepository.save(profile);
   }
 } 
