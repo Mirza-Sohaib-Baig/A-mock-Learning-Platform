@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsEnum, IsDateString, IsBoolean, IsNumber, IsInt, Min, Max } from 'class-validator';
+import { IsString, IsOptional, IsEnum, IsDateString, IsBoolean, IsNumber, IsInt, Min, Max, ValidateIf, IsDate } from 'class-validator';
 import { EmploymentType, WorkMode } from '../entities/employment-history.entity';
 
 export class CreateEmploymentHistoryDto {
@@ -17,9 +17,10 @@ export class CreateEmploymentHistoryDto {
   @IsDateString()
   startDate: string;
 
+  @ValidateIf(o => !o.isCurrent)
   @IsOptional()
   @IsDateString()
-  endDate?: string;
+  endDate?: string | null;
 
   @IsOptional()
   @IsBoolean()
@@ -55,7 +56,7 @@ export class CreateEmploymentHistoryDto {
 export class UpdateEmploymentHistoryDto {
   @IsOptional()
   @IsString()
-  jobTitle?: string;
+  jobTitle?: string
 
   @IsOptional()
   @IsString()
@@ -74,8 +75,9 @@ export class UpdateEmploymentHistoryDto {
   startDate?: string;
 
   @IsOptional()
+  @ValidateIf(o => !o.isCurrent)
   @IsDateString()
-  endDate?: string;
+  endDate?: string | null;
 
   @IsOptional()
   @IsBoolean()

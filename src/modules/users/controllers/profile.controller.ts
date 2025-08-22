@@ -1,27 +1,17 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Put,
-  Delete,
-  Body,
-  Param,
-  UseGuards,
-  Request,
-  HttpStatus,
-  HttpCode,
-} from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { Controller, Get, Post, Put, Delete, Body, Param, Request, UseGuards, HttpCode, HttpStatus, UseInterceptors, UploadedFile } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiConsumes, ApiBody } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { Role } from '../../../common/enums/role.enum';
 import { ProfileService } from '../services/profile.service';
-import { UpdateUserProfileDto } from '../dto/update-user-profile.dto';
-import { CreateProfileQuestionAnswerDto, UpdateProfileQuestionAnswerDto } from '../dto/profile-question.dto';
 import { CreateCareerObjectiveDto, UpdateCareerObjectiveDto } from '../dto/career-objective.dto';
 import { CreateLearningGoalDto, UpdateLearningGoalDto } from '../dto/learning-goal.dto';
 import { CreateEmploymentHistoryDto, UpdateEmploymentHistoryDto } from '../dto/employment-history.dto';
+import { CreateProfileQuestionAnswerDto, UpdateProfileQuestionAnswerDto } from '../dto/profile-question.dto';
+import { UpdateUserProfileDto } from '../dto/update-user-profile.dto';
+import { UploadResumeDto, ResumeResponseDto, ResumeFileFilter } from '../dto/resume.dto';
+import { FileInterceptor } from '@nestjs/platform-express';
 
 @ApiTags('Learner Profile')
 @Controller('profile')
@@ -265,5 +255,46 @@ export class ProfileController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getCompleteProfile(@Request() req) {
     return this.profileService.getCompleteProfile(req.user.userId);
+  }
+
+  // ===== RESUME MANAGEMENT =====
+
+  @Post('resume/upload')
+  @UseInterceptors(FileInterceptor('file', {
+    fileFilter: ResumeFileFilter,
+    limits: {
+      fileSize: 1024 * 1024 * 5, // 5MB
+    },
+  }))
+  @ApiOperation({ summary: 'Upload a resume file' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ type: UploadResumeDto })
+  @ApiResponse({ status: 201, description: 'Resume uploaded successfully', type: ResumeResponseDto })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async uploadResume(
+    @Request() req,
+    @UploadedFile() file: Express.Multer.File,
+    @Body() uploadDto: UploadResumeDto
+  ) {
+    return this.profileService.uploadResume(req.user.userId, file, uploadDto);
+  }
+
+  @Get('resume')
+  @ApiOperation({ summary: 'Get user\'s resume' })
+  @ApiResponse({ status: 200, description: 'Resume retrieved successfully', type: ResumeResponseDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Resume not found' })
+  async getResume(@Request() req) {
+    return this.profileService.getResume(req.user.userId);
+  }
+
+  @Delete('resume')
+  @ApiOperation({ summary: 'Delete user\'s resume' })
+  @ApiResponse({ status: 204, description: 'Resume deleted successfully' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Resume not found' })
+  async deleteResume(@Request() req) {
+    await this.profileService.deleteResume(req.user.userId);
   }
 } 

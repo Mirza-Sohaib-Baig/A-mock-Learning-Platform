@@ -13,6 +13,9 @@ import { CreateEmploymentHistoryDto, UpdateEmploymentHistoryDto } from '../dto/e
 import { CreateProfileQuestionAnswerDto, UpdateProfileQuestionAnswerDto } from '../dto/profile-question.dto';
 import { UpdateUserProfileDto } from '../dto/update-user-profile.dto';
 import { ProfileCompletionService } from './profile-completion.service';
+import { User } from '../entities/user.entity';
+import { AttachmentsService } from '../../attachments/services/attachments.service';
+import { UploadResumeDto, ResumeResponseDto } from '../dto/resume.dto';
 
 @Injectable()
 export class ProfileService {
@@ -29,7 +32,8 @@ export class ProfileService {
     private profileQuestionRepository: Repository<ProfileQuestion>,
     @InjectRepository(ProfileQuestionAnswer)
     private profileQuestionAnswerRepository: Repository<ProfileQuestionAnswer>,
-    private profileCompletionService: ProfileCompletionService
+    private profileCompletionService: ProfileCompletionService,
+    private attachmentsService: AttachmentsService
   ) {}
 
   // ===== PROFILE QUESTIONS & ANSWERS =====
@@ -127,15 +131,7 @@ export class ProfileService {
    * Get user's basic profile
    */
   async getUserProfile(userId: string): Promise<UserProfile> {
-    const profile = await this.userProfileRepository.findOne({
-      where: { user: { userId } }
-    });
-
-    if (!profile) {
-      throw new NotFoundException('User profile not found');
-    }
-
-    return profile;
+    return this.getOrCreateUserProfile(userId);
   }
 
   /**
@@ -161,6 +157,38 @@ export class ProfileService {
     }
 
     return this.userProfileRepository.save(profile);
+  }
+
+  /**
+   * Get or create user profile if it doesn't exist
+   */
+  async getOrCreateUserProfile(userId: string): Promise<UserProfile> {
+    let profile = await this.userProfileRepository.findOne({
+      where: { user: { userId } },
+      relations: ['user'],
+      select: {
+        user: {
+          userId: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          imageUrl: true,
+          roles: true,
+        }
+      }
+    });
+
+    if (!profile) {
+      // Create default profile if it doesn't exist
+      profile = this.userProfileRepository.create({
+        user: { userId },
+        careerStage: 'Learner',
+        skillsAndInterests: [],
+      });
+      profile = await this.userProfileRepository.save(profile);
+    }
+
+    return profile;
   }
 
   // ===== CAREER OBJECTIVES =====
@@ -308,10 +336,29 @@ export class ProfileService {
     userId: string, 
     createDto: CreateEmploymentHistoryDto
   ): Promise<EmploymentHistory> {
-    const employment = this.employmentHistoryRepository.create({
-      user: { userId },
-      ...createDto
-    });
+    const employment = new EmploymentHistory();
+    
+    employment.user = { userId } as User;
+    employment.jobTitle = createDto.jobTitle;
+    employment.companyName = createDto.companyName;
+    employment.employmentType = createDto.employmentType;
+    employment.workMode = createDto.workMode;
+    employment.startDate = new Date(createDto.startDate);
+    
+    // Handle endDate - set to null if isCurrent and no endDate, otherwise convert to Date
+    if (createDto.isCurrent && (!createDto.endDate || createDto.endDate.trim() === '')) {
+      employment.endDate = null;
+    } else if (createDto.endDate) {
+      employment.endDate = new Date(createDto.endDate);
+    }
+    
+    employment.isCurrent = createDto.isCurrent || false;
+    employment.location = createDto.location || null;
+    employment.salary = createDto.salary || null;
+    employment.salaryCurrency = createDto.salaryCurrency || 'USD';
+    employment.description = createDto.description || null;
+    employment.responsibilities = createDto.responsibilities || null;
+    employment.sortOrder = createDto.sortOrder || 1;
 
     return this.employmentHistoryRepository.save(employment);
   }
@@ -332,7 +379,22 @@ export class ProfileService {
       throw new NotFoundException('Employment history not found');
     }
 
-    Object.assign(employment, updateDto);
+    // Create a processed update object with converted dates
+    const processedUpdate: any = { ...updateDto };
+    
+    // Handle endDate - set to null if isCurrent and no endDate, otherwise convert to Date
+    if (updateDto.isCurrent && (!updateDto.endDate || updateDto.endDate.trim() === '')) {
+      processedUpdate.endDate = null;
+    } else if (updateDto.endDate) {
+      processedUpdate.endDate = new Date(updateDto.endDate);
+    }
+
+    // Convert startDate if provided
+    if (updateDto.startDate) {
+      processedUpdate.startDate = new Date(updateDto.startDate);
+    }
+
+    Object.assign(employment, processedUpdate);
     employment.updatedAt = new Date();
     
     return this.employmentHistoryRepository.save(employment);
@@ -368,8 +430,10 @@ export class ProfileService {
    * Get complete profile summary for student
    */
   async getCompleteProfile(userId: string) {
+    // Ensure user profile exists
+    const profile = await this.getOrCreateUserProfile(userId);
+    
     const [
-      profile,
       questions,
       userAnswers,
       careerObjectives,
@@ -377,7 +441,6 @@ export class ProfileService {
       employmentHistory,
       // certificates
     ] = await Promise.all([
-      this.getUserProfile(userId),
       this.getProfileQuestions(),
       this.getUserProfileAnswers(userId),
       this.getCareerObjectives(userId),
@@ -397,5 +460,100 @@ export class ProfileService {
       // certificates, // Removed as per edit hint
       questionsStatus: this.profileCompletionService.getProfileQuestionsStatus(questions, userAnswers)
     };
+  }
+
+  // ===== RESUME MANAGEMENT =====
+
+  /**
+   * Upload a resume for the user
+   */
+  async uploadResume(
+    userId: string, 
+    file: Express.Multer.File, 
+    uploadDto: UploadResumeDto
+  ): Promise<ResumeResponseDto> {
+    // Get or create user profile
+    const profile = await this.getOrCreateUserProfile(userId);
+
+    // Upload the resume file using attachments service
+    const attachment = await this.attachmentsService.uploadAttachment({
+      file,
+      attachableType: 'User',
+      attachableId: userId,
+      field: 'resume',
+      uploadedById: userId,
+    });
+
+    // Update profile with resume path
+    profile.resumePath = attachment.filePath;
+    await this.userProfileRepository.save(profile);
+
+    // Return resume response
+    return {
+      resumePath: attachment.filePath,
+      title: uploadDto.title,
+      description: uploadDto.description,
+      fileName: attachment.fileName,
+      originalName: attachment.originalName,
+      fileSize: attachment.fileSize,
+      mimeType: attachment.mimeType,
+      uploadedAt: attachment.createdAt,
+      downloadUrl: `/api/attachments/${attachment.attachmentId}`,
+    };
+  }
+
+  /**
+   * Get user's current resume information
+   */
+  async getResume(userId: string): Promise<ResumeResponseDto | null> {
+    const profile = await this.getOrCreateUserProfile(userId);
+    
+    if (!profile.resumePath) {
+      return null;
+    }
+
+    // Get attachment details from the file path
+    const attachments = await this.attachmentsService.getAttachments('User', userId, 'resume');
+    const resumeAttachment = attachments[0]; // Should be only one resume per user
+
+    if (!resumeAttachment) {
+      return null;
+    }
+
+    return {
+      resumePath: profile.resumePath,
+      title: 'Resume', // Default title since we don't store it separately
+      description: undefined,
+      fileName: resumeAttachment.fileName,
+      originalName: resumeAttachment.originalName,
+      fileSize: resumeAttachment.fileSize,
+      mimeType: resumeAttachment.mimeType,
+      uploadedAt: resumeAttachment.createdAt,
+      downloadUrl: `/api/attachments/${resumeAttachment.attachmentId}`,
+    };
+  }
+
+  /**
+   * Delete user's current resume
+   */
+  async deleteResume(userId: string): Promise<void> {
+    const profile = await this.getOrCreateUserProfile(userId);
+    
+    if (!profile.resumePath) {
+      throw new NotFoundException('No resume found to delete');
+    }
+
+    // Get attachment to delete the file
+    const attachments = await this.attachmentsService.getAttachments('User', userId, 'resume');
+    const resumeAttachment = attachments[0];
+
+    if (resumeAttachment) {
+      // Delete the attachment (this will also delete the file)
+      await this.attachmentsService.deleteAttachment(resumeAttachment.attachmentId);
+    }
+
+    // Clear resume path from profile
+    profile.resumePath = null;
+    await this.userProfileRepository.save(profile);
   }
 } 

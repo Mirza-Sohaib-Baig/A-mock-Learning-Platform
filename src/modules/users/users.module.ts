@@ -23,6 +23,9 @@ import { ProfileCompletionService } from './services/profile-completion.service'
 // Profile controller
 import { ProfileController } from './controllers/profile.controller';
 
+// Attachments module for resume uploads
+import { AttachmentsModule } from '../attachments/attachments.module';
+
 @Module({
   imports: [
     TypeOrmModule.forFeature([
@@ -36,7 +39,8 @@ import { ProfileController } from './controllers/profile.controller';
       EmploymentHistory,
       ProfileQuestion,
       ProfileQuestionAnswer
-    ])
+    ]),
+    AttachmentsModule
   ],
   controllers: [UsersController, ProfileController],
   providers: [

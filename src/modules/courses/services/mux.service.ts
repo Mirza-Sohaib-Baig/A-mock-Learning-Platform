@@ -169,12 +169,14 @@ export class MuxService {
 
     try {
       this.logger.log(`Creating MUX asset from URL for ${fileName}`);
-      const asset = await this.muxClient!.video.assets.create({
+      if(!this.muxClient) {
+        throw new Error('MUX service is not configured. Please set MUX_TOKEN_ID and MUX_TOKEN_SECRET environment variables.');
+      }
+      const asset = await this.muxClient.video.assets.create({
         inputs: [{ url: fileUrl }],
         playback_policy: ['public'],
         mp4_support: 'standard',
       });
-
       // Poll until ready/errored (reuse your existing loop)
       let attempts = 0;
       const maxAttempts = 60;

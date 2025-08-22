@@ -77,7 +77,7 @@ export class AuthService {
   }
 
   async studentSignup(signupDto: CreateUserDto) {
-    const role = await this.roleService.findByName('student');
+    const role = await this.roleService.findByName('learner');
     Logger.log(role, 'role');
     if (!role) {
       throw new BadRequestException('Student role not found');
@@ -104,6 +104,7 @@ export class AuthService {
         password: '', // No password for OAuth user
         // Add any other required fields here
       });
+      // Note: User profile will be automatically created by UsersService.create()
     }
 
     const payload = {

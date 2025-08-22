@@ -31,7 +31,7 @@ export class UserProfile {
   phone: string;
 
   @Column({ type: 'varchar', nullable: true, name: 'resume_path' })
-  resumePath: string;
+  resumePath: string | null;
 
   // Skills & Interests (combined as one field since UI shows them together)
   @Column({ type: 'jsonb', nullable: true, name: 'skills_and_interests' })
