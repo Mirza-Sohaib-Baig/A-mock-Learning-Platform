@@ -10,6 +10,8 @@ import { CourseRepository } from '../repositories/course.repository';
 import { SpacesService } from './spaces.service';
 import { FileResponseDto } from '../dto/file-response.dto';
 import { MuxService } from './mux.service';
+import { FindCoursesDto } from '../dto/find-courses.dto';
+import { PaginatedCoursesResponseDto } from '../dto/paginated-courses-response.dto';
 
 @Injectable()
 export class CoursesService {
@@ -71,8 +73,18 @@ export class CoursesService {
     }
   }
 
-  async findAll(search?: string): Promise<Course[]> {
-    return this.courseRepo.findAll(search);
+  async findAll(params: FindCoursesDto): Promise<PaginatedCoursesResponseDto> {
+    const { page = 1, limit = 10 } = params;
+    
+    const { items, total } = await this.courseRepo.findAll(params);
+    
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
   async findOne(courseId: string): Promise<Course> {
