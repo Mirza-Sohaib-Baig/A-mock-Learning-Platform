@@ -12,6 +12,7 @@ import { CreateProfileQuestionAnswerDto, UpdateProfileQuestionAnswerDto } from '
 import { UpdateUserProfileDto } from '../dto/update-user-profile.dto';
 import { UploadResumeDto, ResumeResponseDto, ResumeFileFilter } from '../dto/resume.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { ProfileImageResponseDto, BannerImageResponseDto, UserImagesResponseDto, ProfileImageFileFilter, BannerImageFileFilter } from '../dto/profile-image.dto';
 
 @ApiTags('Learner Profile')
 @Controller('profile')
@@ -296,5 +297,93 @@ export class ProfileController {
   @ApiResponse({ status: 404, description: 'Resume not found' })
   async deleteResume(@Request() req) {
     await this.profileService.deleteResume(req.user.userId);
+  }
+
+  // ===== PROFILE IMAGE MANAGEMENT =====
+
+  @Post('image/upload')
+  @UseInterceptors(FileInterceptor('file', {
+    fileFilter: ProfileImageFileFilter,
+    limits: {
+      fileSize: 1024 * 1024 * 2, // 2MB
+    },
+  }))
+  @ApiOperation({ summary: 'Upload a profile image' })
+  @ApiConsumes('multipart/form-data')
+  @ApiResponse({ status: 201, description: 'Profile image uploaded successfully', type: ProfileImageResponseDto })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async uploadProfileImage(
+    @Request() req,
+    @UploadedFile() file: Express.Multer.File
+  ) {
+    return this.profileService.uploadProfileImage(req.user.userId, file);
+  }
+
+  @Get('image')
+  @ApiOperation({ summary: 'Get user\'s profile image' })
+  @ApiResponse({ status: 200, description: 'Profile image retrieved successfully', type: ProfileImageResponseDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Profile image not found' })
+  async getProfileImage(@Request() req) {
+    return this.profileService.getProfileImage(req.user.userId);
+  }
+
+  @Delete('image')
+  @ApiOperation({ summary: 'Delete user\'s profile image' })
+  @ApiResponse({ status: 204, description: 'Profile image deleted successfully' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Profile image not found' })
+  async deleteProfileImage(@Request() req) {
+    await this.profileService.deleteProfileImage(req.user.userId);
+  }
+
+  // ===== BANNER IMAGE MANAGEMENT =====
+
+  @Post('banner/upload')
+  @UseInterceptors(FileInterceptor('file', {
+    fileFilter: BannerImageFileFilter,
+    limits: {
+      fileSize: 1024 * 1024 * 5, // 5MB
+    },
+  }))
+  @ApiOperation({ summary: 'Upload a banner image' })
+  @ApiConsumes('multipart/form-data')
+  @ApiResponse({ status: 201, description: 'Banner image uploaded successfully', type: BannerImageResponseDto })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async uploadBannerImage(
+    @Request() req,
+    @UploadedFile() file: Express.Multer.File
+  ) {
+    return this.profileService.uploadBannerImage(req.user.userId, file);
+  }
+
+  @Get('banner')
+  @ApiOperation({ summary: 'Get user\'s banner image' })
+  @ApiResponse({ status: 200, description: 'Banner image retrieved successfully', type: BannerImageResponseDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Banner image not found' })
+  async getBannerImage(@Request() req) {
+    return this.profileService.getBannerImage(req.user.userId);
+  }
+
+  @Delete('banner')
+  @ApiOperation({ summary: 'Delete user\'s banner image' })
+  @ApiResponse({ status: 204, description: 'Banner image deleted successfully' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Banner image not found' })
+  async deleteBannerImage(@Request() req) {
+    await this.profileService.deleteBannerImage(req.user.userId);
+  }
+
+  // ===== USER IMAGES MANAGEMENT =====
+
+  @Get('images')
+  @ApiOperation({ summary: 'Get all user images (profile and banner)' })
+  @ApiResponse({ status: 200, description: 'User images retrieved successfully', type: UserImagesResponseDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async getUserImages(@Request() req) {
+    return this.profileService.getUserImages(req.user.userId);
   }
 } 

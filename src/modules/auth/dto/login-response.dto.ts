@@ -11,8 +11,8 @@ export class LoginResponseDto {
   @ApiProperty()
   email: string;
 
-  @ApiProperty()
-  image: string;
+  @ApiProperty({ required: false })
+  image: string | null;
 
   @ApiProperty()
   access_token: string;
