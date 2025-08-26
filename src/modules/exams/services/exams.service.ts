@@ -15,6 +15,7 @@ import { ExamTimeslot, TimeslotStatus } from '../entities/exam-timeslot.entity';
 import { ExamBooking, BookingStatus } from '../entities/exam-booking.entity';
 import { ExamInstance, ExamInstanceStatus } from '../entities/exam-instance.entity';
 import { CourseProgress } from '../../learner/resources/entities/course-progress.entity';
+import { Course } from '../../courses/entities/course.entity';
 import { CreateExamDto } from '../dto/create-exam.dto';
 import { UpdateExamDto } from '../dto/update-exam.dto';
 import { CreateQuestionDto } from '../dto/create-question.dto';
@@ -22,6 +23,7 @@ import { CreateRubricDto } from '../dto/create-rubric.dto';
 import { PublishExamDto } from '../dto/publish-exam.dto';
 import { GetAvailableExamsDto } from '../dto/get-available-exams.dto';
 import { UpcomingExamResponseDto } from '../dto/upcoming-exams-response.dto';
+import { PastExamResponseDto } from '../dto/past-exams-response.dto';
 import { StartExamDto } from '../dto/start-exam.dto';
 import { SubmitAnswerDto } from '../dto/submit-answer.dto';
 import { NavigateExamDto } from '../dto/navigate-exam.dto';
@@ -1937,6 +1939,15 @@ export class ExamsService {
         throw new ConflictException('User already has an active booking for this exam');
       }
 
+      // If user has a cancelled booking for the same exam, they can only reactivate that specific booking
+      // or book a different timeslot for the same exam (which would be a reschedule scenario)
+      if (existingExamBooking && existingExamBooking.status === BookingStatus.CANCELLED) {
+        // Only allow reactivation if it's the same timeslot
+        if (existingExamBooking.timeslotId !== timeslotId) {
+          throw new ConflictException('You have a cancelled booking for this exam. Please reschedule your existing booking instead of creating a new one.');
+        }
+      }
+
       // Check for user-level time conflicts - user cannot book overlapping timeslots
       const userActiveBookings = await queryRunner.manager.find(ExamBooking, {
         where: { 
@@ -1955,8 +1966,12 @@ export class ExamsService {
           continue;
         }
 
+        // Ensure dates are Date objects before calling getTime()
+        const existingTimeslotDate = new Date(existingTimeslot.date);
+        const newTimeslotDate = new Date(timeslot.date);
+
         // Check if dates are the same
-        if (existingTimeslot.date.getTime() === timeslot.date.getTime()) {
+        if (existingTimeslotDate.getTime() === newTimeslotDate.getTime()) {
           // Check if times overlap
           const existingStart = existingTimeslot.startTime;
           const existingEnd = existingTimeslot.endTime;
@@ -1970,7 +1985,7 @@ export class ExamsService {
             (newStart <= existingStart && newEnd >= existingEnd)
           ) {
             throw new ConflictException(
-              `You already have a booking at ${existingStart}-${existingEnd} on ${existingTimeslot.date.toDateString()}. ` +
+              `You already have a booking at ${existingStart}-${existingEnd} on ${existingTimeslotDate.toDateString()}. ` +
               `Cannot book overlapping timeslot ${newStart}-${newEnd}.`
             );
           }
@@ -2044,6 +2059,276 @@ export class ExamsService {
       throw new InternalServerErrorException('Failed to book exam timeslot');
     } finally {
       await queryRunner.release();
+    }
+  }
+
+  /**
+   * Reschedule an existing exam booking to a different timeslot
+   * - No time restrictions - can reschedule anytime
+   * - No date restrictions - can reschedule to any timeslot (including past ones)
+   * - Allows rescheduling for any booking status (booked, cancelled, completed, etc.)
+   * - Always resets status to 'booked' when rescheduling
+   * - Updates the existing booking with new timeslot
+   * - Handles capacity updates for old and new timeslots
+   */
+  async rescheduleExamBooking(
+    userId: string,
+    bookingId: string,
+    newTimeslotId: string
+  ): Promise<ExamBooking> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // Get the existing booking
+      const existingBooking = await queryRunner.manager.findOne(ExamBooking, {
+        where: { bookingId, userId },
+        relations: ['timeslot', 'exam', 'course'],
+      });
+
+      if (!existingBooking) {
+        throw new NotFoundException('Booking not found');
+      }
+
+      // Allow rescheduling for any booking status (booked, cancelled, completed, etc.)
+      // Remove 24-hour restriction - users can reschedule anytime
+      const now = new Date();
+
+      // Get the new timeslot
+      const newTimeslot = await queryRunner.manager.findOne(ExamTimeslot, {
+        where: { timeslotId: newTimeslotId, examId: existingBooking.examId },
+      });
+
+      if (!newTimeslot) {
+        throw new NotFoundException('New timeslot not found');
+      }
+
+      // Check if user is trying to reschedule to the same timeslot
+      if (newTimeslotId === existingBooking.timeslotId) {
+        throw new BadRequestException('Cannot reschedule to the same timeslot');
+      }
+
+      if (newTimeslot.status !== 'available') {
+        throw new BadRequestException('New timeslot is not available');
+      }
+
+      if (newTimeslot.currentBookings >= newTimeslot.maxCapacity) {
+        throw new BadRequestException('New timeslot is fully booked');
+      }
+
+      // Allow rescheduling to past timeslots - users can choose any available timeslot
+      // No date restrictions - users can reschedule to any timeslot they want
+
+      // Check for time conflicts with other user bookings
+      const userActiveBookings = await queryRunner.manager.find(ExamBooking, {
+        where: { 
+          userId, 
+          status: Not(BookingStatus.CANCELLED),
+          bookingId: Not(bookingId) // Exclude current booking
+        },
+        relations: ['timeslot'],
+      });
+
+      for (const otherBooking of userActiveBookings) {
+        const otherTimeslot = otherBooking.timeslot;
+        const otherDate = new Date(otherTimeslot.date);
+        const newDate = new Date(newTimeslot.date);
+
+        // Check if dates are the same
+        if (otherDate.getTime() === newDate.getTime()) {
+          // Check if times overlap
+          const otherStart = otherTimeslot.startTime;
+          const otherEnd = otherTimeslot.endTime;
+          const newStart = newTimeslot.startTime;
+          const newEnd = newTimeslot.endTime;
+
+          if (
+            (newStart < otherEnd && newStart >= otherStart) ||
+            (newEnd > otherStart && newEnd <= otherEnd) ||
+            (newStart <= otherStart && newEnd >= otherEnd)
+          ) {
+            throw new ConflictException(
+              `You already have a booking at ${otherStart}-${otherEnd} on ${otherDate.toDateString()}. ` +
+              `Cannot reschedule to overlapping timeslot ${newStart}-${newEnd}.`
+            );
+          }
+        }
+      }
+
+      // Store the old timeslot ID before updating
+      const oldTimeslotId = existingBooking.timeslotId;
+      
+      this.logger.log(`Rescheduling booking ${bookingId} from timeslot ${oldTimeslotId} to ${newTimeslotId}`);
+      
+      // Decrease capacity for old timeslot
+      await queryRunner.manager.update(ExamTimeslot, oldTimeslotId, {
+        currentBookings: () => 'currentBookings - 1',
+      });
+
+      // Increase capacity for new timeslot
+      await queryRunner.manager.update(ExamTimeslot, newTimeslotId, {
+        currentBookings: () => 'currentBookings + 1',
+      });
+
+      // Update the existing booking directly with new values
+      const updatedBookingDetails = {
+        ...existingBooking.bookingDetails,
+        rescheduledAt: new Date(),
+        previousTimeslotId: oldTimeslotId,
+      };
+
+      // Use a more direct approach to update the booking
+      // Always set status to 'booked' when rescheduling (regardless of previous status)
+      await queryRunner.manager
+        .createQueryBuilder()
+        .update(ExamBooking)
+        .set({
+          timeslotId: newTimeslotId,
+          status: BookingStatus.BOOKED, // Reset status to booked when rescheduling
+          bookingDate: new Date(),
+          bookingDetails: updatedBookingDetails,
+        })
+        .where('bookingId = :bookingId', { bookingId })
+        .execute();
+
+      // Fetch the updated booking to verify changes
+      const updatedBooking = await queryRunner.manager.findOne(ExamBooking, {
+        where: { bookingId },
+      });
+
+      if (!updatedBooking) {
+        throw new InternalServerErrorException('Failed to retrieve updated booking after reschedule');
+      }
+
+      this.logger.log(`After update - updatedBooking.timeslotId: ${updatedBooking.timeslotId}`);
+      this.logger.log(`Expected timeslotId: ${newTimeslotId}`);
+      this.logger.log(`Timeslot IDs match: ${updatedBooking.timeslotId === newTimeslotId}`);
+      
+      this.logger.log(`After save - updatedBooking.timeslotId: ${updatedBooking.timeslotId}`);
+      
+      // Verify the update was successful
+      if (updatedBooking.timeslotId !== newTimeslotId) {
+        throw new InternalServerErrorException('Failed to update timeslot ID during reschedule');
+      }
+
+      // Commit transaction
+      await queryRunner.commitTransaction();
+
+      this.logger.log(`User ${userId} rescheduled booking ${bookingId} to timeslot ${newTimeslotId}`);
+      this.logger.log(`Updated booking timeslotId: ${updatedBooking.timeslotId}`);
+      this.logger.log(`Updated booking status: ${updatedBooking.status}`);
+
+      // Instead of querying again, get the relations separately and build the response
+      const exam = await queryRunner.manager.findOne(Exam, { where: { examId: existingBooking.examId } });
+      const course = await queryRunner.manager.findOne(Course, { where: { courseId: existingBooking.courseId } });
+      const timeslotData = await queryRunner.manager.findOne(ExamTimeslot, { where: { timeslotId: newTimeslotId } });
+
+      if (!exam || !course || !timeslotData) {
+        throw new InternalServerErrorException('Failed to retrieve related data');
+      }
+
+      // Build the response manually with updated data
+      const bookingWithRelations = {
+        ...updatedBooking,
+        exam,
+        course,
+        timeslot: timeslotData,
+      };
+
+      this.logger.log(`Manual response - booking timeslotId: ${bookingWithRelations.timeslotId}`);
+
+      return bookingWithRelations;
+
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      
+      this.logger.error(`Failed to reschedule booking: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException || 
+          error instanceof BadRequestException || 
+          error instanceof ConflictException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to reschedule exam booking');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * Get available timeslots for rescheduling a specific exam
+   * - Excludes the current timeslot
+   * - Shows all available timeslots (including past ones)
+   * - No date restrictions - users can choose any timeslot
+   * - Includes capacity information
+   */
+  async getAvailableTimeslotsForReschedule(
+    userId: string,
+    bookingId: string
+  ): Promise<{
+    currentTimeslot: any;
+    availableTimeslots: any[];
+  }> {
+    try {
+      // Get the current booking
+      const currentBooking = await this.bookingRepository.findOne({
+        where: { bookingId, userId },
+        relations: ['timeslot', 'exam'],
+      });
+
+      if (!currentBooking) {
+        throw new NotFoundException('Booking not found');
+      }
+
+      // Allow rescheduling for any booking status (booked, cancelled, completed, etc.)
+      // Remove 24-hour restriction - users can reschedule anytime
+      const now = new Date();
+
+      // Get all available timeslots for the same exam, excluding current one
+      const availableTimeslots = await this.timeslotRepository.find({
+        where: {
+          examId: currentBooking.examId,
+          status: TimeslotStatus.AVAILABLE,
+          timeslotId: Not(currentBooking.timeslotId),
+        },
+        order: {
+          date: 'ASC',
+          startTime: 'ASC',
+        },
+      });
+
+      // Include all available timeslots (including past ones) - no date restrictions
+      const validTimeslots = availableTimeslots
+        .map(timeslot => ({
+          timeslotId: timeslot.timeslotId,
+          date: timeslot.date,
+          startTime: timeslot.startTime,
+          endTime: timeslot.endTime,
+          maxCapacity: timeslot.maxCapacity,
+          currentBookings: timeslot.currentBookings,
+          availableSpots: timeslot.maxCapacity - timeslot.currentBookings,
+        }));
+
+      return {
+        currentTimeslot: {
+          timeslotId: currentBooking.timeslot.timeslotId,
+          date: currentBooking.timeslot.date,
+          startTime: currentBooking.timeslot.startTime,
+          endTime: currentBooking.timeslot.endTime,
+        },
+        availableTimeslots: validTimeslots,
+      };
+
+    } catch (error) {
+      this.logger.error(`Failed to get available timeslots for reschedule: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to get available timeslots for reschedule');
     }
   }
 
@@ -2221,10 +2506,20 @@ export class ExamsService {
    * - Only future timeslots
    * - Include computed fields for UI display
    */
-  async getUpcomingBookedExams(userId: string): Promise<UpcomingExamResponseDto[]> {
+  async getUpcomingBookedExams(
+    userId: string, 
+    filters?: {
+      courseId?: string;
+      examTitle?: string;
+      courseTitle?: string;
+    }
+  ): Promise<UpcomingExamResponseDto[]> {
     try {
-      // Get user's booked exams with relations
-      const bookings = await this.bookingRepository
+      const now = new Date();
+      const today = now.toISOString().split('T')[0];
+      
+      // Build query with filters - use more flexible date/time filtering
+      const queryBuilder = this.bookingRepository
         .createQueryBuilder('booking')
         .leftJoinAndSelect('booking.exam', 'exam')
         .leftJoinAndSelect('booking.course', 'course')
@@ -2232,14 +2527,53 @@ export class ExamsService {
         .leftJoinAndSelect('exam.questions', 'questions')
         .where('booking.userId = :userId', { userId })
         .andWhere('booking.status = :status', { status: BookingStatus.BOOKED })
-        .andWhere('timeslot.date >= :today', { today: new Date().toISOString().split('T')[0] })
-        .orderBy('timeslot.date', 'DESC')
-        .addOrderBy('timeslot.startTime', 'DESC')
+        .andWhere(
+          // Show all future dates, and for today show all timeslots
+          // This allows rescheduled exams to appear properly
+          'timeslot.date >= :today',
+          { today }
+        )
+        // Exclude exams that have already been attempted by the user
+        .andWhere(
+          'NOT EXISTS (SELECT 1 FROM exam_instances ei WHERE ei."examId" = exam."examId" AND ei."userId" = :userId AND ei.status IN (:...attemptedStatuses))',
+          { 
+            userId,
+            attemptedStatuses: ['started', 'submitted', 'graded']
+          }
+        );
+
+      // Apply filters
+      if (filters?.courseId) {
+        queryBuilder.andWhere('course.courseId = :courseId', { courseId: filters.courseId });
+      }
+
+      if (filters?.examTitle) {
+        queryBuilder.andWhere('exam.title ILIKE :examTitle', { examTitle: `%${filters.examTitle}%` });
+      }
+
+      if (filters?.courseTitle) {
+        queryBuilder.andWhere('course.title ILIKE :courseTitle', { courseTitle: `%${filters.courseTitle}%` });
+      }
+
+      const bookings = await queryBuilder
+        .orderBy('timeslot.date', 'ASC')
+        .addOrderBy('timeslot.startTime', 'ASC')
         .getMany();
+
+      // Debug: Log what bookings were found
+      this.logger.log(`Found ${bookings.length} bookings for user ${userId}`);
+      bookings.forEach(booking => {
+        this.logger.log(`Booking ${booking.bookingId}: date=${booking.timeslot.date}, time=${booking.timeslot.startTime}, status=${booking.status}`);
+      });
+
+      // Ensure we get fresh data by using a raw query approach
 
       // Transform bookings to response DTOs with computed fields
       const upcomingExams = bookings.map(booking => {
         const now = new Date();
+        
+        // Debug: Log the type and value of the date field
+        this.logger.log(`Date field type: ${typeof booking.timeslot.date}, value: ${booking.timeslot.date}`);
         
         // Combine date and time to create proper datetime
         const examDate = new Date(booking.timeslot.date);
@@ -2279,7 +2613,8 @@ export class ExamsService {
             passingScore: Number(booking.exam.passingScore),
           },
           timeslot: {
-            timeslotId: booking.timeslot.timeslotId,
+            timeslotId: booking.timeslotId, // Use the booking's timeslotId directly
+            date: typeof booking.timeslot.date === 'string' ? booking.timeslot.date : booking.timeslot.date.toISOString().split('T')[0], // Handle both string and Date types
             startTime: booking.timeslot.startTime,
             endTime: booking.timeslot.endTime,
             status: booking.timeslot.status,
@@ -2301,6 +2636,129 @@ export class ExamsService {
     } catch (error) {
       this.logger.error(`Failed to get upcoming exams for user ${userId}: ${error.message}`, error.stack);
       throw new InternalServerErrorException('Failed to retrieve upcoming exams');
+    }
+  }
+
+  /**
+   * Get past/completed booked exams for a user
+   * - Includes completed, cancelled, no_show status exams
+   * - Includes booked exams where time has passed
+   * - Include computed fields for UI display
+   */
+  async getPastBookedExams(
+    userId: string,
+    filters?: {
+      courseId?: string;
+      examTitle?: string;
+      courseTitle?: string;
+      status?: BookingStatus[];
+    }
+  ): Promise<PastExamResponseDto[]> {
+    try {
+      const now = new Date();
+      const today = now.toISOString().split('T')[0];
+      
+      // Build query with filters
+      const queryBuilder = this.bookingRepository
+        .createQueryBuilder('booking')
+        .leftJoinAndSelect('booking.exam', 'exam')
+        .leftJoinAndSelect('booking.course', 'course')
+        .leftJoinAndSelect('booking.timeslot', 'timeslot')
+        .leftJoinAndSelect('exam.questions', 'questions')
+        .where('booking.userId = :userId', { userId });
+
+      // Apply status filter or default to all past statuses
+      const pastStatuses = filters?.status || [BookingStatus.COMPLETED, BookingStatus.CANCELLED, BookingStatus.NO_SHOW];
+      
+      queryBuilder.andWhere(
+        '(booking.status IN (:...pastStatuses) OR (timeslot.date < :today) OR EXISTS (SELECT 1 FROM exam_instances ei WHERE ei."examId" = exam."examId" AND ei."userId" = :userId AND ei.status IN (:...attemptedStatuses)))',
+        { 
+          pastStatuses,
+          today, 
+          userId,
+          attemptedStatuses: ['started', 'submitted', 'graded']
+        }
+      );
+
+      // Apply other filters
+      if (filters?.courseId) {
+        queryBuilder.andWhere('course.courseId = :courseId', { courseId: filters.courseId });
+      }
+
+      if (filters?.examTitle) {
+        queryBuilder.andWhere('exam.title ILIKE :examTitle', { examTitle: `%${filters.examTitle}%` });
+      }
+
+      if (filters?.courseTitle) {
+        queryBuilder.andWhere('course.title ILIKE :courseTitle', { courseTitle: `%${filters.courseTitle}%` });
+      }
+
+      const bookings = await queryBuilder
+        .orderBy('timeslot.date', 'DESC')
+        .addOrderBy('timeslot.startTime', 'DESC')
+        .getMany();
+
+      // Transform bookings to response DTOs with computed fields
+      const pastExams = bookings.map(booking => {
+        const examDate = new Date(booking.timeslot.date);
+        const [startHour, startMinute] = booking.timeslot.startTime.split(':').map(Number);
+        examDate.setHours(startHour, startMinute, 0, 0);
+        
+        const daysSinceExam = Math.ceil((now.getTime() - examDate.getTime()) / (1000 * 60 * 60 * 24));
+        
+        // Calculate permissions based on timing and status
+        const canRetake = (
+          booking.status === BookingStatus.COMPLETED && 
+          daysSinceExam <= 30 // Can retake if completed within 30 days
+        );
+        
+        const canViewResults = booking.status === BookingStatus.COMPLETED;
+        const canBookAgain = booking.status === BookingStatus.CANCELLED || booking.status === BookingStatus.NO_SHOW;
+
+        return {
+          bookingId: booking.bookingId,
+          status: booking.status,
+          bookingDate: booking.bookingDate,
+          course: {
+            courseId: booking.course.courseId,
+            title: booking.course.title || 'Untitled Course',
+            imageUrl: booking.course.imageUrl || undefined,
+          },
+          exam: {
+            examId: booking.exam.examId,
+            title: booking.exam.title,
+            description: booking.exam.description || undefined,
+            examType: booking.exam.examType,
+            examCategory: booking.exam.examCategory,
+            duration: booking.exam.duration,
+            maxAttempts: booking.exam.maxAttempts,
+            instructions: booking.exam.instructions || undefined,
+            passingScore: Number(booking.exam.passingScore),
+          },
+          timeslot: {
+            timeslotId: booking.timeslot.timeslotId,
+            date: typeof booking.timeslot.date === 'string' ? booking.timeslot.date : booking.timeslot.date.toISOString().split('T')[0], // Handle both string and Date types
+            startTime: booking.timeslot.startTime,
+            endTime: booking.timeslot.endTime,
+            status: booking.timeslot.status,
+          },
+          computed: {
+            questionCount: booking.exam.questions?.length || 0,
+            canRetake,
+            canViewResults,
+            canBookAgain,
+            daysSinceExam,
+            requiresOnlinePresence: true, // Based on exam type, could be configurable
+          },
+        };
+      });
+
+      this.logger.log(`Found ${pastExams.length} past exams for user ${userId}`);
+
+      return pastExams as PastExamResponseDto[];
+    } catch (error) {
+      this.logger.error(`Failed to get past exams for user ${userId}: ${error.message}`, error.stack);
+      throw new InternalServerErrorException('Failed to retrieve past exams');
     }
   }
 

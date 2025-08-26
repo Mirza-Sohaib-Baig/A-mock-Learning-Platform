@@ -17,3 +17,5 @@ export class RemoveTimeslotUniqueConstraint1755095000000 implements MigrationInt
         await queryRunner.query(`CREATE UNIQUE INDEX "IDX_exam_timeslots_exam_date_start" ON "exam_timeslots" ("examId", "date", "startTime")`);
     }
 }
+
+

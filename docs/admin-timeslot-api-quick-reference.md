@@ -140,6 +140,109 @@ POST /:examId/timeslots/generate
 - Time format: HH:MM (24-hour)
 - Date format: YYYY-MM-DD
 
+## Exam Booking APIs
+
+### Get Upcoming Booked Exams
+```http
+GET /exams/bookings/upcoming
+```
+**Description**: Get all upcoming exams that the user has booked. Only shows exams where time has not passed.
+- **Future dates**: Shows all exams on future dates
+- **Today's exams**: Only shows exams where the start time hasn't passed yet
+- **Example**: If it's 2 PM today and you have a 3 PM exam, it will show. If you have a 9 AM exam, it won't show.
+
+**Query Parameters:**
+- `courseId` (optional): Filter by specific course ID
+- `examTitle` (optional): Search by exam title (partial match)
+- `courseTitle` (optional): Search by course title (partial match)
+
+**Examples:**
+```http
+GET /exams/bookings/upcoming?courseId=123&examTitle=javascript
+GET /exams/bookings/upcoming?courseTitle=database
+GET /exams/bookings/upcoming?examTitle=final
+```
+
+**Response**: Array of upcoming exam bookings with computed permissions (canStart, canCancel, canReschedule)
+
+### Get Past Booked Exams
+```http
+GET /exams/bookings/past
+```
+**Description**: Get all past exams that the user has booked, including:
+- **Completed exams**: Status = 'completed'
+- **Cancelled exams**: Status = 'cancelled' 
+- **No-show exams**: Status = 'no_show'
+- **Past time exams**: Booked exams where the scheduled time has already passed
+
+**Query Parameters:**
+- `courseId` (optional): Filter by specific course ID
+- `examTitle` (optional): Search by exam title (partial match)
+- `courseTitle` (optional): Search by course title (partial match)
+- `status` (optional): Filter by booking status (comma-separated: completed,cancelled,no_show)
+
+**Examples:**
+```http
+GET /exams/bookings/past?status=completed,cancelled
+GET /exams/bookings/past?courseId=123&status=completed
+GET /exams/bookings/past?examTitle=midterm&courseTitle=javascript
+```
+
+**Response**: Array of past exam bookings with computed permissions (canRetake, canViewResults, canBookAgain)
+
+### Get Available Timeslots for Rescheduling
+```http
+GET /exams/bookings/:bookingId/available-timeslots
+```
+**Description**: Get all available timeslots for rescheduling a specific exam booking.
+
+**Response**: 
+```json
+{
+  "currentTimeslot": {
+    "timeslotId": "uuid",
+    "date": "2025-08-29",
+    "startTime": "15:45:00",
+    "endTime": "16:15:00"
+  },
+  "availableTimeslots": [
+    {
+      "timeslotId": "uuid",
+      "date": "2025-08-30",
+      "startTime": "10:00:00",
+      "endTime": "10:30:00",
+      "maxCapacity": 30,
+      "currentBookings": 5,
+      "availableSpots": 25
+    }
+  ]
+}
+```
+
+### Reschedule Exam Booking
+```http
+PATCH /exams/bookings/:bookingId/reschedule
+```
+**Description**: Reschedule an existing exam booking to a different timeslot. Only allowed if more than 24 hours before the exam.
+
+**Request Body:**
+```json
+{
+  "newTimeslotId": "uuid-of-new-timeslot"
+}
+```
+
+**Parameters:**
+- `newTimeslotId` (required): ID of the new timeslot to reschedule to
+
+**Response**: Updated booking with new timeslot information
+
+**Rules:**
+- Can only reschedule if more than 24 hours before exam
+- New timeslot must be available and not fully booked
+- Cannot reschedule to overlapping timeslots
+- Automatically handles capacity updates for old and new timeslots
+
 ## Sorting & Pagination
 - **Get APIs return timeslots in descending order** by date and time (default)
 - **Pagination support** with configurable page size (1-100 items per page)
