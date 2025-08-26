@@ -46,6 +46,7 @@ import { SubmitAnswerDto } from '../dto/submit-answer.dto';
 import { NavigateExamDto } from '../dto/navigate-exam.dto';
 import { SubmitExamDto, ExamResultResponseDto } from '../dto/submit-exam.dto';
 import { ExamSessionResponseDto } from '../dto/exam-question-response.dto';
+import { ExamSummaryDto } from '../dto/exam-summary.dto';
 import { QuestionType, DifficultyLevel, QuestionCategory } from '../../question-library/entities/question-library.entity';
 
 @ApiTags('Exams')
@@ -512,6 +513,27 @@ export class ExamsController {
   @ApiResponse({ status: 404, description: 'Exam not found' })
   async findOne(@Param('id') examId: string): Promise<Exam> {
     return this.examsService.findOne(examId);
+  }
+
+  @Get(':examId/summary')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Learner, Role.Student)
+  @ApiOperation({ 
+    summary: 'Get exam summary for learners',
+    description: 'Get basic exam details that learners need before starting an exam: duration, question count, scores, and attempt limits'
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Exam summary retrieved successfully',
+    type: ExamSummaryDto
+  })
+  @ApiResponse({ status: 404, description: 'Exam not found' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async getExamSummary(
+    @Param('examId') examId: string,
+    @Request() req: any
+  ): Promise<ExamSummaryDto> {
+    return this.examsService.getExamSummary(examId);
   }
 
   @Patch(':id')
