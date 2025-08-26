@@ -268,6 +268,21 @@ export class CoursesService {
       throw new Error('Invalid bucket URL format');
     }
 
+    // Handle .html requests for video files by redirecting to .json
+    if (filePath.endsWith('.html')) {
+      const jsonPath = filePath.replace('.html', '.json');
+      
+      try {
+        // First try to get the .json file
+        this.logger.log(`Attempting to redirect .html request to .json: ${filePath} -> ${jsonPath}`);
+        return await this.spacesService.getFile(bucketName, jsonPath);
+      } catch (error) {
+        // If .json file doesn't exist, try the original .html path
+        this.logger.log(`Video .json file not found at ${jsonPath}, trying original path ${filePath}`);
+        return await this.spacesService.getFile(bucketName, filePath);
+      }
+    }
+
     return await this.spacesService.getFile(bucketName, filePath);
   }
 
