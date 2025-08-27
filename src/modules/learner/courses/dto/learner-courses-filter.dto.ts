@@ -14,7 +14,26 @@ export enum DeliveryMode {
   HYBRID = 'Hybrid',
 }
 
+export enum CourseTab {
+  ALL_AVAILABLE = 'all-available',
+  ENROLLED = 'enrolled',
+  POPULAR = 'popular',
+  TOP_RATED = 'top-rated',
+  FAVORITES = 'favorites',
+}
+
 export class LearnerCoursesFilterDto {
+  @ApiProperty({ 
+    description: 'Tab to filter courses by view type',
+    required: false,
+    enum: CourseTab,
+    default: CourseTab.ALL_AVAILABLE,
+    example: CourseTab.ALL_AVAILABLE
+  })
+  @IsOptional()
+  @IsEnum(CourseTab)
+  tab?: CourseTab = CourseTab.ALL_AVAILABLE;
+
   @ApiProperty({ 
     description: 'Search term for course title or description',
     required: false,
@@ -84,6 +103,7 @@ export class LearnerCoursesFilterDto {
     example: 10
   })
   @IsOptional()
+  @Transform(({ value }) => parseInt(value))
   @IsNumber()
   @Min(1)
   @Max(100)
@@ -92,7 +112,7 @@ export class LearnerCoursesFilterDto {
   @ApiProperty({ 
     description: 'Sort field',
     required: false,
-    enum: ['title', 'dateCreated', 'duration', 'level'],
+    enum: ['title', 'dateCreated', 'duration', 'level', 'rating', 'popularity', 'enrollmentCount'],
     default: 'dateCreated',
     example: 'dateCreated'
   })

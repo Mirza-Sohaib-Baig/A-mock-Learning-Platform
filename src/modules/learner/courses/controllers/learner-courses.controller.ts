@@ -45,8 +45,8 @@ export class LearnerCoursesController {
   @Get()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Get all courses for learners',
-    description: 'Retrieve a paginated list of courses with filtering options for learners. Includes favorite status for authenticated users.',
+    summary: 'Get all courses for learners with tab-based filtering',
+    description: 'Retrieve a paginated list of courses based on the selected tab (All Available, Enrolled, Popular, Top Rated, Favorites) with filtering options for learners. Includes favorite status for authenticated users.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -57,6 +57,7 @@ export class LearnerCoursesController {
     status: HttpStatus.UNAUTHORIZED,
     description: 'User not authenticated',
   })
+  @ApiQuery({ name: 'tab', required: false, description: 'Tab to filter courses by view type', enum: ['all-available', 'enrolled', 'popular', 'top-rated', 'favorites'], example: 'all-available' })
   @ApiQuery({ name: 'search', required: false, description: 'Search term for course title or description' })
   @ApiQuery({ name: 'level', required: false, description: 'Course level filter' })
   @ApiQuery({ name: 'language', required: false, description: 'Course language filter' })

@@ -6,12 +6,12 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { Reflector } from '@nestjs/core';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { WinstonModule } from 'nest-winston';
+import { join } from 'path';
 import * as winston from 'winston';
 import { ValidationPipe } from '@nestjs/common';
 import * as express from 'express';
 import { json } from 'body-parser';
 import { BadRequestException } from '@nestjs/common';
-import { join } from 'path';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 
@@ -76,26 +76,29 @@ async function bootstrap() {
     }),
   );
 
-  // Serve static files from uploads directory (only in development/local)
-  if (process.env.NODE_ENV !== 'production' || process.env.VERCEL !== '1') {
-    app.use('/uploads', express.static(join(__dirname, '..', 'uploads'), {
-      setHeaders: (res, path) => {
-        // Set proper headers for images
-        if (path.endsWith('.jpg') || path.endsWith('.jpeg') || path.endsWith('.png') || path.endsWith('.gif')) {
-          res.setHeader('Content-Type', 'image/jpeg');
-          res.setHeader('Cache-Control', 'public, max-age=31536000');
-          res.setHeader('Access-Control-Allow-Origin', '*');
-        }
+  // Serve static files from uploads directory
+  app.use('/api/uploads', express.static(join(process.cwd(), 'uploads'), {
+    setHeaders: (res, path) => {
+      // Set proper headers for images
+      if (path.endsWith('.jpg') || path.endsWith('.jpeg') || path.endsWith('.png') || path.endsWith('.gif')) {
+        res.setHeader('Content-Type', 'image/jpeg');
+        res.setHeader('Cache-Control', 'public, max-age=31536000');
+        res.setHeader('Access-Control-Allow-Origin', '*');
       }
-    }));
-    console.log('📁 Static files configured for:', join(__dirname, '..', 'uploads'));
-  } else {
-    console.log('📁 Static file serving disabled for production/Vercel deployment');
-  }
+      // Set proper headers for documents
+      if (path.endsWith('.pdf') || path.endsWith('.doc') || path.endsWith('.docx')) {
+        res.setHeader('Content-Type', 'application/octet-stream');
+        res.setHeader('Content-Disposition', 'inline');
+        res.setHeader('Cache-Control', 'public, max-age=31536000');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+      }
+    }
+  }));
+  console.log('📁 Static files configured for:', join(process.cwd(), 'uploads'));
 
   const reflector = app.get(Reflector);
   app.setGlobalPrefix('api');
-  app.useGlobalInterceptors(new ResponseInterceptor()); // Re-enabled: Standard API response format
+  app.useGlobalInterceptors(new ResponseInterceptor());
   app.useGlobalFilters(new GlobalExceptionFilter()); // Enabled: Consistent error handling
   app.useGlobalGuards(new JwtAuthGuard(reflector));
   app.useGlobalInterceptors(new LoggingInterceptor());

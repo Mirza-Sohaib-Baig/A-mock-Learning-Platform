@@ -29,6 +29,7 @@ import { SubmitAnswerDto } from '../dto/submit-answer.dto';
 import { NavigateExamDto } from '../dto/navigate-exam.dto';
 import { SubmitExamDto, ExamResultResponseDto } from '../dto/submit-exam.dto';
 import { ExamQuestionResponseDto, ExamSessionResponseDto } from '../dto/exam-question-response.dto';
+import { ExamSummaryDto } from '../dto/exam-summary.dto';
 import { TimeslotPaginationDto, TimeslotSortBy, SortOrder } from '../dto/timeslot-pagination.dto';
 import { PaginatedTimeslotsResponseDto } from '../dto/paginated-timeslots-response.dto';
 import { QuestionLibraryService } from '../../question-library/question-library.service';
@@ -175,6 +176,49 @@ export class ExamsService {
         throw error;
       }
       throw new InternalServerErrorException('Failed to fetch exam');
+    }
+  }
+
+  async getExamSummary(examId: string): Promise<ExamSummaryDto> {
+    try {
+      // Get exam details
+      const exam = await this.examRepository.findOne({
+        where: { examId },
+      });
+
+      if (!exam) {
+        throw new NotFoundException(`Exam with ID ${examId} not found`);
+      }
+
+      // Get total question count
+      const totalQuestions = await this.questionRepository.count({
+        where: { examId },
+      });
+
+      // Calculate total exam score (sum of all question points)
+      const questionScores = await this.questionRepository
+        .createQueryBuilder('question')
+        .select('SUM(question.points)', 'totalScore')
+        .where('question.examId = :examId', { examId })
+        .getRawOne();
+
+      const totalExamScore = parseInt(questionScores?.totalScore) || 0;
+
+      const summary: ExamSummaryDto = {
+        duration: exam.duration,
+        totalQuestions,
+        totalExamScore,
+        passingScore: exam.passingScore,
+        maxAttempts: exam.maxAttempts,
+      };
+
+      return summary;
+    } catch (error) {
+      this.logger.error(`Failed to fetch exam summary: ${error.message}`, error.stack);
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new InternalServerErrorException('Failed to fetch exam summary');
     }
   }
 

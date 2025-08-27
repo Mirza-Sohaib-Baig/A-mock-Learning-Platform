@@ -36,7 +36,10 @@ export class User {
     lastName: string;
 
     @Column({ type: 'text', nullable: true, name: 'image_url' })
-    imageUrl: string;
+    imageUrl: string | null;
+
+    @Column({ type: 'text', nullable: true, name: 'banner_url' })
+    bannerUrl: string | null;
 
     @Column({ type: 'varchar', length: 50, unique: true })
     username: string;
@@ -162,7 +165,7 @@ export class User {
     @BeforeInsert()
     @BeforeUpdate()
     async hashPassword() {
-        if (this.password) {
+        if (this.password && !this.password.startsWith('$2b$')) {
             const salt = await bcrypt.genSalt();
             this.password = await bcrypt.hash(this.password, salt);
         }

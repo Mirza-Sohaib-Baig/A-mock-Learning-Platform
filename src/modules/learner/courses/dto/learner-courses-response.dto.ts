@@ -55,6 +55,34 @@ export class LearnerCourseResponseDto {
     example: true
   })
   isFavorited?: boolean;
+
+  @ApiProperty({ 
+    description: 'Enrollment information (only for enrolled courses)',
+    required: false
+  })
+  enrollment?: {
+    enrollmentId: string;
+    enrollmentStatus: string;
+    enrollmentDate: Date;
+    progressPercentage: number;
+  };
+
+  @ApiProperty({ 
+    description: 'Course rating information (only for rated courses)',
+    required: false
+  })
+  rating?: {
+    averageRating: number;
+    ratingCount: number;
+  };
+
+  @ApiProperty({ 
+    description: 'Course popularity information (only for popular courses)',
+    required: false
+  })
+  popularity?: {
+    enrollmentCount: number;
+  };
 }
 
 export class PaginatedLearnerCoursesResponseDto {
