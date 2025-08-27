@@ -12,6 +12,7 @@ import { FileResponseDto } from '../dto/file-response.dto';
 import { MuxService } from './mux.service';
 import { FindCoursesDto } from '../dto/find-courses.dto';
 import { PaginatedCoursesResponseDto } from '../dto/paginated-courses-response.dto';
+import { CourseEnrollmentService } from './course-enrollment.service';
 
 @Injectable()
 export class CoursesService {
@@ -25,6 +26,7 @@ export class CoursesService {
     private readonly courseRepo: CourseRepository,
     private readonly spacesService: SpacesService,
     private readonly muxService: MuxService, // Add this line
+    private readonly enrollmentService: CourseEnrollmentService,
   ) {}
 
   async create(createCourseDto: CreateCourseDto): Promise<Course> {
@@ -98,8 +100,11 @@ export class CoursesService {
   async update(courseId: string, updateCourseDto: UpdateCourseDto): Promise<Course> {
     const course = await this.findOne(courseId);
     
-    // Extract instructorId from DTO
-    const { instructorId, ...updateData } = updateCourseDto;
+    // Extract instructorId and studentIds from DTO (support both field names)
+    const { instructorId, studentIds, students, ...updateData } = updateCourseDto;
+    
+    // Use either studentIds or students field, prioritizing studentIds
+    const finalStudentIds = studentIds || students;
     
     // Create the update object with proper typing
     const updateObject: Partial<Course> = { ...updateData };
@@ -122,10 +127,27 @@ export class CoursesService {
       }
     }
     
+    // Update course basic information
     const updatedCourse = await this.courseRepo.update(courseId, updateObject);
     if (!updatedCourse) {
       throw new NotFoundException('Course not found');
     }
+
+    // Handle student enrollments if provided
+    if (finalStudentIds !== undefined) {
+      try {
+        if (finalStudentIds.length > 0) {
+          // Enroll students in the course
+          await this.enrollmentService.enrollStudents(courseId, finalStudentIds);
+          this.logger.log(`Enrolled ${finalStudentIds.length} students in course ${courseId}`);
+        }
+      } catch (error) {
+        this.logger.error(`Failed to enroll students in course ${courseId}: ${error.message}`);
+        // Don't fail the entire update if enrollment fails
+        // You might want to handle this differently based on your requirements
+      }
+    }
+    
     return updatedCourse;
   }
 
