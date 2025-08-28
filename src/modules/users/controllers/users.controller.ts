@@ -32,7 +32,8 @@ import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { Role } from '../../../common/enums/role.enum';
-import { NotFoundException } from '@nestjs/common';
+import { NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { DeleteAccountDto } from '../dto/delete-account.dto';
 
 @ApiTags('Users')
 @Controller('users')
@@ -155,6 +156,7 @@ export class UsersController {
         return this.usersService.getQuickStats(req.user.userId);
     }
 
+
     @Get(':id')
     //   @UseGuards(JwtAuthGuard, RolesGuard)
     //   @Roles(Role.Admin, Role.User)
@@ -179,6 +181,33 @@ export class UsersController {
         @Body() updateUserDto: UpdateUserDto,
     ): Promise<User> {
         return this.usersService.update(userId, updateUserDto);
+    }
+
+    @Delete('me')
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth()
+    @ApiOperation({ 
+        summary: 'Delete own user account',
+        description: 'Allows authenticated users to permanently delete their own account. This action cannot be undone.' 
+    })
+    @ApiResponse({ status: 200, description: 'Account deleted successfully' })
+    @ApiResponse({ status: 400, description: 'Bad request - invalid confirmation' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 404, description: 'User not found' })
+    @ApiResponse({ status: 500, description: 'Internal server error' })
+    async deleteOwnAccount(
+        @Request() req,
+        @Body() deleteAccountDto?: DeleteAccountDto
+    ): Promise<{ message: string }> {
+        // Validate authentication
+        if (!req.user || !req.user.userId) {
+            throw new UnauthorizedException('User not authenticated or user ID not found');
+        }
+        
+        await this.usersService.deleteOwnAccount(req.user.userId, deleteAccountDto);
+        return {
+            message: 'Account deleted successfully'
+        };
     }
 
     @Delete(':id')

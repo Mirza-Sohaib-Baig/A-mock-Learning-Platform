@@ -20,6 +20,7 @@ import { ExportUsersCsvDto } from '../dto/export-users-csv.dto';
 import { UserProfile } from '../entities/user-profile.entity';
 import { QuickStatsResponseDto } from '../dto/quick-stats.dto';
 import { UserCourseInteraction, CourseInteractionType } from '../../learner/courses/entities/user-course-interaction.entity';
+import { DeleteAccountDto } from '../dto/delete-account.dto';
 
 @Injectable()
 export class UsersService {
@@ -412,6 +413,191 @@ export class UsersService {
         throw error;
       }
       throw new InternalServerErrorException('Failed to export users CSV');
+    }
+  }
+
+  async deleteOwnAccount(userId: string, deleteAccountDto?: DeleteAccountDto): Promise<void> {
+    // Optional confirmation check
+    if (deleteAccountDto?.confirmation && deleteAccountDto.confirmation !== 'DELETE') {
+      throw new BadRequestException('Invalid confirmation. Please type "DELETE" to confirm account deletion.');
+    }
+
+    try {
+      // Start a transaction to ensure all deletions succeed or none do
+      await this.userRepository.manager.transaction(async (transactionalEntityManager) => {
+        // 1. Find user with all relations to ensure they exist
+        const user = await transactionalEntityManager.findOne(User, {
+          where: { userId },
+          relations: [
+            'roles',
+            'permissions',
+            'profile',
+            'careerObjectives',
+            'learningGoals',
+            'employmentHistory',
+            'profileQuestionAnswers'
+          ]
+        });
+
+        if (!user) {
+          throw new NotFoundException('User not found');
+        }
+
+        this.logger.log(`Starting account deletion for user: ${userId}`);
+
+        // 2. Delete profile-related files first (profile images, resumes, etc.)
+        if (user.imageUrl) {
+          try {
+            // Note: This should integrate with your file storage service
+            // For now, we'll just clear the reference
+            this.logger.warn(`Profile image cleanup needed for user ${userId}: ${user.imageUrl}`);
+          } catch (error) {
+            this.logger.error(`Failed to delete profile image: ${error.message}`);
+          }
+        }
+
+        if (user.bannerUrl) {
+          try {
+            this.logger.warn(`Banner image cleanup needed for user ${userId}: ${user.bannerUrl}`);
+          } catch (error) {
+            this.logger.error(`Failed to delete banner image: ${error.message}`);
+          }
+        }
+
+        // 3. Delete profile and related data
+        if (user.profile?.resumePath) {
+          try {
+            this.logger.warn(`Resume file cleanup needed for user ${userId}: ${user.profile.resumePath}`);
+          } catch (error) {
+            this.logger.error(`Failed to delete resume file: ${error.message}`);
+          }
+        }
+
+        // 4. Delete user interactions and progress data
+        try {
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .delete()
+            .from('user_course_interactions')
+            .where('user_id = :userId', { userId })
+            .execute();
+
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .delete()
+            .from('user_resource_interactions')
+            .where('user_id = :userId', { userId })
+            .execute();
+        } catch (error) {
+          this.logger.error(`Failed to delete user interactions: ${error.message}`);
+          throw new InternalServerErrorException('Failed to delete user interaction data');
+        }
+        
+        // 5. Delete user profile and related entities
+        try {
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .delete()
+            .from('profile_question_answers')
+            .where('user_id = :userId', { userId })
+            .execute();
+
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .delete()
+            .from('career_objectives')
+            .where('user_id = :userId', { userId })
+            .execute();
+
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .delete()
+            .from('learning_goals')
+            .where('user_id = :userId', { userId })
+            .execute();
+
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .delete()
+            .from('employment_history')
+            .where('user_id = :userId', { userId })
+            .execute();
+
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .delete()
+            .from('user_profile')
+            .where('user_id = :userId', { userId })
+            .execute();
+        } catch (error) {
+          this.logger.error(`Failed to delete user profile data: ${error.message}`);
+          throw new InternalServerErrorException('Failed to delete user profile data');
+        }
+
+        // 6. Handle courses and resources created by the user
+        // Set creator to null instead of deleting (preserves content for other users)
+        try {
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .update('course')
+            .set({ created_by: null })
+            .where('created_by = :userId', { userId })
+            .execute();
+
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .update('resources')
+            .set({ created_by: null })
+            .where('created_by = :userId', { userId })
+            .execute();
+        } catch (error) {
+          this.logger.error(`Failed to update content ownership: ${error.message}`);
+          // This is not critical, so we'll continue
+        }
+
+        // 7. Remove role assignments (many-to-many relationships)
+        try {
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .delete()
+            .from('user_roles')
+            .where('user_id = :userId', { userId })
+            .execute();
+        } catch (error) {
+          this.logger.error(`Failed to remove role assignments: ${error.message}`);
+          throw new InternalServerErrorException('Failed to remove role assignments');
+        }
+
+        // 8. Remove permission assignments (many-to-many relationships)
+        try {
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .delete()
+            .from('user_permissions')
+            .where('user_id = :userId', { userId })
+            .execute();
+        } catch (error) {
+          this.logger.error(`Failed to remove permission assignments: ${error.message}`);
+          // This might not exist in all setups, so we'll continue
+        }
+
+        // 9. Finally, delete the user
+        // Note: Entities with CASCADE relationships will be handled automatically
+        const result = await transactionalEntityManager.delete(User, userId);
+        if (result.affected === 0) {
+          throw new NotFoundException('User not found during deletion');
+        }
+
+        this.logger.log(`User account deleted successfully: ${userId}`);
+      });
+    } catch (error) {
+      this.logger.error(`Failed to delete user account ${userId}: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to delete user account. Please try again later.');
     }
   }
 
