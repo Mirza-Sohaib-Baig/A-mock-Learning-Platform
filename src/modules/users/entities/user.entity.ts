@@ -165,7 +165,7 @@ export class User {
     @BeforeInsert()
     @BeforeUpdate()
     async hashPassword() {
-        if (this.password && this.password.startsWith('$2b$')) {
+        if (this.password && !this.password.startsWith('$2b$')) {
             const salt = await bcrypt.genSalt();
             this.password = await bcrypt.hash(this.password, salt);
         }
