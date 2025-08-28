@@ -18,6 +18,8 @@ import { EmailService } from './email.service';
 import { UserUtilsService } from './user-utils.service';
 import { ExportUsersCsvDto } from '../dto/export-users-csv.dto';
 import { UserProfile } from '../entities/user-profile.entity';
+import { QuickStatsResponseDto } from '../dto/quick-stats.dto';
+import { UserCourseInteraction, CourseInteractionType } from '../../learner/courses/entities/user-course-interaction.entity';
 
 @Injectable()
 export class UsersService {
@@ -30,6 +32,8 @@ export class UsersService {
     private readonly roleRepo: Repository<Role>,
     @InjectRepository(UserProfile)
     private readonly userProfileRepository: Repository<UserProfile>,
+    @InjectRepository(UserCourseInteraction)
+    private readonly userCourseInteractionRepository: Repository<UserCourseInteraction>,
     private readonly emailService: EmailService,
     private readonly userUtilsService: UserUtilsService,
   ) { }
@@ -576,6 +580,45 @@ export class UsersService {
       this.logger.error(`Failed to create default profile for user ${userId}:`, error);
       // Don't throw error here as profile creation failure shouldn't fail user creation
       throw error;
+    }
+  }
+
+  // ===== QUICK STATS =====
+
+  /**
+   * Get quick stats for the user (courses completed, certificates earned, study streak)
+   */
+  async getQuickStats(userId: string): Promise<QuickStatsResponseDto> {
+    try {
+      // Count completed courses
+      const coursesCompleted = await this.userCourseInteractionRepository.count({
+        where: {
+          userId,
+          interactionType: CourseInteractionType.COMPLETE,
+          isActive: true
+        }
+      });
+
+      // Count certificates earned using raw query
+      // Using raw query since CertificationInstance entity doesn't exist in main src
+      const certificatesResult = await this.userRepository.query(
+        'SELECT COUNT(*) as count FROM certification_instance WHERE user_id = $1',
+        [userId]
+      );
+      const certificatesEarned = parseInt(certificatesResult[0]?.count || '0', 10);
+
+      // Study streak placeholder (returns 0 for now)
+      const studyStreak = 0;
+
+      return {
+        coursesCompleted,
+        certificatesEarned,
+        studyStreak
+      };
+
+    } catch (error) {
+      this.logger.error(`Failed to get quick stats for user ${userId}:`, error);
+      throw new InternalServerErrorException('Failed to retrieve user statistics');
     }
   }
 }

@@ -26,7 +26,7 @@ import { ProfileController } from './controllers/profile.controller';
 // Attachments module for resume uploads
 import { AttachmentsModule } from '../attachments/attachments.module';
 
-// Additional entities for account data export
+// Additional entities for account data export and quick stats
 import { Course } from '../courses/entities/course.entity';
 import { CourseProgress } from '../learner/resources/entities/course-progress.entity';
 import { UserCourseInteraction } from '../learner/courses/entities/user-course-interaction.entity';

@@ -10,6 +10,7 @@ import {
     UseGuards,
     Query,
     Res,
+    Request,
 } from '@nestjs/common';
 import { Response } from 'express';
 import { UsersService } from '../services/users.service';
@@ -18,6 +19,7 @@ import { CreateUserAdminDto } from '../dto/create-user-admin.dto';
 import { UpdateUserDto } from '../dto/update-user.dto';
 import { UpdateUserStatusDto } from '../dto/update-user-status.dto';
 import { ExportUsersCsvDto } from '../dto/export-users-csv.dto';
+import { QuickStatsResponseDto } from '../dto/quick-stats.dto';
 import { User } from '../entities/user.entity';
 import {
     ApiTags,
@@ -134,6 +136,23 @@ export class UsersController {
             provider: provider,
             timestamp: new Date().toISOString()
         };
+    }
+
+    // ===== QUICK STATS =====
+
+    @Get('quick-stats')
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Get user quick stats (courses completed, certificates earned, study streak)' })
+    @ApiResponse({ 
+        status: 200, 
+        description: 'Quick stats retrieved successfully', 
+        type: QuickStatsResponseDto 
+    })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 500, description: 'Internal server error' })
+    async getQuickStats(@Request() req): Promise<QuickStatsResponseDto> {
+        return this.usersService.getQuickStats(req.user.userId);
     }
 
     @Get(':id')
