@@ -53,6 +53,15 @@ export class CoursesController {
     return this.coursesService.findAll(query);
   }
 
+  @Get('list')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get courses for dropdown' })
+  @ApiResponse({ status: 200, description: 'Courses for dropdown retrieved successfully' })
+  getCoursesForDropdown() {
+    return this.coursesService.getCoursesForDropdown();
+  }
+
   @Get(':id')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

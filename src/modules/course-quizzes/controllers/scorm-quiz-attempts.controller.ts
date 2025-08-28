@@ -295,4 +295,29 @@ export class ScormQuizAttemptsController {
   ) {
     return this.scormQuizAttemptsService.getQuizStatistics(courseId, lessonSlug);
   }
+
+  @Get('course/:courseId/enrolled-students')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get enrolled students for a course',
+    description: 'Get list of all students enrolled in a specific course with their details.',
+  })
+  @ApiParam({
+    name: 'courseId',
+    description: 'The unique identifier of the course',
+    example: 'uuid-here',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Enrolled students retrieved successfully',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Course not found',
+  })
+  async getEnrolledStudents(
+    @Param('courseId') courseId: string,
+  ) {
+    return this.scormQuizAttemptsService.getEnrolledStudents(courseId);
+  }
 } 

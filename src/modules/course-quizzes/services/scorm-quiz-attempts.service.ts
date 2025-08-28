@@ -251,4 +251,62 @@ export class ScormQuizAttemptsService {
       })),
     };
   }
+
+  async getEnrolledStudents(courseId: string): Promise<any> {
+    // First check if course exists
+    const course = await this.courseRepository.findOne({
+      where: { courseId },
+    });
+
+    if (!course) {
+      throw new NotFoundException('Course not found');
+    }
+
+    // Get all enrolled students for this course
+    const enrollments = await this.enrollmentRepository.find({
+      where: {
+        courseId,
+        enrollmentStatus: EnrollmentStatus.ENROLLED,
+      },
+      relations: ['user'],
+      order: { enrollmentDate: 'ASC' },
+    });
+
+    // Get quiz attempts for each student
+    const studentsWithAttempts = await Promise.all(
+      enrollments.map(async (enrollment) => {
+        const quizAttempts = await this.scormQuizAttemptRepository.find({
+          where: {
+            courseId,
+            userId: enrollment.userId,
+          },
+          order: { startedAt: 'DESC' },
+        });
+
+        return {
+          userId: enrollment.userId,
+          username: enrollment.user.username,
+          email: enrollment.user.email,
+          firstName: enrollment.user.firstName,
+          lastName: enrollment.user.lastName,
+          enrollmentDate: enrollment.enrollmentDate,
+          progressPercentage: enrollment.progressPercentage,
+          totalQuizAttempts: quizAttempts.length,
+          completedQuizzes: quizAttempts.filter(a => a.status === ScormQuizAttemptStatus.COMPLETED).length,
+          passedQuizzes: quizAttempts.filter(a => a.passed).length,
+          averageScore: quizAttempts.length > 0 
+            ? quizAttempts.reduce((sum, a) => sum + (a.score || 0), 0) / quizAttempts.length 
+            : 0,
+          lastQuizAttempt: quizAttempts.length > 0 ? quizAttempts[0].startedAt : null,
+        };
+      })
+    );
+
+    return {
+      courseId,
+      courseTitle: course.title,
+      totalEnrolledStudents: enrollments.length,
+      students: studentsWithAttempts,
+    };
+  }
 } 

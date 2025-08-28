@@ -13,6 +13,7 @@ import { MuxService } from './mux.service';
 import { FindCoursesDto } from '../dto/find-courses.dto';
 import { PaginatedCoursesResponseDto } from '../dto/paginated-courses-response.dto';
 import { CourseEnrollmentService } from './course-enrollment.service';
+import { CourseEnrollment, EnrollmentStatus } from '../entities/course-enrollment.entity';
 
 @Injectable()
 export class CoursesService {
@@ -23,6 +24,8 @@ export class CoursesService {
     private readonly courseRepository: Repository<Course>,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+    @InjectRepository(CourseEnrollment)
+    private readonly courseEnrollmentRepository: Repository<CourseEnrollment>,
     private readonly courseRepo: CourseRepository,
     private readonly spacesService: SpacesService,
     private readonly muxService: MuxService, // Add this line
@@ -89,12 +92,51 @@ export class CoursesService {
     };
   }
 
+  async getCoursesForDropdown(): Promise<Array<{ courseId: string; title: string }>> {
+    const courses = await this.courseRepository.find({
+      select: ['courseId', 'title'],
+      order: { title: 'ASC' },
+    });
+
+    return courses.map(course => ({
+      courseId: course.courseId,
+      title: course.title || 'Untitled Course',
+    }));
+  }
+
+
+
   async findOne(courseId: string): Promise<Course> {
     const course = await this.courseRepo.findOne(courseId);
     if (!course) {
       throw new NotFoundException('Course not found');
     }
-    return course;
+
+    // Get enrolled students for this course
+    const enrollments = await this.courseEnrollmentRepository.find({
+      where: {
+        courseId,
+        enrollmentStatus: EnrollmentStatus.ENROLLED,
+      },
+      relations: ['user'],
+      order: { enrollmentDate: 'ASC' },
+    });
+
+    // Add enrolled students array to the course response
+    const courseWithEnrolledStudents = {
+      ...course,
+      enrolledStudents: enrollments.map(enrollment => ({
+        userId: enrollment.userId,
+        username: enrollment.user.username,
+        firstName: enrollment.user.firstName,
+        lastName: enrollment.user.lastName,
+        email: enrollment.user.email,
+        enrollmentDate: enrollment.enrollmentDate,
+        progressPercentage: enrollment.progressPercentage,
+      })),
+    };
+
+    return courseWithEnrolledStudents;
   }
 
   async update(courseId: string, updateCourseDto: UpdateCourseDto): Promise<Course> {
@@ -136,13 +178,55 @@ export class CoursesService {
     // Handle student enrollments if provided
     if (finalStudentIds !== undefined) {
       try {
-        if (finalStudentIds.length > 0) {
-          // Enroll students in the course
-          await this.enrollmentService.enrollStudents(courseId, finalStudentIds);
-          this.logger.log(`Enrolled ${finalStudentIds.length} students in course ${courseId}`);
+        // Get current enrollments for this course
+        const currentEnrollments = await this.courseEnrollmentRepository.find({
+          where: {
+            courseId,
+            enrollmentStatus: EnrollmentStatus.ENROLLED,
+          },
+        });
+
+        const currentStudentIds = currentEnrollments.map(e => e.userId);
+        const newStudentIds = finalStudentIds || [];
+
+        // Find students to remove (in current but not in new list)
+        const studentsToRemove = currentStudentIds.filter(id => !newStudentIds.includes(id));
+        
+        // Find students to add (in new but not in current list)
+        const studentsToAdd = newStudentIds.filter(id => !currentStudentIds.includes(id));
+
+        // Remove students who are no longer in the list
+        if (studentsToRemove.length > 0) {
+          await this.courseEnrollmentRepository
+            .createQueryBuilder()
+            .update(CourseEnrollment)
+            .set({ enrollmentStatus: EnrollmentStatus.SUSPENDED })
+            .where('courseId = :courseId', { courseId })
+            .andWhere('userId IN (:...userIds)', { userIds: studentsToRemove })
+            .andWhere('enrollmentStatus = :status', { status: EnrollmentStatus.ENROLLED })
+            .execute();
+          this.logger.log(`Removed ${studentsToRemove.length} students from course ${courseId}`);
+        }
+
+        // Add new students
+        if (studentsToAdd.length > 0) {
+          await this.enrollmentService.enrollStudents(courseId, studentsToAdd);
+          this.logger.log(`Enrolled ${studentsToAdd.length} students in course ${courseId}`);
+        }
+
+        // If no students provided, remove all enrollments
+        if (newStudentIds.length === 0 && currentStudentIds.length > 0) {
+          await this.courseEnrollmentRepository
+            .createQueryBuilder()
+            .update(CourseEnrollment)
+            .set({ enrollmentStatus: EnrollmentStatus.SUSPENDED })
+            .where('courseId = :courseId', { courseId })
+            .andWhere('enrollmentStatus = :status', { status: EnrollmentStatus.ENROLLED })
+            .execute();
+          this.logger.log(`Removed all students from course ${courseId}`);
         }
       } catch (error) {
-        this.logger.error(`Failed to enroll students in course ${courseId}: ${error.message}`);
+        this.logger.error(`Failed to update student enrollments in course ${courseId}: ${error.message}`);
         // Don't fail the entire update if enrollment fails
         // You might want to handle this differently based on your requirements
       }
