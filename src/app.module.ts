@@ -17,6 +17,7 @@ import { CategoriesModule } from './modules/categories/categories.module';
 import { AttachmentsModule } from './modules/attachments/attachments.module';
 import { LearnerModule } from './modules/learner/learner.module';
 import { AiModule } from './modules/ai/ai.module';
+import { CourseQuizzesModule } from './modules/course-quizzes/course-quizzes.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 
 
@@ -49,6 +50,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
     AttachmentsModule, // Added AttachmentsModule
     LearnerModule, // Added LearnerModule
     AiModule, // Added AiModule
+    CourseQuizzesModule, // Added CourseQuizzesModule
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -10,7 +10,7 @@ import {
   UseGuards,
   Query,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { CoursesService } from '../services/courses.service';
 import { CreateCourseDto } from '../dto/create-course.dto';
 import { UpdateCourseDto } from '../dto/update-course.dto';
@@ -18,6 +18,8 @@ import { UploadFileDto } from '../dto/upload-file.dto';
 import { FileResponseDto } from '../dto/file-response.dto';
 import { Course } from '../entities/course.entity';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
+import { FindCoursesDto } from '../dto/find-courses.dto';
+import { PaginatedCoursesResponseDto } from '../dto/paginated-courses-response.dto';
 
 @ApiTags('Courses')
 @Controller('courses')
@@ -38,10 +40,17 @@ export class CoursesController {
   @Get()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get all courses' })
-  @ApiResponse({ status: 200, description: 'List of courses', type: [Course] })
-  findAll(@Query('search') search?: string): Promise<Course[]> {
-    return this.coursesService.findAll(search);
+  @ApiOperation({ 
+    summary: 'Get all courses',
+    description: 'Get paginated list of courses with search and sorting by creation date (newest first)'
+  })
+  @ApiResponse({ status: 200, description: 'List of courses', type: PaginatedCoursesResponseDto })
+  @ApiQuery({ name: 'search', required: false, description: 'Search term for course title or description' })
+  @ApiQuery({ name: 'page', required: false, description: 'Page number for pagination', example: 1 })
+  @ApiQuery({ name: 'limit', required: false, description: 'Number of items per page', example: 10 })
+  @ApiQuery({ name: 'sortOrder', required: false, description: 'Sort order (ASC or DESC)', example: 'DESC' })
+  findAll(@Query() query: FindCoursesDto): Promise<PaginatedCoursesResponseDto> {
+    return this.coursesService.findAll(query);
   }
 
   @Get(':id')

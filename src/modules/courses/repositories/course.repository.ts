@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Course } from '../entities/course.entity';
+import { FindCoursesDto, SortOrder } from '../dto/find-courses.dto';
 
 @Injectable()
 export class CourseRepository {
@@ -10,7 +11,9 @@ export class CourseRepository {
     private readonly repository: Repository<Course>,
   ) { }
 
-  async findAll(search?: string): Promise<Course[]> {
+  async findAll(params: FindCoursesDto): Promise<{ items: Course[]; total: number }> {
+    const { search, page = 1, limit = 10, sortOrder = SortOrder.DESC } = params;
+    
     const query = this.repository.createQueryBuilder('course')
       .leftJoinAndSelect('course.instructor', 'instructor');
 
@@ -21,7 +24,19 @@ export class CourseRepository {
       );
     }
 
-    return query.getMany();
+    // Order by creation date in descending order (newest first)
+    query.orderBy('course.dateCreated', sortOrder);
+
+    // Get total count for pagination
+    const total = await query.getCount();
+
+    // Apply pagination
+    const offset = (page - 1) * limit;
+    query.skip(offset).take(limit);
+
+    const items = await query.getMany();
+
+    return { items, total };
   }
 
   async findOne(courseId: string): Promise<Course | null> {
