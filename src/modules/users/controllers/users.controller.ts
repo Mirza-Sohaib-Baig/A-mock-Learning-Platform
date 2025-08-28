@@ -11,7 +11,8 @@ import {
   Res,
   HttpCode,
   HttpStatus,
-  Put
+  Put,
+  Request
 } from '@nestjs/common';
 import { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery, ApiParam } from '@nestjs/swagger';
@@ -20,14 +21,17 @@ import { CreateUserDto } from '../dto/create-user.dto';
 import { UpdateUserDto } from '../dto/update-user.dto';
 import { CreateUserAdminDto } from '../dto/create-user-admin.dto';
 import { ExportUsersCsvDto } from '../dto/export-users-csv.dto';
+import { QuickStatsResponseDto } from '../dto/quick-stats.dto';
 import { UpdateUserStatusDto } from '../dto/update-user-status.dto';
 import { User } from '../entities/user.entity';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { Role } from '../../../common/enums/role.enum';
+import { NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { DeleteAccountDto } from '../dto/delete-account.dto';
+import { ToggleThemeDto, ThemeResponseDto } from '../dto/toggle-theme.dto';
 import { UsersByRoleResponseDto } from '../dto/user-dropdown.dto';
-import { NotFoundException } from '@nestjs/common';
 
 @ApiTags('Users')
 @Controller('users')
@@ -145,6 +149,24 @@ export class UsersController {
         };
     }
 
+    // ===== QUICK STATS =====
+
+    @Get('quick-stats')
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Get user quick stats (courses completed, certificates earned, study streak)' })
+    @ApiResponse({ 
+        status: 200, 
+        description: 'Quick stats retrieved successfully', 
+        type: QuickStatsResponseDto 
+    })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 500, description: 'Internal server error' })
+    async getQuickStats(@Request() req): Promise<QuickStatsResponseDto> {
+        return this.usersService.getQuickStats(req.user.userId);
+    }
+
+
     @Get(':id')
     //   @UseGuards(JwtAuthGuard, RolesGuard)
     //   @Roles(Role.Admin, Role.User)
@@ -169,6 +191,33 @@ export class UsersController {
         @Body() updateUserDto: UpdateUserDto,
     ): Promise<User> {
         return this.usersService.update(userId, updateUserDto);
+    }
+
+    @Delete('me')
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth()
+    @ApiOperation({ 
+        summary: 'Delete own user account',
+        description: 'Allows authenticated users to permanently delete their own account. This action cannot be undone.' 
+    })
+    @ApiResponse({ status: 200, description: 'Account deleted successfully' })
+    @ApiResponse({ status: 400, description: 'Bad request - invalid confirmation' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 404, description: 'User not found' })
+    @ApiResponse({ status: 500, description: 'Internal server error' })
+    async deleteOwnAccount(
+        @Request() req,
+        @Body() deleteAccountDto?: DeleteAccountDto
+    ): Promise<{ message: string }> {
+        // Validate authentication
+        if (!req.user || !req.user.userId) {
+            throw new UnauthorizedException('User not authenticated or user ID not found');
+        }
+        
+        await this.usersService.deleteOwnAccount(req.user.userId, deleteAccountDto);
+        return {
+            message: 'Account deleted successfully'
+        };
     }
 
     @Delete(':id')
@@ -292,6 +341,65 @@ export class UsersController {
     async getUserPermissions(@Param('id') userId: string) {
         const permissions = await this.usersService.getUserPermissions(userId);
         return { permissions };
+    }
+
+    @Patch('me/theme')
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth()
+    @ApiOperation({ 
+        summary: 'Toggle or set user theme preference',
+        description: 'Toggle between dark and light themes, or set to a specific theme. If no theme is provided in the body, it will toggle the current theme.'
+    })
+    @ApiResponse({ 
+        status: 200, 
+        description: 'Theme updated successfully', 
+        type: ThemeResponseDto 
+    })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 404, description: 'User profile not found' })
+    @ApiResponse({ status: 500, description: 'Internal server error' })
+    async toggleTheme(
+        @Request() req,
+        @Body() toggleThemeDto?: ToggleThemeDto
+    ): Promise<ThemeResponseDto> {
+        // Validate authentication
+        if (!req.user || !req.user.userId) {
+            throw new UnauthorizedException('User not authenticated or user ID not found');
+        }
+        
+        return this.usersService.toggleTheme(req.user.userId, toggleThemeDto);
+    }
+
+    @Get('me/theme')
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth()
+    @ApiOperation({ 
+        summary: 'Get current user theme preference',
+        description: 'Retrieve the current theme setting for the authenticated user'
+    })
+    @ApiResponse({ 
+        status: 200, 
+        description: 'Theme retrieved successfully',
+        schema: {
+            type: 'object',
+            properties: {
+                theme: {
+                    type: 'string',
+                    enum: ['dark', 'light'],
+                    example: 'dark'
+                }
+            }
+        }
+    })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 404, description: 'User profile not found' })
+    async getCurrentTheme(@Request() req): Promise<{ theme: 'dark' | 'light' }> {
+        // Validate authentication
+        if (!req.user || !req.user.userId) {
+            throw new UnauthorizedException('User not authenticated or user ID not found');
+        }
+        
+        return this.usersService.getCurrentTheme(req.user.userId);
     }
 
     @Post('export-csv')

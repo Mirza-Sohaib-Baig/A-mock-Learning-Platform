@@ -18,6 +18,10 @@ import { EmailService } from './email.service';
 import { UserUtilsService } from './user-utils.service';
 import { ExportUsersCsvDto } from '../dto/export-users-csv.dto';
 import { UserProfile } from '../entities/user-profile.entity';
+import { QuickStatsResponseDto } from '../dto/quick-stats.dto';
+import { UserCourseInteraction, CourseInteractionType } from '../../learner/courses/entities/user-course-interaction.entity';
+import { DeleteAccountDto } from '../dto/delete-account.dto';
+import { ToggleThemeDto, ThemeResponseDto } from '../dto/toggle-theme.dto';
 
 @Injectable()
 export class UsersService {
@@ -30,6 +34,8 @@ export class UsersService {
     private readonly roleRepo: Repository<Role>,
     @InjectRepository(UserProfile)
     private readonly userProfileRepository: Repository<UserProfile>,
+    @InjectRepository(UserCourseInteraction)
+    private readonly userCourseInteractionRepository: Repository<UserCourseInteraction>,
     private readonly emailService: EmailService,
     private readonly userUtilsService: UserUtilsService,
   ) { }
@@ -483,6 +489,191 @@ export class UsersService {
     }
   }
 
+  async deleteOwnAccount(userId: string, deleteAccountDto?: DeleteAccountDto): Promise<void> {
+    // Optional confirmation check
+    if (deleteAccountDto?.confirmation && deleteAccountDto.confirmation !== 'DELETE') {
+      throw new BadRequestException('Invalid confirmation. Please type "DELETE" to confirm account deletion.');
+    }
+
+    try {
+      // Start a transaction to ensure all deletions succeed or none do
+      await this.userRepository.manager.transaction(async (transactionalEntityManager) => {
+        // 1. Find user with all relations to ensure they exist
+        const user = await transactionalEntityManager.findOne(User, {
+          where: { userId },
+          relations: [
+            'roles',
+            'permissions',
+            'profile',
+            'careerObjectives',
+            'learningGoals',
+            'employmentHistory',
+            'profileQuestionAnswers'
+          ]
+        });
+
+        if (!user) {
+          throw new NotFoundException('User not found');
+        }
+
+        this.logger.log(`Starting account deletion for user: ${userId}`);
+
+        // 2. Delete profile-related files first (profile images, resumes, etc.)
+        if (user.imageUrl) {
+          try {
+            // Note: This should integrate with your file storage service
+            // For now, we'll just clear the reference
+            this.logger.warn(`Profile image cleanup needed for user ${userId}: ${user.imageUrl}`);
+          } catch (error) {
+            this.logger.error(`Failed to delete profile image: ${error.message}`);
+          }
+        }
+
+        if (user.bannerUrl) {
+          try {
+            this.logger.warn(`Banner image cleanup needed for user ${userId}: ${user.bannerUrl}`);
+          } catch (error) {
+            this.logger.error(`Failed to delete banner image: ${error.message}`);
+          }
+        }
+
+        // 3. Delete profile and related data
+        if (user.profile?.resumePath) {
+          try {
+            this.logger.warn(`Resume file cleanup needed for user ${userId}: ${user.profile.resumePath}`);
+          } catch (error) {
+            this.logger.error(`Failed to delete resume file: ${error.message}`);
+          }
+        }
+
+        // 4. Delete user interactions and progress data
+        try {
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .delete()
+            .from('user_course_interactions')
+            .where('user_id = :userId', { userId })
+            .execute();
+
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .delete()
+            .from('user_resource_interactions')
+            .where('user_id = :userId', { userId })
+            .execute();
+        } catch (error) {
+          this.logger.error(`Failed to delete user interactions: ${error.message}`);
+          throw new InternalServerErrorException('Failed to delete user interaction data');
+        }
+        
+        // 5. Delete user profile and related entities
+        try {
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .delete()
+            .from('profile_question_answers')
+            .where('user_id = :userId', { userId })
+            .execute();
+
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .delete()
+            .from('career_objectives')
+            .where('user_id = :userId', { userId })
+            .execute();
+
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .delete()
+            .from('learning_goals')
+            .where('user_id = :userId', { userId })
+            .execute();
+
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .delete()
+            .from('employment_history')
+            .where('user_id = :userId', { userId })
+            .execute();
+
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .delete()
+            .from('user_profile')
+            .where('user_id = :userId', { userId })
+            .execute();
+        } catch (error) {
+          this.logger.error(`Failed to delete user profile data: ${error.message}`);
+          throw new InternalServerErrorException('Failed to delete user profile data');
+        }
+
+        // 6. Handle courses and resources created by the user
+        // Set creator to null instead of deleting (preserves content for other users)
+        try {
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .update('course')
+            .set({ created_by: null })
+            .where('created_by = :userId', { userId })
+            .execute();
+
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .update('resources')
+            .set({ created_by: null })
+            .where('created_by = :userId', { userId })
+            .execute();
+        } catch (error) {
+          this.logger.error(`Failed to update content ownership: ${error.message}`);
+          // This is not critical, so we'll continue
+        }
+
+        // 7. Remove role assignments (many-to-many relationships)
+        try {
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .delete()
+            .from('user_roles')
+            .where('user_id = :userId', { userId })
+            .execute();
+        } catch (error) {
+          this.logger.error(`Failed to remove role assignments: ${error.message}`);
+          throw new InternalServerErrorException('Failed to remove role assignments');
+        }
+
+        // 8. Remove permission assignments (many-to-many relationships)
+        try {
+          await transactionalEntityManager
+            .createQueryBuilder()
+            .delete()
+            .from('user_permissions')
+            .where('user_id = :userId', { userId })
+            .execute();
+        } catch (error) {
+          this.logger.error(`Failed to remove permission assignments: ${error.message}`);
+          // This might not exist in all setups, so we'll continue
+        }
+
+        // 9. Finally, delete the user
+        // Note: Entities with CASCADE relationships will be handled automatically
+        const result = await transactionalEntityManager.delete(User, userId);
+        if (result.affected === 0) {
+          throw new NotFoundException('User not found during deletion');
+        }
+
+        this.logger.log(`User account deleted successfully: ${userId}`);
+      });
+    } catch (error) {
+      this.logger.error(`Failed to delete user account ${userId}: ${error.message}`, error.stack);
+      
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      throw new InternalServerErrorException('Failed to delete user account. Please try again later.');
+    }
+  }
+
   private generateCsvContent(users: User[]): string {
     // Define CSV headers
     const headers = [
@@ -648,6 +839,113 @@ export class UsersService {
       this.logger.error(`Failed to create default profile for user ${userId}:`, error);
       // Don't throw error here as profile creation failure shouldn't fail user creation
       throw error;
+    }
+  }
+
+  // ===== QUICK STATS =====
+
+  /**
+   * Get quick stats for the user (courses completed, certificates earned, study streak)
+   */
+  async getQuickStats(userId: string): Promise<QuickStatsResponseDto> {
+    try {
+      // Count completed courses
+      const coursesCompleted = await this.userCourseInteractionRepository.count({
+        where: {
+          userId,
+          interactionType: CourseInteractionType.COMPLETE,
+          isActive: true
+        }
+      });
+
+      // Count certificates earned using raw query
+      // Using raw query since CertificationInstance entity doesn't exist in main src
+      const certificatesResult = await this.userRepository.query(
+        'SELECT COUNT(*) as count FROM certification_instance WHERE user_id = $1',
+        [userId]
+      );
+      const certificatesEarned = parseInt(certificatesResult[0]?.count || '0', 10);
+
+      // Study streak placeholder (returns 0 for now)
+      const studyStreak = 0;
+
+      return {
+        coursesCompleted,
+        certificatesEarned,
+        studyStreak
+      };
+
+    } catch (error) {
+      this.logger.error(`Failed to get quick stats for user ${userId}:`, error);
+      throw new InternalServerErrorException('Failed to retrieve user statistics');
+    }
+  }
+
+  /**
+   * Toggle or set user theme preference
+   */
+  async toggleTheme(userId: string, toggleThemeDto?: ToggleThemeDto): Promise<ThemeResponseDto> {
+    try {
+      // Find the user's profile
+      const userProfile = await this.userProfileRepository.findOne({
+        where: { user: { userId } },
+        relations: ['user']
+      });
+
+      if (!userProfile) {
+        throw new NotFoundException('User profile not found');
+      }
+
+      let newTheme: 'dark' | 'light';
+
+      if (toggleThemeDto?.theme) {
+        // Set to specific theme
+        newTheme = toggleThemeDto.theme;
+      } else {
+        // Toggle between themes
+        newTheme = userProfile.theme === 'dark' ? 'light' : 'dark';
+      }
+
+      // Update the theme
+      userProfile.theme = newTheme;
+      await this.userProfileRepository.save(userProfile);
+
+      this.logger.log(`Theme updated for user ${userId}: ${newTheme}`);
+
+      return {
+        theme: newTheme,
+        message: 'Theme updated successfully'
+      };
+
+    } catch (error) {
+      this.logger.error(`Failed to toggle theme for user ${userId}:`, error);
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new InternalServerErrorException('Failed to update theme preference');
+    }
+  }
+
+  /**
+   * Get user's current theme preference
+   */
+  async getCurrentTheme(userId: string): Promise<{ theme: 'dark' | 'light' }> {
+    try {
+      const userProfile = await this.userProfileRepository.findOne({
+        where: { user: { userId } }
+      });
+
+      if (!userProfile) {
+        throw new NotFoundException('User profile not found');
+      }
+
+      return { theme: userProfile.theme || 'light' };
+    } catch (error) {
+      this.logger.error(`Failed to get current theme for user ${userId}:`, error);
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new InternalServerErrorException('Failed to retrieve theme preference');
     }
   }
 }
