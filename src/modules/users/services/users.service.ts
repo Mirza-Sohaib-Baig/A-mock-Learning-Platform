@@ -21,6 +21,7 @@ import { UserProfile } from '../entities/user-profile.entity';
 import { QuickStatsResponseDto } from '../dto/quick-stats.dto';
 import { UserCourseInteraction, CourseInteractionType } from '../../learner/courses/entities/user-course-interaction.entity';
 import { DeleteAccountDto } from '../dto/delete-account.dto';
+import { ToggleThemeDto, ThemeResponseDto } from '../dto/toggle-theme.dto';
 
 @Injectable()
 export class UsersService {
@@ -805,6 +806,74 @@ export class UsersService {
     } catch (error) {
       this.logger.error(`Failed to get quick stats for user ${userId}:`, error);
       throw new InternalServerErrorException('Failed to retrieve user statistics');
+    }
+  }
+
+  /**
+   * Toggle or set user theme preference
+   */
+  async toggleTheme(userId: string, toggleThemeDto?: ToggleThemeDto): Promise<ThemeResponseDto> {
+    try {
+      // Find the user's profile
+      const userProfile = await this.userProfileRepository.findOne({
+        where: { user: { userId } },
+        relations: ['user']
+      });
+
+      if (!userProfile) {
+        throw new NotFoundException('User profile not found');
+      }
+
+      let newTheme: 'dark' | 'light';
+
+      if (toggleThemeDto?.theme) {
+        // Set to specific theme
+        newTheme = toggleThemeDto.theme;
+      } else {
+        // Toggle between themes
+        newTheme = userProfile.theme === 'dark' ? 'light' : 'dark';
+      }
+
+      // Update the theme
+      userProfile.theme = newTheme;
+      await this.userProfileRepository.save(userProfile);
+
+      this.logger.log(`Theme updated for user ${userId}: ${newTheme}`);
+
+      return {
+        theme: newTheme,
+        message: 'Theme updated successfully'
+      };
+
+    } catch (error) {
+      this.logger.error(`Failed to toggle theme for user ${userId}:`, error);
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new InternalServerErrorException('Failed to update theme preference');
+    }
+  }
+
+  /**
+   * Get user's current theme preference
+   */
+  async getCurrentTheme(userId: string): Promise<{ theme: 'dark' | 'light' }> {
+    try {
+      const userProfile = await this.userProfileRepository.findOne({
+        where: { user: { userId } }
+      });
+
+      if (!userProfile) {
+        throw new NotFoundException('User profile not found');
+      }
+
+      return { theme: userProfile.theme || 'light' };
+    } catch (error) {
+      this.logger.error(`Failed to get current theme for user ${userId}:`, error);
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new InternalServerErrorException('Failed to retrieve theme preference');
     }
   }
 }

@@ -52,4 +52,7 @@ export class UserProfile {
 
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP', onUpdate: 'CURRENT_TIMESTAMP', name: 'updated_at' })
   updatedAt: Date;
+
+  @Column({ type: 'enum', enum: ['dark', 'light'], default: 'light', name: 'theme', nullable: true })
+  theme: 'dark' | 'light';
 }

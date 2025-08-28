@@ -34,6 +34,7 @@ import { Roles } from '../../../common/decorators/roles.decorator';
 import { Role } from '../../../common/enums/role.enum';
 import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { DeleteAccountDto } from '../dto/delete-account.dto';
+import { ToggleThemeDto, ThemeResponseDto } from '../dto/toggle-theme.dto';
 
 @ApiTags('Users')
 @Controller('users')
@@ -331,6 +332,65 @@ export class UsersController {
     async getUserPermissions(@Param('id') userId: string) {
         const permissions = await this.usersService.getUserPermissions(userId);
         return { permissions };
+    }
+
+    @Patch('me/theme')
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth()
+    @ApiOperation({ 
+        summary: 'Toggle or set user theme preference',
+        description: 'Toggle between dark and light themes, or set to a specific theme. If no theme is provided in the body, it will toggle the current theme.'
+    })
+    @ApiResponse({ 
+        status: 200, 
+        description: 'Theme updated successfully', 
+        type: ThemeResponseDto 
+    })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 404, description: 'User profile not found' })
+    @ApiResponse({ status: 500, description: 'Internal server error' })
+    async toggleTheme(
+        @Request() req,
+        @Body() toggleThemeDto?: ToggleThemeDto
+    ): Promise<ThemeResponseDto> {
+        // Validate authentication
+        if (!req.user || !req.user.userId) {
+            throw new UnauthorizedException('User not authenticated or user ID not found');
+        }
+        
+        return this.usersService.toggleTheme(req.user.userId, toggleThemeDto);
+    }
+
+    @Get('me/theme')
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth()
+    @ApiOperation({ 
+        summary: 'Get current user theme preference',
+        description: 'Retrieve the current theme setting for the authenticated user'
+    })
+    @ApiResponse({ 
+        status: 200, 
+        description: 'Theme retrieved successfully',
+        schema: {
+            type: 'object',
+            properties: {
+                theme: {
+                    type: 'string',
+                    enum: ['dark', 'light'],
+                    example: 'dark'
+                }
+            }
+        }
+    })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 404, description: 'User profile not found' })
+    async getCurrentTheme(@Request() req): Promise<{ theme: 'dark' | 'light' }> {
+        // Validate authentication
+        if (!req.user || !req.user.userId) {
+            throw new UnauthorizedException('User not authenticated or user ID not found');
+        }
+        
+        return this.usersService.getCurrentTheme(req.user.userId);
     }
 
     @Post('export-csv')
