@@ -7,6 +7,7 @@ import {
   OneToMany,
 } from "typeorm";
 import { User } from "../../users/entities/user.entity";
+import { CourseEnrollment } from "./course-enrollment.entity";
 // import { Assignment } from "./Assignment";
 // import { Certification } from "./Certification";
 // import { AccessLevel } from "./AccessLevel";
@@ -95,6 +96,10 @@ export class Course {
   @ManyToOne(() => User)
   @JoinColumn([{ name: "instructor_id", referencedColumnName: "userId" }])
   instructor: User;
+
+  // Course enrollments relationship
+  @OneToMany(() => CourseEnrollment, (enrollment) => enrollment.course)
+  enrollments: CourseEnrollment[];
 
   // @ManyToOne(() => Organization, (organization) => organization.courses, {
   //   onDelete: "CASCADE",

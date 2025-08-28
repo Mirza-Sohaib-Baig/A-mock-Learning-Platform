@@ -5,11 +5,12 @@ import { LearnerCoursesService } from './services/learner-courses.service';
 import { Course } from '../../courses/entities/course.entity';
 import { User } from '../../users/entities/user.entity';
 import { UserCourseInteraction } from './entities/user-course-interaction.entity';
+import { CourseEnrollment } from '../../courses/entities/course-enrollment.entity';
 import { CoursesModule } from '../../courses/courses.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Course, User, UserCourseInteraction]),
+    TypeOrmModule.forFeature([Course, User, UserCourseInteraction, CourseEnrollment]),
     CoursesModule,
   ],
   controllers: [LearnerCoursesController],

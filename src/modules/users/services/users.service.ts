@@ -170,6 +170,8 @@ export class UsersService {
   }> {
     const { page, limit, search, role, domain } = params;
 
+    this.logger.log(`Finding users with params:`, { page, limit, search, role, domain });
+
     const queryBuilder = this.userRepository
       .createQueryBuilder('user')
       .leftJoinAndSelect('user.roles', 'roles');
@@ -182,7 +184,8 @@ export class UsersService {
     }
 
     if (role && role !== 'all') {
-      queryBuilder.andWhere('roles.name = :role', { role });
+      this.logger.log(`Filtering by role: ${role}`);
+      queryBuilder.andWhere('LOWER(roles.name) = LOWER(:role)', { role });
     }
 
     if (domain && domain !== 'all') {
@@ -194,9 +197,78 @@ export class UsersService {
 
     queryBuilder.skip((page - 1) * limit).take(limit);
 
+    // Log the generated SQL query for debugging
+    const sql = queryBuilder.getSql();
+    this.logger.log(`Generated SQL query:`, sql);
+
     const [items, total] = await queryBuilder.getManyAndCount();
 
+    this.logger.log(`Found ${items.length} users out of ${total} total`);
+
+    // Additional debugging: Check if users have roles
+    if (items.length > 0) {
+      const userRoles = items.map(user => ({
+        userId: user.userId,
+        email: user.email,
+        roles: user.roles?.map(role => role.name) || []
+      }));
+      this.logger.log(`Users with roles:`, userRoles);
+    } else {
+      // Check if there are any users with roles at all
+      const usersWithRoles = await this.userRepository
+        .createQueryBuilder('user')
+        .leftJoinAndSelect('user.roles', 'roles')
+        .where('roles.id IS NOT NULL')
+        .getMany();
+      
+      this.logger.log(`Total users with any roles: ${usersWithRoles.length}`);
+      if (usersWithRoles.length > 0) {
+        const allRoles = usersWithRoles.map(user => ({
+          userId: user.userId,
+          email: user.email,
+          roles: user.roles?.map(role => role.name) || []
+        }));
+        this.logger.log(`All users with roles:`, allRoles);
+      }
+    }
+
     return { items, total };
+  }
+
+  /**
+   * Get users by role for dropdown purposes
+   * Returns only userId and full name (firstName + lastName)
+   */
+  async getUsersByRole(role: string): Promise<{
+    items: Array<{
+      userId: string;
+      fullName: string;
+    }>;
+    total: number;
+  }> {
+    this.logger.log(`Getting users by role: ${role}`);
+
+    const queryBuilder = this.userRepository
+      .createQueryBuilder('user')
+      .leftJoinAndSelect('user.roles', 'roles')
+      .where('LOWER(roles.name) = LOWER(:role)', { role })
+      .andWhere('user.status = :status', { status: 1 }) // Only active users
+      .orderBy('user.firstName', 'ASC')
+      .addOrderBy('user.lastName', 'ASC');
+
+    const users = await queryBuilder.getMany();
+
+    const items = users.map(user => ({
+      userId: user.userId,
+      fullName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email || 'Unknown User'
+    }));
+
+    this.logger.log(`Found ${users.length} users with role: ${role}`);
+
+    return {
+      items,
+      total: users.length
+    };
   }
 
   async findOne(userId: string): Promise<User> {

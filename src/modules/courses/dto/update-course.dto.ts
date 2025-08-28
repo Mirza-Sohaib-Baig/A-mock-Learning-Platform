@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsUUID, IsNumber, IsObject } from 'class-validator';
+import { IsOptional, IsString, IsUUID, IsNumber, IsObject, IsArray } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class UpdateCourseDto {
@@ -56,6 +56,28 @@ export class UpdateCourseDto {
   @IsOptional()
   @IsUUID()
   organizationId?: string;
+
+  @ApiProperty({ 
+    example: ['uuid1', 'uuid2'], 
+    description: 'Array of student user IDs to enroll in the course (supports both "students" and "studentIds" field names)',
+    required: false,
+    type: [String]
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  studentIds?: string[];
+
+  @ApiProperty({ 
+    example: ['uuid1', 'uuid2'], 
+    description: 'Array of student user IDs to enroll in the course (legacy field name - same as studentIds)',
+    required: false,
+    type: [String]
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  students?: string[];
 
   @ApiProperty({ 
     example: {

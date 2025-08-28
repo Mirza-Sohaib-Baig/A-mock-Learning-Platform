@@ -10,6 +10,9 @@ import { CourseRepository } from '../repositories/course.repository';
 import { SpacesService } from './spaces.service';
 import { FileResponseDto } from '../dto/file-response.dto';
 import { MuxService } from './mux.service';
+import { FindCoursesDto } from '../dto/find-courses.dto';
+import { PaginatedCoursesResponseDto } from '../dto/paginated-courses-response.dto';
+import { CourseEnrollmentService } from './course-enrollment.service';
 
 @Injectable()
 export class CoursesService {
@@ -23,6 +26,7 @@ export class CoursesService {
     private readonly courseRepo: CourseRepository,
     private readonly spacesService: SpacesService,
     private readonly muxService: MuxService, // Add this line
+    private readonly enrollmentService: CourseEnrollmentService,
   ) {}
 
   async create(createCourseDto: CreateCourseDto): Promise<Course> {
@@ -71,8 +75,18 @@ export class CoursesService {
     }
   }
 
-  async findAll(search?: string): Promise<Course[]> {
-    return this.courseRepo.findAll(search);
+  async findAll(params: FindCoursesDto): Promise<PaginatedCoursesResponseDto> {
+    const { page = 1, limit = 10 } = params;
+    
+    const { items, total } = await this.courseRepo.findAll(params);
+    
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
   async findOne(courseId: string): Promise<Course> {
@@ -86,8 +100,11 @@ export class CoursesService {
   async update(courseId: string, updateCourseDto: UpdateCourseDto): Promise<Course> {
     const course = await this.findOne(courseId);
     
-    // Extract instructorId from DTO
-    const { instructorId, ...updateData } = updateCourseDto;
+    // Extract instructorId and studentIds from DTO (support both field names)
+    const { instructorId, studentIds, students, ...updateData } = updateCourseDto;
+    
+    // Use either studentIds or students field, prioritizing studentIds
+    const finalStudentIds = studentIds || students;
     
     // Create the update object with proper typing
     const updateObject: Partial<Course> = { ...updateData };
@@ -110,10 +127,27 @@ export class CoursesService {
       }
     }
     
+    // Update course basic information
     const updatedCourse = await this.courseRepo.update(courseId, updateObject);
     if (!updatedCourse) {
       throw new NotFoundException('Course not found');
     }
+
+    // Handle student enrollments if provided
+    if (finalStudentIds !== undefined) {
+      try {
+        if (finalStudentIds.length > 0) {
+          // Enroll students in the course
+          await this.enrollmentService.enrollStudents(courseId, finalStudentIds);
+          this.logger.log(`Enrolled ${finalStudentIds.length} students in course ${courseId}`);
+        }
+      } catch (error) {
+        this.logger.error(`Failed to enroll students in course ${courseId}: ${error.message}`);
+        // Don't fail the entire update if enrollment fails
+        // You might want to handle this differently based on your requirements
+      }
+    }
+    
     return updatedCourse;
   }
 
@@ -266,6 +300,21 @@ export class CoursesService {
     const bucketName = this.spacesService.extractBucketNameFromUrl(course.bucketUrl);
     if (!bucketName) {
       throw new Error('Invalid bucket URL format');
+    }
+
+    // Handle .html requests for video files by redirecting to .json
+    if (filePath.endsWith('.html')) {
+      const jsonPath = filePath.replace('.html', '.json');
+      
+      try {
+        // First try to get the .json file
+        this.logger.log(`Attempting to redirect .html request to .json: ${filePath} -> ${jsonPath}`);
+        return await this.spacesService.getFile(bucketName, jsonPath);
+      } catch (error) {
+        // If .json file doesn't exist, try the original .html path
+        this.logger.log(`Video .json file not found at ${jsonPath}, trying original path ${filePath}`);
+        return await this.spacesService.getFile(bucketName, filePath);
+      }
     }
 
     return await this.spacesService.getFile(bucketName, filePath);

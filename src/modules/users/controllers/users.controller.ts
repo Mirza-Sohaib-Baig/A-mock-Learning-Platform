@@ -1,33 +1,29 @@
-import {
-    Controller,
-    Post,
-    Body,
-    Get,
-    Param,
-    Put,
-    Delete,
-    Patch,
-    UseGuards,
-    Query,
-    Res,
-    Request,
+import { 
+  Controller, 
+  Get, 
+  Post, 
+  Body, 
+  Patch, 
+  Param, 
+  Delete, 
+  Query, 
+  UseGuards,
+  Res,
+  HttpCode,
+  HttpStatus,
+  Put,
+  Request
 } from '@nestjs/common';
 import { Response } from 'express';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery, ApiParam } from '@nestjs/swagger';
 import { UsersService } from '../services/users.service';
 import { CreateUserDto } from '../dto/create-user.dto';
-import { CreateUserAdminDto } from '../dto/create-user-admin.dto';
 import { UpdateUserDto } from '../dto/update-user.dto';
-import { UpdateUserStatusDto } from '../dto/update-user-status.dto';
+import { CreateUserAdminDto } from '../dto/create-user-admin.dto';
 import { ExportUsersCsvDto } from '../dto/export-users-csv.dto';
 import { QuickStatsResponseDto } from '../dto/quick-stats.dto';
+import { UpdateUserStatusDto } from '../dto/update-user-status.dto';
 import { User } from '../entities/user.entity';
-import {
-    ApiTags,
-    ApiOperation,
-    ApiResponse,
-    ApiBearerAuth,
-    ApiQuery,
-} from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { Roles } from '../../../common/decorators/roles.decorator';
@@ -35,6 +31,7 @@ import { Role } from '../../../common/enums/role.enum';
 import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { DeleteAccountDto } from '../dto/delete-account.dto';
 import { ToggleThemeDto, ThemeResponseDto } from '../dto/toggle-theme.dto';
+import { UsersByRoleResponseDto } from '../dto/user-dropdown.dto';
 
 @ApiTags('Users')
 @Controller('users')
@@ -66,25 +63,37 @@ export class UsersController {
     }
 
     @Get()
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(Role.Admin)
     @ApiBearerAuth()
-    @ApiOperation({ summary: 'Get all users' })
-    @ApiResponse({ status: 200, description: 'List of users', type: [User] })
-    @ApiQuery({ name: 'page', required: false, type: Number })
-    @ApiQuery({ name: 'limit', required: false, type: Number })
-    @ApiQuery({ name: 'search', required: false, type: String })
-    @ApiQuery({ name: 'role', required: false, type: String })
-    @ApiQuery({ name: 'domain', required: false, type: String })
+    @ApiOperation({ summary: 'Get all users with pagination and filtering' })
+    @ApiResponse({ status: 200, description: 'Users retrieved successfully' })
+    @ApiQuery({ name: 'page', required: false, description: 'Page number', example: 1 })
+    @ApiQuery({ name: 'limit', required: false, description: 'Items per page', example: 10 })
+    @ApiQuery({ name: 'search', required: false, description: 'Search term' })
+    @ApiQuery({ name: 'role', required: false, description: 'Filter by role', example: 'admin' })
+    @ApiQuery({ name: 'domain', required: false, description: 'Filter by domain' })
     async findAll(
-        @Query('page') page = 1,
-        @Query('limit') limit = 10,
-        @Query('search') search = '',
-        @Query('role') role = 'all',
-        @Query('domain') domain = 'all',
-    ): Promise<{
-        items: User[];
-        total: number;
-    }> {
+        @Query('page') page: number = 1,
+        @Query('limit') limit: number = 10,
+        @Query('search') search?: string,
+        @Query('role') role?: string,
+        @Query('domain') domain?: string,
+    ) {
         return this.usersService.findAll({ page, limit, search, role, domain });
+    }
+
+    @Get('by-role/:role')
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth()
+    @ApiOperation({ 
+      summary: 'Get users by role for dropdown',
+      description: 'Returns users with specified role, returning only userId and full name for dropdown purposes'
+    })
+    @ApiResponse({ status: 200, description: 'Users retrieved successfully', type: UsersByRoleResponseDto })
+    @ApiParam({ name: 'role', description: 'Role name (e.g., Instructor, Admin, Learner)', example: 'Instructor' })
+    async getUsersByRole(@Param('role') role: string): Promise<UsersByRoleResponseDto> {
+      return this.usersService.getUsersByRole(role);
     }
 
     @Get('test-email')
@@ -101,7 +110,7 @@ export class UsersController {
             password: 'TestPassword123!',
             fullName: 'Test User'
         });
-        
+
         return {
             success: result,
             message: result ? 'Email sent successfully' : 'Email sending failed',
@@ -115,7 +124,7 @@ export class UsersController {
     @ApiResponse({ status: 200, description: 'Email test result' })
     async testEmailSimple(@Query('email') email: string) {
         const emailService = this.usersService['emailService'];
-        
+
         if (!emailService) {
             return {
                 success: false,
@@ -124,14 +133,14 @@ export class UsersController {
                 timestamp: new Date().toISOString()
             };
         }
-        
+
         const provider = emailService.getProvider();
         const result = await emailService.sendUserCredentials({
             email: email || 'test@example.com',
             password: 'TestPassword123!',
             fullName: 'Test User'
         });
-        
+
         return {
             success: result,
             message: result ? 'Email sent successfully' : 'Email sending failed',
@@ -397,12 +406,12 @@ export class UsersController {
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles(Role.Admin)
     @ApiBearerAuth()
-    @ApiOperation({ 
+    @ApiOperation({
         summary: 'Export users to CSV file',
         description: 'Export specific users by IDs or all users to CSV format'
     })
-    @ApiResponse({ 
-        status: 200, 
+    @ApiResponse({
+        status: 200,
         description: 'CSV file generated successfully',
         schema: {
             type: 'string',
@@ -417,12 +426,12 @@ export class UsersController {
         @Res() res: Response
     ): Promise<void> {
         const { csvContent, filename } = await this.usersService.exportUsersCsv(exportDto);
-        
+
         // Set response headers for file download
         res.setHeader('Content-Type', 'text/csv');
         res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
         res.setHeader('Content-Length', Buffer.byteLength(csvContent, 'utf8'));
-        
+
         // Send the CSV content
         res.send(csvContent);
     }

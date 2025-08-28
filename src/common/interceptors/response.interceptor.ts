@@ -17,26 +17,26 @@ export class ResponseInterceptor<T> implements NestInterceptor<T, any> {
     return next.handle().pipe(
       map((data) => {
         let code = 200;
-        let message = 'Request successful';
+        let message = 'Success';
 
         // Set appropriate status code and message based on HTTP method
         switch (method) {
           case 'POST':
             code = 201;
-            message = 'Resource created successfully';
+            message = 'Success';
             break;
           case 'PUT':
           case 'PATCH':
             code = 200;
-            message = 'Resource updated successfully';
+            message = 'Success';
             break;
           case 'DELETE':
             code = 200;
-            message = 'Resource deleted successfully';
+            message = 'Success';
             break;
           default:
             code = 200;
-            message = 'Request successful';
+            message = 'Success';
         }
 
         return {

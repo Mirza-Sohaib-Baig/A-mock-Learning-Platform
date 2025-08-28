@@ -517,7 +517,7 @@ export class ExamsController {
 
   @Get(':examId/summary')
   @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student)
+  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
   @ApiOperation({ 
     summary: 'Get exam summary for learners',
     description: 'Get basic exam details that learners need before starting an exam: duration, question count, scores, and attempt limits'
@@ -998,7 +998,7 @@ export class ExamsController {
   // Get Available Exams for Course
   @Get('available/:courseId')
   @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student)
+  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
   @ApiOperation({ 
     summary: 'Get available exams for a course',
     description: 'Get published exams for a course that the authenticated user can take. Only includes exams from courses the user is enrolled in and excludes exams the user has already attempted.'
@@ -1039,7 +1039,7 @@ export class ExamsController {
   // Exam Booking Endpoints
   @Post('bookings')
   @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student)
+  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
   @ApiOperation({ 
     summary: 'Book an exam timeslot',
     description: 'Book a specific timeslot for an exam. User must be enrolled in the course.'
@@ -1094,7 +1094,7 @@ export class ExamsController {
 
   @Get('bookings/my')
   @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student)
+  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
   @ApiOperation({ 
     summary: 'Get user\'s exam bookings',
     description: 'Get all exam bookings for the authenticated user'
@@ -1147,7 +1147,7 @@ export class ExamsController {
 
   @Get('bookings/upcoming')
   @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student)
+  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
   @ApiOperation({ 
     summary: 'Get upcoming booked exams for the authenticated user',
     description: 'Get all upcoming exams that the user has booked, with computed fields for UI display like permissions and timing information. Only shows exams where time has not passed.'
@@ -1174,7 +1174,7 @@ export class ExamsController {
 
   @Get('bookings/past')
   @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student)
+  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
   @ApiOperation({ 
     summary: 'Get past/completed booked exams for the authenticated user',
     description: 'Get all past exams that the user has booked, including completed, cancelled, no_show status exams and exams where time has passed.'
@@ -1208,7 +1208,7 @@ export class ExamsController {
 
   @Get('bookings/:bookingId/available-timeslots')
   @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student)
+  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
   @ApiOperation({ 
     summary: 'Get available timeslots for rescheduling',
     description: 'Get all available timeslots for rescheduling a specific exam booking. Only shows timeslots that are available and not in the past.'
@@ -1230,7 +1230,7 @@ export class ExamsController {
 
   @Patch('bookings/:bookingId/reschedule')
   @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student)
+  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
   @ApiOperation({ 
     summary: 'Reschedule an exam booking',
     description: 'Reschedule an existing exam booking to a different timeslot. No time restrictions - can reschedule anytime.'
@@ -1272,7 +1272,7 @@ export class ExamsController {
 
   @Delete('bookings/:bookingId')
   @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student)
+  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
   @ApiOperation({ 
     summary: 'Cancel an exam booking',
     description: 'Cancel a booked exam timeslot. Can only cancel bookings more than 24 hours before the exam.'
@@ -1291,7 +1291,7 @@ export class ExamsController {
 
   @Post('attempt/start')
   @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student)
+  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
   @ApiOperation({ 
     summary: 'Start an exam attempt',
     description: 'Start taking an exam by creating a new exam instance. User must have a valid booking for the exam.'
@@ -1312,7 +1312,7 @@ export class ExamsController {
 
   @Get('attempt/:instanceId/session')
   @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student)
+  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
   @ApiOperation({ 
     summary: 'Get current exam session state',
     description: 'Get current question, progress, and session information for an active exam attempt.'
@@ -1333,7 +1333,7 @@ export class ExamsController {
 
   @Post('attempt/:instanceId/answer')
   @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student)
+  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
   @ApiOperation({ 
     summary: 'Submit answer for current question',
     description: 'Submit user\'s answer for a specific question in the exam attempt.'
@@ -1355,7 +1355,7 @@ export class ExamsController {
 
   @Post('attempt/:instanceId/navigate')
   @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student)
+  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
   @ApiOperation({ 
     summary: 'Navigate between exam questions',
     description: 'Navigate to previous, next, or specific question in the exam attempt.'
@@ -1377,7 +1377,7 @@ export class ExamsController {
 
   @Post('attempt/:instanceId/submit')
   @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student)
+  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
   @ApiOperation({ 
     summary: 'Submit final exam',
     description: 'Submit the completed exam for grading. This action is irreversible.'
@@ -1399,7 +1399,7 @@ export class ExamsController {
 
   @Get('attempt/:instanceId/results')
   @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student)
+  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
   @ApiOperation({ 
     summary: 'Get exam results',
     description: 'Get results for a completed and graded exam attempt.'
