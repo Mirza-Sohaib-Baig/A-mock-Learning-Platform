@@ -26,6 +26,12 @@ import { ProfileController } from './controllers/profile.controller';
 // Attachments module for resume uploads
 import { AttachmentsModule } from '../attachments/attachments.module';
 
+// Additional entities for account data export
+import { Course } from '../courses/entities/course.entity';
+import { CourseProgress } from '../learner/resources/entities/course-progress.entity';
+import { UserCourseInteraction } from '../learner/courses/entities/user-course-interaction.entity';
+import { ExamInstance } from '../exams/entities/exam-instance.entity';
+
 @Module({
   imports: [
     TypeOrmModule.forFeature([
@@ -38,7 +44,12 @@ import { AttachmentsModule } from '../attachments/attachments.module';
       LearningGoal,
       EmploymentHistory,
       ProfileQuestion,
-      ProfileQuestionAnswer
+      ProfileQuestionAnswer,
+      // Additional entities for account data export
+      Course,
+      CourseProgress,
+      UserCourseInteraction,
+      ExamInstance
     ]),
     AttachmentsModule
   ],

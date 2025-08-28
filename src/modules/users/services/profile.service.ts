@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { UserProfile } from '../entities/user-profile.entity';
 import { CareerObjective } from '../entities/career-objective.entity';
 import { LearningGoal } from '../entities/learning-goal.entity';
@@ -17,6 +17,12 @@ import { User } from '../entities/user.entity';
 import { AttachmentsService } from '../../attachments/services/attachments.service';
 import { UploadResumeDto, ResumeResponseDto } from '../dto/resume.dto';
 import { ProfileImageResponseDto, BannerImageResponseDto, UserImagesResponseDto } from '../dto/profile-image.dto';
+import { Course } from '../../courses/entities/course.entity';
+import { CourseProgress } from '../../learner/resources/entities/course-progress.entity';
+import { UserCourseInteraction, CourseInteractionType } from '../../learner/courses/entities/user-course-interaction.entity';
+import { ExamInstance, ExamInstanceStatus } from '../../exams/entities/exam-instance.entity';
+import { AccountDataExportDto, BasicUserInfoDto, ProfileDataDto, CourseCompletionDto, CertificationDto, CareerObjectiveDto, LearningGoalDto, EmploymentHistoryDto, ExamResultDto } from '../dto/account-data-export.dto';
+import * as puppeteer from 'puppeteer';
 
 @Injectable()
 export class ProfileService {
@@ -35,6 +41,14 @@ export class ProfileService {
     private profileQuestionAnswerRepository: Repository<ProfileQuestionAnswer>,
     @InjectRepository(User)
     private userRepository: Repository<User>,
+    @InjectRepository(Course)
+    private courseRepository: Repository<Course>,
+    @InjectRepository(CourseProgress)
+    private courseProgressRepository: Repository<CourseProgress>,
+    @InjectRepository(UserCourseInteraction)
+    private userCourseInteractionRepository: Repository<UserCourseInteraction>,
+    @InjectRepository(ExamInstance)
+    private examInstanceRepository: Repository<ExamInstance>,
     private profileCompletionService: ProfileCompletionService,
     private attachmentsService: AttachmentsService
   ) {}
@@ -786,5 +800,584 @@ export class ProfileService {
       profileImage: profileImage || undefined,
       bannerImage: bannerImage || undefined,
     };
+  }
+
+  // ===== ACCOUNT DATA EXPORT =====
+
+  /**
+   * Download user's account data as PDF
+   */
+  async downloadAccountData(userId: string): Promise<Buffer> {
+    // Gather all user data
+    const accountData = await this.gatherUserAccountData(userId);
+    
+    // Generate PDF
+    const pdfBuffer = await this.generateAccountDataPDF(accountData);
+    
+    return pdfBuffer;
+  }
+
+  /**
+   * Gather all user account data for export
+   */
+  private async gatherUserAccountData(userId: string): Promise<AccountDataExportDto> {
+    const [
+      user,
+      profile,
+      careerObjectives,
+      learningGoals,
+      employmentHistory,
+      courses,
+      examResults,
+      profileCompletion
+    ] = await Promise.all([
+      this.getUserBasicInfo(userId),
+      this.getOrCreateUserProfile(userId),
+      this.getCareerObjectives(userId),
+      this.getLearningGoals(userId),
+      this.getEmploymentHistory(userId),
+      this.getUserCoursesData(userId),
+      this.getUserExamResults(userId),
+      this.getProfileCompletion(userId)
+    ]);
+
+    // Transform data to DTOs
+    const userInfo: BasicUserInfoDto = {
+      userId: user.userId,
+      username: user.username,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+      dateCreated: user.dateCreated,
+      status: user.status,
+      roles: user.roles?.map(role => role.name) || []
+    };
+
+    const profileData: ProfileDataDto = {
+      bio: profile.bio,
+      linkedinUrl: profile.linkedinUrl,
+      websiteUrl: profile.websiteUrl,
+      portfolioUrl: profile.portfolioUrl,
+      phone: profile.phone,
+      skillsAndInterests: profile.skillsAndInterests,
+      careerStage: profile.careerStage,
+      completionPercentage: profileCompletion.completionPercentage || 0
+    };
+
+    const careerObjectivesData: CareerObjectiveDto[] = careerObjectives.map(obj => ({
+      title: obj.title,
+      description: obj.description,
+      progressPercentage: obj.progressPercentage,
+      isCompleted: obj.isCompleted,
+      createdAt: obj.createdAt
+    }));
+
+    const learningGoalsData: LearningGoalDto[] = learningGoals.map(goal => ({
+      title: goal.title,
+      description: goal.description,
+      targetDate: goal.targetDate,
+      isCompleted: goal.isCompleted,
+      createdAt: goal.createdAt
+    }));
+
+    const employmentHistoryData: EmploymentHistoryDto[] = employmentHistory.map(emp => ({
+      companyName: emp.companyName,
+      jobTitle: emp.jobTitle,
+      startDate: emp.startDate,
+      endDate: emp.endDate || undefined,
+      description: emp.description || undefined,
+      isCurrent: emp.isCurrent
+    }));
+
+    const totalCoursesCompleted = courses.filter(course => course.isCompleted).length;
+
+    return {
+      userInfo,
+      profile: profileData,
+      courses,
+      certifications: [], // Skip certifications for now
+      careerObjectives: careerObjectivesData,
+      learningGoals: learningGoalsData,
+      employmentHistory: employmentHistoryData,
+      examResults,
+      exportedAt: new Date(),
+      totalLearningHours: this.calculateTotalLearningHours(courses),
+      totalCoursesCompleted,
+      totalCertificationsEarned: 0 // Skip certifications for now
+    };
+  }
+
+  /**
+   * Get user's basic info with roles
+   */
+  private async getUserBasicInfo(userId: string) {
+    const user = await this.userRepository.findOne({
+      where: { userId },
+      relations: ['roles']
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    return user;
+  }
+
+  /**
+   * Get user's courses enrollment and progress data
+   */
+  private async getUserCoursesData(userId: string): Promise<CourseCompletionDto[]> {
+    // Get enrolled courses
+    const enrolledCourses = await this.userCourseInteractionRepository.find({
+      where: {
+        userId,
+        interactionType: CourseInteractionType.ENROLL,
+        isActive: true
+      },
+      relations: ['course']
+    });
+
+    // Get course progress for enrolled courses
+    const courseIds = enrolledCourses.map(interaction => interaction.courseId);
+    const courseProgresses = courseIds.length > 0 ? await this.courseProgressRepository.find({
+      where: {
+        userId,
+        courseId: In(courseIds)
+      },
+      relations: ['course']
+    }) : [];
+
+    // Get completion interactions
+    const completedInteractions = await this.userCourseInteractionRepository.find({
+      where: {
+        userId,
+        interactionType: CourseInteractionType.COMPLETE,
+        isActive: true
+      }
+    });
+
+    const completedCourseIds = new Set(completedInteractions.map(interaction => interaction.courseId));
+
+    // Merge data
+    const coursesData: CourseCompletionDto[] = [];
+
+    for (const enrollment of enrolledCourses) {
+      const progress = courseProgresses.find(p => p.courseId === enrollment.courseId);
+      const isCompleted = completedCourseIds.has(enrollment.courseId);
+      const completedInteraction = completedInteractions.find(c => c.courseId === enrollment.courseId);
+
+              coursesData.push({
+          courseId: enrollment.courseId,
+          title: enrollment.course?.title || 'Unknown Course',
+          description: enrollment.course?.description || '',
+          level: enrollment.course?.level || '',
+          enrolledAt: enrollment.createdAt,
+          progressPercentage: this.calculateProgressPercentage(progress?.progressDetails),
+          lastAccessed: progress?.lastAccessed || undefined,
+          isCompleted,
+          completedAt: completedInteraction?.createdAt || undefined
+        });
+    }
+
+    return coursesData;
+  }
+
+  /**
+   * Get user's exam results
+   */
+  private async getUserExamResults(userId: string): Promise<ExamResultDto[]> {
+    const examInstances = await this.examInstanceRepository.find({
+      where: {
+        userId,
+        status: ExamInstanceStatus.GRADED
+      },
+      relations: ['exam', 'exam.course'],
+      order: { submittedAt: 'DESC' }
+    });
+
+    return examInstances.map(instance => ({
+      examTitle: instance.exam?.title || 'Unknown Exam',
+      courseTitle: instance.exam?.course?.title || 'Unknown Course',
+      score: instance.score || 0,
+      percentage: Number(instance.percentage) || 0,
+      passed: instance.passed || false,
+      dateTaken: instance.submittedAt || instance.createdAt
+    }));
+  }
+
+  /**
+   * Calculate progress percentage from progress details
+   */
+  private calculateProgressPercentage(progressDetails: any): number {
+    if (!progressDetails || typeof progressDetails !== 'object') {
+      return 0;
+    }
+
+    // This is a simplified calculation - adjust based on your progress structure
+    if (progressDetails.percentage) {
+      return progressDetails.percentage;
+    }
+
+    if (progressDetails.completed && progressDetails.total) {
+      return Math.round((progressDetails.completed / progressDetails.total) * 100);
+    }
+
+    return 0;
+  }
+
+  /**
+   * Calculate total learning hours from courses
+   */
+  private calculateTotalLearningHours(courses: CourseCompletionDto[]): number {
+    // This is a placeholder - implement based on your course duration tracking
+    return courses.filter(course => course.isCompleted).length * 10; // Assume 10 hours per course
+  }
+
+  /**
+   * Generate PDF from account data
+   */
+  private async generateAccountDataPDF(accountData: AccountDataExportDto): Promise<Buffer> {
+    const htmlContent = this.generateAccountDataHTML(accountData);
+    
+    const browser = await puppeteer.launch({
+      headless: true,
+      args: ['--no-sandbox', '--disable-setuid-sandbox']
+    });
+
+    try {
+      const page = await browser.newPage();
+      await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
+      
+      const pdfBuffer = await page.pdf({
+        format: 'A4',
+        margin: {
+          top: '20px',
+          right: '20px',
+          bottom: '20px',
+          left: '20px'
+        },
+        printBackground: true
+      });
+
+      return Buffer.from(pdfBuffer);
+    } finally {
+      await browser.close();
+    }
+  }
+
+  /**
+   * Generate HTML content for the account data PDF
+   */
+  private generateAccountDataHTML(data: AccountDataExportDto): string {
+    const formatDate = (date: Date | null | undefined) => {
+      return date ? new Date(date).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      }) : 'N/A';
+    };
+
+    return `
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="utf-8">
+        <title>Account Data Export - ${data.userInfo.firstName} ${data.userInfo.lastName}</title>
+        <style>
+            body {
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                line-height: 1.6;
+                color: #333;
+                max-width: 800px;
+                margin: 0 auto;
+                padding: 20px;
+            }
+            .header {
+                text-align: center;
+                border-bottom: 3px solid #4A90E2;
+                padding-bottom: 20px;
+                margin-bottom: 30px;
+            }
+            .header h1 {
+                color: #4A90E2;
+                margin: 0;
+                font-size: 32px;
+            }
+            .header p {
+                color: #666;
+                margin: 10px 0 0 0;
+                font-size: 14px;
+            }
+            .section {
+                margin-bottom: 30px;
+                break-inside: avoid;
+            }
+            .section h2 {
+                color: #4A90E2;
+                border-bottom: 2px solid #E3F2FD;
+                padding-bottom: 8px;
+                margin-bottom: 15px;
+                font-size: 20px;
+            }
+            .info-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 15px;
+                margin-bottom: 20px;
+            }
+            .info-item {
+                padding: 10px;
+                background-color: #F8F9FA;
+                border-radius: 5px;
+                border-left: 4px solid #4A90E2;
+            }
+            .info-item strong {
+                color: #4A90E2;
+            }
+            .progress-bar {
+                width: 100%;
+                height: 20px;
+                background-color: #E0E0E0;
+                border-radius: 10px;
+                overflow: hidden;
+                margin-top: 5px;
+            }
+            .progress-fill {
+                height: 100%;
+                background-color: #4CAF50;
+                text-align: center;
+                line-height: 20px;
+                color: white;
+                font-size: 12px;
+                font-weight: bold;
+            }
+            .course-item, .goal-item, .employment-item, .exam-item {
+                background-color: #F8F9FA;
+                border: 1px solid #E0E0E0;
+                border-radius: 8px;
+                padding: 15px;
+                margin-bottom: 15px;
+            }
+            .course-title, .goal-title, .employment-title, .exam-title {
+                font-weight: bold;
+                color: #4A90E2;
+                margin-bottom: 8px;
+            }
+            .status-badge {
+                display: inline-block;
+                padding: 4px 8px;
+                border-radius: 4px;
+                font-size: 12px;
+                font-weight: bold;
+                color: white;
+            }
+            .completed { background-color: #4CAF50; }
+            .in-progress { background-color: #FF9800; }
+            .passed { background-color: #4CAF50; }
+            .failed { background-color: #F44336; }
+            .summary-stats {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+                gap: 15px;
+                margin: 20px 0;
+            }
+            .stat-card {
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: white;
+                padding: 20px;
+                border-radius: 10px;
+                text-align: center;
+            }
+            .stat-number {
+                font-size: 32px;
+                font-weight: bold;
+                margin-bottom: 5px;
+            }
+            .stat-label {
+                font-size: 14px;
+                opacity: 0.9;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="header">
+            <h1>Learning Portfolio</h1>
+            <p><strong>${data.userInfo.firstName} ${data.userInfo.lastName}</strong></p>
+            <p>Generated on ${formatDate(data.exportedAt)}</p>
+        </div>
+
+        <!-- Summary Statistics -->
+        <div class="section">
+            <h2>📊 Learning Summary</h2>
+            <div class="summary-stats">
+                <div class="stat-card">
+                    <div class="stat-number">${data.totalCoursesCompleted}</div>
+                    <div class="stat-label">Courses Completed</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number">${data.totalLearningHours || 0}</div>
+                    <div class="stat-label">Learning Hours</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number">${data.profile.completionPercentage}%</div>
+                    <div class="stat-label">Profile Complete</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number">${data.examResults.filter(exam => exam.passed).length}</div>
+                    <div class="stat-label">Exams Passed</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Basic Information -->
+        <div class="section">
+            <h2>👤 Profile Information</h2>
+            <div class="info-grid">
+                <div class="info-item">
+                    <strong>Username:</strong> ${data.userInfo.username}
+                </div>
+                <div class="info-item">
+                    <strong>Email:</strong> ${data.userInfo.email}
+                </div>
+                <div class="info-item">
+                    <strong>Career Stage:</strong> ${data.profile.careerStage || 'Not specified'}
+                </div>
+                <div class="info-item">
+                    <strong>Member Since:</strong> ${formatDate(data.userInfo.dateCreated)}
+                </div>
+            </div>
+            
+            ${data.profile.bio ? `
+            <div class="info-item">
+                <strong>Bio:</strong><br>
+                ${data.profile.bio}
+            </div>
+            ` : ''}
+            
+            ${data.profile.skillsAndInterests && data.profile.skillsAndInterests.length > 0 ? `
+            <div class="info-item">
+                <strong>Skills & Interests:</strong><br>
+                ${data.profile.skillsAndInterests.join(', ')}
+            </div>
+            ` : ''}
+        </div>
+
+        <!-- Courses -->
+        ${data.courses && data.courses.length > 0 ? `
+        <div class="section">
+            <h2>📚 Course Progress</h2>
+            ${data.courses.map(course => `
+                <div class="course-item">
+                    <div class="course-title">${course.title}</div>
+                    <div style="margin-bottom: 10px;">
+                        <span class="status-badge ${course.isCompleted ? 'completed' : 'in-progress'}">
+                            ${course.isCompleted ? 'Completed' : 'In Progress'}
+                        </span>
+                        ${course.level ? `<span style="margin-left: 10px; color: #666;">Level: ${course.level}</span>` : ''}
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: ${course.progressPercentage}%">
+                            ${course.progressPercentage}%
+                        </div>
+                    </div>
+                    <div style="margin-top: 8px; font-size: 14px; color: #666;">
+                        Enrolled: ${formatDate(course.enrolledAt)}
+                        ${course.completedAt ? ` | Completed: ${formatDate(course.completedAt)}` : ''}
+                    </div>
+                </div>
+            `).join('')}
+        </div>
+        ` : ''}
+
+        <!-- Career Objectives -->
+        ${data.careerObjectives && data.careerObjectives.length > 0 ? `
+        <div class="section">
+            <h2>🎯 Career Objectives</h2>
+            ${data.careerObjectives.map(objective => `
+                <div class="goal-item">
+                    <div class="goal-title">${objective.title}</div>
+                    ${objective.description ? `<p style="margin: 8px 0; color: #666;">${objective.description}</p>` : ''}
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: ${objective.progressPercentage}%">
+                            ${objective.progressPercentage}%
+                        </div>
+                    </div>
+                    <div style="margin-top: 8px; font-size: 14px; color: #666;">
+                        Created: ${formatDate(objective.createdAt)}
+                        <span class="status-badge ${objective.isCompleted ? 'completed' : 'in-progress'}" style="margin-left: 10px;">
+                            ${objective.isCompleted ? 'Completed' : 'In Progress'}
+                        </span>
+                    </div>
+                </div>
+            `).join('')}
+        </div>
+        ` : ''}
+
+        <!-- Learning Goals -->
+        ${data.learningGoals && data.learningGoals.length > 0 ? `
+        <div class="section">
+            <h2>📖 Learning Goals</h2>
+            ${data.learningGoals.map(goal => `
+                <div class="goal-item">
+                    <div class="goal-title">${goal.title}</div>
+                    ${goal.description ? `<p style="margin: 8px 0; color: #666;">${goal.description}</p>` : ''}
+                    <div style="margin-top: 8px; font-size: 14px; color: #666;">
+                        Created: ${formatDate(goal.createdAt)}
+                        ${goal.targetDate ? ` | Target: ${formatDate(goal.targetDate)}` : ''}
+                        <span class="status-badge ${goal.isCompleted ? 'completed' : 'in-progress'}" style="margin-left: 10px;">
+                            ${goal.isCompleted ? 'Completed' : 'In Progress'}
+                        </span>
+                    </div>
+                </div>
+            `).join('')}
+        </div>
+        ` : ''}
+
+        <!-- Employment History -->
+        ${data.employmentHistory && data.employmentHistory.length > 0 ? `
+        <div class="section">
+            <h2>💼 Employment History</h2>
+            ${data.employmentHistory.map(job => `
+                <div class="employment-item">
+                    <div class="employment-title">${job.jobTitle} at ${job.companyName}</div>
+                    <div style="margin: 8px 0; color: #666;">
+                        ${formatDate(job.startDate)} - ${job.isCurrent ? 'Present' : formatDate(job.endDate)}
+                        ${job.isCurrent ? '<span class="status-badge in-progress" style="margin-left: 10px;">Current</span>' : ''}
+                    </div>
+                    ${job.description ? `<p style="margin: 8px 0; color: #666;">${job.description}</p>` : ''}
+                </div>
+            `).join('')}
+        </div>
+        ` : ''}
+
+        <!-- Exam Results -->
+        ${data.examResults && data.examResults.length > 0 ? `
+        <div class="section">
+            <h2>🏆 Exam Results</h2>
+            ${data.examResults.map(exam => `
+                <div class="exam-item">
+                    <div class="exam-title">${exam.examTitle}</div>
+                    <div style="margin: 8px 0; color: #666;">Course: ${exam.courseTitle}</div>
+                    <div style="margin: 8px 0;">
+                        <span style="font-weight: bold;">Score: ${exam.score} (${exam.percentage}%)</span>
+                        <span class="status-badge ${exam.passed ? 'passed' : 'failed'}" style="margin-left: 10px;">
+                            ${exam.passed ? 'Passed' : 'Failed'}
+                        </span>
+                    </div>
+                    <div style="font-size: 14px; color: #666;">
+                        Date Taken: ${formatDate(exam.dateTaken)}
+                    </div>
+                </div>
+            `).join('')}
+        </div>
+        ` : ''}
+
+        <!-- Footer -->
+        <div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #E0E0E0; text-align: center; color: #666; font-size: 12px;">
+            <p>This document was generated on ${formatDate(data.exportedAt)} from your Stellar LMS account.</p>
+        </div>
+    </body>
+    </html>
+    `;
   }
 } 

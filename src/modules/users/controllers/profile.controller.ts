@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Request, UseGuards, HttpCode, HttpStatus, UseInterceptors, UploadedFile } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Request, UseGuards, HttpCode, HttpStatus, UseInterceptors, UploadedFile, Res } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiConsumes, ApiBody } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
@@ -13,6 +13,7 @@ import { UpdateUserProfileDto } from '../dto/update-user-profile.dto';
 import { UploadResumeDto, ResumeResponseDto, ResumeFileFilter } from '../dto/resume.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ProfileImageResponseDto, BannerImageResponseDto, UserImagesResponseDto, ProfileImageFileFilter, BannerImageFileFilter } from '../dto/profile-image.dto';
+import { Response } from 'express';
 
 @ApiTags('Learner Profile')
 @Controller('profile')
@@ -385,5 +386,45 @@ export class ProfileController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getUserImages(@Request() req) {
     return this.profileService.getUserImages(req.user.userId);
+  }
+
+  // ===== ACCOUNT DATA EXPORT =====
+
+  @Get('download-data')
+  @ApiOperation({ summary: 'Download user account data as PDF' })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Account data PDF generated successfully',
+    headers: {
+      'Content-Type': {
+        description: 'application/pdf'
+      },
+      'Content-Disposition': {
+        description: 'attachment; filename="account-data.pdf"'
+      }
+    }
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 500, description: 'Internal server error during PDF generation' })
+  async downloadAccountData(@Request() req, @Res() res: Response) {
+    try {
+      const pdfBuffer = await this.profileService.downloadAccountData(req.user.userId);
+      
+      // Set headers for PDF download
+      res.set({
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="account-data-${req.user.username}-${new Date().toISOString().split('T')[0]}.pdf"`,
+        'Content-Length': pdfBuffer.length.toString(),
+      });
+
+      // Send the PDF buffer
+      res.send(pdfBuffer);
+    } catch (error) {
+      console.error('Error generating account data PDF:', error);
+      res.status(500).json({
+        error: 'Failed to generate account data PDF',
+        message: error.message
+      });
+    }
   }
 } 
