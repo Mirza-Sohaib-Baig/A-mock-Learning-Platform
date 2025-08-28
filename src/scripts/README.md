@@ -34,6 +34,19 @@ npm run seed:system
   - **Learner**: Basic course access
 - Super admin user with admin role
 
+### 3. `seed-profile-questions.ts` - Onboarding Questions Setup
+Creates the default onboarding questions for user profile completion.
+
+**Usage:**
+```bash
+npm run seed:profile-questions
+```
+
+**What it creates:**
+- Experience Level question (Beginner, Intermediate, Advanced, Expert)
+- Education Level question (High School, Associates, Bachelors, Masters)
+- Learning Preferences question (Visual, Auditory, Kinesthetic, Text-based)
+
 ## Prerequisites
 
 1. **Database**: PostgreSQL database must be running and accessible
@@ -59,6 +72,9 @@ npm run seed:admin
 
 # Seed entire system
 npm run seed:system
+
+# Seed profile questions
+npm run seed:profile-questions
 ```
 
 ### Option 2: Direct execution
@@ -68,6 +84,9 @@ npx ts-node src/scripts/seed-admin.ts
 
 # Seed entire system
 npx ts-node src/scripts/seed-system.ts
+
+# Seed profile questions
+npx ts-node src/scripts/seed-profile-questions.ts
 ```
 
 ## Default Admin Credentials
