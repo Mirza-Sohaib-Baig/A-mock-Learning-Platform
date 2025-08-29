@@ -269,7 +269,7 @@ export class CoursesService {
 
   const bucketName = this.spacesService.extractBucketNameFromUrl(course.bucketUrl);
   if (!bucketName) {
-    throw new Error('Invalid bucket URL format');
+    throw new NotFoundException('Invalid course bucket URL format');
   }
 
   // Generate the actual file path using fileTitle if provided
@@ -383,7 +383,7 @@ export class CoursesService {
 
     const bucketName = this.spacesService.extractBucketNameFromUrl(course.bucketUrl);
     if (!bucketName) {
-      throw new Error('Invalid bucket URL format');
+      throw new NotFoundException('Invalid course bucket URL format');
     }
 
     // Handle .html requests for video files by redirecting to .json
@@ -397,11 +397,31 @@ export class CoursesService {
       } catch (error) {
         // If .json file doesn't exist, try the original .html path
         this.logger.log(`Video .json file not found at ${jsonPath}, trying original path ${filePath}`);
-        return await this.spacesService.getFile(bucketName, filePath);
+        try {
+          return await this.spacesService.getFile(bucketName, filePath);
+        } catch (innerError) {
+          // If both .json and .html files don't exist, throw NotFoundException
+          if (innerError.name === 'FileNotFound') {
+            throw new NotFoundException(`File not found: ${filePath}`);
+          }
+          throw innerError;
+        }
       }
     }
 
-    return await this.spacesService.getFile(bucketName, filePath);
+    try {
+      return await this.spacesService.getFile(bucketName, filePath);
+    } catch (error) {
+      // Handle specific error types
+      if (error.name === 'FileNotFound') {
+        throw new NotFoundException(`File not found: ${filePath}`);
+      }
+      if (error.name === 'BucketNotFound') {
+        throw new NotFoundException(`Course bucket not found: ${bucketName}`);
+      }
+      // Re-throw other errors
+      throw error;
+    }
   }
 
   /**
@@ -529,7 +549,7 @@ export class CoursesService {
 
     const bucketName = this.spacesService.extractBucketNameFromUrl(course.bucketUrl);
     if (!bucketName) {
-      throw new Error('Invalid bucket URL format');
+      throw new NotFoundException('Invalid course bucket URL format');
     }
 
     // Delete from DigitalOcean
@@ -559,6 +579,24 @@ export class CoursesService {
         }
       }
     }
+  }
+
+  /**
+   * List files in a course bucket (for debugging)
+   */
+  async listBucketFiles(courseId: string, prefix?: string): Promise<string[]> {
+    const course = await this.findOne(courseId);
+    
+    if (!course.bucketUrl) {
+      throw new NotFoundException('Course bucket not configured');
+    }
+
+    const bucketName = this.spacesService.extractBucketNameFromUrl(course.bucketUrl);
+    if (!bucketName) {
+      throw new NotFoundException('Invalid course bucket URL format');
+    }
+
+    return await this.spacesService.listFiles(bucketName, prefix);
   }
 
   /**

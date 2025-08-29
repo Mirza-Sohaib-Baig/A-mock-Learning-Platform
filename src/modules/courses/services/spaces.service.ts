@@ -228,6 +228,22 @@ export class SpacesService {
       return { content, contentType, size };
     } catch (error) {
       this.logger.error(`Failed to get file ${filePath} from bucket ${bucketName}:`, error);
+      
+      // Check if it's a NoSuchKey error (file doesn't exist)
+      if (error.Code === 'NoSuchKey' || error.name === 'NoSuchKey') {
+        const notFoundError = new Error(`File not found: ${filePath}`);
+        notFoundError.name = 'FileNotFound';
+        throw notFoundError;
+      }
+      
+      // Check if it's a NoSuchBucket error (bucket doesn't exist)
+      if (error.Code === 'NoSuchBucket' || error.name === 'NoSuchBucket') {
+        const bucketError = new Error(`Bucket not found: ${bucketName}`);
+        bucketError.name = 'BucketNotFound';
+        throw bucketError;
+      }
+      
+      // For other errors, throw a generic error
       throw new Error(`Failed to get file: ${error.message}`);
     }
   }
@@ -246,6 +262,29 @@ export class SpacesService {
       return true;
     } catch (error) {
       return false;
+    }
+  }
+
+  /**
+   * List all files in a bucket (for debugging)
+   */
+  async listFiles(bucketName: string, prefix?: string): Promise<string[]> {
+    try {
+      const command = new ListObjectsV2Command({
+        Bucket: bucketName,
+        Prefix: prefix,
+      });
+
+      const result = await this.s3Client.send(command);
+      
+      if (!result.Contents) {
+        return [];
+      }
+
+      return result.Contents.map(obj => obj.Key).filter((key): key is string => Boolean(key));
+    } catch (error) {
+      this.logger.error(`Failed to list files in bucket ${bucketName}:`, error);
+      throw new Error(`Failed to list files: ${error.message}`);
     }
   }
 
