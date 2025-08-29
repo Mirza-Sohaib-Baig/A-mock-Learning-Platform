@@ -143,8 +143,36 @@ export class CoursesController {
     @Param('id') courseId: string,
     @Param('filePath') filePath: string,
   ): Promise<{ content: string; contentType: string; size: number }> {
+    console.log('=== CONTROLLER: getFile called ===');
+    console.log('courseId:', courseId);
+    console.log('filePath (raw):', filePath);
+    
     const decodedPath = decodeURIComponent(filePath);
-    return this.coursesService.getFile(courseId, decodedPath);
+    console.log('filePath (decoded):', decodedPath);
+    
+    try {
+      const result = await this.coursesService.getFile(courseId, decodedPath);
+      console.log('Controller: getFile completed successfully');
+      return result;
+    } catch (error) {
+      console.error('Controller: getFile failed:', error);
+      throw error;
+    }
+  }
+
+  @Get(':id/files')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'List files in a course bucket (for debugging)' })
+  @ApiResponse({ status: 200, description: 'Files listed successfully' })
+  @ApiResponse({ status: 404, description: 'Course not found' })
+  @ApiQuery({ name: 'prefix', required: false, description: 'File path prefix to filter by' })
+  async listBucketFiles(
+    @Param('id') courseId: string,
+    @Query('prefix') prefix?: string,
+  ): Promise<{ files: string[] }> {
+    const files = await this.coursesService.listBucketFiles(courseId, prefix);
+    return { files };
   }
 
   @Delete(':id/files/*filePath')
@@ -172,4 +200,6 @@ export class CoursesController {
       throw error;
     }
   }
+
+
 }

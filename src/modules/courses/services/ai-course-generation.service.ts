@@ -69,7 +69,7 @@ export class AiCourseGenerationService {
     }
   }
 
-  async generateCourseContent(dto: GenerateCourseContentDto, userId: string): Promise<{
+  async generateCourseContent(dto: GenerateCourseContentDto, userId: string, user?: any): Promise<{
     generatedContent: GeneratedContent;
     conversationId: string;
     message: string;
@@ -78,7 +78,7 @@ export class AiCourseGenerationService {
       this.logger.log(`Generating course content for course: ${dto.courseId}`);
 
       // Validate course exists and user has access
-      const course = await this.validateCourseAccess(dto.courseId, userId);
+      const course = await this.validateCourseAccess(dto.courseId, userId, user);
 
       // Create or get conversation
       const conversationId = uuidv4();
@@ -217,7 +217,7 @@ export class AiCourseGenerationService {
     }
   }
 
-  async saveCourseContent(courseId: string, dto: SaveCourseContentDto, userId: string): Promise<{
+  async saveCourseContent(courseId: string, dto: SaveCourseContentDto, userId: string, user?: any): Promise<{
     courseId: string;
     message: string;
     savedAt: string;
@@ -226,7 +226,7 @@ export class AiCourseGenerationService {
       this.logger.log(`Saving course content for course: ${courseId}`);
 
       // Validate course exists and user has access
-      const course = await this.validateCourseAccess(courseId, userId);
+      const course = await this.validateCourseAccess(courseId, userId, user);
 
       // Validate conversation exists
       await this.validateConversationAccess(dto.conversationId, userId);
@@ -265,7 +265,7 @@ export class AiCourseGenerationService {
     }
   }
 
-  private async validateCourseAccess(courseId: string, userId: string): Promise<Course> {
+  private async validateCourseAccess(courseId: string, userId: string, user?: any): Promise<Course> {
     const course = await this.courseRepository.findOne({
       where: { courseId },
       relations: ['instructor'],
@@ -283,9 +283,13 @@ export class AiCourseGenerationService {
       return course;
     }
 
-    // If instructor is assigned, check if it's the same user
+    // If instructor is assigned, check if it's the same user or if user is admin
     if (course.instructor.userId !== userId) {
-      throw new BadRequestException('You do not have permission to modify this course');
+      // Check if user is admin
+      const isAdmin = user?.roles?.includes('admin') || user?.roles?.includes('Admin');
+      if (!isAdmin) {
+        throw new BadRequestException('You do not have permission to modify this course');
+      }
     }
 
     return course;

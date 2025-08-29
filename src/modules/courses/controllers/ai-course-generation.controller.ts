@@ -39,7 +39,7 @@ export class AiCourseGenerationController {
     @Body(ValidationPipe) dto: GenerateCourseContentDto,
     @Request() req: any,
   ): Promise<GenerateCourseContentResponseDto> {
-    const result = await this.aiCourseGenerationService.generateCourseContent(dto, req.user.userId);
+    const result = await this.aiCourseGenerationService.generateCourseContent(dto, req.user.userId, req.user);
     
     return {
       success: true,
@@ -85,7 +85,7 @@ export class AiCourseGenerationController {
     @Body(ValidationPipe) dto: SaveCourseContentDto,
     @Request() req: any,
   ): Promise<SaveCourseContentResponseDto> {
-    const result = await this.aiCourseGenerationService.saveCourseContent(courseId, dto, req.user.userId);
+    const result = await this.aiCourseGenerationService.saveCourseContent(courseId, dto, req.user.userId, req.user);
     
     return {
       success: true,
