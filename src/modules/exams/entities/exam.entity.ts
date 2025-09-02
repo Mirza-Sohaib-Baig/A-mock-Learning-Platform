@@ -38,7 +38,6 @@ export enum ExamStatus {
 }
 
 @Entity('exams')
-@Index(['title'], { unique: true })
 @Index(['courseId'])
 @Index(['instructorId'])
 @Index(['status'])
@@ -111,7 +110,13 @@ export class Exam {
   @Column({ type: 'jsonb', nullable: true, name: 'rubric' })
   rubric: any; // For practicum exams - stores grading rubric
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, default: 100 })
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+    default: 100,
+  })
   examScore: number; // For practicum exams - total exam score
 
   @CreateDateColumn()
@@ -139,4 +144,4 @@ export class Exam {
     cascade: true,
   })
   timeslots: ExamTimeslot[];
-} 
+}

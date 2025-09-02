@@ -13,7 +13,10 @@ import { ExamQuestion } from '../entities/exam-question.entity';
 import { ExamRubric } from '../entities/exam-rubric.entity';
 import { ExamTimeslot, TimeslotStatus } from '../entities/exam-timeslot.entity';
 import { ExamBooking, BookingStatus } from '../entities/exam-booking.entity';
-import { ExamInstance, ExamInstanceStatus } from '../entities/exam-instance.entity';
+import {
+  ExamInstance,
+  ExamInstanceStatus,
+} from '../entities/exam-instance.entity';
 import { CourseProgress } from '../../learner/resources/entities/course-progress.entity';
 import { Course } from '../../courses/entities/course.entity';
 import { CreateExamDto } from '../dto/create-exam.dto';
@@ -28,9 +31,16 @@ import { StartExamDto } from '../dto/start-exam.dto';
 import { SubmitAnswerDto } from '../dto/submit-answer.dto';
 import { NavigateExamDto } from '../dto/navigate-exam.dto';
 import { SubmitExamDto, ExamResultResponseDto } from '../dto/submit-exam.dto';
-import { ExamQuestionResponseDto, ExamSessionResponseDto } from '../dto/exam-question-response.dto';
+import {
+  ExamQuestionResponseDto,
+  ExamSessionResponseDto,
+} from '../dto/exam-question-response.dto';
 import { ExamSummaryDto } from '../dto/exam-summary.dto';
-import { TimeslotPaginationDto, TimeslotSortBy, SortOrder } from '../dto/timeslot-pagination.dto';
+import {
+  TimeslotPaginationDto,
+  TimeslotSortBy,
+  SortOrder,
+} from '../dto/timeslot-pagination.dto';
 import { PaginatedTimeslotsResponseDto } from '../dto/paginated-timeslots-response.dto';
 import { QuestionLibraryService } from '../../question-library/question-library.service';
 
@@ -75,17 +85,11 @@ export class ExamsService {
   }
 
   // Exam CRUD Operations
-  async create(createExamDto: CreateExamDto, instructorId: string): Promise<Exam> {
+  async create(
+    createExamDto: CreateExamDto,
+    instructorId: string,
+  ): Promise<Exam> {
     try {
-      // Check if exam title already exists
-      const existingExam = await this.examRepository.findOne({
-        where: { title: createExamDto.title },
-      });
-
-      if (existingExam) {
-        throw new ConflictException('Exam with this title already exists');
-      }
-
       // Validate exam type specific requirements
       this.validateExamTypeRequirements(createExamDto);
 
@@ -98,7 +102,7 @@ export class ExamsService {
       return await this.examRepository.save(exam);
     } catch (error) {
       this.logger.error(`Failed to create exam: ${error.message}`, error.stack);
-      if (error instanceof ConflictException || error instanceof BadRequestException) {
+      if (error instanceof BadRequestException) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to create exam');
@@ -115,16 +119,23 @@ export class ExamsService {
     instructorId?: string;
   }): Promise<{ items: Exam[]; total: number }> {
     try {
-      const { page = 1, limit = 10, search = '', status, examType, courseId, instructorId } = params;
+      const {
+        page = 1,
+        limit = 10,
+        search = '',
+        status,
+        examType,
+        courseId,
+        instructorId,
+      } = params;
       const skip = (page - 1) * limit;
 
-      const queryBuilder = this.examRepository
-        .createQueryBuilder('exam');
+      const queryBuilder = this.examRepository.createQueryBuilder('exam');
 
       if (search) {
         queryBuilder.where(
           'exam.title ILIKE :search OR exam.description ILIKE :search',
-          { search: `%${search}%` }
+          { search: `%${search}%` },
         );
       }
 
@@ -141,7 +152,9 @@ export class ExamsService {
       }
 
       if (instructorId) {
-        queryBuilder.andWhere('exam.instructorId = :instructorId', { instructorId });
+        queryBuilder.andWhere('exam.instructorId = :instructorId', {
+          instructorId,
+        });
       }
 
       const [items, total] = await queryBuilder
@@ -214,7 +227,10 @@ export class ExamsService {
 
       return summary;
     } catch (error) {
-      this.logger.error(`Failed to fetch exam summary: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to fetch exam summary: ${error.message}`,
+        error.stack,
+      );
       if (error instanceof NotFoundException) {
         throw error;
       }
@@ -249,7 +265,7 @@ export class ExamsService {
       }
 
       Object.assign(exam, updateExamDto);
-      
+
       if (updateExamDto.examDate) {
         exam.examDate = new Date(updateExamDto.examDate);
       }
@@ -257,7 +273,11 @@ export class ExamsService {
       return await this.examRepository.save(exam);
     } catch (error) {
       this.logger.error(`Failed to update exam: ${error.message}`, error.stack);
-      if (error instanceof NotFoundException || error instanceof BadRequestException || error instanceof ConflictException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException ||
+        error instanceof ConflictException
+      ) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to update exam');
@@ -289,13 +309,17 @@ export class ExamsService {
 
       // Step 3: Delete all related questions
       if (exam.questions && exam.questions.length > 0) {
-        this.logger.log(`Deleting ${exam.questions.length} questions for exam ${examId}`);
+        this.logger.log(
+          `Deleting ${exam.questions.length} questions for exam ${examId}`,
+        );
         await queryRunner.manager.remove(ExamQuestion, exam.questions);
       }
 
       // Step 4: Delete all related rubrics
       if (exam.rubrics && exam.rubrics.length > 0) {
-        this.logger.log(`Deleting ${exam.rubrics.length} rubrics for exam ${examId}`);
+        this.logger.log(
+          `Deleting ${exam.rubrics.length} rubrics for exam ${examId}`,
+        );
         await queryRunner.manager.remove(ExamRubric, exam.rubrics);
       }
 
@@ -305,17 +329,22 @@ export class ExamsService {
       // Step 6: Commit the transaction
       await queryRunner.commitTransaction();
 
-      this.logger.log(`Exam ${examId} (${exam.title}) deleted successfully with all related data`);
+      this.logger.log(
+        `Exam ${examId} (${exam.title}) deleted successfully with all related data`,
+      );
     } catch (error) {
       // Rollback transaction on error
       await queryRunner.rollbackTransaction();
-      
-      this.logger.error(`Failed to delete exam ${examId}: ${error.message}`, error.stack);
-      
+
+      this.logger.error(
+        `Failed to delete exam ${examId}: ${error.message}`,
+        error.stack,
+      );
+
       if (error instanceof NotFoundException) {
         throw error;
       }
-      
+
       throw new InternalServerErrorException('Failed to delete exam');
     } finally {
       // Release the query runner
@@ -324,12 +353,17 @@ export class ExamsService {
   }
 
   // Question Management
-  async addQuestion(examId: string, createQuestionDto: CreateQuestionDto): Promise<ExamQuestion> {
+  async addQuestion(
+    examId: string,
+    createQuestionDto: CreateQuestionDto,
+  ): Promise<ExamQuestion> {
     try {
       const exam = await this.findOne(examId);
 
       if (exam.status === ExamStatus.PUBLISHED) {
-        throw new BadRequestException('Cannot add questions to a published exam');
+        throw new BadRequestException(
+          'Cannot add questions to a published exam',
+        );
       }
 
       // Validate question based on exam type
@@ -337,8 +371,9 @@ export class ExamsService {
 
       // For the new structure, we need to create the question in the library first
       // Then link it to the exam
-      const questionLibrary = await this.questionLibraryService.create(createQuestionDto);
-      
+      const questionLibrary =
+        await this.questionLibraryService.create(createQuestionDto);
+
       const question = this.questionRepository.create({
         examId,
         questionLibraryId: questionLibrary.questionId,
@@ -348,15 +383,24 @@ export class ExamsService {
 
       return await this.questionRepository.save(question);
     } catch (error) {
-      this.logger.error(`Failed to add question: ${error.message}`, error.stack);
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      this.logger.error(
+        `Failed to add question: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to add question');
     }
   }
 
-  async updateQuestion(questionId: string, updateQuestionDto: Partial<CreateQuestionDto>): Promise<ExamQuestion> {
+  async updateQuestion(
+    questionId: string,
+    updateQuestionDto: Partial<CreateQuestionDto>,
+  ): Promise<ExamQuestion> {
     try {
       const question = await this.questionRepository.findOne({
         where: { questionId },
@@ -374,14 +418,23 @@ export class ExamsService {
 
       // Validate question based on exam type if question type is being updated
       if (updateQuestionDto.questionType) {
-        this.validateQuestionForExamType(question.exam.examType, { ...question, ...updateQuestionDto });
+        this.validateQuestionForExamType(question.exam.examType, {
+          ...question,
+          ...updateQuestionDto,
+        });
       }
 
       Object.assign(question, updateQuestionDto);
       return await this.questionRepository.save(question);
     } catch (error) {
-      this.logger.error(`Failed to update question: ${error.message}`, error.stack);
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      this.logger.error(
+        `Failed to update question: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to update question');
@@ -406,8 +459,14 @@ export class ExamsService {
 
       await this.questionRepository.remove(question);
     } catch (error) {
-      this.logger.error(`Failed to remove question: ${error.message}`, error.stack);
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      this.logger.error(
+        `Failed to remove question: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to remove question');
@@ -415,13 +474,18 @@ export class ExamsService {
   }
 
   // Rubric Management (Only for Practicum exams)
-  async addRubric(examId: string, createRubricDto: CreateRubricDto): Promise<ExamRubric> {
+  async addRubric(
+    examId: string,
+    createRubricDto: CreateRubricDto,
+  ): Promise<ExamRubric> {
     try {
       const exam = await this.findOne(examId);
 
       // Only allow rubrics for Practicum exams
       if (exam.examType !== ExamType.PRACTICUM) {
-        throw new BadRequestException('Rubrics are only allowed for Practicum exams');
+        throw new BadRequestException(
+          'Rubrics are only allowed for Practicum exams',
+        );
       }
 
       if (exam.status === ExamStatus.PUBLISHED) {
@@ -436,14 +500,20 @@ export class ExamsService {
       return await this.rubricRepository.save(rubric);
     } catch (error) {
       this.logger.error(`Failed to add rubric: ${error.message}`, error.stack);
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to add rubric');
     }
   }
 
-  async updateRubric(rubricId: string, updateRubricDto: Partial<CreateRubricDto>): Promise<ExamRubric> {
+  async updateRubric(
+    rubricId: string,
+    updateRubricDto: Partial<CreateRubricDto>,
+  ): Promise<ExamRubric> {
     try {
       const rubric = await this.rubricRepository.findOne({
         where: { rubricId },
@@ -455,7 +525,9 @@ export class ExamsService {
       }
 
       if (rubric.exam.examType !== ExamType.PRACTICUM) {
-        throw new BadRequestException('Rubrics are only allowed for Practicum exams');
+        throw new BadRequestException(
+          'Rubrics are only allowed for Practicum exams',
+        );
       }
 
       // TODO: Uncomment this validation later if needed
@@ -466,8 +538,14 @@ export class ExamsService {
       Object.assign(rubric, updateRubricDto);
       return await this.rubricRepository.save(rubric);
     } catch (error) {
-      this.logger.error(`Failed to update rubric: ${error.message}`, error.stack);
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      this.logger.error(
+        `Failed to update rubric: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to update rubric');
@@ -486,7 +564,9 @@ export class ExamsService {
       }
 
       if (rubric.exam.examType !== ExamType.PRACTICUM) {
-        throw new BadRequestException('Rubrics are only allowed for Practicum exams');
+        throw new BadRequestException(
+          'Rubrics are only allowed for Practicum exams',
+        );
       }
 
       // TODO: Uncomment this validation later if needed
@@ -496,8 +576,14 @@ export class ExamsService {
 
       await this.rubricRepository.remove(rubric);
     } catch (error) {
-      this.logger.error(`Failed to remove rubric: ${error.message}`, error.stack);
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      this.logger.error(
+        `Failed to remove rubric: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to remove rubric');
@@ -505,7 +591,10 @@ export class ExamsService {
   }
 
   // Publishing and Scheduling
-  async publishExam(examId: string, publishExamDto: PublishExamDto): Promise<Exam> {
+  async publishExam(
+    examId: string,
+    publishExamDto: PublishExamDto,
+  ): Promise<Exam> {
     // Use database transaction to ensure data consistency
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
@@ -524,10 +613,14 @@ export class ExamsService {
       if (exam.examType === ExamType.PRACTICUM) {
         // For practicum exams, check for problem and rubric data
         if (!exam.problem) {
-          throw new BadRequestException('Cannot publish practicum exam without problem data');
+          throw new BadRequestException(
+            'Cannot publish practicum exam without problem data',
+          );
         }
         if (!exam.rubric) {
-          throw new BadRequestException('Cannot publish practicum exam without rubric data');
+          throw new BadRequestException(
+            'Cannot publish practicum exam without rubric data',
+          );
         }
       } else {
         // For other exam types (Proctored, Practice Assignment), check for questions
@@ -536,7 +629,9 @@ export class ExamsService {
         });
 
         if (questionCount === 0) {
-          throw new BadRequestException('Cannot publish exam without questions');
+          throw new BadRequestException(
+            'Cannot publish exam without questions',
+          );
         }
       }
 
@@ -549,24 +644,35 @@ export class ExamsService {
 
       if (publishExamDto.status === ExamStatus.PUBLISHED) {
         exam.publishedAt = new Date();
-      } else if (publishExamDto.status === ExamStatus.SCHEDULED && publishExamDto.scheduledFor) {
+      } else if (
+        publishExamDto.status === ExamStatus.SCHEDULED &&
+        publishExamDto.scheduledFor
+      ) {
         exam.scheduledFor = new Date(publishExamDto.scheduledFor);
       }
 
       const savedExam = await queryRunner.manager.save(Exam, exam);
-      
+
       // Commit transaction
       await queryRunner.commitTransaction();
-      
-      this.logger.log(`Exam ${examId} published successfully with status: ${publishExamDto.status}`);
-      
+
+      this.logger.log(
+        `Exam ${examId} published successfully with status: ${publishExamDto.status}`,
+      );
+
       return savedExam;
     } catch (error) {
       // Rollback transaction on error
       await queryRunner.rollbackTransaction();
-      
-      this.logger.error(`Failed to publish exam: ${error.message}`, error.stack);
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+
+      this.logger.error(
+        `Failed to publish exam: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to publish exam');
@@ -582,15 +688,26 @@ export class ExamsService {
     // For now, all exam types have the same basic requirements
   }
 
-  private validateQuestionForExamType(examType: ExamType, questionData: any): void {
+  private validateQuestionForExamType(
+    examType: ExamType,
+    questionData: any,
+  ): void {
     // For Proctored and Practice Assignment exams, ensure difficulty level is set
-    if ((examType === ExamType.PROCTORED || examType === ExamType.PRACTICE_ASSIGNMENT) && 
-        !questionData.difficultyLevel) {
-      throw new BadRequestException('Difficulty level is required for Proctored and Practice Assignment exams');
+    if (
+      (examType === ExamType.PROCTORED ||
+        examType === ExamType.PRACTICE_ASSIGNMENT) &&
+      !questionData.difficultyLevel
+    ) {
+      throw new BadRequestException(
+        'Difficulty level is required for Proctored and Practice Assignment exams',
+      );
     }
 
     // Validate question types based on exam type
-    if (examType === ExamType.PROCTORED || examType === ExamType.PRACTICE_ASSIGNMENT) {
+    if (
+      examType === ExamType.PROCTORED ||
+      examType === ExamType.PRACTICE_ASSIGNMENT
+    ) {
       // Proctored and Practice Assignment exams typically use MCQ, True/False, etc.
       const allowedTypes = [
         'multiple_choice',
@@ -599,19 +716,26 @@ export class ExamsService {
         'fill_in_the_blank',
         'numerical',
       ];
-      
+
       if (!allowedTypes.includes(questionData.questionType)) {
-        throw new BadRequestException(`Question type ${questionData.questionType} is not allowed for ${examType} exams`);
+        throw new BadRequestException(
+          `Question type ${questionData.questionType} is not allowed for ${examType} exams`,
+        );
       }
     }
   }
 
   private async validateExamForPublishing(exam: Exam): Promise<void> {
     // For Proctored and Practice Assignment exams, ensure questions exist
-    if (exam.examType === ExamType.PROCTORED || exam.examType === ExamType.PRACTICE_ASSIGNMENT) {
+    if (
+      exam.examType === ExamType.PROCTORED ||
+      exam.examType === ExamType.PRACTICE_ASSIGNMENT
+    ) {
       const questions = await this.getQuestions(exam.examId);
       if (questions.length === 0) {
-        throw new BadRequestException('Proctored and Practice Assignment exams must have at least one question');
+        throw new BadRequestException(
+          'Proctored and Practice Assignment exams must have at least one question',
+        );
       }
     }
   }
@@ -621,11 +745,13 @@ export class ExamsService {
     try {
       this.logger.log(`Updating practicum problem for exam ${examId}`);
       this.logger.log(`Problem data: ${JSON.stringify(problemData)}`);
-      
+
       const exam = await this.findOne(examId);
-      
+
       if (exam.examType !== ExamType.PRACTICUM) {
-        throw new BadRequestException('This endpoint is only for practicum exams');
+        throw new BadRequestException(
+          'This endpoint is only for practicum exams',
+        );
       }
 
       // Save problem data to database
@@ -640,27 +766,37 @@ export class ExamsService {
         throw new NotFoundException(`Exam with ID ${examId} not found`);
       }
 
-      return { 
-        message: 'Problem updated successfully', 
+      return {
+        message: 'Problem updated successfully',
         problemData,
         examId,
-        updatedAt: new Date()
+        updatedAt: new Date(),
       };
     } catch (error) {
-      this.logger.error(`Failed to update practicum problem: ${error.message}`, error.stack);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      this.logger.error(
+        `Failed to update practicum problem: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
-      throw new InternalServerErrorException(`Failed to update practicum problem: ${error.message}`);
+      throw new InternalServerErrorException(
+        `Failed to update practicum problem: ${error.message}`,
+      );
     }
   }
 
   async updatePracticumRubric(examId: string, rubricData: any): Promise<any> {
     try {
       const exam = await this.findOne(examId);
-      
+
       if (exam.examType !== ExamType.PRACTICUM) {
-        throw new BadRequestException('This endpoint is only for practicum exams');
+        throw new BadRequestException(
+          'This endpoint is only for practicum exams',
+        );
       }
 
       // For now, we'll store rubric data as JSON in the exam entity
@@ -672,20 +808,30 @@ export class ExamsService {
 
       return { message: 'Rubric updated successfully', rubricData };
     } catch (error) {
-      this.logger.error(`Failed to update practicum rubric: ${error.message}`, error.stack);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      this.logger.error(
+        `Failed to update practicum rubric: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
-      throw new InternalServerErrorException('Failed to update practicum rubric');
+      throw new InternalServerErrorException(
+        'Failed to update practicum rubric',
+      );
     }
   }
 
   async getPracticumExamPreview(examId: string): Promise<any> {
     try {
       const exam = await this.findOne(examId);
-      
+
       if (exam.examType !== ExamType.PRACTICUM) {
-        throw new BadRequestException('This endpoint is only for practicum exams');
+        throw new BadRequestException(
+          'This endpoint is only for practicum exams',
+        );
       }
 
       const summary = {
@@ -693,13 +839,16 @@ export class ExamsService {
         problems: exam.problem ? 1 : 0, // Check if problem exists
         maxMarks: exam.examScore || 0, // Use actual exam score
         passingScore: exam.passingScore,
-        attempts: exam.maxAttempts === -1 ? 'Unlimited' : exam.maxAttempts.toString(),
+        attempts:
+          exam.maxAttempts === -1 ? 'Unlimited' : exam.maxAttempts.toString(),
       };
 
-      const problemDetails = exam.problem ? {
-        title: exam.problem.title,
-        description: exam.problem.description
-      } : null;
+      const problemDetails = exam.problem
+        ? {
+            title: exam.problem.title,
+            description: exam.problem.description,
+          }
+        : null;
 
       const missingFields: string[] = [];
       if (!exam.problem) missingFields.push('problem');
@@ -719,20 +868,30 @@ export class ExamsService {
         validation,
       };
     } catch (error) {
-      this.logger.error(`Failed to get practicum exam preview: ${error.message}`, error.stack);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      this.logger.error(
+        `Failed to get practicum exam preview: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
-      throw new InternalServerErrorException('Failed to get practicum exam preview');
+      throw new InternalServerErrorException(
+        'Failed to get practicum exam preview',
+      );
     }
   }
 
   async startPracticumExam(examId: string, userId: string): Promise<any> {
     try {
       const exam = await this.findOne(examId);
-      
+
       if (exam.examType !== ExamType.PRACTICUM) {
-        throw new BadRequestException('This endpoint is only for practicum exams');
+        throw new BadRequestException(
+          'This endpoint is only for practicum exams',
+        );
       }
 
       if (exam.status !== 'published') {
@@ -753,15 +912,25 @@ export class ExamsService {
 
       return instance;
     } catch (error) {
-      this.logger.error(`Failed to start practicum exam: ${error.message}`, error.stack);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      this.logger.error(
+        `Failed to start practicum exam: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to start practicum exam');
     }
   }
 
-  async submitPracticumSolution(instanceId: string, submissionData: any, userId: string): Promise<any> {
+  async submitPracticumSolution(
+    instanceId: string,
+    submissionData: any,
+    userId: string,
+  ): Promise<any> {
     try {
       // For now, we'll simulate instance retrieval
       // In a full implementation, you'd query the PracticumInstance entity
@@ -778,11 +947,19 @@ export class ExamsService {
 
       return instance;
     } catch (error) {
-      this.logger.error(`Failed to submit practicum solution: ${error.message}`, error.stack);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      this.logger.error(
+        `Failed to submit practicum solution: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
-      throw new InternalServerErrorException('Failed to submit practicum solution');
+      throw new InternalServerErrorException(
+        'Failed to submit practicum solution',
+      );
     }
   }
 
@@ -792,12 +969,21 @@ export class ExamsService {
       // In a full implementation, you'd query the PracticumInstance entity
       return [];
     } catch (error) {
-      this.logger.error(`Failed to get practicum instances: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to get practicum instances');
+      this.logger.error(
+        `Failed to get practicum instances: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to get practicum instances',
+      );
     }
   }
 
-  async gradePracticumInstance(instanceId: string, gradingData: any, graderId: string): Promise<any> {
+  async gradePracticumInstance(
+    instanceId: string,
+    gradingData: any,
+    graderId: string,
+  ): Promise<any> {
     try {
       // For now, we'll simulate grading
       // In a full implementation, you'd update the PracticumInstance entity
@@ -816,20 +1002,30 @@ export class ExamsService {
 
       return gradedInstance;
     } catch (error) {
-      this.logger.error(`Failed to grade practicum instance: ${error.message}`, error.stack);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      this.logger.error(
+        `Failed to grade practicum instance: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
-      throw new InternalServerErrorException('Failed to grade practicum instance');
+      throw new InternalServerErrorException(
+        'Failed to grade practicum instance',
+      );
     }
   }
 
   async getPracticumExamAnalytics(examId: string): Promise<any> {
     try {
       const exam = await this.findOne(examId);
-      
+
       if (exam.examType !== ExamType.PRACTICUM) {
-        throw new BadRequestException('This endpoint is only for practicum exams');
+        throw new BadRequestException(
+          'This endpoint is only for practicum exams',
+        );
       }
 
       // For now, we'll return mock analytics
@@ -843,19 +1039,29 @@ export class ExamsService {
         averageScore: 78.5,
         passRate: 85.0,
         status: exam.status,
-        rubricBreakdown: exam.rubric ? {
-          functionality: { averageScore: 32.5, maxPoints: 40 },
-          codeQuality: { averageScore: 24.2, maxPoints: 30 },
-          documentation: { averageScore: 15.8, maxPoints: 20 },
-          efficiency: { averageScore: 8.0, maxPoints: 10 },
-        } : null,
+        rubricBreakdown: exam.rubric
+          ? {
+              functionality: { averageScore: 32.5, maxPoints: 40 },
+              codeQuality: { averageScore: 24.2, maxPoints: 30 },
+              documentation: { averageScore: 15.8, maxPoints: 20 },
+              efficiency: { averageScore: 8.0, maxPoints: 10 },
+            }
+          : null,
       };
     } catch (error) {
-      this.logger.error(`Failed to get practicum exam analytics: ${error.message}`, error.stack);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      this.logger.error(
+        `Failed to get practicum exam analytics: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
-      throw new InternalServerErrorException('Failed to get practicum exam analytics');
+      throw new InternalServerErrorException(
+        'Failed to get practicum exam analytics',
+      );
     }
   }
 
@@ -864,17 +1070,20 @@ export class ExamsService {
       // Try to query the exam table to see if practicum fields exist
       const exam = await this.examRepository.findOne({
         where: {},
-        select: ['examId', 'title', 'problem', 'rubric', 'examScore']
+        select: ['examId', 'title', 'problem', 'rubric', 'examScore'],
       });
-      
+
       return {
         hasProblemField: 'problem' in (exam || {}),
         hasRubricField: 'rubric' in (exam || {}),
         hasExamScoreField: 'examScore' in (exam || {}),
-        examExists: !!exam
+        examExists: !!exam,
       };
     } catch (error) {
-      this.logger.error(`Failed to check practicum fields: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to check practicum fields: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -882,9 +1091,11 @@ export class ExamsService {
   async getCompletePracticumExam(examId: string): Promise<any> {
     try {
       const exam = await this.findOne(examId);
-      
+
       if (exam.examType !== ExamType.PRACTICUM) {
-        throw new BadRequestException('This endpoint is only for practicum exams');
+        throw new BadRequestException(
+          'This endpoint is only for practicum exams',
+        );
       }
 
       // Get preview data
@@ -892,38 +1103,47 @@ export class ExamsService {
 
       // Get actual problem data from database or use default
       let problemData = {
-        title: "Assessment Problem",
-        description: "Problem description will be loaded from database when available"
+        title: 'Assessment Problem',
+        description:
+          'Problem description will be loaded from database when available',
       };
 
       // Try to get actual problem data from database
       try {
         if (exam.problem && typeof exam.problem === 'object') {
           problemData = {
-            title: exam.problem.title || "Assessment Problem",
-            description: exam.problem.description || "Problem description will be loaded from database when available"
+            title: exam.problem.title || 'Assessment Problem',
+            description:
+              exam.problem.description ||
+              'Problem description will be loaded from database when available',
           };
         }
       } catch (error) {
-        this.logger.warn(`Could not load problem data from database: ${error.message}`);
+        this.logger.warn(
+          `Could not load problem data from database: ${error.message}`,
+        );
       }
 
       // Get actual rubric data from database or use default
       let rubricData = {
-        title: "Code Quality and Functionality Rubric",
-        instructions: "Grade each criterion independently and sum the points"
+        title: 'Code Quality and Functionality Rubric',
+        instructions: 'Grade each criterion independently and sum the points',
       };
 
       // Try to get actual rubric data from database
       try {
         if (exam.rubric && typeof exam.rubric === 'object') {
           rubricData = {
-            title: exam.rubric.title || "Code Quality and Functionality Rubric",
-            instructions: exam.rubric.instructions || "Grade each criterion independently and sum the points"
+            title: exam.rubric.title || 'Code Quality and Functionality Rubric',
+            instructions:
+              exam.rubric.instructions ||
+              'Grade each criterion independently and sum the points',
           };
         }
       } catch (error) {
-        this.logger.warn(`Could not load rubric data from database: ${error.message}`);
+        this.logger.warn(
+          `Could not load rubric data from database: ${error.message}`,
+        );
       }
 
       // Build complete response
@@ -963,17 +1183,25 @@ export class ExamsService {
           isComplete: preview.validation.isComplete,
           missingFields: preview.validation.missingFields,
           canPublish: preview.validation.isComplete && exam.status === 'draft',
-          lastUpdated: exam.updatedAt
-        }
+          lastUpdated: exam.updatedAt,
+        },
       };
 
       return completeExam;
     } catch (error) {
-      this.logger.error(`Failed to get complete practicum exam: ${error.message}`, error.stack);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      this.logger.error(
+        `Failed to get complete practicum exam: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
-      throw new InternalServerErrorException('Failed to get complete practicum exam');
+      throw new InternalServerErrorException(
+        'Failed to get complete practicum exam',
+      );
     }
   }
 
@@ -981,9 +1209,11 @@ export class ExamsService {
   async getProctoredExamPreview(examId: string): Promise<any> {
     try {
       const exam = await this.findOne(examId);
-      
+
       if (exam.examType === ExamType.PRACTICUM) {
-        throw new BadRequestException('This endpoint is only for proctored or practice assignment exams');
+        throw new BadRequestException(
+          'This endpoint is only for proctored or practice assignment exams',
+        );
       }
 
       // Get questions count
@@ -996,7 +1226,8 @@ export class ExamsService {
         questions: questionCount,
         maxMarks: 0, // Will be calculated from questions
         passingScore: exam.passingScore,
-        attempts: exam.maxAttempts === -1 ? 'Unlimited' : exam.maxAttempts.toString(),
+        attempts:
+          exam.maxAttempts === -1 ? 'Unlimited' : exam.maxAttempts.toString(),
       };
 
       const missingFields: string[] = [];
@@ -1015,20 +1246,30 @@ export class ExamsService {
         validation,
       };
     } catch (error) {
-      this.logger.error(`Failed to get proctored exam preview: ${error.message}`, error.stack);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      this.logger.error(
+        `Failed to get proctored exam preview: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
-      throw new InternalServerErrorException('Failed to get proctored exam preview');
+      throw new InternalServerErrorException(
+        'Failed to get proctored exam preview',
+      );
     }
   }
 
   async startProctoredExam(examId: string, userId: string): Promise<any> {
     try {
       const exam = await this.findOne(examId);
-      
+
       if (exam.examType !== ExamType.PROCTORED) {
-        throw new BadRequestException('This endpoint is only for proctored exams');
+        throw new BadRequestException(
+          'This endpoint is only for proctored exams',
+        );
       }
 
       if (exam.status !== 'published') {
@@ -1049,15 +1290,25 @@ export class ExamsService {
 
       return instance;
     } catch (error) {
-      this.logger.error(`Failed to start proctored exam: ${error.message}`, error.stack);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      this.logger.error(
+        `Failed to start proctored exam: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to start proctored exam');
     }
   }
 
-  async submitProctoredExam(instanceId: string, submissionData: any, userId: string): Promise<any> {
+  async submitProctoredExam(
+    instanceId: string,
+    submissionData: any,
+    userId: string,
+  ): Promise<any> {
     try {
       // For now, we'll simulate instance submission
       // In a full implementation, you'd query the ProctoredInstance entity
@@ -1074,8 +1325,14 @@ export class ExamsService {
 
       return submission;
     } catch (error) {
-      this.logger.error(`Failed to submit proctored exam: ${error.message}`, error.stack);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      this.logger.error(
+        `Failed to submit proctored exam: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to submit proctored exam');
@@ -1095,18 +1352,23 @@ export class ExamsService {
           startedAt: new Date(),
           submittedAt: new Date(),
           score: 85,
-        }
+        },
       ];
     } catch (error) {
-      this.logger.error(`Failed to get proctored instances: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to get proctored instances');
+      this.logger.error(
+        `Failed to get proctored instances: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to get proctored instances',
+      );
     }
   }
 
   async getQuestions(examId: string): Promise<ExamQuestion[]> {
     try {
       const exam = await this.findOne(examId);
-      
+
       const questions = await this.questionRepository.find({
         where: { examId },
         order: { order: 'ASC' },
@@ -1115,7 +1377,10 @@ export class ExamsService {
 
       return questions;
     } catch (error) {
-      this.logger.error(`Failed to get questions: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to get questions: ${error.message}`,
+        error.stack,
+      );
       if (error instanceof NotFoundException) {
         throw error;
       }
@@ -1123,10 +1388,13 @@ export class ExamsService {
     }
   }
 
-  async getQuestionsByCategory(examId: string, category: string): Promise<ExamQuestion[]> {
+  async getQuestionsByCategory(
+    examId: string,
+    category: string,
+  ): Promise<ExamQuestion[]> {
     try {
       const exam = await this.findOne(examId);
-      
+
       // For the new structure, we need to get questions from the library by category
       // and then filter by exam
       const questions = await this.questionRepository
@@ -1139,11 +1407,19 @@ export class ExamsService {
 
       return questions;
     } catch (error) {
-      this.logger.error(`Failed to get questions by category: ${error.message}`, error.stack);
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      this.logger.error(
+        `Failed to get questions by category: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      throw new InternalServerErrorException('Failed to get questions by category');
+      throw new InternalServerErrorException(
+        'Failed to get questions by category',
+      );
     }
   }
 
@@ -1161,18 +1437,27 @@ export class ExamsService {
         { key: 'PHYSICS', value: 'physics', label: 'Physics' },
         { key: 'CHEMISTRY', value: 'chemistry', label: 'Chemistry' },
         { key: 'BIOLOGY', value: 'biology', label: 'Biology' },
-        { key: 'COMPUTER_SCIENCE', value: 'computer_science', label: 'Computer Science' },
+        {
+          key: 'COMPUTER_SCIENCE',
+          value: 'computer_science',
+          label: 'Computer Science',
+        },
         { key: 'BUSINESS', value: 'business', label: 'Business' },
         { key: 'ECONOMICS', value: 'economics', label: 'Economics' },
         { key: 'PSYCHOLOGY', value: 'psychology', label: 'Psychology' },
         { key: 'SOCIOLOGY', value: 'sociology', label: 'Sociology' },
-        { key: 'OTHER', value: 'other', label: 'Other' }
+        { key: 'OTHER', value: 'other', label: 'Other' },
       ];
 
       return categories;
     } catch (error) {
-      this.logger.error(`Failed to get question categories: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to get question categories');
+      this.logger.error(
+        `Failed to get question categories: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to get question categories',
+      );
     }
   }
 
@@ -1195,8 +1480,13 @@ export class ExamsService {
         isActive: true,
       });
     } catch (error) {
-      this.logger.error(`Failed to get questions from library: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to get questions from library');
+      this.logger.error(
+        `Failed to get questions from library: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to get questions from library',
+      );
     }
   }
 
@@ -1238,21 +1528,27 @@ export class ExamsService {
 
       // Step 3: Save the duplicated exam
       const savedExam = await queryRunner.manager.save(Exam, duplicatedExam);
-      this.logger.log(`Created duplicated exam: ${savedExam.examId} (${savedExam.title})`);
+      this.logger.log(
+        `Created duplicated exam: ${savedExam.examId} (${savedExam.title})`,
+      );
 
       // Step 4: Duplicate all questions
       if (originalExam.questions && originalExam.questions.length > 0) {
-        this.logger.log(`Duplicating ${originalExam.questions.length} questions`);
-        
+        this.logger.log(
+          `Duplicating ${originalExam.questions.length} questions`,
+        );
+
         // For the new structure, we'll skip duplicating questions for now
         // as it requires complex logic to handle the question library
-        this.logger.log('Skipping question duplication - use question library instead');
+        this.logger.log(
+          'Skipping question duplication - use question library instead',
+        );
       }
 
       // Step 5: Duplicate all rubrics
       if (originalExam.rubrics && originalExam.rubrics.length > 0) {
         this.logger.log(`Duplicating ${originalExam.rubrics.length} rubrics`);
-        
+
         for (const originalRubric of originalExam.rubrics) {
           const duplicatedRubric = queryRunner.manager.create(ExamRubric, {
             examId: savedExam.examId,
@@ -1277,22 +1573,28 @@ export class ExamsService {
       });
 
       if (!finalExam) {
-        throw new InternalServerErrorException('Failed to retrieve duplicated exam');
+        throw new InternalServerErrorException(
+          'Failed to retrieve duplicated exam',
+        );
       }
 
-      this.logger.log(`Exam duplication completed successfully: ${savedExam.examId}`);
+      this.logger.log(
+        `Exam duplication completed successfully: ${savedExam.examId}`,
+      );
       return finalExam;
-
     } catch (error) {
       // Rollback transaction on error
       await queryRunner.rollbackTransaction();
-      
-      this.logger.error(`Failed to duplicate exam ${examId}: ${error.message}`, error.stack);
-      
+
+      this.logger.error(
+        `Failed to duplicate exam ${examId}: ${error.message}`,
+        error.stack,
+      );
+
       if (error instanceof NotFoundException) {
         throw error;
       }
-      
+
       throw new InternalServerErrorException('Failed to duplicate exam');
     } finally {
       // Release the query runner
@@ -1305,7 +1607,10 @@ export class ExamsService {
   /**
    * Create a single timeslot for an exam
    */
-  async createExamTimeslot(examId: string, createTimeslotDto: any): Promise<ExamTimeslot> {
+  async createExamTimeslot(
+    examId: string,
+    createTimeslotDto: any,
+  ): Promise<ExamTimeslot> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -1341,17 +1646,22 @@ export class ExamsService {
       }
 
       // Check for duplicate timeslots within the same exam (same date + time)
-      const duplicateTimeslot = await queryRunner.manager.findOne(ExamTimeslot, {
-        where: {
-          examId,
-          date: new Date(createTimeslotDto.date),
-          startTime: createTimeslotDto.startTime,
-          endTime: createTimeslotDto.endTime,
-        }
-      });
+      const duplicateTimeslot = await queryRunner.manager.findOne(
+        ExamTimeslot,
+        {
+          where: {
+            examId,
+            date: new Date(createTimeslotDto.date),
+            startTime: createTimeslotDto.startTime,
+            endTime: createTimeslotDto.endTime,
+          },
+        },
+      );
 
       if (duplicateTimeslot) {
-        throw new BadRequestException(`Timeslot with same date and time already exists for this exam`);
+        throw new BadRequestException(
+          `Timeslot with same date and time already exists for this exam`,
+        );
       }
 
       // Create timeslot
@@ -1364,22 +1674,32 @@ export class ExamsService {
         status: createTimeslotDto.status || TimeslotStatus.AVAILABLE,
       });
 
-      const savedTimeslot = await queryRunner.manager.save(ExamTimeslot, timeslot);
+      const savedTimeslot = await queryRunner.manager.save(
+        ExamTimeslot,
+        timeslot,
+      );
 
       await queryRunner.commitTransaction();
 
-      this.logger.log(`Created timeslot ${savedTimeslot.timeslotId} for exam ${examId}`);
+      this.logger.log(
+        `Created timeslot ${savedTimeslot.timeslotId} for exam ${examId}`,
+      );
 
       return savedTimeslot;
-
     } catch (error) {
       await queryRunner.rollbackTransaction();
-      this.logger.error(`Failed to create timeslot for exam ${examId}: ${error.message}`, error.stack);
-      
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      this.logger.error(
+        `Failed to create timeslot for exam ${examId}: ${error.message}`,
+        error.stack,
+      );
+
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      
+
       throw new InternalServerErrorException('Failed to create exam timeslot');
     } finally {
       await queryRunner.release();
@@ -1389,7 +1709,10 @@ export class ExamsService {
   /**
    * Create multiple timeslots for an exam
    */
-  async createMultipleExamTimeslots(examId: string, timeslots: any[]): Promise<ExamTimeslot[]> {
+  async createMultipleExamTimeslots(
+    examId: string,
+    timeslots: any[],
+  ): Promise<ExamTimeslot[]> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -1410,7 +1733,7 @@ export class ExamsService {
       // Validate all timeslots first
       for (let i = 0; i < timeslots.length; i++) {
         const timeslotDto = timeslots[i];
-        
+
         // Validate date format
         if (!timeslotDto.date) {
           errors.push(`Timeslot ${i + 1}: Date is required`);
@@ -1418,7 +1741,9 @@ export class ExamsService {
 
         // Validate time format (HH:MM)
         if (!timeslotDto.startTime || !timeslotDto.endTime) {
-          errors.push(`Timeslot ${i + 1}: Start time and end time are required`);
+          errors.push(
+            `Timeslot ${i + 1}: Start time and end time are required`,
+          );
         }
 
         // Check if start time is before end time
@@ -1437,23 +1762,30 @@ export class ExamsService {
       }
 
       if (errors.length > 0) {
-        throw new BadRequestException(`Validation errors: ${errors.join('; ')}`);
+        throw new BadRequestException(
+          `Validation errors: ${errors.join('; ')}`,
+        );
       }
 
       // Create all timeslots
       for (const timeslotDto of timeslots) {
         // Check for duplicate timeslots within the same exam (same date + time)
-        const duplicateTimeslot = await queryRunner.manager.findOne(ExamTimeslot, {
-          where: {
-            examId,
-            date: new Date(timeslotDto.date),
-            startTime: timeslotDto.startTime,
-            endTime: timeslotDto.endTime,
-          }
-        });
+        const duplicateTimeslot = await queryRunner.manager.findOne(
+          ExamTimeslot,
+          {
+            where: {
+              examId,
+              date: new Date(timeslotDto.date),
+              startTime: timeslotDto.startTime,
+              endTime: timeslotDto.endTime,
+            },
+          },
+        );
 
         if (duplicateTimeslot) {
-          throw new BadRequestException(`Timeslot with same date and time already exists for this exam`);
+          throw new BadRequestException(
+            `Timeslot with same date and time already exists for this exam`,
+          );
         }
 
         // Creating timeslot with new date + time format
@@ -1467,24 +1799,34 @@ export class ExamsService {
           status: timeslotDto.status || TimeslotStatus.AVAILABLE,
         });
 
-        const savedTimeslot = await queryRunner.manager.save(ExamTimeslot, timeslot);
+        const savedTimeslot = await queryRunner.manager.save(
+          ExamTimeslot,
+          timeslot,
+        );
         createdTimeslots.push(savedTimeslot);
       }
 
       await queryRunner.commitTransaction();
 
-      this.logger.log(`Created ${createdTimeslots.length} timeslots for exam ${examId}`);
+      this.logger.log(
+        `Created ${createdTimeslots.length} timeslots for exam ${examId}`,
+      );
 
       return createdTimeslots;
-
     } catch (error) {
       await queryRunner.rollbackTransaction();
-      this.logger.error(`Failed to create multiple timeslots for exam ${examId}: ${error.message}`, error.stack);
-      
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      this.logger.error(
+        `Failed to create multiple timeslots for exam ${examId}: ${error.message}`,
+        error.stack,
+      );
+
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      
+
       throw new InternalServerErrorException('Failed to create exam timeslots');
     } finally {
       await queryRunner.release();
@@ -1494,7 +1836,10 @@ export class ExamsService {
   /**
    * Generate timeslots automatically based on date range and time parameters
    */
-  async generateExamTimeslots(examId: string, generationDto: any): Promise<ExamTimeslot[]> {
+  async generateExamTimeslots(
+    examId: string,
+    generationDto: any,
+  ): Promise<ExamTimeslot[]> {
     try {
       // Verify exam exists
       const exam = await this.findOne(examId);
@@ -1505,17 +1850,25 @@ export class ExamsService {
       const daysOfWeek = generationDto.daysOfWeek || [1, 2, 3, 4, 5]; // Monday to Friday
 
       // Generate timeslots for each day in the range
-      for (let currentDate = new Date(startDate); currentDate <= endDate; currentDate.setDate(currentDate.getDate() + 1)) {
+      for (
+        let currentDate = new Date(startDate);
+        currentDate <= endDate;
+        currentDate.setDate(currentDate.getDate() + 1)
+      ) {
         const dayOfWeek = currentDate.getDay();
-        
+
         // Skip if this day is not included
         if (!daysOfWeek.includes(dayOfWeek)) {
           continue;
         }
 
         // Parse start and end times
-        const [startHour, startMinute] = generationDto.startTime.split(':').map(Number);
-        const [endHour, endMinute] = generationDto.endTime.split(':').map(Number);
+        const [startHour, startMinute] = generationDto.startTime
+          .split(':')
+          .map(Number);
+        const [endHour, endMinute] = generationDto.endTime
+          .split(':')
+          .map(Number);
 
         let currentTime = new Date(currentDate);
         currentTime.setHours(startHour, startMinute, 0, 0);
@@ -1526,7 +1879,9 @@ export class ExamsService {
         // Generate slots for this day
         while (currentTime < dayEndTime) {
           const slotStart = new Date(currentTime);
-          const slotEnd = new Date(currentTime.getTime() + generationDto.slotDuration * 60 * 1000);
+          const slotEnd = new Date(
+            currentTime.getTime() + generationDto.slotDuration * 60 * 1000,
+          );
 
           // Check if the slot end time exceeds the day's end time
           if (slotEnd > dayEndTime) {
@@ -1540,40 +1895,56 @@ export class ExamsService {
             maxCapacity: generationDto.maxCapacity,
             status: TimeslotStatus.AVAILABLE,
           };
-          
+
           // Generated timeslot with date + time format
-          
+
           timeslots.push(timeslotData);
 
           // Move to next slot (including break time)
-          currentTime = new Date(slotEnd.getTime() + (generationDto.breakTime || 15) * 60 * 1000);
+          currentTime = new Date(
+            slotEnd.getTime() + (generationDto.breakTime || 15) * 60 * 1000,
+          );
         }
       }
 
       if (timeslots.length === 0) {
-        throw new BadRequestException('No valid timeslots could be generated with the provided parameters');
+        throw new BadRequestException(
+          'No valid timeslots could be generated with the provided parameters',
+        );
       }
 
-      this.logger.log(`Generated ${timeslots.length} timeslots for exam ${examId}`);
+      this.logger.log(
+        `Generated ${timeslots.length} timeslots for exam ${examId}`,
+      );
 
       // Create all generated timeslots
       return this.createMultipleExamTimeslots(examId, timeslots);
-
     } catch (error) {
-      this.logger.error(`Failed to generate timeslots for exam ${examId}: ${error.message}`, error.stack);
-      
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      this.logger.error(
+        `Failed to generate timeslots for exam ${examId}: ${error.message}`,
+        error.stack,
+      );
+
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      
-      throw new InternalServerErrorException('Failed to generate exam timeslots');
+
+      throw new InternalServerErrorException(
+        'Failed to generate exam timeslots',
+      );
     }
   }
 
   /**
    * Update an existing timeslot
    */
-  async updateExamTimeslot(timeslotId: string, updateData: Partial<any>): Promise<ExamTimeslot> {
+  async updateExamTimeslot(
+    timeslotId: string,
+    updateData: Partial<any>,
+  ): Promise<ExamTimeslot> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -1588,8 +1959,13 @@ export class ExamsService {
       }
 
       // Check if there are existing bookings
-      if (timeslot.currentBookings > 0 && (updateData.startTime || updateData.endTime || updateData.maxCapacity)) {
-        throw new BadRequestException('Cannot modify timeslot details when there are existing bookings');
+      if (
+        timeslot.currentBookings > 0 &&
+        (updateData.startTime || updateData.endTime || updateData.maxCapacity)
+      ) {
+        throw new BadRequestException(
+          'Cannot modify timeslot details when there are existing bookings',
+        );
       }
 
       // Validate new times if provided
@@ -1612,25 +1988,33 @@ export class ExamsService {
 
       // Update timeslot
       Object.assign(timeslot, updateData);
-      
+
       // No need to convert times to Date objects anymore - they're stored as TIME type
 
-      const updatedTimeslot = await queryRunner.manager.save(ExamTimeslot, timeslot);
+      const updatedTimeslot = await queryRunner.manager.save(
+        ExamTimeslot,
+        timeslot,
+      );
 
       await queryRunner.commitTransaction();
 
       this.logger.log(`Updated timeslot ${timeslotId}`);
 
       return updatedTimeslot;
-
     } catch (error) {
       await queryRunner.rollbackTransaction();
-      this.logger.error(`Failed to update timeslot ${timeslotId}: ${error.message}`, error.stack);
-      
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      this.logger.error(
+        `Failed to update timeslot ${timeslotId}: ${error.message}`,
+        error.stack,
+      );
+
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      
+
       throw new InternalServerErrorException('Failed to update exam timeslot');
     } finally {
       await queryRunner.release();
@@ -1656,7 +2040,9 @@ export class ExamsService {
 
       // Check if there are existing bookings
       if (timeslot.currentBookings > 0) {
-        throw new BadRequestException('Cannot delete timeslot with existing bookings');
+        throw new BadRequestException(
+          'Cannot delete timeslot with existing bookings',
+        );
       }
 
       await queryRunner.manager.remove(ExamTimeslot, timeslot);
@@ -1664,15 +2050,20 @@ export class ExamsService {
       await queryRunner.commitTransaction();
 
       this.logger.log(`Deleted timeslot ${timeslotId}`);
-
     } catch (error) {
       await queryRunner.rollbackTransaction();
-      this.logger.error(`Failed to delete timeslot ${timeslotId}: ${error.message}`, error.stack);
-      
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      this.logger.error(
+        `Failed to delete timeslot ${timeslotId}: ${error.message}`,
+        error.stack,
+      );
+
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      
+
       throw new InternalServerErrorException('Failed to delete exam timeslot');
     } finally {
       await queryRunner.release();
@@ -1681,7 +2072,7 @@ export class ExamsService {
 
   async getExamTimeslotsByCourse(
     courseId: string,
-    paginationDto: TimeslotPaginationDto = new TimeslotPaginationDto()
+    paginationDto: TimeslotPaginationDto = new TimeslotPaginationDto(),
   ): Promise<PaginatedTimeslotsResponseDto> {
     try {
       // Ensure default values
@@ -1715,36 +2106,50 @@ export class ExamsService {
       }
 
       // Get timeslots for all exams in this course with pagination
-      const examIds = exams.map(exam => exam.examId);
+      const examIds = exams.map((exam) => exam.examId);
       const queryBuilder = this.timeslotRepository
         .createQueryBuilder('timeslot')
         .where('timeslot.examId IN (:...examIds)', { examIds })
         .andWhere('timeslot.status = :status', { status: 'available' })
-        .andWhere('timeslot.date >= :today', { today: new Date().toISOString().split('T')[0] });
+        .andWhere('timeslot.date >= :today', {
+          today: new Date().toISOString().split('T')[0],
+        });
 
       // Apply filters
       if (paginationDto.status) {
-        queryBuilder.andWhere('timeslot.status = :status', { status: paginationDto.status });
+        queryBuilder.andWhere('timeslot.status = :status', {
+          status: paginationDto.status,
+        });
       }
 
       if (paginationDto.date) {
-        queryBuilder.andWhere('timeslot.date = :date', { date: new Date(paginationDto.date) });
+        queryBuilder.andWhere('timeslot.date = :date', {
+          date: new Date(paginationDto.date),
+        });
       }
 
       if (paginationDto.startTime) {
-        queryBuilder.andWhere('timeslot.startTime >= :startTime', { startTime: paginationDto.startTime });
+        queryBuilder.andWhere('timeslot.startTime >= :startTime', {
+          startTime: paginationDto.startTime,
+        });
       }
 
       if (paginationDto.endTime) {
-        queryBuilder.andWhere('timeslot.endTime <= :endTime', { endTime: paginationDto.endTime });
+        queryBuilder.andWhere('timeslot.endTime <= :endTime', {
+          endTime: paginationDto.endTime,
+        });
       }
 
       if (paginationDto.minCapacity !== undefined) {
-        queryBuilder.andWhere('timeslot.maxCapacity >= :minCapacity', { minCapacity: paginationDto.minCapacity });
+        queryBuilder.andWhere('timeslot.maxCapacity >= :minCapacity', {
+          minCapacity: paginationDto.minCapacity,
+        });
       }
 
       if (paginationDto.maxCapacity !== undefined) {
-        queryBuilder.andWhere('timeslot.maxCapacity <= :maxCapacity', { maxCapacity: paginationDto.maxCapacity });
+        queryBuilder.andWhere('timeslot.maxCapacity <= :maxCapacity', {
+          maxCapacity: paginationDto.maxCapacity,
+        });
       }
 
       // Get total count for pagination
@@ -1752,16 +2157,14 @@ export class ExamsService {
 
       // Apply sorting
       queryBuilder.orderBy(`timeslot.${sortBy}`, sortOrder);
-      
+
       // Apply pagination
-      queryBuilder
-        .skip((page - 1) * limit)
-        .take(limit);
+      queryBuilder.skip((page - 1) * limit).take(limit);
 
       const timeslots = await queryBuilder.getMany();
 
       // Transform timeslots to include computed fields
-      const transformedTimeslots = timeslots.map(timeslot => ({
+      const transformedTimeslots = timeslots.map((timeslot) => ({
         timeslotId: timeslot.timeslotId,
         examId: timeslot.examId,
         date: String(timeslot.date).split('T')[0],
@@ -1798,24 +2201,27 @@ export class ExamsService {
         endItem,
       };
     } catch (error) {
-      this.logger.error(`Failed to get exam timeslots for course ${courseId}: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to get exam timeslots for course ${courseId}: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to get exam timeslots');
     }
   }
 
   async getExamTimeslots(
-    examId: string, 
-    paginationDto: TimeslotPaginationDto = new TimeslotPaginationDto()
+    examId: string,
+    paginationDto: TimeslotPaginationDto = new TimeslotPaginationDto(),
   ): Promise<PaginatedTimeslotsResponseDto> {
     try {
       const exam = await this.findOne(examId);
-      
+
       // Ensure default values
       const page = paginationDto.page || 1;
       const limit = paginationDto.limit || 10;
       const sortBy = paginationDto.sortBy || TimeslotSortBy.DATE;
       const sortOrder = paginationDto.sortOrder || SortOrder.DESC;
-      
+
       // Build query with filters
       const queryBuilder = this.timeslotRepository
         .createQueryBuilder('timeslot')
@@ -1823,27 +2229,39 @@ export class ExamsService {
 
       // Apply filters
       if (paginationDto.status) {
-        queryBuilder.andWhere('timeslot.status = :status', { status: paginationDto.status });
+        queryBuilder.andWhere('timeslot.status = :status', {
+          status: paginationDto.status,
+        });
       }
 
       if (paginationDto.date) {
-        queryBuilder.andWhere('timeslot.date = :date', { date: new Date(paginationDto.date) });
+        queryBuilder.andWhere('timeslot.date = :date', {
+          date: new Date(paginationDto.date),
+        });
       }
 
       if (paginationDto.startTime) {
-        queryBuilder.andWhere('timeslot.startTime >= :startTime', { startTime: paginationDto.startTime });
+        queryBuilder.andWhere('timeslot.startTime >= :startTime', {
+          startTime: paginationDto.startTime,
+        });
       }
 
       if (paginationDto.endTime) {
-        queryBuilder.andWhere('timeslot.endTime <= :endTime', { endTime: paginationDto.endTime });
+        queryBuilder.andWhere('timeslot.endTime <= :endTime', {
+          endTime: paginationDto.endTime,
+        });
       }
 
       if (paginationDto.minCapacity !== undefined) {
-        queryBuilder.andWhere('timeslot.maxCapacity >= :minCapacity', { minCapacity: paginationDto.minCapacity });
+        queryBuilder.andWhere('timeslot.maxCapacity >= :minCapacity', {
+          minCapacity: paginationDto.minCapacity,
+        });
       }
 
       if (paginationDto.maxCapacity !== undefined) {
-        queryBuilder.andWhere('timeslot.maxCapacity <= :maxCapacity', { maxCapacity: paginationDto.maxCapacity });
+        queryBuilder.andWhere('timeslot.maxCapacity <= :maxCapacity', {
+          maxCapacity: paginationDto.maxCapacity,
+        });
       }
 
       // Get total count for pagination
@@ -1851,16 +2269,14 @@ export class ExamsService {
 
       // Apply sorting
       queryBuilder.orderBy(`timeslot.${sortBy}`, sortOrder);
-      
+
       // Apply pagination
-      queryBuilder
-        .skip((page - 1) * limit)
-        .take(limit);
+      queryBuilder.skip((page - 1) * limit).take(limit);
 
       const timeslots = await queryBuilder.getMany();
 
       // Transform timeslots to include computed fields
-      const transformedTimeslots = timeslots.map(timeslot => ({
+      const transformedTimeslots = timeslots.map((timeslot) => ({
         timeslotId: timeslot.timeslotId,
         examId: timeslot.examId,
         date: String(timeslot.date).split('T')[0],
@@ -1897,7 +2313,10 @@ export class ExamsService {
         endItem,
       };
     } catch (error) {
-      this.logger.error(`Failed to get timeslots for exam ${examId}: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to get timeslots for exam ${examId}: ${error.message}`,
+        error.stack,
+      );
       if (error instanceof NotFoundException) {
         throw error;
       }
@@ -1911,7 +2330,7 @@ export class ExamsService {
     courseId: string,
     examId: string,
     timeslotId: string,
-    bookingDetails?: Record<string, any>
+    bookingDetails?: Record<string, any>,
   ): Promise<ExamBooking> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
@@ -1966,37 +2385,58 @@ export class ExamsService {
       }
 
       // Check if user already has a booking for this timeslot
-      const existingTimeslotBooking = await queryRunner.manager.findOne(ExamBooking, {
-        where: { userId, timeslotId },
-      });
+      const existingTimeslotBooking = await queryRunner.manager.findOne(
+        ExamBooking,
+        {
+          where: { userId, timeslotId },
+        },
+      );
 
-      if (existingTimeslotBooking && existingTimeslotBooking.status !== BookingStatus.CANCELLED) {
-        throw new ConflictException('User already has a booking for this timeslot');
+      if (
+        existingTimeslotBooking &&
+        existingTimeslotBooking.status !== BookingStatus.CANCELLED
+      ) {
+        throw new ConflictException(
+          'User already has a booking for this timeslot',
+        );
       }
 
       // Check if user already has a booking for this exam (prevent multiple bookings for same exam)
-      const existingExamBooking = await queryRunner.manager.findOne(ExamBooking, {
-        where: { userId, examId },
-      });
+      const existingExamBooking = await queryRunner.manager.findOne(
+        ExamBooking,
+        {
+          where: { userId, examId },
+        },
+      );
 
-      if (existingExamBooking && existingExamBooking.status !== BookingStatus.CANCELLED) {
-        throw new ConflictException('User already has an active booking for this exam');
+      if (
+        existingExamBooking &&
+        existingExamBooking.status !== BookingStatus.CANCELLED
+      ) {
+        throw new ConflictException(
+          'User already has an active booking for this exam',
+        );
       }
 
       // If user has a cancelled booking for the same exam, they can only reactivate that specific booking
       // or book a different timeslot for the same exam (which would be a reschedule scenario)
-      if (existingExamBooking && existingExamBooking.status === BookingStatus.CANCELLED) {
+      if (
+        existingExamBooking &&
+        existingExamBooking.status === BookingStatus.CANCELLED
+      ) {
         // Only allow reactivation if it's the same timeslot
         if (existingExamBooking.timeslotId !== timeslotId) {
-          throw new ConflictException('You have a cancelled booking for this exam. Please reschedule your existing booking instead of creating a new one.');
+          throw new ConflictException(
+            'You have a cancelled booking for this exam. Please reschedule your existing booking instead of creating a new one.',
+          );
         }
       }
 
       // Check for user-level time conflicts - user cannot book overlapping timeslots
       const userActiveBookings = await queryRunner.manager.find(ExamBooking, {
-        where: { 
-          userId, 
-          status: Not(BookingStatus.CANCELLED) // Only check active bookings
+        where: {
+          userId,
+          status: Not(BookingStatus.CANCELLED), // Only check active bookings
         },
         relations: ['timeslot'],
       });
@@ -2004,7 +2444,7 @@ export class ExamsService {
       // Check if any existing booking conflicts with the new timeslot
       for (const existingBooking of userActiveBookings) {
         const existingTimeslot = existingBooking.timeslot;
-        
+
         // Skip if it's the same timeslot (already handled above)
         if (existingTimeslot.timeslotId === timeslotId) {
           continue;
@@ -2030,7 +2470,7 @@ export class ExamsService {
           ) {
             throw new ConflictException(
               `You already have a booking at ${existingStart}-${existingEnd} on ${existingTimeslotDate.toDateString()}. ` +
-              `Cannot book overlapping timeslot ${newStart}-${newEnd}.`
+                `Cannot book overlapping timeslot ${newStart}-${newEnd}.`,
             );
           }
         }
@@ -2039,17 +2479,24 @@ export class ExamsService {
       let savedBooking: ExamBooking;
 
       // If user has a cancelled booking for this exact timeslot AND same exam, reactivate it
-      if (existingTimeslotBooking && 
-          existingTimeslotBooking.status === BookingStatus.CANCELLED && 
-          existingTimeslotBooking.examId === examId) {
+      if (
+        existingTimeslotBooking &&
+        existingTimeslotBooking.status === BookingStatus.CANCELLED &&
+        existingTimeslotBooking.examId === examId
+      ) {
         // Update the existing cancelled booking
         existingTimeslotBooking.status = BookingStatus.BOOKED;
         existingTimeslotBooking.bookingDate = new Date();
         existingTimeslotBooking.bookingDetails = bookingDetails || null;
-        
-        savedBooking = await queryRunner.manager.save(ExamBooking, existingTimeslotBooking);
-        
-        this.logger.log(`Reactivated cancelled booking ${existingTimeslotBooking.bookingId} for user ${userId}`);
+
+        savedBooking = await queryRunner.manager.save(
+          ExamBooking,
+          existingTimeslotBooking,
+        );
+
+        this.logger.log(
+          `Reactivated cancelled booking ${existingTimeslotBooking.bookingId} for user ${userId}`,
+        );
       } else {
         // Create a new booking
         const newBooking = queryRunner.manager.create(ExamBooking, {
@@ -2063,8 +2510,10 @@ export class ExamsService {
         });
 
         savedBooking = await queryRunner.manager.save(ExamBooking, newBooking);
-        
-        this.logger.log(`Created new booking ${savedBooking.bookingId} for user ${userId}`);
+
+        this.logger.log(
+          `Created new booking ${savedBooking.bookingId} for user ${userId}`,
+        );
       }
 
       // Update timeslot capacity
@@ -2075,7 +2524,9 @@ export class ExamsService {
       // Commit transaction
       await queryRunner.commitTransaction();
 
-      this.logger.log(`User ${userId} booked timeslot ${timeslotId} for exam ${examId}`);
+      this.logger.log(
+        `User ${userId} booked timeslot ${timeslotId} for exam ${examId}`,
+      );
 
       // Return booking with relations
       const bookingWithRelations = await this.bookingRepository.findOne({
@@ -2084,22 +2535,28 @@ export class ExamsService {
       });
 
       if (!bookingWithRelations) {
-        throw new InternalServerErrorException('Failed to retrieve created booking');
+        throw new InternalServerErrorException(
+          'Failed to retrieve created booking',
+        );
       }
 
       return bookingWithRelations;
-
     } catch (error) {
       await queryRunner.rollbackTransaction();
-      
-      this.logger.error(`Failed to book timeslot: ${error.message}`, error.stack);
-      
-      if (error instanceof NotFoundException || 
-          error instanceof BadRequestException || 
-          error instanceof ConflictException) {
+
+      this.logger.error(
+        `Failed to book timeslot: ${error.message}`,
+        error.stack,
+      );
+
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException ||
+        error instanceof ConflictException
+      ) {
         throw error;
       }
-      
+
       throw new InternalServerErrorException('Failed to book exam timeslot');
     } finally {
       await queryRunner.release();
@@ -2118,7 +2575,7 @@ export class ExamsService {
   async rescheduleExamBooking(
     userId: string,
     bookingId: string,
-    newTimeslotId: string
+    newTimeslotId: string,
   ): Promise<ExamBooking> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
@@ -2166,10 +2623,10 @@ export class ExamsService {
 
       // Check for time conflicts with other user bookings
       const userActiveBookings = await queryRunner.manager.find(ExamBooking, {
-        where: { 
-          userId, 
+        where: {
+          userId,
           status: Not(BookingStatus.CANCELLED),
-          bookingId: Not(bookingId) // Exclude current booking
+          bookingId: Not(bookingId), // Exclude current booking
         },
         relations: ['timeslot'],
       });
@@ -2194,7 +2651,7 @@ export class ExamsService {
           ) {
             throw new ConflictException(
               `You already have a booking at ${otherStart}-${otherEnd} on ${otherDate.toDateString()}. ` +
-              `Cannot reschedule to overlapping timeslot ${newStart}-${newEnd}.`
+                `Cannot reschedule to overlapping timeslot ${newStart}-${newEnd}.`,
             );
           }
         }
@@ -2202,9 +2659,11 @@ export class ExamsService {
 
       // Store the old timeslot ID before updating
       const oldTimeslotId = existingBooking.timeslotId;
-      
-      this.logger.log(`Rescheduling booking ${bookingId} from timeslot ${oldTimeslotId} to ${newTimeslotId}`);
-      
+
+      this.logger.log(
+        `Rescheduling booking ${bookingId} from timeslot ${oldTimeslotId} to ${newTimeslotId}`,
+      );
+
       // Decrease capacity for old timeslot
       await queryRunner.manager.update(ExamTimeslot, oldTimeslotId, {
         currentBookings: () => 'currentBookings - 1',
@@ -2242,34 +2701,56 @@ export class ExamsService {
       });
 
       if (!updatedBooking) {
-        throw new InternalServerErrorException('Failed to retrieve updated booking after reschedule');
+        throw new InternalServerErrorException(
+          'Failed to retrieve updated booking after reschedule',
+        );
       }
 
-      this.logger.log(`After update - updatedBooking.timeslotId: ${updatedBooking.timeslotId}`);
+      this.logger.log(
+        `After update - updatedBooking.timeslotId: ${updatedBooking.timeslotId}`,
+      );
       this.logger.log(`Expected timeslotId: ${newTimeslotId}`);
-      this.logger.log(`Timeslot IDs match: ${updatedBooking.timeslotId === newTimeslotId}`);
-      
-      this.logger.log(`After save - updatedBooking.timeslotId: ${updatedBooking.timeslotId}`);
-      
+      this.logger.log(
+        `Timeslot IDs match: ${updatedBooking.timeslotId === newTimeslotId}`,
+      );
+
+      this.logger.log(
+        `After save - updatedBooking.timeslotId: ${updatedBooking.timeslotId}`,
+      );
+
       // Verify the update was successful
       if (updatedBooking.timeslotId !== newTimeslotId) {
-        throw new InternalServerErrorException('Failed to update timeslot ID during reschedule');
+        throw new InternalServerErrorException(
+          'Failed to update timeslot ID during reschedule',
+        );
       }
 
       // Commit transaction
       await queryRunner.commitTransaction();
 
-      this.logger.log(`User ${userId} rescheduled booking ${bookingId} to timeslot ${newTimeslotId}`);
-      this.logger.log(`Updated booking timeslotId: ${updatedBooking.timeslotId}`);
+      this.logger.log(
+        `User ${userId} rescheduled booking ${bookingId} to timeslot ${newTimeslotId}`,
+      );
+      this.logger.log(
+        `Updated booking timeslotId: ${updatedBooking.timeslotId}`,
+      );
       this.logger.log(`Updated booking status: ${updatedBooking.status}`);
 
       // Instead of querying again, get the relations separately and build the response
-      const exam = await queryRunner.manager.findOne(Exam, { where: { examId: existingBooking.examId } });
-      const course = await queryRunner.manager.findOne(Course, { where: { courseId: existingBooking.courseId } });
-      const timeslotData = await queryRunner.manager.findOne(ExamTimeslot, { where: { timeslotId: newTimeslotId } });
+      const exam = await queryRunner.manager.findOne(Exam, {
+        where: { examId: existingBooking.examId },
+      });
+      const course = await queryRunner.manager.findOne(Course, {
+        where: { courseId: existingBooking.courseId },
+      });
+      const timeslotData = await queryRunner.manager.findOne(ExamTimeslot, {
+        where: { timeslotId: newTimeslotId },
+      });
 
       if (!exam || !course || !timeslotData) {
-        throw new InternalServerErrorException('Failed to retrieve related data');
+        throw new InternalServerErrorException(
+          'Failed to retrieve related data',
+        );
       }
 
       // Build the response manually with updated data
@@ -2280,22 +2761,30 @@ export class ExamsService {
         timeslot: timeslotData,
       };
 
-      this.logger.log(`Manual response - booking timeslotId: ${bookingWithRelations.timeslotId}`);
+      this.logger.log(
+        `Manual response - booking timeslotId: ${bookingWithRelations.timeslotId}`,
+      );
 
       return bookingWithRelations;
-
     } catch (error) {
       await queryRunner.rollbackTransaction();
-      
-      this.logger.error(`Failed to reschedule booking: ${error.message}`, error.stack);
-      
-      if (error instanceof NotFoundException || 
-          error instanceof BadRequestException || 
-          error instanceof ConflictException) {
+
+      this.logger.error(
+        `Failed to reschedule booking: ${error.message}`,
+        error.stack,
+      );
+
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException ||
+        error instanceof ConflictException
+      ) {
         throw error;
       }
-      
-      throw new InternalServerErrorException('Failed to reschedule exam booking');
+
+      throw new InternalServerErrorException(
+        'Failed to reschedule exam booking',
+      );
     } finally {
       await queryRunner.release();
     }
@@ -2310,7 +2799,7 @@ export class ExamsService {
    */
   async getAvailableTimeslotsForReschedule(
     userId: string,
-    bookingId: string
+    bookingId: string,
   ): Promise<{
     currentTimeslot: any;
     availableTimeslots: any[];
@@ -2344,16 +2833,15 @@ export class ExamsService {
       });
 
       // Include all available timeslots (including past ones) - no date restrictions
-      const validTimeslots = availableTimeslots
-        .map(timeslot => ({
-          timeslotId: timeslot.timeslotId,
-          date: timeslot.date,
-          startTime: timeslot.startTime,
-          endTime: timeslot.endTime,
-          maxCapacity: timeslot.maxCapacity,
-          currentBookings: timeslot.currentBookings,
-          availableSpots: timeslot.maxCapacity - timeslot.currentBookings,
-        }));
+      const validTimeslots = availableTimeslots.map((timeslot) => ({
+        timeslotId: timeslot.timeslotId,
+        date: timeslot.date,
+        startTime: timeslot.startTime,
+        endTime: timeslot.endTime,
+        maxCapacity: timeslot.maxCapacity,
+        currentBookings: timeslot.currentBookings,
+        availableSpots: timeslot.maxCapacity - timeslot.currentBookings,
+      }));
 
       return {
         currentTimeslot: {
@@ -2364,19 +2852,29 @@ export class ExamsService {
         },
         availableTimeslots: validTimeslots,
       };
-
     } catch (error) {
-      this.logger.error(`Failed to get available timeslots for reschedule: ${error.message}`, error.stack);
-      
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      this.logger.error(
+        `Failed to get available timeslots for reschedule: ${error.message}`,
+        error.stack,
+      );
+
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      
-      throw new InternalServerErrorException('Failed to get available timeslots for reschedule');
+
+      throw new InternalServerErrorException(
+        'Failed to get available timeslots for reschedule',
+      );
     }
   }
 
-  async getUserExamBookings(userId: string, courseId?: string): Promise<ExamBooking[]> {
+  async getUserExamBookings(
+    userId: string,
+    courseId?: string,
+  ): Promise<ExamBooking[]> {
     try {
       const queryBuilder = this.bookingRepository
         .createQueryBuilder('booking')
@@ -2395,12 +2893,20 @@ export class ExamsService {
 
       return bookings;
     } catch (error) {
-      this.logger.error(`Failed to get user bookings: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to get user exam bookings');
+      this.logger.error(
+        `Failed to get user bookings: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to get user exam bookings',
+      );
     }
   }
 
-  async cancelExamBooking(userId: string, bookingId: string): Promise<ExamBooking> {
+  async cancelExamBooking(
+    userId: string,
+    bookingId: string,
+  ): Promise<ExamBooking> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -2422,11 +2928,16 @@ export class ExamsService {
 
       // Check if it's too late to cancel (e.g., less than 24 hours before exam)
       const examDateTime = new Date(booking.timeslot.date);
-      const [startHour, startMinute] = booking.timeslot.startTime.split(':').map(Number);
+      const [startHour, startMinute] = booking.timeslot.startTime
+        .split(':')
+        .map(Number);
       examDateTime.setHours(startHour, startMinute, 0, 0);
-      const hoursUntilExam = (examDateTime.getTime() - new Date().getTime()) / (1000 * 60 * 60);
+      const hoursUntilExam =
+        (examDateTime.getTime() - new Date().getTime()) / (1000 * 60 * 60);
       if (hoursUntilExam < 24) {
-        throw new BadRequestException('Cannot cancel booking less than 24 hours before exam');
+        throw new BadRequestException(
+          'Cannot cancel booking less than 24 hours before exam',
+        );
       }
 
       // Update booking status
@@ -2451,20 +2962,27 @@ export class ExamsService {
       });
 
       if (!updatedBooking) {
-        throw new InternalServerErrorException('Failed to retrieve cancelled booking');
+        throw new InternalServerErrorException(
+          'Failed to retrieve cancelled booking',
+        );
       }
 
       return updatedBooking;
-
     } catch (error) {
       await queryRunner.rollbackTransaction();
-      
-      this.logger.error(`Failed to cancel booking: ${error.message}`, error.stack);
-      
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+
+      this.logger.error(
+        `Failed to cancel booking: ${error.message}`,
+        error.stack,
+      );
+
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      
+
       throw new InternalServerErrorException('Failed to cancel exam booking');
     } finally {
       await queryRunner.release();
@@ -2480,7 +2998,7 @@ export class ExamsService {
   async getAvailableExamsForCourse(
     userId: string,
     courseId: string,
-    search?: string
+    search?: string,
   ): Promise<Exam[]> {
     try {
       // TODO: TEMPORARILY COMMENTED OUT FOR TESTING - COURSES PART NOT COMPLETE
@@ -2495,15 +3013,17 @@ export class ExamsService {
 
       // Get exams that user has active bookings for (exclude cancelled bookings)
       const userActiveBookings = await this.bookingRepository.find({
-        where: { 
-          userId, 
+        where: {
+          userId,
           courseId,
-          status: Not(BookingStatus.CANCELLED) // Exclude cancelled bookings
+          status: Not(BookingStatus.CANCELLED), // Exclude cancelled bookings
         },
         select: ['examId'],
       });
 
-      const activeBookingExamIds = userActiveBookings.map(booking => booking.examId);
+      const activeBookingExamIds = userActiveBookings.map(
+        (booking) => booking.examId,
+      );
 
       // Build query for available exams
       const queryBuilder = this.examRepository
@@ -2514,14 +3034,16 @@ export class ExamsService {
 
       // Exclude exams with active bookings (allow cancelled bookings to be rebooked)
       if (activeBookingExamIds.length > 0) {
-        queryBuilder.andWhere('exam.examId NOT IN (:...activeBookingExamIds)', { activeBookingExamIds });
+        queryBuilder.andWhere('exam.examId NOT IN (:...activeBookingExamIds)', {
+          activeBookingExamIds,
+        });
       }
 
       // Add search filter if provided
       if (search && search.trim()) {
         queryBuilder.andWhere(
           '(LOWER(exam.title) LIKE LOWER(:search) OR LOWER(exam.description) LIKE LOWER(:search))',
-          { search: `%${search.trim()}%` }
+          { search: `%${search.trim()}%` },
         );
       }
 
@@ -2530,17 +3052,24 @@ export class ExamsService {
 
       const availableExams = await queryBuilder.getMany();
 
-      this.logger.log(`Found ${availableExams.length} available exams for user ${userId} in course ${courseId} (excluded ${activeBookingExamIds.length} with active bookings)`);
+      this.logger.log(
+        `Found ${availableExams.length} available exams for user ${userId} in course ${courseId} (excluded ${activeBookingExamIds.length} with active bookings)`,
+      );
 
       return availableExams;
     } catch (error) {
-      this.logger.error(`Failed to get available exams: ${error.message}`, error.stack);
-      
+      this.logger.error(
+        `Failed to get available exams: ${error.message}`,
+        error.stack,
+      );
+
       if (error instanceof BadRequestException) {
         throw error;
       }
-      
-      throw new InternalServerErrorException('Failed to retrieve available exams');
+
+      throw new InternalServerErrorException(
+        'Failed to retrieve available exams',
+      );
     }
   }
 
@@ -2551,17 +3080,17 @@ export class ExamsService {
    * - Include computed fields for UI display
    */
   async getUpcomingBookedExams(
-    userId: string, 
+    userId: string,
     filters?: {
       courseId?: string;
       examTitle?: string;
       courseTitle?: string;
-    }
+    },
   ): Promise<UpcomingExamResponseDto[]> {
     try {
       const now = new Date();
       const today = now.toISOString().split('T')[0];
-      
+
       // Build query with filters - use more flexible date/time filtering
       const queryBuilder = this.bookingRepository
         .createQueryBuilder('booking')
@@ -2575,28 +3104,34 @@ export class ExamsService {
           // Show all future dates, and for today show all timeslots
           // This allows rescheduled exams to appear properly
           'timeslot.date >= :today',
-          { today }
+          { today },
         )
         // Exclude exams that have already been attempted by the user
         .andWhere(
           'NOT EXISTS (SELECT 1 FROM exam_instances ei WHERE ei."examId" = exam."examId" AND ei."userId" = :userId AND ei.status IN (:...attemptedStatuses))',
-          { 
+          {
             userId,
-            attemptedStatuses: ['started', 'submitted', 'graded']
-          }
+            attemptedStatuses: ['started', 'submitted', 'graded'],
+          },
         );
 
       // Apply filters
       if (filters?.courseId) {
-        queryBuilder.andWhere('course.courseId = :courseId', { courseId: filters.courseId });
+        queryBuilder.andWhere('course.courseId = :courseId', {
+          courseId: filters.courseId,
+        });
       }
 
       if (filters?.examTitle) {
-        queryBuilder.andWhere('exam.title ILIKE :examTitle', { examTitle: `%${filters.examTitle}%` });
+        queryBuilder.andWhere('exam.title ILIKE :examTitle', {
+          examTitle: `%${filters.examTitle}%`,
+        });
       }
 
       if (filters?.courseTitle) {
-        queryBuilder.andWhere('course.title ILIKE :courseTitle', { courseTitle: `%${filters.courseTitle}%` });
+        queryBuilder.andWhere('course.title ILIKE :courseTitle', {
+          courseTitle: `%${filters.courseTitle}%`,
+        });
       }
 
       const bookings = await queryBuilder
@@ -2606,33 +3141,40 @@ export class ExamsService {
 
       // Debug: Log what bookings were found
       this.logger.log(`Found ${bookings.length} bookings for user ${userId}`);
-      bookings.forEach(booking => {
-        this.logger.log(`Booking ${booking.bookingId}: date=${booking.timeslot.date}, time=${booking.timeslot.startTime}, status=${booking.status}`);
+      bookings.forEach((booking) => {
+        this.logger.log(
+          `Booking ${booking.bookingId}: date=${booking.timeslot.date}, time=${booking.timeslot.startTime}, status=${booking.status}`,
+        );
       });
 
       // Ensure we get fresh data by using a raw query approach
 
       // Transform bookings to response DTOs with computed fields
-      const upcomingExams = bookings.map(booking => {
+      const upcomingExams = bookings.map((booking) => {
         const now = new Date();
-        
+
         // Debug: Log the type and value of the date field
-        this.logger.log(`Date field type: ${typeof booking.timeslot.date}, value: ${booking.timeslot.date}`);
-        
+        this.logger.log(
+          `Date field type: ${typeof booking.timeslot.date}, value: ${booking.timeslot.date}`,
+        );
+
         // Combine date and time to create proper datetime
         const examDate = new Date(booking.timeslot.date);
-        const [startHour, startMinute] = booking.timeslot.startTime.split(':').map(Number);
+        const [startHour, startMinute] = booking.timeslot.startTime
+          .split(':')
+          .map(Number);
         examDate.setHours(startHour, startMinute, 0, 0);
-        
-        const daysUntilExam = Math.ceil((examDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-        
+
+        const daysUntilExam = Math.ceil(
+          (examDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
+        );
+
         // Calculate permissions based on timing and status
-        const canStart = (
+        const canStart =
           daysUntilExam <= 1 && // Can start if exam is within 24 hours
           examDate.getTime() - now.getTime() <= 15 * 60 * 1000 && // And within 15 minutes of start time
-          examDate.getTime() > now.getTime() // But not past start time
-        );
-        
+          examDate.getTime() > now.getTime(); // But not past start time
+
         const canCancel = daysUntilExam > 1; // Can cancel if more than 24 hours away
         const canReschedule = daysUntilExam > 1; // Can reschedule if more than 24 hours away
 
@@ -2658,7 +3200,10 @@ export class ExamsService {
           },
           timeslot: {
             timeslotId: booking.timeslotId, // Use the booking's timeslotId directly
-            date: typeof booking.timeslot.date === 'string' ? booking.timeslot.date : booking.timeslot.date.toISOString().split('T')[0], // Handle both string and Date types
+            date:
+              typeof booking.timeslot.date === 'string'
+                ? booking.timeslot.date
+                : booking.timeslot.date.toISOString().split('T')[0], // Handle both string and Date types
             startTime: booking.timeslot.startTime,
             endTime: booking.timeslot.endTime,
             status: booking.timeslot.status,
@@ -2674,12 +3219,19 @@ export class ExamsService {
         };
       });
 
-      this.logger.log(`Found ${upcomingExams.length} upcoming exams for user ${userId}`);
+      this.logger.log(
+        `Found ${upcomingExams.length} upcoming exams for user ${userId}`,
+      );
 
       return upcomingExams as UpcomingExamResponseDto[];
     } catch (error) {
-      this.logger.error(`Failed to get upcoming exams for user ${userId}: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to retrieve upcoming exams');
+      this.logger.error(
+        `Failed to get upcoming exams for user ${userId}: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to retrieve upcoming exams',
+      );
     }
   }
 
@@ -2696,12 +3248,12 @@ export class ExamsService {
       examTitle?: string;
       courseTitle?: string;
       status?: BookingStatus[];
-    }
+    },
   ): Promise<PastExamResponseDto[]> {
     try {
       const now = new Date();
       const today = now.toISOString().split('T')[0];
-      
+
       // Build query with filters
       const queryBuilder = this.bookingRepository
         .createQueryBuilder('booking')
@@ -2712,29 +3264,39 @@ export class ExamsService {
         .where('booking.userId = :userId', { userId });
 
       // Apply status filter or default to all past statuses
-      const pastStatuses = filters?.status || [BookingStatus.COMPLETED, BookingStatus.CANCELLED, BookingStatus.NO_SHOW];
-      
+      const pastStatuses = filters?.status || [
+        BookingStatus.COMPLETED,
+        BookingStatus.CANCELLED,
+        BookingStatus.NO_SHOW,
+      ];
+
       queryBuilder.andWhere(
         '(booking.status IN (:...pastStatuses) OR (timeslot.date < :today) OR EXISTS (SELECT 1 FROM exam_instances ei WHERE ei."examId" = exam."examId" AND ei."userId" = :userId AND ei.status IN (:...attemptedStatuses)))',
-        { 
+        {
           pastStatuses,
-          today, 
+          today,
           userId,
-          attemptedStatuses: ['started', 'submitted', 'graded']
-        }
+          attemptedStatuses: ['started', 'submitted', 'graded'],
+        },
       );
 
       // Apply other filters
       if (filters?.courseId) {
-        queryBuilder.andWhere('course.courseId = :courseId', { courseId: filters.courseId });
+        queryBuilder.andWhere('course.courseId = :courseId', {
+          courseId: filters.courseId,
+        });
       }
 
       if (filters?.examTitle) {
-        queryBuilder.andWhere('exam.title ILIKE :examTitle', { examTitle: `%${filters.examTitle}%` });
+        queryBuilder.andWhere('exam.title ILIKE :examTitle', {
+          examTitle: `%${filters.examTitle}%`,
+        });
       }
 
       if (filters?.courseTitle) {
-        queryBuilder.andWhere('course.title ILIKE :courseTitle', { courseTitle: `%${filters.courseTitle}%` });
+        queryBuilder.andWhere('course.title ILIKE :courseTitle', {
+          courseTitle: `%${filters.courseTitle}%`,
+        });
       }
 
       const bookings = await queryBuilder
@@ -2743,21 +3305,25 @@ export class ExamsService {
         .getMany();
 
       // Transform bookings to response DTOs with computed fields
-      const pastExams = bookings.map(booking => {
+      const pastExams = bookings.map((booking) => {
         const examDate = new Date(booking.timeslot.date);
-        const [startHour, startMinute] = booking.timeslot.startTime.split(':').map(Number);
+        const [startHour, startMinute] = booking.timeslot.startTime
+          .split(':')
+          .map(Number);
         examDate.setHours(startHour, startMinute, 0, 0);
-        
-        const daysSinceExam = Math.ceil((now.getTime() - examDate.getTime()) / (1000 * 60 * 60 * 24));
-        
-        // Calculate permissions based on timing and status
-        const canRetake = (
-          booking.status === BookingStatus.COMPLETED && 
-          daysSinceExam <= 30 // Can retake if completed within 30 days
+
+        const daysSinceExam = Math.ceil(
+          (now.getTime() - examDate.getTime()) / (1000 * 60 * 60 * 24),
         );
-        
+
+        // Calculate permissions based on timing and status
+        const canRetake =
+          booking.status === BookingStatus.COMPLETED && daysSinceExam <= 30; // Can retake if completed within 30 days
+
         const canViewResults = booking.status === BookingStatus.COMPLETED;
-        const canBookAgain = booking.status === BookingStatus.CANCELLED || booking.status === BookingStatus.NO_SHOW;
+        const canBookAgain =
+          booking.status === BookingStatus.CANCELLED ||
+          booking.status === BookingStatus.NO_SHOW;
 
         return {
           bookingId: booking.bookingId,
@@ -2781,7 +3347,10 @@ export class ExamsService {
           },
           timeslot: {
             timeslotId: booking.timeslot.timeslotId,
-            date: typeof booking.timeslot.date === 'string' ? booking.timeslot.date : booking.timeslot.date.toISOString().split('T')[0], // Handle both string and Date types
+            date:
+              typeof booking.timeslot.date === 'string'
+                ? booking.timeslot.date
+                : booking.timeslot.date.toISOString().split('T')[0], // Handle both string and Date types
             startTime: booking.timeslot.startTime,
             endTime: booking.timeslot.endTime,
             status: booking.timeslot.status,
@@ -2797,11 +3366,16 @@ export class ExamsService {
         };
       });
 
-      this.logger.log(`Found ${pastExams.length} past exams for user ${userId}`);
+      this.logger.log(
+        `Found ${pastExams.length} past exams for user ${userId}`,
+      );
 
       return pastExams as PastExamResponseDto[];
     } catch (error) {
-      this.logger.error(`Failed to get past exams for user ${userId}: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to get past exams for user ${userId}: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to retrieve past exams');
     }
   }
@@ -2813,7 +3387,10 @@ export class ExamsService {
   /**
    * Start an exam attempt for a user
    */
-  async startExam(userId: string, startExamDto: StartExamDto): Promise<ExamSessionResponseDto> {
+  async startExam(
+    userId: string,
+    startExamDto: StartExamDto,
+  ): Promise<ExamSessionResponseDto> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -2821,13 +3398,18 @@ export class ExamsService {
     try {
       // Verify user has a valid booking for this exam
       const booking = await queryRunner.manager.findOne(ExamBooking, {
-        where: { 
-          bookingId: startExamDto.bookingId, 
-          userId, 
+        where: {
+          bookingId: startExamDto.bookingId,
+          userId,
           examId: startExamDto.examId,
-          status: BookingStatus.BOOKED 
+          status: BookingStatus.BOOKED,
         },
-        relations: ['exam', 'exam.questions', 'exam.questions.questionLibrary', 'timeslot'],
+        relations: [
+          'exam',
+          'exam.questions',
+          'exam.questions.questionLibrary',
+          'timeslot',
+        ],
       });
 
       if (!booking) {
@@ -2835,20 +3417,28 @@ export class ExamsService {
       }
 
       // Verify exam has questions
-      this.logger.log(`Exam ${booking.exam.examId} has ${booking.exam.questions?.length || 0} questions`);
+      this.logger.log(
+        `Exam ${booking.exam.examId} has ${booking.exam.questions?.length || 0} questions`,
+      );
       if (!booking.exam.questions || booking.exam.questions.length === 0) {
-        throw new BadRequestException('This exam has no questions available. Please contact your instructor.');
+        throw new BadRequestException(
+          'This exam has no questions available. Please contact your instructor.',
+        );
       }
 
       // Check if exam can be started (within allowed time window)
       const now = new Date();
-      
+
       // Combine date and time to create proper datetime
       const timeslotDate = new Date(booking.timeslot.date);
-      const [startHour, startMinute] = booking.timeslot.startTime.split(':').map(Number);
+      const [startHour, startMinute] = booking.timeslot.startTime
+        .split(':')
+        .map(Number);
       timeslotDate.setHours(startHour, startMinute, 0, 0);
-      
-      const allowedStartTime = new Date(timeslotDate.getTime() - 15 * 60 * 1000); // 15 minutes before
+
+      const allowedStartTime = new Date(
+        timeslotDate.getTime() - 15 * 60 * 1000,
+      ); // 15 minutes before
 
       // if (now < allowedStartTime) {
       //   throw new BadRequestException('Exam cannot be started yet. Please wait until 15 minutes before the scheduled time.');
@@ -2861,10 +3451,13 @@ export class ExamsService {
 
       // Check for existing active instance
       const existingInstance = await queryRunner.manager.findOne(ExamInstance, {
-        where: { 
-          userId, 
+        where: {
+          userId,
           examId: startExamDto.examId,
-          status: In([ExamInstanceStatus.STARTED, ExamInstanceStatus.IN_PROGRESS])
+          status: In([
+            ExamInstanceStatus.STARTED,
+            ExamInstanceStatus.IN_PROGRESS,
+          ]),
         },
       });
 
@@ -2893,22 +3486,29 @@ export class ExamsService {
         answers: {},
       });
 
-      const savedInstance = await queryRunner.manager.save(ExamInstance, newInstance);
+      const savedInstance = await queryRunner.manager.save(
+        ExamInstance,
+        newInstance,
+      );
 
       await queryRunner.commitTransaction();
 
-      this.logger.log(`User ${userId} started exam ${startExamDto.examId}, instance ${savedInstance.instanceId}`);
+      this.logger.log(
+        `User ${userId} started exam ${startExamDto.examId}, instance ${savedInstance.instanceId}`,
+      );
 
       return this.getExamSession(savedInstance.instanceId, userId);
-
     } catch (error) {
       await queryRunner.rollbackTransaction();
       this.logger.error(`Failed to start exam: ${error.message}`, error.stack);
-      
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
-      
+
       throw new InternalServerErrorException('Failed to start exam');
     } finally {
       await queryRunner.release();
@@ -2918,7 +3518,10 @@ export class ExamsService {
   /**
    * Get current exam session state
    */
-  async getExamSession(instanceId: string, userId: string): Promise<ExamSessionResponseDto> {
+  async getExamSession(
+    instanceId: string,
+    userId: string,
+  ): Promise<ExamSessionResponseDto> {
     try {
       const instance = await this.examInstanceRepository.findOne({
         where: { instanceId, userId },
@@ -2929,7 +3532,10 @@ export class ExamsService {
         throw new NotFoundException('Exam instance not found');
       }
 
-      if (instance.status === ExamInstanceStatus.SUBMITTED || instance.status === ExamInstanceStatus.GRADED) {
+      if (
+        instance.status === ExamInstanceStatus.SUBMITTED ||
+        instance.status === ExamInstanceStatus.GRADED
+      ) {
         throw new BadRequestException('Exam has already been submitted');
       }
 
@@ -2941,14 +3547,18 @@ export class ExamsService {
       }
 
       // Check if exam has questions
-      this.logger.log(`getExamSession: Exam ${instance.exam.examId} has ${instance.exam.questions?.length || 0} questions`);
+      this.logger.log(
+        `getExamSession: Exam ${instance.exam.examId} has ${instance.exam.questions?.length || 0} questions`,
+      );
       if (!instance.exam.questions || instance.exam.questions.length === 0) {
-        throw new BadRequestException('This exam has no questions available. Please contact your instructor.');
+        throw new BadRequestException(
+          'This exam has no questions available. Please contact your instructor.',
+        );
       }
 
       const questions = instance.exam.questions
         .sort((a, b) => a.order - b.order)
-        .map(eq => ({
+        .map((eq) => ({
           ...eq.questionLibrary,
           order: eq.order,
           points: eq.points,
@@ -2956,7 +3566,10 @@ export class ExamsService {
         }));
 
       // Validate currentQuestionIndex
-      if (instance.currentQuestionIndex < 1 || instance.currentQuestionIndex > questions.length) {
+      if (
+        instance.currentQuestionIndex < 1 ||
+        instance.currentQuestionIndex > questions.length
+      ) {
         // Reset to first question if index is invalid
         instance.currentQuestionIndex = 1;
         await this.examInstanceRepository.save(instance);
@@ -2964,7 +3577,9 @@ export class ExamsService {
 
       const currentQuestion = questions[instance.currentQuestionIndex - 1];
       if (!currentQuestion) {
-        throw new BadRequestException(`Invalid question index: ${instance.currentQuestionIndex}. Exam has ${questions.length} questions.`);
+        throw new BadRequestException(
+          `Invalid question index: ${instance.currentQuestionIndex}. Exam has ${questions.length} questions.`,
+        );
       }
 
       const answeredCount = Object.keys(instance.answers || {}).length;
@@ -3005,14 +3620,19 @@ export class ExamsService {
           canSubmit: answeredCount >= questions.length * 0.5, // Allow submit when 50% answered
         },
       };
-
     } catch (error) {
-      this.logger.error(`Failed to get exam session: ${error.message}`, error.stack);
-      
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      this.logger.error(
+        `Failed to get exam session: ${error.message}`,
+        error.stack,
+      );
+
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
-      
+
       throw new InternalServerErrorException('Failed to retrieve exam session');
     }
   }
@@ -3020,7 +3640,11 @@ export class ExamsService {
   /**
    * Submit answer for current question
    */
-  async submitAnswer(instanceId: string, userId: string, submitAnswerDto: SubmitAnswerDto): Promise<ExamSessionResponseDto> {
+  async submitAnswer(
+    instanceId: string,
+    userId: string,
+    submitAnswerDto: SubmitAnswerDto,
+  ): Promise<ExamSessionResponseDto> {
     try {
       const instance = await this.examInstanceRepository.findOne({
         where: { instanceId, userId },
@@ -3031,7 +3655,10 @@ export class ExamsService {
         throw new NotFoundException('Exam instance not found');
       }
 
-      if (instance.status === ExamInstanceStatus.SUBMITTED || instance.status === ExamInstanceStatus.GRADED) {
+      if (
+        instance.status === ExamInstanceStatus.SUBMITTED ||
+        instance.status === ExamInstanceStatus.GRADED
+      ) {
         throw new BadRequestException('Exam has already been submitted');
       }
 
@@ -3053,17 +3680,24 @@ export class ExamsService {
 
       await this.examInstanceRepository.save(instance);
 
-      this.logger.log(`User ${userId} submitted answer for question ${submitAnswerDto.questionId}`);
+      this.logger.log(
+        `User ${userId} submitted answer for question ${submitAnswerDto.questionId}`,
+      );
 
       return this.getExamSession(instanceId, userId);
-
     } catch (error) {
-      this.logger.error(`Failed to submit answer: ${error.message}`, error.stack);
-      
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      this.logger.error(
+        `Failed to submit answer: ${error.message}`,
+        error.stack,
+      );
+
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
-      
+
       throw new InternalServerErrorException('Failed to submit answer');
     }
   }
@@ -3071,7 +3705,11 @@ export class ExamsService {
   /**
    * Navigate between questions
    */
-  async navigateExam(instanceId: string, userId: string, navigateDto: NavigateExamDto): Promise<ExamSessionResponseDto> {
+  async navigateExam(
+    instanceId: string,
+    userId: string,
+    navigateDto: NavigateExamDto,
+  ): Promise<ExamSessionResponseDto> {
     try {
       const instance = await this.examInstanceRepository.findOne({
         where: { instanceId, userId },
@@ -3082,7 +3720,10 @@ export class ExamsService {
         throw new NotFoundException('Exam instance not found');
       }
 
-      if (instance.status === ExamInstanceStatus.SUBMITTED || instance.status === ExamInstanceStatus.GRADED) {
+      if (
+        instance.status === ExamInstanceStatus.SUBMITTED ||
+        instance.status === ExamInstanceStatus.GRADED
+      ) {
         throw new BadRequestException('Exam has already been submitted');
       }
 
@@ -3094,10 +3735,17 @@ export class ExamsService {
           newQuestionIndex = Math.max(1, instance.currentQuestionIndex - 1);
           break;
         case 'next':
-          newQuestionIndex = Math.min(totalQuestions, instance.currentQuestionIndex + 1);
+          newQuestionIndex = Math.min(
+            totalQuestions,
+            instance.currentQuestionIndex + 1,
+          );
           break;
         case 'specific':
-          if (!navigateDto.questionNumber || navigateDto.questionNumber < 1 || navigateDto.questionNumber > totalQuestions) {
+          if (
+            !navigateDto.questionNumber ||
+            navigateDto.questionNumber < 1 ||
+            navigateDto.questionNumber > totalQuestions
+          ) {
             throw new BadRequestException('Invalid question number');
           }
           newQuestionIndex = navigateDto.questionNumber;
@@ -3108,14 +3756,19 @@ export class ExamsService {
       await this.examInstanceRepository.save(instance);
 
       return this.getExamSession(instanceId, userId);
-
     } catch (error) {
-      this.logger.error(`Failed to navigate exam: ${error.message}`, error.stack);
-      
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      this.logger.error(
+        `Failed to navigate exam: ${error.message}`,
+        error.stack,
+      );
+
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
-      
+
       throw new InternalServerErrorException('Failed to navigate exam');
     }
   }
@@ -3123,7 +3776,11 @@ export class ExamsService {
   /**
    * Submit final exam
    */
-  async submitExam(instanceId: string, userId: string, submitExamDto: SubmitExamDto): Promise<ExamResultResponseDto> {
+  async submitExam(
+    instanceId: string,
+    userId: string,
+    submitExamDto: SubmitExamDto,
+  ): Promise<ExamResultResponseDto> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -3131,19 +3788,30 @@ export class ExamsService {
     try {
       const instance = await queryRunner.manager.findOne(ExamInstance, {
         where: { instanceId, userId },
-        relations: ['exam', 'exam.questions', 'exam.questions.questionLibrary', 'exam.course', 'user'],
+        relations: [
+          'exam',
+          'exam.questions',
+          'exam.questions.questionLibrary',
+          'exam.course',
+          'user',
+        ],
       });
 
       if (!instance) {
         throw new NotFoundException('Exam instance not found');
       }
 
-      if (instance.status === ExamInstanceStatus.SUBMITTED || instance.status === ExamInstanceStatus.GRADED) {
+      if (
+        instance.status === ExamInstanceStatus.SUBMITTED ||
+        instance.status === ExamInstanceStatus.GRADED
+      ) {
         throw new BadRequestException('Exam has already been submitted');
       }
 
       const now = new Date();
-      const timeSpent = Math.floor((now.getTime() - instance.startedAt.getTime()) / (1000 * 60)); // in minutes
+      const timeSpent = Math.floor(
+        (now.getTime() - instance.startedAt.getTime()) / (1000 * 60),
+      ); // in minutes
 
       // Mark as submitted
       instance.status = ExamInstanceStatus.SUBMITTED;
@@ -3155,21 +3823,25 @@ export class ExamsService {
 
       // Grade the exam
       const gradingResult = await this.gradeExam(instance, queryRunner);
-      
+
       await queryRunner.commitTransaction();
 
-      this.logger.log(`User ${userId} submitted exam ${instance.examId}, score: ${gradingResult.result.percentage}%`);
+      this.logger.log(
+        `User ${userId} submitted exam ${instance.examId}, score: ${gradingResult.result.percentage}%`,
+      );
 
       return gradingResult;
-
     } catch (error) {
       await queryRunner.rollbackTransaction();
       this.logger.error(`Failed to submit exam: ${error.message}`, error.stack);
-      
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
-      
+
       throw new InternalServerErrorException('Failed to submit exam');
     } finally {
       await queryRunner.release();
@@ -3179,11 +3851,16 @@ export class ExamsService {
   /**
    * Grade an exam automatically
    */
-  private async gradeExam(instance: ExamInstance, queryRunner?: any): Promise<ExamResultResponseDto> {
+  private async gradeExam(
+    instance: ExamInstance,
+    queryRunner?: any,
+  ): Promise<ExamResultResponseDto> {
     const manager = queryRunner?.manager || this.examInstanceRepository.manager;
 
     try {
-      const questions = instance.exam.questions.sort((a, b) => a.order - b.order);
+      const questions = instance.exam.questions.sort(
+        (a, b) => a.order - b.order,
+      );
       let totalScore = 0;
       let maxScore = 0;
       let correctAnswers = 0;
@@ -3194,13 +3871,13 @@ export class ExamsService {
         const question = examQuestion.questionLibrary;
         const userAnswer = instance.answers?.[question.questionId];
         const maxPoints = examQuestion.points;
-        
+
         maxScore += maxPoints;
 
         if (userAnswer) {
           const isCorrect = this.checkAnswer(question, userAnswer.answer);
           const points = isCorrect ? maxPoints : 0;
-          
+
           totalScore += points;
           if (isCorrect) correctAnswers++;
 
@@ -3242,7 +3919,10 @@ export class ExamsService {
         where: { userId: instance.userId, examId: instance.examId },
       });
 
-      const remainingAttempts = Math.max(0, instance.exam.maxAttempts - totalAttempts);
+      const remainingAttempts = Math.max(
+        0,
+        instance.exam.maxAttempts - totalAttempts,
+      );
 
       return {
         instanceId: instance.instanceId,
@@ -3276,7 +3956,6 @@ export class ExamsService {
           canViewAnswers: true,
         },
       };
-
     } catch (error) {
       this.logger.error(`Failed to grade exam: ${error.message}`, error.stack);
       throw error;
@@ -3291,35 +3970,44 @@ export class ExamsService {
 
     // Handle different correct answer formats
     let correctAnswer = question.correctAnswer;
-    
+
     // If correctAnswer is an object with an 'answer' property, extract it
-    if (typeof correctAnswer === 'object' && correctAnswer.answer !== undefined) {
+    if (
+      typeof correctAnswer === 'object' &&
+      correctAnswer.answer !== undefined
+    ) {
       correctAnswer = correctAnswer.answer;
     }
 
     switch (question.questionType) {
       case 'multiple_choice':
         return String(userAnswer).trim() === String(correctAnswer).trim();
-      
+
       case 'true_false':
         // Handle boolean comparisons more flexibly
         const userBool = String(userAnswer).toLowerCase().trim();
         const correctBool = String(correctAnswer).toLowerCase().trim();
         return userBool === correctBool;
-      
+
       case 'essay':
       case 'short_answer':
         // For text answers, basic string comparison (in real scenario, might need AI grading)
-        return String(userAnswer).toLowerCase().trim() === String(correctAnswer).toLowerCase().trim();
-      
+        return (
+          String(userAnswer).toLowerCase().trim() ===
+          String(correctAnswer).toLowerCase().trim()
+        );
+
       case 'numerical':
         const userNum = parseFloat(userAnswer);
         const correctNum = parseFloat(correctAnswer);
         return !isNaN(userNum) && !isNaN(correctNum) && userNum === correctNum;
-      
+
       case 'fill_in_the_blank':
-        return String(userAnswer).toLowerCase().trim() === String(correctAnswer).toLowerCase().trim();
-      
+        return (
+          String(userAnswer).toLowerCase().trim() ===
+          String(correctAnswer).toLowerCase().trim()
+        );
+
       default:
         // Fallback: try string comparison
         return String(userAnswer).trim() === String(correctAnswer).trim();
@@ -3351,22 +4039,32 @@ export class ExamsService {
       instance.status = ExamInstanceStatus.SUBMITTED;
       instance.submittedAt = new Date();
       instance.isLate = true;
-      
-      const timeSpent = Math.floor((instance.submittedAt.getTime() - instance.startedAt.getTime()) / (1000 * 60));
+
+      const timeSpent = Math.floor(
+        (instance.submittedAt.getTime() - instance.startedAt.getTime()) /
+          (1000 * 60),
+      );
       instance.timeSpent = timeSpent;
 
       await this.examInstanceRepository.save(instance);
-      
-      this.logger.log(`Auto-submitted expired exam instance ${instance.instanceId}`);
+
+      this.logger.log(
+        `Auto-submitted expired exam instance ${instance.instanceId}`,
+      );
     } catch (error) {
-      this.logger.error(`Failed to auto-submit expired exam: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to auto-submit expired exam: ${error.message}`,
+        error.stack,
+      );
     }
   }
 
   /**
    * Regrade a specific exam instance with corrected logic
    */
-  async regradeExamInstance(instanceId: string): Promise<ExamResultResponseDto> {
+  async regradeExamInstance(
+    instanceId: string,
+  ): Promise<ExamResultResponseDto> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -3374,18 +4072,31 @@ export class ExamsService {
     try {
       const instance = await queryRunner.manager.findOne(ExamInstance, {
         where: { instanceId },
-        relations: ['exam', 'exam.questions', 'exam.questions.questionLibrary', 'exam.course', 'user'],
+        relations: [
+          'exam',
+          'exam.questions',
+          'exam.questions.questionLibrary',
+          'exam.course',
+          'user',
+        ],
       });
 
       if (!instance) {
         throw new NotFoundException('Exam instance not found');
       }
 
-      if (instance.status !== ExamInstanceStatus.GRADED && instance.status !== ExamInstanceStatus.SUBMITTED) {
-        throw new BadRequestException('Can only regrade submitted or graded exams');
+      if (
+        instance.status !== ExamInstanceStatus.GRADED &&
+        instance.status !== ExamInstanceStatus.SUBMITTED
+      ) {
+        throw new BadRequestException(
+          'Can only regrade submitted or graded exams',
+        );
       }
 
-      this.logger.log(`Regrading exam instance ${instanceId} for user ${instance.userId}`);
+      this.logger.log(
+        `Regrading exam instance ${instanceId} for user ${instance.userId}`,
+      );
 
       // Store original scores for comparison
       const originalScore = instance.score;
@@ -3393,21 +4104,28 @@ export class ExamsService {
 
       // Regrade using the corrected logic
       const gradingResult = await this.gradeExam(instance, queryRunner);
-      
+
       await queryRunner.commitTransaction();
 
-      this.logger.log(`Regrade completed for instance ${instanceId}: ${originalScore} -> ${gradingResult.result.score} (${originalPercentage}% -> ${gradingResult.result.percentage}%)`);
+      this.logger.log(
+        `Regrade completed for instance ${instanceId}: ${originalScore} -> ${gradingResult.result.score} (${originalPercentage}% -> ${gradingResult.result.percentage}%)`,
+      );
 
       return gradingResult;
-
     } catch (error) {
       await queryRunner.rollbackTransaction();
-      this.logger.error(`Failed to regrade exam instance ${instanceId}: ${error.message}`, error.stack);
-      
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      this.logger.error(
+        `Failed to regrade exam instance ${instanceId}: ${error.message}`,
+        error.stack,
+      );
+
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      
+
       throw new InternalServerErrorException('Failed to regrade exam instance');
     } finally {
       await queryRunner.release();
@@ -3417,12 +4135,14 @@ export class ExamsService {
   /**
    * Regrade all exam instances that may have been affected by the answer comparison bug
    */
-  async regradeAffectedInstances(examId?: string): Promise<{ regraded: number; results: any[] }> {
+  async regradeAffectedInstances(
+    examId?: string,
+  ): Promise<{ regraded: number; results: any[] }> {
     try {
       const queryBuilder = this.examInstanceRepository
         .createQueryBuilder('instance')
-        .where('instance.status IN (:...statuses)', { 
-          statuses: [ExamInstanceStatus.GRADED, ExamInstanceStatus.SUBMITTED] 
+        .where('instance.status IN (:...statuses)', {
+          statuses: [ExamInstanceStatus.GRADED, ExamInstanceStatus.SUBMITTED],
         });
 
       // If examId provided, only regrade that exam's instances
@@ -3435,7 +4155,9 @@ export class ExamsService {
 
       const affectedInstances = await queryBuilder.getMany();
 
-      this.logger.log(`Found ${affectedInstances.length} potentially affected exam instances`);
+      this.logger.log(
+        `Found ${affectedInstances.length} potentially affected exam instances`,
+      );
 
       const results: any[] = [];
       let regraded = 0;
@@ -3450,31 +4172,40 @@ export class ExamsService {
             afterScore: result.result.score,
             beforePercentage: instance.percentage,
             afterPercentage: result.result.percentage,
-            improved: result.result.score > (instance.score || 0)
+            improved: result.result.score > (instance.score || 0),
           });
           regraded++;
         } catch (error) {
-          this.logger.error(`Failed to regrade instance ${instance.instanceId}: ${error.message}`);
+          this.logger.error(
+            `Failed to regrade instance ${instance.instanceId}: ${error.message}`,
+          );
           results.push({
             instanceId: instance.instanceId,
             userId: instance.userId,
-            error: error.message
+            error: error.message,
           });
         }
       }
 
       return { regraded, results };
-
     } catch (error) {
-      this.logger.error(`Failed to regrade affected instances: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to regrade affected instances');
+      this.logger.error(
+        `Failed to regrade affected instances: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to regrade affected instances',
+      );
     }
   }
 
   /**
    * Get exam results for a completed instance
    */
-  async getExamResults(instanceId: string, userId: string): Promise<ExamResultResponseDto> {
+  async getExamResults(
+    instanceId: string,
+    userId: string,
+  ): Promise<ExamResultResponseDto> {
     try {
       const instance = await this.examInstanceRepository.findOne({
         where: { instanceId, userId },
@@ -3493,7 +4224,10 @@ export class ExamsService {
         where: { userId, examId: instance.examId },
       });
 
-      const remainingAttempts = Math.max(0, instance.exam.maxAttempts - totalAttempts);
+      const remainingAttempts = Math.max(
+        0,
+        instance.exam.maxAttempts - totalAttempts,
+      );
 
       return {
         instanceId: instance.instanceId,
@@ -3516,7 +4250,9 @@ export class ExamsService {
           percentage: Number(instance.percentage) || 0,
           passed: instance.passed || false,
           totalQuestions: Object.keys(instance.grading || {}).length,
-          correctAnswers: Object.values(instance.grading || {}).filter((g: any) => g.isCorrect).length,
+          correctAnswers: Object.values(instance.grading || {}).filter(
+            (g: any) => g.isCorrect,
+          ).length,
           timeSpent: instance.timeSpent || 0,
           submittedAt: instance.submittedAt,
           feedback: instance.feedback,
@@ -3527,15 +4263,20 @@ export class ExamsService {
           canViewAnswers: true,
         },
       };
-
     } catch (error) {
-      this.logger.error(`Failed to get exam results: ${error.message}`, error.stack);
-      
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      this.logger.error(
+        `Failed to get exam results: ${error.message}`,
+        error.stack,
+      );
+
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
-      
+
       throw new InternalServerErrorException('Failed to retrieve exam results');
     }
   }
-} 
+}

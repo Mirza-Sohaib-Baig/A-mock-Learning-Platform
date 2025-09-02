@@ -36,7 +36,11 @@ import { ExamBooking } from '../entities/exam-booking.entity';
 import { DuplicateExamDto } from '../dto/duplicate-exam.dto';
 import { CreateBookingDto } from '../dto/create-booking.dto';
 import { GetAvailableExamsDto } from '../dto/get-available-exams.dto';
-import { CreateTimeslotDto, CreateMultipleTimeslotsDto, BulkTimeslotGenerationDto } from '../dto/create-timeslot.dto';
+import {
+  CreateTimeslotDto,
+  CreateMultipleTimeslotsDto,
+  BulkTimeslotGenerationDto,
+} from '../dto/create-timeslot.dto';
 import { TimeslotPaginationDto } from '../dto/timeslot-pagination.dto';
 import { PaginatedTimeslotsResponseDto } from '../dto/paginated-timeslots-response.dto';
 import { UpcomingExamResponseDto } from '../dto/upcoming-exams-response.dto';
@@ -47,7 +51,11 @@ import { NavigateExamDto } from '../dto/navigate-exam.dto';
 import { SubmitExamDto, ExamResultResponseDto } from '../dto/submit-exam.dto';
 import { ExamSessionResponseDto } from '../dto/exam-question-response.dto';
 import { ExamSummaryDto } from '../dto/exam-summary.dto';
-import { QuestionType, DifficultyLevel, QuestionCategory } from '../../question-library/entities/question-library.entity';
+import {
+  QuestionType,
+  DifficultyLevel,
+  QuestionCategory,
+} from '../../question-library/entities/question-library.entity';
 
 @ApiTags('Exams')
 @Controller('exams')
@@ -57,47 +65,55 @@ export class ExamsController {
   constructor(private readonly examsService: ExamsService) {}
 
   @Get('categories-test')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get question categories',
-    description: 'Get all available question categories from database enum'
+    description: 'Get all available question categories from database enum',
   })
   @ApiResponse({ status: 200, description: 'List of question categories' })
   // Using imported QuestionCategory enum
   async getQuestionCategories(): Promise<any> {
     try {
-      const categories = Object.entries(QuestionCategory).map(([key, value]) => ({
-        key,
-        value,
-        label: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
-      }));
+      const categories = Object.entries(QuestionCategory).map(
+        ([key, value]) => ({
+          key,
+          value,
+          label: key
+            .replace(/_/g, ' ')
+            .replace(/\b\w/g, (l) => l.toUpperCase()),
+        }),
+      );
 
       return {
         message: 'Question categories retrieved successfully',
-        categories
+        categories,
       };
     } catch (error) {
       return {
         message: 'Failed to get categories',
         error: error.message,
-        categories: []
+        categories: [],
       };
     }
   }
 
   @Get('questions/categories')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get question categories (original path)',
-    description: 'Get all available question categories from database enum'
+    description: 'Get all available question categories from database enum',
   })
   @ApiResponse({ status: 200, description: 'List of question categories' })
   // Using imported QuestionCategory enum
   async getQuestionCategoriesOriginal(): Promise<any> {
     try {
-      const categories = Object.entries(QuestionCategory).map(([key, value]) => ({
-        key,
-        value,
-        label: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
-      }));
+      const categories = Object.entries(QuestionCategory).map(
+        ([key, value]) => ({
+          key,
+          value,
+          label: key
+            .replace(/_/g, ' ')
+            .replace(/\b\w/g, (l) => l.toUpperCase()),
+        }),
+      );
 
       return categories; // Return just the array for the original path
     } catch (error) {
@@ -109,22 +125,29 @@ export class ExamsController {
   @Post()
   @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Editor)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Create a new exam',
-    description: 'Create exam details for Practicum, Proctored, or Practice Assignment exams'
+    description:
+      'Create exam details for Practicum, Proctored, or Practice Assignment exams',
   })
-  @ApiResponse({ status: 201, description: 'Exam created successfully', type: Exam })
+  @ApiResponse({
+    status: 201,
+    description: 'Exam created successfully',
+    type: Exam,
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
-  @ApiResponse({ status: 409, description: 'Conflict - exam title already exists' })
-  async create(@Body() createExamDto: CreateExamDto, @Request() req): Promise<Exam> {
+  async create(
+    @Body() createExamDto: CreateExamDto,
+    @Request() req,
+  ): Promise<Exam> {
     return this.examsService.create(createExamDto, req.user.userId);
   }
 
   // Debug endpoint to check database structure
   @Get('practicum/debug/check-fields')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Debug: Check if practicum fields exist in database',
-    description: 'Temporary endpoint to verify database structure'
+    description: 'Temporary endpoint to verify database structure',
   })
   async checkPracticumFields(): Promise<any> {
     try {
@@ -140,23 +163,33 @@ export class ExamsController {
   @Post('proctored')
   @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Editor)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Create a new proctored exam',
-    description: 'Create a proctored exam with basic details (Tab 1)'
+    description: 'Create a proctored exam with basic details (Tab 1)',
   })
-  @ApiResponse({ status: 201, description: 'Proctored exam created successfully', type: Exam })
+  @ApiResponse({
+    status: 201,
+    description: 'Proctored exam created successfully',
+    type: Exam,
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
-  @ApiResponse({ status: 409, description: 'Conflict - exam title already exists' })
-  async createProctoredExam(@Body() createExamDto: CreateExamDto, @Request() req): Promise<Exam> {
+  @ApiResponse({
+    status: 409,
+    description: 'Conflict - exam title already exists',
+  })
+  async createProctoredExam(
+    @Body() createExamDto: CreateExamDto,
+    @Request() req,
+  ): Promise<Exam> {
     // Ensure exam type is proctored
     // createExamDto.examType = ExamType.PROCTORED;
     return this.examsService.create(createExamDto, req.user.userId);
   }
 
   @Get('proctored/:examId')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get proctored exam by ID',
-    description: 'Retrieve proctored exam details'
+    description: 'Retrieve proctored exam details',
   })
   @ApiResponse({ status: 200, description: 'Proctored exam details' })
   @ApiResponse({ status: 404, description: 'Exam not found' })
@@ -167,11 +200,15 @@ export class ExamsController {
   @Patch('proctored/:examId/details')
   @UseGuards(RolesGuard) // Temporarily removed for testing
   @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Update proctored exam details (Tab 1)',
-    description: 'Update basic exam configuration for proctored exams'
+    description: 'Update basic exam configuration for proctored exams',
   })
-  @ApiResponse({ status: 200, description: 'Exam details updated successfully', type: Exam })
+  @ApiResponse({
+    status: 200,
+    description: 'Exam details updated successfully',
+    type: Exam,
+  })
   @ApiResponse({ status: 404, description: 'Exam not found' })
   async updateProctoredExamDetails(
     @Param('examId') examId: string,
@@ -183,9 +220,9 @@ export class ExamsController {
   @Get('proctored/:examId/preview')
   @UseGuards(RolesGuard) // Temporarily removed for testing
   @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get proctored exam preview (Tab 3)',
-    description: 'Get exam summary for preview and validation'
+    description: 'Get exam summary for preview and validation',
   })
   @ApiResponse({ status: 200, description: 'Exam preview data' })
   @ApiResponse({ status: 404, description: 'Exam not found' })
@@ -196,11 +233,15 @@ export class ExamsController {
   @Post('proctored/:examId/publish')
   @UseGuards(RolesGuard) // Temporarily removed for testing
   @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Publish proctored exam (Tab 3)',
-    description: 'Publish the proctored exam'
+    description: 'Publish the proctored exam',
   })
-  @ApiResponse({ status: 200, description: 'Exam published successfully', type: Exam })
+  @ApiResponse({
+    status: 200,
+    description: 'Exam published successfully',
+    type: Exam,
+  })
   @ApiResponse({ status: 404, description: 'Exam not found' })
   async publishProctoredExam(
     @Param('examId') examId: string,
@@ -210,9 +251,9 @@ export class ExamsController {
   }
 
   @Get('proctored/available')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get available proctored exams',
-    description: 'Get all published proctored exams available to students'
+    description: 'Get all published proctored exams available to students',
   })
   @ApiResponse({ status: 200, description: 'Available proctored exams' })
   async getAvailableProctoredExams(
@@ -230,9 +271,9 @@ export class ExamsController {
   }
 
   @Post('proctored/:examId/start')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Start proctored exam',
-    description: 'Start taking a proctored exam (creates an exam instance)'
+    description: 'Start taking a proctored exam (creates an exam instance)',
   })
   @ApiResponse({ status: 201, description: 'Exam started successfully' })
   @ApiResponse({ status: 404, description: 'Exam not found' })
@@ -244,9 +285,9 @@ export class ExamsController {
   }
 
   @Post('proctored/instances/:instanceId/submit')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Submit proctored exam',
-    description: 'Submit answers for a proctored exam'
+    description: 'Submit answers for a proctored exam',
   })
   @ApiResponse({ status: 200, description: 'Exam submitted successfully' })
   @ApiResponse({ status: 404, description: 'Instance not found' })
@@ -255,13 +296,17 @@ export class ExamsController {
     @Body() submissionData: any,
     @Request() req,
   ): Promise<any> {
-    return this.examsService.submitProctoredExam(instanceId, submissionData, req.user.userId);
+    return this.examsService.submitProctoredExam(
+      instanceId,
+      submissionData,
+      req.user.userId,
+    );
   }
 
   @Get('proctored/instances/my')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get my proctored exam instances',
-    description: 'Get all proctored exam instances for the current user'
+    description: 'Get all proctored exam instances for the current user',
   })
   @ApiResponse({ status: 200, description: 'User proctored exam instances' })
   async getMyProctoredInstances(@Request() req): Promise<any[]> {
@@ -272,34 +317,48 @@ export class ExamsController {
   @Post('practicum')
   @UseGuards(RolesGuard) // Temporarily removed for testing
   @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Create a new practicum exam',
-    description: 'Create a practicum exam with basic details (Tab 1)'
+    description: 'Create a practicum exam with basic details (Tab 1)',
   })
-  @ApiResponse({ status: 201, description: 'Practicum exam created successfully', type: Exam })
+  @ApiResponse({
+    status: 201,
+    description: 'Practicum exam created successfully',
+    type: Exam,
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
-  @ApiResponse({ status: 409, description: 'Conflict - exam title already exists' })
-  async createPracticumExam(@Body() createExamDto: CreateExamDto, @Request() req): Promise<Exam> {
+  @ApiResponse({
+    status: 409,
+    description: 'Conflict - exam title already exists',
+  })
+  async createPracticumExam(
+    @Body() createExamDto: CreateExamDto,
+    @Request() req,
+  ): Promise<Exam> {
     // Ensure exam type is practicum
     createExamDto.examType = ExamType.PRACTICUM;
     return this.examsService.create(createExamDto, req.user.userId);
   }
 
   @Get('practicum/:examId/complete')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get complete practicum exam with all data',
-    description: 'Get complete practicum exam including all tab data (details, problem, rubric, preview)'
+    description:
+      'Get complete practicum exam including all tab data (details, problem, rubric, preview)',
   })
   @ApiResponse({ status: 200, description: 'Complete exam data' })
   @ApiResponse({ status: 404, description: 'Exam not found' })
-  async getCompletePracticumExam(@Param('examId') examId: string): Promise<any> {
+  async getCompletePracticumExam(
+    @Param('examId') examId: string,
+  ): Promise<any> {
     return this.examsService.getCompletePracticumExam(examId);
   }
 
   @Get('practicum/:examId')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get practicum exam by ID with all tab data',
-    description: 'Retrieve complete practicum exam with problem and rubric data'
+    description:
+      'Retrieve complete practicum exam with problem and rubric data',
   })
   @ApiResponse({ status: 200, description: 'Practicum exam details' })
   @ApiResponse({ status: 404, description: 'Exam not found' })
@@ -310,11 +369,15 @@ export class ExamsController {
   @Patch('practicum/:examId/details')
   @UseGuards(RolesGuard) // Temporarily removed for testing
   @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Update practicum exam details (Tab 1)',
-    description: 'Update basic exam configuration for practicum exams'
+    description: 'Update basic exam configuration for practicum exams',
   })
-  @ApiResponse({ status: 200, description: 'Exam details updated successfully', type: Exam })
+  @ApiResponse({
+    status: 200,
+    description: 'Exam details updated successfully',
+    type: Exam,
+  })
   @ApiResponse({ status: 404, description: 'Exam not found' })
   async updatePracticumExamDetails(
     @Param('examId') examId: string,
@@ -326,9 +389,10 @@ export class ExamsController {
   @Patch('practicum/:examId/problem')
   @UseGuards(RolesGuard) // Temporarily removed for testing
   @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Update practicum problem definition (Tab 2)',
-    description: 'Update the programming problem definition for practicum exams'
+    description:
+      'Update the programming problem definition for practicum exams',
   })
   @ApiResponse({ status: 200, description: 'Problem updated successfully' })
   @ApiResponse({ status: 404, description: 'Exam not found' })
@@ -342,9 +406,9 @@ export class ExamsController {
   @Patch('practicum/:examId/rubric')
   @UseGuards(RolesGuard) // Temporarily removed for testing
   @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Update practicum rubric (Tab 3)',
-    description: 'Update the grading rubric for practicum exams'
+    description: 'Update the grading rubric for practicum exams',
   })
   @ApiResponse({ status: 200, description: 'Rubric updated successfully' })
   @ApiResponse({ status: 404, description: 'Exam not found' })
@@ -358,9 +422,9 @@ export class ExamsController {
   @Get('practicum/:examId/preview')
   @UseGuards(RolesGuard) // Temporarily removed for testing
   @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get practicum exam preview (Tab 4)',
-    description: 'Get exam summary for preview and validation'
+    description: 'Get exam summary for preview and validation',
   })
   @ApiResponse({ status: 200, description: 'Exam preview data' })
   @ApiResponse({ status: 404, description: 'Exam not found' })
@@ -371,11 +435,15 @@ export class ExamsController {
   @Post('practicum/:examId/publish')
   @UseGuards(RolesGuard) // Temporarily removed for testing
   @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Publish practicum exam (Tab 4)',
-    description: 'Publish the practicum exam'
+    description: 'Publish the practicum exam',
   })
-  @ApiResponse({ status: 200, description: 'Exam published successfully', type: Exam })
+  @ApiResponse({
+    status: 200,
+    description: 'Exam published successfully',
+    type: Exam,
+  })
   @ApiResponse({ status: 404, description: 'Exam not found' })
   async publishPracticumExam(
     @Param('examId') examId: string,
@@ -386,11 +454,14 @@ export class ExamsController {
 
   // Student-facing practicum endpoints
   @Get('practicum/available')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get available practicum exams',
-    description: 'Get all published practicum exams available to students'
+    description: 'Get all published practicum exams available to students',
   })
-  @ApiResponse({ status: 200, description: 'List of available practicum exams' })
+  @ApiResponse({
+    status: 200,
+    description: 'List of available practicum exams',
+  })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'courseId', required: false, type: String })
@@ -409,9 +480,9 @@ export class ExamsController {
   }
 
   @Post('practicum/:examId/start')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Start practicum exam',
-    description: 'Start taking a practicum exam (creates an exam instance)'
+    description: 'Start taking a practicum exam (creates an exam instance)',
   })
   @ApiResponse({ status: 201, description: 'Exam started successfully' })
   @ApiResponse({ status: 404, description: 'Exam not found' })
@@ -423,9 +494,9 @@ export class ExamsController {
   }
 
   @Post('practicum/instances/:instanceId/submit')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Submit practicum solution',
-    description: 'Submit solution for a practicum exam'
+    description: 'Submit solution for a practicum exam',
   })
   @ApiResponse({ status: 200, description: 'Solution submitted successfully' })
   @ApiResponse({ status: 404, description: 'Instance not found' })
@@ -434,15 +505,22 @@ export class ExamsController {
     @Body() submissionData: any,
     @Request() req,
   ): Promise<any> {
-    return this.examsService.submitPracticumSolution(instanceId, submissionData, req.user.userId);
+    return this.examsService.submitPracticumSolution(
+      instanceId,
+      submissionData,
+      req.user.userId,
+    );
   }
 
   @Get('practicum/instances/my')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get my practicum exam instances',
-    description: 'Get current user\'s practicum exam instances'
+    description: "Get current user's practicum exam instances",
   })
-  @ApiResponse({ status: 200, description: 'List of user\'s practicum instances' })
+  @ApiResponse({
+    status: 200,
+    description: "List of user's practicum instances",
+  })
   async getMyPracticumInstances(@Request() req): Promise<any[]> {
     return this.examsService.getMyPracticumInstances(req.user.userId);
   }
@@ -451,9 +529,9 @@ export class ExamsController {
   @Post('practicum/instances/:instanceId/grade')
   @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Editor)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Grade practicum instance',
-    description: 'Grade a submitted practicum instance'
+    description: 'Grade a submitted practicum instance',
   })
   @ApiResponse({ status: 200, description: 'Instance graded successfully' })
   @ApiResponse({ status: 404, description: 'Instance not found' })
@@ -462,19 +540,25 @@ export class ExamsController {
     @Body() gradingData: any,
     @Request() req,
   ): Promise<any> {
-    return this.examsService.gradePracticumInstance(instanceId, gradingData, req.user.userId);
+    return this.examsService.gradePracticumInstance(
+      instanceId,
+      gradingData,
+      req.user.userId,
+    );
   }
 
   @Get('practicum/:examId/analytics')
   @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Editor)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get practicum exam analytics',
-    description: 'Get comprehensive analytics for a practicum exam'
+    description: 'Get comprehensive analytics for a practicum exam',
   })
   @ApiResponse({ status: 200, description: 'Exam analytics data' })
   @ApiResponse({ status: 404, description: 'Exam not found' })
-  async getPracticumExamAnalytics(@Param('examId') examId: string): Promise<any> {
+  async getPracticumExamAnalytics(
+    @Param('examId') examId: string,
+  ): Promise<any> {
     return this.examsService.getPracticumExamAnalytics(examId);
   }
 
@@ -484,8 +568,16 @@ export class ExamsController {
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'search', required: false, type: String })
-  @ApiQuery({ name: 'status', required: false, enum: ['draft', 'published', 'scheduled', 'archived'] })
-  @ApiQuery({ name: 'examType', required: false, enum: ['practicum', 'proctored', 'practice_assignment'] })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: ['draft', 'published', 'scheduled', 'archived'],
+  })
+  @ApiQuery({
+    name: 'examType',
+    required: false,
+    enum: ['practicum', 'proctored', 'practice_assignment'],
+  })
   @ApiQuery({ name: 'courseId', required: false, type: String })
   async findAll(
     @Request() req,
@@ -518,20 +610,21 @@ export class ExamsController {
   @Get(':examId/summary')
   @UseGuards(RolesGuard)
   @Roles(Role.Learner, Role.Student, Role.StudentUpper)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get exam summary for learners',
-    description: 'Get basic exam details that learners need before starting an exam: duration, question count, scores, and attempt limits'
+    description:
+      'Get basic exam details that learners need before starting an exam: duration, question count, scores, and attempt limits',
   })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Exam summary retrieved successfully',
-    type: ExamSummaryDto
+    type: ExamSummaryDto,
   })
   @ApiResponse({ status: 404, description: 'Exam not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getExamSummary(
     @Param('examId') examId: string,
-    @Request() req: any
+    @Request() req: any,
   ): Promise<ExamSummaryDto> {
     return this.examsService.getExamSummary(examId);
   }
@@ -539,11 +632,15 @@ export class ExamsController {
   @Patch(':id')
   @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Editor)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Update exam details',
-    description: 'Update exam details (Exam Details Tab)'
+    description: 'Update exam details (Exam Details Tab)',
   })
-  @ApiResponse({ status: 200, description: 'Exam updated successfully', type: Exam })
+  @ApiResponse({
+    status: 200,
+    description: 'Exam updated successfully',
+    type: Exam,
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 404, description: 'Exam not found' })
   async update(
@@ -556,64 +653,90 @@ export class ExamsController {
   @Delete(':id')
   @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Editor)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Delete exam with all related data',
-    description: 'Delete an exam along with all its questions, rubrics, and related data. This operation is irreversible.'
+    description:
+      'Delete an exam along with all its questions, rubrics, and related data. This operation is irreversible.',
   })
-  @ApiResponse({ status: 200, description: 'Exam and all related data deleted successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Exam and all related data deleted successfully',
+  })
   @ApiResponse({ status: 404, description: 'Exam not found' })
-  @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - insufficient permissions',
+  })
   @ApiResponse({ status: 500, description: 'Internal server error' })
-  async remove(@Param('id') examId: string): Promise<{ message: string; examId: string; deletedData: any }> {
+  async remove(
+    @Param('id') examId: string,
+  ): Promise<{ message: string; examId: string; deletedData: any }> {
     await this.examsService.remove(examId);
-    
+
     return {
       message: 'Exam and all related data deleted successfully',
       examId,
       deletedData: {
         exam: true,
         questions: true,
-        rubrics: true
-      }
+        rubrics: true,
+      },
     };
   }
 
   @Post(':id/duplicate')
   @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Editor)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Duplicate exam with all related data',
-    description: 'Create a copy of an exam along with all its questions, rubrics, and related data. The duplicated exam will be in DRAFT status.'
+    description:
+      'Create a copy of an exam along with all its questions, rubrics, and related data. The duplicated exam will be in DRAFT status.',
   })
-  @ApiResponse({ status: 201, description: 'Exam duplicated successfully', type: Exam })
+  @ApiResponse({
+    status: 201,
+    description: 'Exam duplicated successfully',
+    type: Exam,
+  })
   @ApiResponse({ status: 404, description: 'Exam not found' })
-  @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - insufficient permissions',
+  })
   @ApiResponse({ status: 500, description: 'Internal server error' })
   async duplicateExam(
     @Param('id') examId: string,
-    @Body() body?: DuplicateExamDto
+    @Body() body?: DuplicateExamDto,
   ): Promise<Exam> {
     return this.examsService.duplicateExam(examId, body?.newTitle);
   }
 
   // Questions Tab - Question Management (Proctored/Practice exams)
   @Get(':id/questions')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get exam questions',
-    description: 'Get all questions for an exam (Questions Tab for Proctored/Practice exams)'
+    description:
+      'Get all questions for an exam (Questions Tab for Proctored/Practice exams)',
   })
-  @ApiResponse({ status: 200, description: 'List of exam questions', type: [ExamQuestion] })
+  @ApiResponse({
+    status: 200,
+    description: 'List of exam questions',
+    type: [ExamQuestion],
+  })
   @ApiResponse({ status: 404, description: 'Exam not found' })
   async getQuestions(@Param('id') examId: string): Promise<ExamQuestion[]> {
     return this.examsService.getQuestions(examId);
   }
 
   @Get(':id/questions/category/:category')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get exam questions by category',
-    description: 'Get all questions for an exam filtered by category'
+    description: 'Get all questions for an exam filtered by category',
   })
-  @ApiResponse({ status: 200, description: 'List of exam questions by category', type: [ExamQuestion] })
+  @ApiResponse({
+    status: 200,
+    description: 'List of exam questions by category',
+    type: [ExamQuestion],
+  })
   @ApiResponse({ status: 404, description: 'Exam not found' })
   async getQuestionsByCategory(
     @Param('id') examId: string,
@@ -625,12 +748,21 @@ export class ExamsController {
   @Post(':id/questions')
   @UseGuards(RolesGuard) // Temporarily removed for testing
   @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Add question to exam',
-    description: 'Add questions (Questions Tab for Proctored/Practice, Assessment Tab for Practicum)'
+    description:
+      'Add questions (Questions Tab for Proctored/Practice, Assessment Tab for Practicum)',
   })
-  @ApiResponse({ status: 201, description: 'Question added successfully', type: ExamQuestion })
-  @ApiResponse({ status: 400, description: 'Bad request - difficulty level required for Proctored/Practice exams' })
+  @ApiResponse({
+    status: 201,
+    description: 'Question added successfully',
+    type: ExamQuestion,
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Bad request - difficulty level required for Proctored/Practice exams',
+  })
   @ApiResponse({ status: 404, description: 'Exam not found' })
   async addQuestion(
     @Param('id') examId: string,
@@ -642,11 +774,16 @@ export class ExamsController {
   @Patch('questions/:questionId')
   @UseGuards(RolesGuard) // Temporarily removed for testing
   @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Update question',
-    description: 'Update question (Questions Tab for Proctored/Practice, Assessment Tab for Practicum)'
+    description:
+      'Update question (Questions Tab for Proctored/Practice, Assessment Tab for Practicum)',
   })
-  @ApiResponse({ status: 200, description: 'Question updated successfully', type: ExamQuestion })
+  @ApiResponse({
+    status: 200,
+    description: 'Question updated successfully',
+    type: ExamQuestion,
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 404, description: 'Question not found' })
   async updateQuestion(
@@ -659,9 +796,10 @@ export class ExamsController {
   @Delete('questions/:questionId')
   @UseGuards(RolesGuard) // Temporarily removed for testing
   @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Remove question from exam',
-    description: 'Remove question (Questions Tab for Proctored/Practice, Assessment Tab for Practicum)'
+    description:
+      'Remove question (Questions Tab for Proctored/Practice, Assessment Tab for Practicum)',
   })
   @ApiResponse({ status: 200, description: 'Question removed successfully' })
   @ApiResponse({ status: 400, description: 'Bad request' })
@@ -674,12 +812,19 @@ export class ExamsController {
   @Post(':id/rubrics')
   @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Editor)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Add rubric to exam',
-    description: 'Add grading rubrics (Rubrics Tab - Practicum exams only)'
+    description: 'Add grading rubrics (Rubrics Tab - Practicum exams only)',
   })
-  @ApiResponse({ status: 201, description: 'Rubric added successfully', type: ExamRubric })
-  @ApiResponse({ status: 400, description: 'Bad request - rubrics only allowed for Practicum exams' })
+  @ApiResponse({
+    status: 201,
+    description: 'Rubric added successfully',
+    type: ExamRubric,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - rubrics only allowed for Practicum exams',
+  })
   @ApiResponse({ status: 404, description: 'Exam not found' })
   async addRubric(
     @Param('id') examId: string,
@@ -691,12 +836,19 @@ export class ExamsController {
   @Patch('rubrics/:rubricId')
   @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Editor)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Update rubric',
-    description: 'Update grading rubric (Rubrics Tab - Practicum exams only)'
+    description: 'Update grading rubric (Rubrics Tab - Practicum exams only)',
   })
-  @ApiResponse({ status: 200, description: 'Rubric updated successfully', type: ExamRubric })
-  @ApiResponse({ status: 400, description: 'Bad request - rubrics only allowed for Practicum exams' })
+  @ApiResponse({
+    status: 200,
+    description: 'Rubric updated successfully',
+    type: ExamRubric,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - rubrics only allowed for Practicum exams',
+  })
   @ApiResponse({ status: 404, description: 'Rubric not found' })
   async updateRubric(
     @Param('rubricId') rubricId: string,
@@ -708,12 +860,15 @@ export class ExamsController {
   @Delete('rubrics/:rubricId')
   @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Editor)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Remove rubric from exam',
-    description: 'Remove grading rubric (Rubrics Tab - Practicum exams only)'
+    description: 'Remove grading rubric (Rubrics Tab - Practicum exams only)',
   })
   @ApiResponse({ status: 200, description: 'Rubric removed successfully' })
-  @ApiResponse({ status: 400, description: 'Bad request - rubrics only allowed for Practicum exams' })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - rubrics only allowed for Practicum exams',
+  })
   @ApiResponse({ status: 404, description: 'Rubric not found' })
   async removeRubric(@Param('rubricId') rubricId: string): Promise<void> {
     return this.examsService.removeRubric(rubricId);
@@ -723,12 +878,20 @@ export class ExamsController {
   @Post(':id/publish')
   @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Editor)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Publish or schedule exam',
-    description: 'Publish exam immediately or schedule for later (Preview & Publish Tab)'
+    description:
+      'Publish exam immediately or schedule for later (Preview & Publish Tab)',
   })
-  @ApiResponse({ status: 200, description: 'Exam published successfully', type: Exam })
-  @ApiResponse({ status: 400, description: 'Bad request - exam has no questions or missing requirements' })
+  @ApiResponse({
+    status: 200,
+    description: 'Exam published successfully',
+    type: Exam,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - exam has no questions or missing requirements',
+  })
   @ApiResponse({ status: 404, description: 'Exam not found' })
   async publishExam(
     @Param('id') examId: string,
@@ -738,32 +901,36 @@ export class ExamsController {
   }
 
   @Get('questions/library')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get questions from library',
-    description: 'Get questions from the question library for exam creation. Use "all" to include all types, levels, or categories.'
+    description:
+      'Get questions from the question library for exam creation. Use "all" to include all types, levels, or categories.',
   })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'search', required: false, type: String })
-  @ApiQuery({ 
-    name: 'questionType', 
-    required: false, 
+  @ApiQuery({
+    name: 'questionType',
+    required: false,
     type: String,
-    description: 'Filter by question type. Use "all" to include all types.'
+    description: 'Filter by question type. Use "all" to include all types.',
   })
-  @ApiQuery({ 
-    name: 'difficultyLevel', 
-    required: false, 
+  @ApiQuery({
+    name: 'difficultyLevel',
+    required: false,
     type: String,
-    description: 'Filter by difficulty level. Use "all" to include all levels.'
+    description: 'Filter by difficulty level. Use "all" to include all levels.',
   })
-  @ApiQuery({ 
-    name: 'category', 
-    required: false, 
+  @ApiQuery({
+    name: 'category',
+    required: false,
     type: String,
-    description: 'Filter by category. Use "all" to include all categories.'
+    description: 'Filter by category. Use "all" to include all categories.',
   })
-  @ApiResponse({ status: 200, description: 'Questions from library retrieved successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Questions from library retrieved successfully',
+  })
   async getQuestionsFromLibrary(
     @Query('page') page = 1,
     @Query('limit') limit = 10,
@@ -784,38 +951,43 @@ export class ExamsController {
 
   // Exam Timeslot Endpoints
   @Get('timeslots/course/:courseId')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get exam timeslots by course with pagination',
-    description: 'Get paginated available exam timeslots for a specific course with filtering and sorting options'
+    description:
+      'Get paginated available exam timeslots for a specific course with filtering and sorting options',
   })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Exam timeslots retrieved successfully',
-    type: PaginatedTimeslotsResponseDto
+    type: PaginatedTimeslotsResponseDto,
   })
-  @ApiResponse({ status: 404, description: 'Course not found or no exams available' })
+  @ApiResponse({
+    status: 404,
+    description: 'Course not found or no exams available',
+  })
   @ApiResponse({ status: 500, description: 'Internal server error' })
   async getExamTimeslotsByCourse(
     @Param('courseId') courseId: string,
-    @Query() paginationDto: TimeslotPaginationDto
+    @Query() paginationDto: TimeslotPaginationDto,
   ): Promise<PaginatedTimeslotsResponseDto> {
     return this.examsService.getExamTimeslotsByCourse(courseId, paginationDto);
   }
 
   @Get(':examId/timeslots')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get timeslots for a specific exam with pagination',
-    description: 'Get paginated timeslots for a specific exam with filtering and sorting options'
+    description:
+      'Get paginated timeslots for a specific exam with filtering and sorting options',
   })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Exam timeslots retrieved successfully',
-    type: PaginatedTimeslotsResponseDto
+    type: PaginatedTimeslotsResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Exam not found' })
   async getExamTimeslots(
     @Param('examId') examId: string,
-    @Query() paginationDto: TimeslotPaginationDto
+    @Query() paginationDto: TimeslotPaginationDto,
   ): Promise<PaginatedTimeslotsResponseDto> {
     return this.examsService.getExamTimeslots(examId, paginationDto);
   }
@@ -823,12 +995,13 @@ export class ExamsController {
   @Post(':examId/timeslots')
   @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Editor)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Create a single timeslot for an exam',
-    description: 'Create a new timeslot for a specific exam. Only Admin/Editor can create timeslots.'
+    description:
+      'Create a new timeslot for a specific exam. Only Admin/Editor can create timeslots.',
   })
-  @ApiResponse({ 
-    status: 201, 
+  @ApiResponse({
+    status: 201,
     description: 'Timeslot created successfully',
     schema: {
       type: 'object',
@@ -841,15 +1014,18 @@ export class ExamsController {
         currentBookings: { type: 'number' },
         status: { type: 'string' },
         createdAt: { type: 'string', format: 'date-time' },
-        updatedAt: { type: 'string', format: 'date-time' }
-      }
-    }
+        updatedAt: { type: 'string', format: 'date-time' },
+      },
+    },
   })
-  @ApiResponse({ status: 400, description: 'Bad request - invalid timeslot data or overlapping times' })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - invalid timeslot data or overlapping times',
+  })
   @ApiResponse({ status: 404, description: 'Exam not found' })
   async createExamTimeslot(
     @Param('examId') examId: string,
-    @Body() createTimeslotDto: CreateTimeslotDto
+    @Body() createTimeslotDto: CreateTimeslotDto,
   ): Promise<any> {
     return this.examsService.createExamTimeslot(examId, createTimeslotDto);
   }
@@ -857,12 +1033,13 @@ export class ExamsController {
   @Post(':examId/timeslots/bulk')
   @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Editor)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Create multiple timeslots for an exam',
-    description: 'Create multiple timeslots at once for a specific exam. Only Admin/Editor can create timeslots.'
+    description:
+      'Create multiple timeslots at once for a specific exam. Only Admin/Editor can create timeslots.',
   })
-  @ApiResponse({ 
-    status: 201, 
+  @ApiResponse({
+    status: 201,
     description: 'Timeslots created successfully',
     schema: {
       type: 'object',
@@ -878,39 +1055,43 @@ export class ExamsController {
               startTime: { type: 'string', format: 'date-time' },
               endTime: { type: 'string', format: 'date-time' },
               maxCapacity: { type: 'number' },
-              status: { type: 'string' }
-            }
-          }
-        }
-      }
-    }
+              status: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
   })
-  @ApiResponse({ status: 400, description: 'Bad request - invalid timeslot data or overlapping times' })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - invalid timeslot data or overlapping times',
+  })
   @ApiResponse({ status: 404, description: 'Exam not found' })
   async createMultipleExamTimeslots(
     @Param('examId') examId: string,
-    @Body() createMultipleTimeslotsDto: CreateMultipleTimeslotsDto
+    @Body() createMultipleTimeslotsDto: CreateMultipleTimeslotsDto,
   ): Promise<any> {
     const timeslots = await this.examsService.createMultipleExamTimeslots(
-      examId, 
-      createMultipleTimeslotsDto.timeslots
+      examId,
+      createMultipleTimeslotsDto.timeslots,
     );
-    
+
     return {
       created: timeslots.length,
-      timeslots
+      timeslots,
     };
   }
 
   @Post(':examId/timeslots/generate')
   @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Editor)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Generate timeslots automatically',
-    description: 'Generate multiple timeslots automatically based on date range and time parameters. Only Admin/Editor can create timeslots.'
+    description:
+      'Generate multiple timeslots automatically based on date range and time parameters. Only Admin/Editor can create timeslots.',
   })
-  @ApiResponse({ 
-    status: 201, 
+  @ApiResponse({
+    status: 201,
     description: 'Timeslots generated successfully',
     schema: {
       type: 'object',
@@ -926,36 +1107,43 @@ export class ExamsController {
               startTime: { type: 'string', format: 'date-time' },
               endTime: { type: 'string', format: 'date-time' },
               maxCapacity: { type: 'number' },
-              status: { type: 'string' }
-            }
-          }
-        }
-      }
-    }
+              status: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
   })
-  @ApiResponse({ status: 400, description: 'Bad request - invalid generation parameters' })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - invalid generation parameters',
+  })
   @ApiResponse({ status: 404, description: 'Exam not found' })
   async generateExamTimeslots(
     @Param('examId') examId: string,
-    @Body() bulkGenerationDto: BulkTimeslotGenerationDto
+    @Body() bulkGenerationDto: BulkTimeslotGenerationDto,
   ): Promise<any> {
-    const timeslots = await this.examsService.generateExamTimeslots(examId, bulkGenerationDto);
-    
+    const timeslots = await this.examsService.generateExamTimeslots(
+      examId,
+      bulkGenerationDto,
+    );
+
     return {
       generated: timeslots.length,
-      timeslots
+      timeslots,
     };
   }
 
   @Patch('timeslots/:timeslotId')
   @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Editor)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Update an exam timeslot',
-    description: 'Update an existing timeslot. Cannot modify if there are existing bookings. Only Admin/Editor can update timeslots.'
+    description:
+      'Update an existing timeslot. Cannot modify if there are existing bookings. Only Admin/Editor can update timeslots.',
   })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Timeslot updated successfully',
     schema: {
       type: 'object',
@@ -967,15 +1155,18 @@ export class ExamsController {
         maxCapacity: { type: 'number' },
         currentBookings: { type: 'number' },
         status: { type: 'string' },
-        updatedAt: { type: 'string', format: 'date-time' }
-      }
-    }
+        updatedAt: { type: 'string', format: 'date-time' },
+      },
+    },
   })
-  @ApiResponse({ status: 400, description: 'Bad request - cannot modify timeslot with existing bookings' })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - cannot modify timeslot with existing bookings',
+  })
   @ApiResponse({ status: 404, description: 'Timeslot not found' })
   async updateExamTimeslot(
     @Param('timeslotId') timeslotId: string,
-    @Body() updateData: Partial<CreateTimeslotDto>
+    @Body() updateData: Partial<CreateTimeslotDto>,
   ): Promise<any> {
     return this.examsService.updateExamTimeslot(timeslotId, updateData);
   }
@@ -983,14 +1174,20 @@ export class ExamsController {
   @Delete('timeslots/:timeslotId')
   @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Editor)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Delete an exam timeslot',
-    description: 'Delete an existing timeslot. Cannot delete if there are existing bookings. Only Admin/Editor can delete timeslots.'
+    description:
+      'Delete an existing timeslot. Cannot delete if there are existing bookings. Only Admin/Editor can delete timeslots.',
   })
   @ApiResponse({ status: 200, description: 'Timeslot deleted successfully' })
-  @ApiResponse({ status: 400, description: 'Bad request - cannot delete timeslot with existing bookings' })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - cannot delete timeslot with existing bookings',
+  })
   @ApiResponse({ status: 404, description: 'Timeslot not found' })
-  async deleteExamTimeslot(@Param('timeslotId') timeslotId: string): Promise<any> {
+  async deleteExamTimeslot(
+    @Param('timeslotId') timeslotId: string,
+  ): Promise<any> {
     await this.examsService.deleteExamTimeslot(timeslotId);
     return { message: 'Timeslot deleted successfully' };
   }
@@ -999,12 +1196,13 @@ export class ExamsController {
   @Get('available/:courseId')
   @UseGuards(RolesGuard)
   @Roles(Role.Learner, Role.Student, Role.StudentUpper)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get available exams for a course',
-    description: 'Get published exams for a course that the authenticated user can take. Only includes exams from courses the user is enrolled in and excludes exams the user has already attempted.'
+    description:
+      'Get published exams for a course that the authenticated user can take. Only includes exams from courses the user is enrolled in and excludes exams the user has already attempted.',
   })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Available exams retrieved successfully',
     schema: {
       type: 'array',
@@ -1014,38 +1212,54 @@ export class ExamsController {
           examId: { type: 'string' },
           title: { type: 'string' },
           description: { type: 'string' },
-          examType: { type: 'string', enum: ['practicum', 'proctored', 'practice_assignment'] },
+          examType: {
+            type: 'string',
+            enum: ['practicum', 'proctored', 'practice_assignment'],
+          },
           examCategory: { type: 'string' },
           duration: { type: 'number' },
           examDate: { type: 'string', format: 'date-time' },
           maxAttempts: { type: 'number' },
           passingScore: { type: 'number' },
-          instructions: { type: 'string' }
-        }
-      }
-    }
+          instructions: { type: 'string' },
+        },
+      },
+    },
   })
-  @ApiResponse({ status: 400, description: 'Bad request - user not enrolled in course' })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - user not enrolled in course',
+  })
   @ApiResponse({ status: 404, description: 'Course not found' })
-  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term for exam title or description' })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search term for exam title or description',
+  })
   async getAvailableExamsForCourse(
     @Param('courseId') courseId: string,
     @Request() req: any,
-    @Query('search') search?: string
+    @Query('search') search?: string,
   ): Promise<Exam[]> {
-    return this.examsService.getAvailableExamsForCourse(req.user.userId, courseId, search);
+    return this.examsService.getAvailableExamsForCourse(
+      req.user.userId,
+      courseId,
+      search,
+    );
   }
 
   // Exam Booking Endpoints
   @Post('bookings')
   @UseGuards(RolesGuard)
   @Roles(Role.Learner, Role.Student, Role.StudentUpper)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Book an exam timeslot',
-    description: 'Book a specific timeslot for an exam. User must be enrolled in the course.'
+    description:
+      'Book a specific timeslot for an exam. User must be enrolled in the course.',
   })
-  @ApiResponse({ 
-    status: 201, 
+  @ApiResponse({
+    status: 201,
     description: 'Exam timeslot booked successfully',
     schema: {
       type: 'object',
@@ -1062,46 +1276,59 @@ export class ExamsController {
           properties: {
             examId: { type: 'string' },
             title: { type: 'string' },
-            examType: { type: 'string' }
-          }
+            examType: { type: 'string' },
+          },
         },
         timeslot: {
           type: 'object',
           properties: {
             timeslotId: { type: 'string' },
             startTime: { type: 'string', format: 'date-time' },
-            endTime: { type: 'string', format: 'date-time' }
-          }
-        }
-      }
-    }
+            endTime: { type: 'string', format: 'date-time' },
+          },
+        },
+      },
+    },
   })
-  @ApiResponse({ status: 400, description: 'Bad request - user not enrolled, timeslot full, or invalid data' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Bad request - user not enrolled, timeslot full, or invalid data',
+  })
   @ApiResponse({ status: 404, description: 'Exam or timeslot not found' })
-  @ApiResponse({ status: 409, description: 'Conflict - user already has a booking for this timeslot or exam' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Conflict - user already has a booking for this timeslot or exam',
+  })
   async bookExamTimeslot(
     @Body() createBookingDto: CreateBookingDto,
-    @Request() req: any
+    @Request() req: any,
   ): Promise<any> {
     return this.examsService.bookExamTimeslot(
       req.user.userId,
       createBookingDto.courseId,
       createBookingDto.examId,
       createBookingDto.timeslotId,
-      createBookingDto.bookingDetails
+      createBookingDto.bookingDetails,
     );
   }
 
   @Get('bookings/my')
   @UseGuards(RolesGuard)
   @Roles(Role.Learner, Role.Student, Role.StudentUpper)
-  @ApiOperation({ 
-    summary: 'Get user\'s exam bookings',
-    description: 'Get all exam bookings for the authenticated user'
+  @ApiOperation({
+    summary: "Get user's exam bookings",
+    description: 'Get all exam bookings for the authenticated user',
   })
-  @ApiQuery({ name: 'courseId', required: false, type: String, description: 'Filter by course ID' })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiQuery({
+    name: 'courseId',
+    required: false,
+    type: String,
+    description: 'Filter by course ID',
+  })
+  @ApiResponse({
+    status: 200,
     description: 'User exam bookings retrieved successfully',
     schema: {
       type: 'array',
@@ -1116,31 +1343,31 @@ export class ExamsController {
             properties: {
               examId: { type: 'string' },
               title: { type: 'string' },
-              examType: { type: 'string' }
-            }
+              examType: { type: 'string' },
+            },
           },
           timeslot: {
             type: 'object',
             properties: {
               timeslotId: { type: 'string' },
               startTime: { type: 'string', format: 'date-time' },
-              endTime: { type: 'string', format: 'date-time' }
-            }
+              endTime: { type: 'string', format: 'date-time' },
+            },
           },
           course: {
             type: 'object',
             properties: {
               courseId: { type: 'string' },
-              title: { type: 'string' }
-            }
-          }
-        }
-      }
-    }
+              title: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
   })
   async getUserBookings(
     @Request() req: any,
-    @Query('courseId') courseId?: string
+    @Query('courseId') courseId?: string,
   ): Promise<any> {
     return this.examsService.getUserExamBookings(req.user.userId, courseId);
   }
@@ -1148,17 +1375,30 @@ export class ExamsController {
   @Get('bookings/upcoming')
   @UseGuards(RolesGuard)
   @Roles(Role.Learner, Role.Student, Role.StudentUpper)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get upcoming booked exams for the authenticated user',
-    description: 'Get all upcoming exams that the user has booked, with computed fields for UI display like permissions and timing information. Only shows exams where time has not passed.'
+    description:
+      'Get all upcoming exams that the user has booked, with computed fields for UI display like permissions and timing information. Only shows exams where time has not passed.',
   })
-  @ApiQuery({ name: 'courseId', required: false, description: 'Filter by specific course ID' })
-  @ApiQuery({ name: 'examTitle', required: false, description: 'Search by exam title (partial match)' })
-  @ApiQuery({ name: 'courseTitle', required: false, description: 'Search by course title (partial match)' })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiQuery({
+    name: 'courseId',
+    required: false,
+    description: 'Filter by specific course ID',
+  })
+  @ApiQuery({
+    name: 'examTitle',
+    required: false,
+    description: 'Search by exam title (partial match)',
+  })
+  @ApiQuery({
+    name: 'courseTitle',
+    required: false,
+    description: 'Search by course title (partial match)',
+  })
+  @ApiResponse({
+    status: 200,
     description: 'Upcoming booked exams retrieved successfully',
-    type: [UpcomingExamResponseDto]
+    type: [UpcomingExamResponseDto],
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 500, description: 'Internal server error' })
@@ -1166,7 +1406,7 @@ export class ExamsController {
     @Request() req: any,
     @Query('courseId') courseId?: string,
     @Query('examTitle') examTitle?: string,
-    @Query('courseTitle') courseTitle?: string
+    @Query('courseTitle') courseTitle?: string,
   ): Promise<UpcomingExamResponseDto[]> {
     const filters = { courseId, examTitle, courseTitle };
     return this.examsService.getUpcomingBookedExams(req.user.userId, filters);
@@ -1175,18 +1415,37 @@ export class ExamsController {
   @Get('bookings/past')
   @UseGuards(RolesGuard)
   @Roles(Role.Learner, Role.Student, Role.StudentUpper)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get past/completed booked exams for the authenticated user',
-    description: 'Get all past exams that the user has booked, including completed, cancelled, no_show status exams and exams where time has passed.'
+    description:
+      'Get all past exams that the user has booked, including completed, cancelled, no_show status exams and exams where time has passed.',
   })
-  @ApiQuery({ name: 'courseId', required: false, description: 'Filter by specific course ID' })
-  @ApiQuery({ name: 'examTitle', required: false, description: 'Search by exam title (partial match)' })
-  @ApiQuery({ name: 'courseTitle', required: false, description: 'Search by course title (partial match)' })
-  @ApiQuery({ name: 'status', required: false, description: 'Filter by booking status (comma-separated: completed,cancelled,no_show)', example: 'completed,cancelled' })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiQuery({
+    name: 'courseId',
+    required: false,
+    description: 'Filter by specific course ID',
+  })
+  @ApiQuery({
+    name: 'examTitle',
+    required: false,
+    description: 'Search by exam title (partial match)',
+  })
+  @ApiQuery({
+    name: 'courseTitle',
+    required: false,
+    description: 'Search by course title (partial match)',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    description:
+      'Filter by booking status (comma-separated: completed,cancelled,no_show)',
+    example: 'completed,cancelled',
+  })
+  @ApiResponse({
+    status: 200,
     description: 'Past booked exams retrieved successfully',
-    type: [PastExamResponseDto]
+    type: [PastExamResponseDto],
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 500, description: 'Internal server error' })
@@ -1195,13 +1454,13 @@ export class ExamsController {
     @Query('courseId') courseId?: string,
     @Query('examTitle') examTitle?: string,
     @Query('courseTitle') courseTitle?: string,
-    @Query('status') status?: string
+    @Query('status') status?: string,
   ): Promise<PastExamResponseDto[]> {
-    const filters = { 
-      courseId, 
-      examTitle, 
+    const filters = {
+      courseId,
+      examTitle,
       courseTitle,
-      status: status ? status.split(',') as any : undefined
+      status: status ? (status.split(',') as any) : undefined,
     };
     return this.examsService.getPastBookedExams(req.user.userId, filters);
   }
@@ -1209,31 +1468,39 @@ export class ExamsController {
   @Get('bookings/:bookingId/available-timeslots')
   @UseGuards(RolesGuard)
   @Roles(Role.Learner, Role.Student, Role.StudentUpper)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get available timeslots for rescheduling',
-    description: 'Get all available timeslots for rescheduling a specific exam booking. Only shows timeslots that are available and not in the past.'
+    description:
+      'Get all available timeslots for rescheduling a specific exam booking. Only shows timeslots that are available and not in the past.',
   })
-  @ApiResponse({ 
-    status: 200, 
-    description: 'Available timeslots retrieved successfully'
+  @ApiResponse({
+    status: 200,
+    description: 'Available timeslots retrieved successfully',
   })
-  @ApiResponse({ status: 400, description: 'Cannot reschedule within 24 hours of exam' })
+  @ApiResponse({
+    status: 400,
+    description: 'Cannot reschedule within 24 hours of exam',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'Booking not found' })
   @ApiResponse({ status: 500, description: 'Internal server error' })
   async getAvailableTimeslotsForReschedule(
     @Param('bookingId') bookingId: string,
-    @Request() req: any
+    @Request() req: any,
   ): Promise<any> {
-    return this.examsService.getAvailableTimeslotsForReschedule(req.user.userId, bookingId);
+    return this.examsService.getAvailableTimeslotsForReschedule(
+      req.user.userId,
+      bookingId,
+    );
   }
 
   @Patch('bookings/:bookingId/reschedule')
   @UseGuards(RolesGuard)
   @Roles(Role.Learner, Role.Student, Role.StudentUpper)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Reschedule an exam booking',
-    description: 'Reschedule an existing exam booking to a different timeslot. No time restrictions - can reschedule anytime.'
+    description:
+      'Reschedule an existing exam booking to a different timeslot. No time restrictions - can reschedule anytime.',
   })
   @ApiBody({
     schema: {
@@ -1242,47 +1509,58 @@ export class ExamsController {
         newTimeslotId: {
           type: 'string',
           description: 'ID of the new timeslot to reschedule to',
-          example: 'uuid-of-new-timeslot'
-        }
+          example: 'uuid-of-new-timeslot',
+        },
       },
-      required: ['newTimeslotId']
-    }
+      required: ['newTimeslotId'],
+    },
   })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Booking rescheduled successfully',
-    type: ExamBooking
+    type: ExamBooking,
   })
-  @ApiResponse({ status: 400, description: 'Invalid timeslot or booking not found' })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid timeslot or booking not found',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'Booking or timeslot not found' })
-  @ApiResponse({ status: 409, description: 'Timeslot conflict or fully booked' })
+  @ApiResponse({
+    status: 409,
+    description: 'Timeslot conflict or fully booked',
+  })
   @ApiResponse({ status: 500, description: 'Internal server error' })
   async rescheduleExamBooking(
     @Param('bookingId') bookingId: string,
     @Body() rescheduleDto: { newTimeslotId: string },
-    @Request() req: any
-): Promise<ExamBooking> {
+    @Request() req: any,
+  ): Promise<ExamBooking> {
     return this.examsService.rescheduleExamBooking(
       req.user.userId,
       bookingId,
-      rescheduleDto.newTimeslotId
+      rescheduleDto.newTimeslotId,
     );
   }
 
   @Delete('bookings/:bookingId')
   @UseGuards(RolesGuard)
   @Roles(Role.Learner, Role.Student, Role.StudentUpper)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Cancel an exam booking',
-    description: 'Cancel a booked exam timeslot. Can only cancel bookings more than 24 hours before the exam.'
+    description:
+      'Cancel a booked exam timeslot. Can only cancel bookings more than 24 hours before the exam.',
   })
   @ApiResponse({ status: 200, description: 'Booking cancelled successfully' })
-  @ApiResponse({ status: 400, description: 'Bad request - cannot cancel booking (too close to exam time or already cancelled)' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Bad request - cannot cancel booking (too close to exam time or already cancelled)',
+  })
   @ApiResponse({ status: 404, description: 'Booking not found' })
   async cancelBooking(
     @Param('bookingId') bookingId: string,
-    @Request() req: any
+    @Request() req: any,
   ): Promise<any> {
     return this.examsService.cancelExamBooking(req.user.userId, bookingId);
   }
@@ -1292,20 +1570,25 @@ export class ExamsController {
   @Post('attempt/start')
   @UseGuards(RolesGuard)
   @Roles(Role.Learner, Role.Student, Role.StudentUpper)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Start an exam attempt',
-    description: 'Start taking an exam by creating a new exam instance. User must have a valid booking for the exam.'
+    description:
+      'Start taking an exam by creating a new exam instance. User must have a valid booking for the exam.',
   })
-  @ApiResponse({ 
-    status: 201, 
+  @ApiResponse({
+    status: 201,
     description: 'Exam started successfully',
-    type: ExamSessionResponseDto
+    type: ExamSessionResponseDto,
   })
-  @ApiResponse({ status: 400, description: 'Bad request - invalid booking, exam not available, or attempt limits exceeded' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Bad request - invalid booking, exam not available, or attempt limits exceeded',
+  })
   @ApiResponse({ status: 404, description: 'Exam or booking not found' })
   async startExam(
     @Body() startExamDto: StartExamDto,
-    @Request() req: any
+    @Request() req: any,
   ): Promise<ExamSessionResponseDto> {
     return this.examsService.startExam(req.user.userId, startExamDto);
   }
@@ -1313,20 +1596,24 @@ export class ExamsController {
   @Get('attempt/:instanceId/session')
   @UseGuards(RolesGuard)
   @Roles(Role.Learner, Role.Student, Role.StudentUpper)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get current exam session state',
-    description: 'Get current question, progress, and session information for an active exam attempt.'
+    description:
+      'Get current question, progress, and session information for an active exam attempt.',
   })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Exam session retrieved successfully',
-    type: ExamSessionResponseDto
+    type: ExamSessionResponseDto,
   })
-  @ApiResponse({ status: 400, description: 'Bad request - exam already submitted or expired' })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - exam already submitted or expired',
+  })
   @ApiResponse({ status: 404, description: 'Exam instance not found' })
   async getExamSession(
     @Param('instanceId') instanceId: string,
-    @Request() req: any
+    @Request() req: any,
   ): Promise<ExamSessionResponseDto> {
     return this.examsService.getExamSession(instanceId, req.user.userId);
   }
@@ -1334,86 +1621,113 @@ export class ExamsController {
   @Post('attempt/:instanceId/answer')
   @UseGuards(RolesGuard)
   @Roles(Role.Learner, Role.Student, Role.StudentUpper)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Submit answer for current question',
-    description: 'Submit user\'s answer for a specific question in the exam attempt.'
+    description:
+      "Submit user's answer for a specific question in the exam attempt.",
   })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Answer submitted successfully',
-    type: ExamSessionResponseDto
+    type: ExamSessionResponseDto,
   })
-  @ApiResponse({ status: 400, description: 'Bad request - exam already submitted or expired' })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - exam already submitted or expired',
+  })
   @ApiResponse({ status: 404, description: 'Exam instance not found' })
   async submitAnswer(
     @Param('instanceId') instanceId: string,
     @Body() submitAnswerDto: SubmitAnswerDto,
-    @Request() req: any
+    @Request() req: any,
   ): Promise<ExamSessionResponseDto> {
-    return this.examsService.submitAnswer(instanceId, req.user.userId, submitAnswerDto);
+    return this.examsService.submitAnswer(
+      instanceId,
+      req.user.userId,
+      submitAnswerDto,
+    );
   }
 
   @Post('attempt/:instanceId/navigate')
   @UseGuards(RolesGuard)
   @Roles(Role.Learner, Role.Student, Role.StudentUpper)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Navigate between exam questions',
-    description: 'Navigate to previous, next, or specific question in the exam attempt.'
+    description:
+      'Navigate to previous, next, or specific question in the exam attempt.',
   })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Navigation successful',
-    type: ExamSessionResponseDto
+    type: ExamSessionResponseDto,
   })
-  @ApiResponse({ status: 400, description: 'Bad request - invalid navigation or exam already submitted' })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - invalid navigation or exam already submitted',
+  })
   @ApiResponse({ status: 404, description: 'Exam instance not found' })
   async navigateExam(
     @Param('instanceId') instanceId: string,
     @Body() navigateDto: NavigateExamDto,
-    @Request() req: any
+    @Request() req: any,
   ): Promise<ExamSessionResponseDto> {
-    return this.examsService.navigateExam(instanceId, req.user.userId, navigateDto);
+    return this.examsService.navigateExam(
+      instanceId,
+      req.user.userId,
+      navigateDto,
+    );
   }
 
   @Post('attempt/:instanceId/submit')
   @UseGuards(RolesGuard)
   @Roles(Role.Learner, Role.Student, Role.StudentUpper)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Submit final exam',
-    description: 'Submit the completed exam for grading. This action is irreversible.'
+    description:
+      'Submit the completed exam for grading. This action is irreversible.',
   })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Exam submitted and graded successfully',
-    type: ExamResultResponseDto
+    type: ExamResultResponseDto,
   })
-  @ApiResponse({ status: 400, description: 'Bad request - exam already submitted or not confirmed' })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - exam already submitted or not confirmed',
+  })
   @ApiResponse({ status: 404, description: 'Exam instance not found' })
   async submitExam(
     @Param('instanceId') instanceId: string,
     @Body() submitExamDto: SubmitExamDto,
-    @Request() req: any
+    @Request() req: any,
   ): Promise<ExamResultResponseDto> {
-    return this.examsService.submitExam(instanceId, req.user.userId, submitExamDto);
+    return this.examsService.submitExam(
+      instanceId,
+      req.user.userId,
+      submitExamDto,
+    );
   }
 
   @Get('attempt/:instanceId/results')
   @UseGuards(RolesGuard)
   @Roles(Role.Learner, Role.Student, Role.StudentUpper)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get exam results',
-    description: 'Get results for a completed and graded exam attempt.'
+    description: 'Get results for a completed and graded exam attempt.',
   })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Exam results retrieved successfully',
-    type: ExamResultResponseDto
+    type: ExamResultResponseDto,
   })
-  @ApiResponse({ status: 400, description: 'Bad request - exam not yet graded' })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - exam not yet graded',
+  })
   @ApiResponse({ status: 404, description: 'Exam instance not found' })
   async getExamResults(
     @Param('instanceId') instanceId: string,
-    @Request() req: any
+    @Request() req: any,
   ): Promise<ExamResultResponseDto> {
     return this.examsService.getExamResults(instanceId, req.user.userId);
   }
@@ -1421,19 +1735,23 @@ export class ExamsController {
   @Post('attempt/:instanceId/regrade')
   @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Editor)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Regrade exam instance',
-    description: 'Regrade a specific exam instance with corrected grading logic. Admin/Instructor only.'
+    description:
+      'Regrade a specific exam instance with corrected grading logic. Admin/Instructor only.',
   })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Exam instance regraded successfully',
-    type: ExamResultResponseDto
+    type: ExamResultResponseDto,
   })
-  @ApiResponse({ status: 400, description: 'Bad request - invalid instance or status' })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - invalid instance or status',
+  })
   @ApiResponse({ status: 404, description: 'Exam instance not found' })
   async regradeExamInstance(
-    @Param('instanceId') instanceId: string
+    @Param('instanceId') instanceId: string,
   ): Promise<ExamResultResponseDto> {
     return this.examsService.regradeExamInstance(instanceId);
   }
@@ -1441,9 +1759,10 @@ export class ExamsController {
   @Post('regrade-affected')
   @UseGuards(RolesGuard)
   @Roles(Role.Admin)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Regrade affected exam instances',
-    description: 'Regrade all exam instances that may have been affected by grading bugs. Admin only.'
+    description:
+      'Regrade all exam instances that may have been affected by grading bugs. Admin only.',
   })
   @ApiBody({
     schema: {
@@ -1451,26 +1770,27 @@ export class ExamsController {
       properties: {
         examId: {
           type: 'string',
-          description: 'Optional: Specific exam ID to regrade. If not provided, all affected instances will be regraded.',
-          example: 'uuid'
-        }
-      }
-    }
+          description:
+            'Optional: Specific exam ID to regrade. If not provided, all affected instances will be regraded.',
+          example: 'uuid',
+        },
+      },
+    },
   })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Bulk regrade completed',
     schema: {
       type: 'object',
       properties: {
         regraded: { type: 'number' },
-        results: { type: 'array' }
-      }
-    }
+        results: { type: 'array' },
+      },
+    },
   })
   async regradeAffectedInstances(
-    @Body() body: { examId?: string }
+    @Body() body: { examId?: string },
   ): Promise<{ regraded: number; results: any[] }> {
     return this.examsService.regradeAffectedInstances(body.examId);
   }
-} 
+}

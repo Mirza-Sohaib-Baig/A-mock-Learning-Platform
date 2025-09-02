@@ -3,38 +3,79 @@ import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Course } from '../entities/course.entity';
 import { FindCoursesDto, SortOrder } from '../dto/find-courses.dto';
+import { CourseWithEnrollmentCount } from '../dto/paginated-courses-response.dto';
+import { EnrollmentStatus } from '../entities/course-enrollment.entity';
 
 @Injectable()
 export class CourseRepository {
   constructor(
     @InjectRepository(Course)
     private readonly repository: Repository<Course>,
-  ) { }
+  ) {}
 
-  async findAll(params: FindCoursesDto): Promise<{ items: Course[]; total: number }> {
+  async findAll(
+    params: FindCoursesDto,
+  ): Promise<{ items: CourseWithEnrollmentCount[]; total: number }> {
     const { search, page = 1, limit = 10, sortOrder = SortOrder.DESC } = params;
-    
-    const query = this.repository.createQueryBuilder('course')
+
+    // First, get the courses with instructor information
+    const baseQuery = this.repository
+      .createQueryBuilder('course')
       .leftJoinAndSelect('course.instructor', 'instructor');
 
     if (search) {
-      query.where(
+      baseQuery.where(
         'course.title ILIKE :search OR course.description ILIKE :search',
-        { search: `%${search}%` }
+        { search: `%${search}%` },
       );
     }
 
     // Order by creation date in descending order (newest first)
-    query.orderBy('course.dateCreated', sortOrder);
+    baseQuery.orderBy('course.dateCreated', sortOrder);
 
     // Get total count for pagination
-    const total = await query.getCount();
+    const total = await baseQuery.getCount();
 
     // Apply pagination
     const offset = (page - 1) * limit;
-    query.skip(offset).take(limit);
+    baseQuery.skip(offset).take(limit);
 
-    const items = await query.getMany();
+    const courses = await baseQuery.getMany();
+
+    // Get enrollment counts for these courses in a separate query
+    const courseIds = courses.map((course) => course.courseId);
+    let enrollmentCounts: any[] = [];
+
+    if (courseIds.length > 0) {
+      enrollmentCounts = await this.repository
+        .createQueryBuilder('course')
+        .leftJoin(
+          'course.enrollments',
+          'enrollment',
+          'enrollment.enrollmentStatus = :enrolledStatus',
+          { enrolledStatus: EnrollmentStatus.ENROLLED },
+        )
+        .select('course.courseId', 'courseId')
+        .addSelect('COUNT(enrollment.enrollmentId)', 'enrolledStudentsCount')
+        .where('course.courseId IN (:...courseIds)', { courseIds })
+        .groupBy('course.courseId')
+        .getRawMany();
+    }
+
+    // Create a map of course ID to enrollment count
+    const enrollmentCountMap = enrollmentCounts.reduce(
+      (map, row) => {
+        map[row.courseId] = parseInt(row.enrolledStudentsCount || '0', 10);
+        return map;
+      },
+      {} as Record<string, number>,
+    );
+
+    // Map the enrollment counts to the course entities
+    const items: CourseWithEnrollmentCount[] = courses.map((course) => ({
+      ...course,
+      enrolledStudentsCount: enrollmentCountMap[course.courseId] || 0,
+    }));
 
     return { items, total };
   }
@@ -51,7 +92,10 @@ export class CourseRepository {
     return this.repository.save(course);
   }
 
-  async update(courseId: string, courseData: Partial<Course>): Promise<Course | null> {
+  async update(
+    courseId: string,
+    courseData: Partial<Course>,
+  ): Promise<Course | null> {
     const result = await this.repository.update(courseId, courseData);
     if (result.affected === 0) {
       return null;
