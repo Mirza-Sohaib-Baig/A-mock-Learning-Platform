@@ -72,14 +72,14 @@ export class GenerateQuestionsDto {
   @IsNotEmpty()
   difficulty: DifficultyLevel;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'Category of questions',
     enum: QuestionCategory,
     example: QuestionCategory.PROGRAMMING,
   })
   @IsEnum(QuestionCategory)
-  @IsNotEmpty()
-  category: QuestionCategory;
+  @IsOptional()
+  category?: QuestionCategory;
 
   @ApiProperty({
     description: 'Number of questions to generate',
@@ -140,14 +140,14 @@ export class QuestionSuggestionDto {
   @IsNotEmpty()
   difficulty: DifficultyLevel;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'Category of the question',
     enum: QuestionCategory,
     example: QuestionCategory.GENERAL,
   })
   @IsEnum(QuestionCategory)
-  @IsNotEmpty()
-  category: QuestionCategory;
+  @IsOptional()
+  category?: QuestionCategory;
 }
 
 export class GenerateQuestionsResponseDto {

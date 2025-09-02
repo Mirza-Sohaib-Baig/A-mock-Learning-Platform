@@ -82,8 +82,9 @@ export class AiService {
 
   private buildPrompt(dto: GenerateQuestionsDto): string {
     const questionTypeInstructions = this.getQuestionTypeInstructions(dto.questionType);
+    const categoryText = dto.category ? ` in the ${dto.category} category` : '';
     
-    return `Generate ${dto.numberOfQuestions} ${dto.difficulty} level ${dto.questionType} questions for the course "${dto.courseName}" in the ${dto.category} category.
+    return `Generate ${dto.numberOfQuestions} ${dto.difficulty} level ${dto.questionType} questions for the course "${dto.courseName}"${categoryText}.
 
 ${questionTypeInstructions}
 
@@ -102,8 +103,7 @@ Format your response as a valid JSON array with the following structure:
     "options": {"A": "Option A", "B": "Option B", "C": "Option C", "D": "Option D"},
     "correctAnswer": "A",
     "explanation": "Explanation for why this is the correct answer",
-    "difficulty": "${dto.difficulty}",
-    "category": "${dto.category}"
+    "difficulty": "${dto.difficulty}"${dto.category ? `,\n    "category": "${dto.category}"` : ''}
   }
 ]
 
@@ -266,14 +266,20 @@ Ensure the response is valid JSON and contains exactly ${dto.numberOfQuestions} 
   }
 
   private transformSuggestion(suggestion: any, dto: GenerateQuestionsDto): QuestionSuggestionDto {
-    return {
+    const result: QuestionSuggestionDto = {
       question: suggestion.question.trim(),
       options: suggestion.options || undefined,
       correctAnswer: suggestion.correctAnswer.trim(),
       explanation: suggestion.explanation.trim(),
       difficulty: suggestion.difficulty || dto.difficulty,
-      category: suggestion.category || dto.category,
     };
+
+    // Only include category if it's provided in the suggestion or in the DTO
+    if (suggestion.category || dto.category) {
+      result.category = suggestion.category || dto.category;
+    }
+
+    return result;
   }
 
   private logUsage(dto: GenerateQuestionsDto, userId: string, usage: any): void {
