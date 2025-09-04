@@ -235,6 +235,28 @@ Add a question to an exam.
 }
 ```
 
+**Multiple Correct Answers Example:**
+```json
+{
+  "questionText": "Which of the following are valid JavaScript variable declarations?",
+  "questionType": "multiple_choice",
+  "points": 5,
+  "order": 1,
+  "options": {
+    "A": "var x = 5;",
+    "B": "let x = 5;",
+    "C": "const x = 5;",
+    "D": "x = 5;"
+  },
+  "correctAnswer": { 
+    "answer": ["B", "C"], 
+    "explanation": "Both let and const are valid ES6 declarations" 
+  },
+  "explanation": "let and const are the modern ways to declare variables",
+  "isRequired": true
+}
+```
+
 **Question Types Supported:**
 - `multiple_choice`: Multiple choice questions
 - `true_false`: True/False questions
