@@ -51,6 +51,7 @@ import { NavigateExamDto } from '../dto/navigate-exam.dto';
 import { SubmitExamDto, ExamResultResponseDto } from '../dto/submit-exam.dto';
 import { ExamSessionResponseDto } from '../dto/exam-question-response.dto';
 import { ExamSummaryDto } from '../dto/exam-summary.dto';
+import { ExamReviewResponseDto } from '../dto/exam-review-response.dto';
 import {
   QuestionType,
   DifficultyLevel,
@@ -1730,6 +1731,31 @@ export class ExamsController {
     @Request() req: any,
   ): Promise<ExamResultResponseDto> {
     return this.examsService.getExamResults(instanceId, req.user.userId);
+  }
+
+  @Get('attempt/:instanceId/review')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @ApiOperation({
+    summary: 'Get detailed exam review',
+    description: 'Get detailed review of a completed exam with questions, answers, explanations, and grading information.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Exam review retrieved successfully',
+    type: ExamReviewResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - exam not yet graded or review not available',
+  })
+  @ApiResponse({ status: 404, description: 'Exam instance not found' })
+  @ApiResponse({ status: 403, description: 'Forbidden - not authorized to view this exam' })
+  async getExamReview(
+    @Param('instanceId') instanceId: string,
+    @Request() req: any,
+  ): Promise<ExamReviewResponseDto> {
+    return this.examsService.getExamReview(instanceId, req.user.userId);
   }
 
   @Post('attempt/:instanceId/regrade')

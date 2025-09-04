@@ -42,6 +42,10 @@ import {
   SortOrder,
 } from '../dto/timeslot-pagination.dto';
 import { PaginatedTimeslotsResponseDto } from '../dto/paginated-timeslots-response.dto';
+import {
+  ExamReviewResponseDto,
+  ExamReviewQuestionDto,
+} from '../dto/exam-review-response.dto';
 import { QuestionLibraryService } from '../../question-library/question-library.service';
 
 @Injectable()
@@ -4277,6 +4281,152 @@ export class ExamsService {
       }
 
       throw new InternalServerErrorException('Failed to retrieve exam results');
+    }
+  }
+
+  /**
+   * Get detailed exam review with questions, answers, and explanations
+   */
+  async getExamReview(
+    instanceId: string,
+    userId: string,
+  ): Promise<ExamReviewResponseDto> {
+    try {
+      this.logger.log(
+        `Getting exam review for instance ${instanceId} and user ${userId}`,
+      );
+
+      // Fetch exam instance with all related data
+      const instance = await this.examInstanceRepository.findOne({
+        where: { instanceId, userId },
+        relations: [
+          'exam',
+          'exam.course',
+          'exam.questions',
+          'exam.questions.questionLibrary',
+          'user',
+        ],
+      });
+
+      if (!instance) {
+        throw new NotFoundException('Exam instance not found');
+      }
+
+      // Check if exam is graded
+      if (instance.status !== ExamInstanceStatus.GRADED) {
+        throw new BadRequestException(
+          'Exam review is only available for graded exams',
+        );
+      }
+
+      // Sort questions by order
+      const sortedQuestions = instance.exam.questions.sort(
+        (a, b) => a.order - b.order,
+      );
+
+      // Build detailed question review
+      const reviewQuestions: ExamReviewQuestionDto[] = sortedQuestions.map(
+        (examQuestion) => {
+          const question = examQuestion.questionLibrary;
+          const gradingInfo = instance.grading?.[question.questionId];
+          const userAnswerInfo = instance.answers?.[question.questionId];
+
+          return {
+            questionId: question.questionId,
+            order: examQuestion.order,
+            questionText: question.questionText,
+            questionType: question.questionType,
+            options: question.options,
+            maxPoints: examQuestion.points,
+            pointsEarned: gradingInfo?.points || 0,
+            userAnswer:
+              gradingInfo?.userAnswer || userAnswerInfo?.answer || null,
+            correctAnswer: question.correctAnswer,
+            isCorrect: gradingInfo?.isCorrect || false,
+            explanation: question.explanation || undefined,
+            timeSpent: gradingInfo?.timeSpent || userAnswerInfo?.timeSpent || 0,
+          };
+        },
+      );
+
+      // Calculate statistics
+      const totalQuestions = reviewQuestions.length;
+      const correctAnswers = reviewQuestions.filter((q) => q.isCorrect).length;
+      const incorrectAnswers = reviewQuestions.filter(
+        (q) =>
+          !q.isCorrect && q.userAnswer !== null && q.userAnswer !== undefined,
+      ).length;
+      const unansweredQuestions = reviewQuestions.filter(
+        (q) => q.userAnswer === null || q.userAnswer === undefined,
+      ).length;
+
+      const maxScore = reviewQuestions.reduce((sum, q) => sum + q.maxPoints, 0);
+
+      // Get total attempts for this exam
+      const totalAttempts = await this.examInstanceRepository.count({
+        where: { examId: instance.examId, userId },
+      });
+
+      const remainingAttempts = Math.max(
+        0,
+        instance.exam.maxAttempts - totalAttempts,
+      );
+
+      return {
+        instanceId: instance.instanceId,
+        exam: {
+          examId: instance.exam.examId,
+          title: instance.exam.title,
+          description: instance.exam.description,
+          passingScore: Number(instance.exam.passingScore),
+          examType: instance.exam.examType,
+          examCategory: instance.exam.examCategory,
+        },
+        course: {
+          courseId: instance.exam.course?.courseId || '',
+          title: instance.exam.course?.title || 'Unknown Course',
+        },
+        attempt: {
+          attemptNumber: instance.attemptNumber,
+          startedAt: instance.startedAt,
+          submittedAt: instance.submittedAt,
+          gradedAt: instance.gradedAt,
+          timeSpent: instance.timeSpent || 0,
+          status: instance.status,
+        },
+        results: {
+          score: Number(instance.score) || 0,
+          maxScore,
+          percentage: Number(instance.percentage) || 0,
+          passed: instance.passed || false,
+          totalQuestions,
+          correctAnswers,
+          incorrectAnswers,
+          unansweredQuestions,
+          feedback: instance.feedback,
+        },
+        questions: reviewQuestions,
+        nextActions: {
+          canRetake: !instance.passed && remainingAttempts > 0,
+          remainingAttempts,
+          canPrint: true, // Can be configured based on exam settings
+          certificateAvailable: instance.passed, // Certificate available if passed
+        },
+      };
+    } catch (error) {
+      this.logger.error(
+        `Failed to get exam review: ${error.message}`,
+        error.stack,
+      );
+
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
+        throw error;
+      }
+
+      throw new InternalServerErrorException('Failed to retrieve exam review');
     }
   }
 }
