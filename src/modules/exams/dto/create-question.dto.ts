@@ -8,6 +8,9 @@ import {
   IsBoolean,
   Min,
   IsObject,
+  ValidateIf,
+  IsArray,
+  ArrayMinSize,
 } from 'class-validator';
 import { QuestionType, DifficultyLevel, QuestionCategory } from '../../question-library/entities/question-library.entity';
 
@@ -83,13 +86,16 @@ export class CreateQuestionDto {
   options?: any;
 
   @ApiProperty({
-    description: 'Correct answer data',
+    description: 'Correct answer data - can be single answer or array for multiple choice',
     example: { answer: 'B', explanation: 'let is the modern way to declare variables' },
     required: false,
   })
   @IsObject()
   @IsOptional()
-  correctAnswer?: any;
+  correctAnswer?: {
+    answer: string | string[];
+    explanation?: string;
+  };
 
   @ApiProperty({
     description: 'Explanation for the correct answer',
