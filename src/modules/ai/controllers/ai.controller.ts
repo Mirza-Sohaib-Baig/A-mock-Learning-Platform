@@ -93,15 +93,15 @@ export class AiController {
               category: 'general',
             },
             {
-              question: 'Which programming paradigm emphasizes data and functions that operate on that data?',
+              question: 'Which programming paradigms emphasize data and functions that operate on that data?',
               options: {
                 A: 'Procedural programming',
                 B: 'Object-oriented programming',
                 C: 'Functional programming',
                 D: 'Event-driven programming',
               },
-              correctAnswer: 'B',
-              explanation: 'Object-oriented programming organizes code around objects that contain data and code.',
+              correctAnswer: ['B', 'C'],
+              explanation: 'Both object-oriented and functional programming emphasize data and functions that operate on that data.',
               difficulty: 'medium',
               category: 'programming',
             },

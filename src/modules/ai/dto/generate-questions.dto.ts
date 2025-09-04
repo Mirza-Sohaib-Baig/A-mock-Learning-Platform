@@ -116,12 +116,15 @@ export class QuestionSuggestionDto {
   options?: Record<string, string>;
 
   @ApiProperty({
-    description: 'Correct answer',
+    description: 'Correct answer - can be single string or array for multiple choice questions',
     example: 'A',
+    oneOf: [
+      { type: 'string', example: 'A' },
+      { type: 'array', items: { type: 'string' }, example: ['A', 'B'] }
+    ]
   })
-  @IsString()
   @IsNotEmpty()
-  correctAnswer: string;
+  correctAnswer: string | string[];
 
   @ApiProperty({
     description: 'Explanation for the correct answer',
