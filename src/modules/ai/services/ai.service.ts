@@ -104,8 +104,17 @@ Format your response as a valid JSON array with the following structure:
     "correctAnswer": "A",
     "explanation": "Explanation for why this is the correct answer",
     "difficulty": "${dto.difficulty}"${dto.category ? `,\n    "category": "${dto.category}"` : ''}
+  },
+  {
+    "question": "Question with multiple correct answers",
+    "options": {"A": "Option A", "B": "Option B", "C": "Option C", "D": "Option D"},
+    "correctAnswer": ["B", "C"],
+    "explanation": "Explanation for why these are the correct answers",
+    "difficulty": "${dto.difficulty}"${dto.category ? `,\n    "category": "${dto.category}"` : ''}
   }
 ]
+
+Note: For multiple choice questions, correctAnswer can be either a single string ("A") or an array of strings (["A", "B"]) depending on whether there are one or multiple correct answers.
 
 Ensure the response is valid JSON and contains exactly ${dto.numberOfQuestions} questions.`;
   }
@@ -113,7 +122,7 @@ Ensure the response is valid JSON and contains exactly ${dto.numberOfQuestions} 
   private getQuestionTypeInstructions(questionType: QuestionType): string {
     switch (questionType) {
       case QuestionType.MULTIPLE_CHOICE:
-        return 'Multiple choice questions should have exactly 4 options (A, B, C, D). Only one option should be correct.';
+        return 'Multiple choice questions should have exactly 4 options (A, B, C, D). You can have either one correct answer or multiple correct answers. When there are multiple correct answers, use an array format like ["A", "B"] for the correctAnswer field.';
       
       case QuestionType.TRUE_FALSE:
         return 'True/False questions should have clear, unambiguous statements that are either true or false.';
@@ -251,8 +260,8 @@ Ensure the response is valid JSON and contains exactly ${dto.numberOfQuestions} 
     const requiredFields = ['question', 'correctAnswer', 'explanation'];
     
     for (const field of requiredFields) {
-      if (!suggestion[field] || typeof suggestion[field] !== 'string') {
-        throw new Error(`Missing or invalid ${field} in suggestion ${index + 1}`);
+      if (!suggestion[field]) {
+        throw new Error(`Missing ${field} in suggestion ${index + 1}`);
       }
     }
 
@@ -260,16 +269,45 @@ Ensure the response is valid JSON and contains exactly ${dto.numberOfQuestions} 
       throw new Error(`Empty question in suggestion ${index + 1}`);
     }
 
-    if (!suggestion.correctAnswer.trim()) {
-      throw new Error(`Empty correct answer in suggestion ${index + 1}`);
+    // Validate correctAnswer - can be string or array
+    if (typeof suggestion.correctAnswer === 'string') {
+      if (!suggestion.correctAnswer.trim()) {
+        throw new Error(`Empty correct answer in suggestion ${index + 1}`);
+      }
+    } else if (Array.isArray(suggestion.correctAnswer)) {
+      if (suggestion.correctAnswer.length === 0) {
+        throw new Error(`Empty correct answer array in suggestion ${index + 1}`);
+      }
+      // Validate all array elements are non-empty strings
+      for (const answer of suggestion.correctAnswer) {
+        if (typeof answer !== 'string' || !answer.trim()) {
+          throw new Error(`Invalid answer in correctAnswer array in suggestion ${index + 1}`);
+        }
+      }
+    } else {
+      throw new Error(`Invalid correctAnswer format in suggestion ${index + 1} - must be string or array`);
+    }
+
+    if (typeof suggestion.explanation !== 'string' || !suggestion.explanation.trim()) {
+      throw new Error(`Invalid explanation in suggestion ${index + 1}`);
     }
   }
 
   private transformSuggestion(suggestion: any, dto: GenerateQuestionsDto): QuestionSuggestionDto {
+    // Handle correctAnswer - can be string or array
+    let correctAnswer: string | string[];
+    if (typeof suggestion.correctAnswer === 'string') {
+      correctAnswer = suggestion.correctAnswer.trim();
+    } else if (Array.isArray(suggestion.correctAnswer)) {
+      correctAnswer = suggestion.correctAnswer.map((answer: string) => answer.trim());
+    } else {
+      correctAnswer = String(suggestion.correctAnswer).trim();
+    }
+
     const result: QuestionSuggestionDto = {
       question: suggestion.question.trim(),
       options: suggestion.options || undefined,
-      correctAnswer: suggestion.correctAnswer.trim(),
+      correctAnswer: correctAnswer,
       explanation: suggestion.explanation.trim(),
       difficulty: suggestion.difficulty || dto.difficulty,
     };

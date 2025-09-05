@@ -31,10 +31,16 @@ export class CreateQuestionLibraryDto {
   @IsObject()
   options?: any;
 
-  @ApiPropertyOptional({ description: 'Correct answer data' })
+  @ApiPropertyOptional({ 
+    description: 'Correct answer data - can be single answer or array for multiple choice',
+    example: { answer: 'B', explanation: 'let is the modern way to declare variables' }
+  })
   @IsOptional()
   @IsObject()
-  correctAnswer?: any;
+  correctAnswer?: {
+    answer: string | string[];
+    explanation?: string;
+  };
 
   @ApiPropertyOptional({ description: 'Explanation for the answer' })
   @IsOptional()
