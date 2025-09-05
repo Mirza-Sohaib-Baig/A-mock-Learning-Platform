@@ -6,6 +6,7 @@ import { CourseEnrollment, EnrollmentStatus } from '../../courses/entities/cours
 import { Course } from '../../courses/entities/course.entity';
 import { StartScormQuizAttemptDto } from '../dto/start-scorm-quiz-attempt.dto';
 import { CompleteScormQuizAttemptDto } from '../dto/complete-scorm-quiz-attempt.dto';
+import { CoursesService } from '../../courses/services/courses.service';
 
 @Injectable()
 export class ScormQuizAttemptsService {
@@ -16,6 +17,7 @@ export class ScormQuizAttemptsService {
     private readonly enrollmentRepository: Repository<CourseEnrollment>,
     @InjectRepository(Course)
     private readonly courseRepository: Repository<Course>,
+    private readonly coursesService: CoursesService,
   ) {}
 
   async startScormQuizAttempt(userId: string, startDto: StartScormQuizAttemptDto): Promise<ScormQuizAttempt> {
@@ -106,12 +108,33 @@ export class ScormQuizAttemptsService {
       throw new BadRequestException('Attempt already completed');
     }
 
+    // Calculate score and pass/fail status from user responses if available
+    let calculatedScore = score;
+    let calculatedPassed = passed;
+    
+    if (userResponses && typeof userResponses === 'object') {
+      const responseEntries = Object.entries(userResponses);
+      if (responseEntries.length > 0) {
+        // Validate answers against quiz data
+        const validationResults = await this.validateQuizAnswers(attempt.courseId, attempt.lessonSlug, userResponses, attempt.quizTitle);
+        
+        // Calculate percentage score based on actual validation
+        const totalQuestions = validationResults.length;
+        const correctAnswers = validationResults.filter(result => result.isCorrect).length;
+        calculatedScore = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 0;
+        
+        // Determine pass/fail based on completion threshold
+        const threshold = completionThreshold !== undefined ? completionThreshold : attempt.completionThreshold || 80;
+        calculatedPassed = calculatedScore >= threshold;
+      }
+    }
+
     // Update attempt with completion data
     attempt.status = ScormQuizAttemptStatus.COMPLETED;
     attempt.completedAt = new Date();
-    if (score !== undefined) attempt.score = score;
+    if (calculatedScore !== undefined) attempt.score = calculatedScore;
     if (completionThreshold !== undefined) attempt.completionThreshold = completionThreshold;
-    if (passed !== undefined) attempt.passed = passed;
+    if (calculatedPassed !== undefined) attempt.passed = calculatedPassed;
     if (timeSpent !== undefined) attempt.timeSpent = timeSpent;
     if (scormData !== undefined) attempt.scormData = scormData;
     if (userResponses !== undefined) attempt.userResponses = userResponses;
@@ -308,5 +331,149 @@ export class ScormQuizAttemptsService {
       totalEnrolledStudents: enrollments.length,
       students: studentsWithAttempts,
     };
+  }
+
+  /**
+   * Validate user quiz answers against the actual quiz data
+   */
+  private async validateQuizAnswers(
+    courseId: string, 
+    lessonSlug: string, 
+    userResponses: any,
+    quizTitle?: string
+  ): Promise<Array<{ questionId: string; isCorrect: boolean; userAnswer: any; correctAnswer: any }>> {
+    try {
+      // Get the course to access the manifest
+      const course = await this.courseRepository.findOne({
+        where: { courseId },
+      });
+
+      if (!course || !course.manifest) {
+        throw new Error('Course or manifest not found');
+      }
+
+      // Find the quiz file in the manifest
+      const quizFile = this.findQuizFileInManifest(course.manifest, lessonSlug, quizTitle);
+      if (!quizFile) {
+        throw new Error('Quiz file not found in course manifest');
+      }
+
+      // Get the quiz content from the course bucket
+      const quizContent = await this.coursesService.getFile(courseId, quizFile.path);
+      const quizData = JSON.parse(quizContent.content);
+
+      if (!quizData.content || !quizData.content.questions) {
+        throw new Error('Invalid quiz data structure');
+      }
+
+      const questions = quizData.content.questions;
+      const validationResults: Array<{ questionId: string; isCorrect: boolean; userAnswer: any; correctAnswer: any }> = [];
+
+      // Validate each user response
+      for (const [questionId, userResponse] of Object.entries(userResponses)) {
+        const question = questions.find((q: any) => q.id === questionId);
+        if (!question) {
+          validationResults.push({
+            questionId,
+            isCorrect: false,
+            userAnswer: userResponse,
+            correctAnswer: null,
+          });
+          continue;
+        }
+
+        const correctAnswer = question.correctAnswer;
+        const isCorrect = this.compareAnswers(userResponse, correctAnswer, question.questionType);
+
+        validationResults.push({
+          questionId,
+          isCorrect,
+          userAnswer: userResponse,
+          correctAnswer: correctAnswer,
+        });
+      }
+
+      return validationResults;
+    } catch (error) {
+      console.error('Error validating quiz answers:', error);
+      // If validation fails, return all answers as incorrect
+      return Object.entries(userResponses).map(([questionId, userResponse]) => ({
+        questionId,
+        isCorrect: false,
+        userAnswer: userResponse,
+        correctAnswer: null,
+      }));
+    }
+  }
+
+  /**
+   * Find quiz file in course manifest
+   */
+  private findQuizFileInManifest(manifest: any, lessonSlug: string, quizTitle?: string): any {
+    if (!manifest.modules) {
+      return null;
+    }
+    
+    for (const module of manifest.modules) {
+      if (module.lessons) {
+        for (const lesson of module.lessons) {
+          if (lesson.slug === lessonSlug && lesson.files) {
+            const quizFiles = lesson.files.filter(file => file.type === 'quiz');
+            
+            // If quizTitle is provided, try to find the specific quiz
+            if (quizTitle && quizFiles.length > 1) {
+              const specificQuiz = quizFiles.find(file => file.title === quizTitle);
+              if (specificQuiz) {
+                return specificQuiz;
+              }
+            }
+            
+            // Return the first quiz file found (fallback)
+            if (quizFiles.length > 0) {
+              return quizFiles[0];
+            }
+          }
+        }
+      }
+    }
+    
+    return null;
+  }
+
+  /**
+   * Compare user answer with correct answer based on question type
+   */
+  private compareAnswers(userResponse: any, correctAnswer: any, questionType: string): boolean {
+    if (!userResponse || !correctAnswer) return false;
+
+    // Handle different question types
+    if (questionType === 'multiple_choice') {
+      // For multiple choice with multiple correct answers
+      if (Array.isArray(correctAnswer.answer)) {
+        // Parse user answer (could be comma-separated string or array)
+        let userAnswers: string[];
+        if (typeof userResponse.answer === 'string') {
+          userAnswers = userResponse.answer.split(',').map((a: string) => a.trim());
+        } else if (Array.isArray(userResponse.answer)) {
+          userAnswers = userResponse.answer;
+        } else {
+          return false;
+        }
+
+        // Sort both arrays for comparison
+        const sortedUserAnswers = [...userAnswers].sort();
+        const sortedCorrectAnswers = [...correctAnswer.answer].sort();
+
+        // Check if arrays are identical
+        return sortedUserAnswers.length === sortedCorrectAnswers.length &&
+               sortedUserAnswers.every((answer, index) => answer === sortedCorrectAnswers[index]);
+      } else {
+        // Single correct answer
+        return userResponse.answer === correctAnswer.answer;
+      }
+    }
+
+    // For other question types, use simple equality
+    return userResponse.answer === correctAnswer.answer;
   }
 } 
