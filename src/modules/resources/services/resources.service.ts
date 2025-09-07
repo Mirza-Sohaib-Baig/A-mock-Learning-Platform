@@ -8,6 +8,8 @@ import { UpdateResourceDto } from '../dto/update-resource.dto';
 import { ResourceResponseDto } from '../dto/resource-response.dto';
 import { Category, CategoryType } from '../../categories/entities/category.entity';
 import { AttachmentsService } from '../../attachments/services/attachments.service';
+import { User } from '../../users/entities/user.entity';
+import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
 
 @Injectable()
 export class ResourcesService {
@@ -59,14 +61,22 @@ export class ResourcesService {
     }
   }
 
-  async findAll(page: number = 1, limit: number = 10, categoryId?: string, search?: string): Promise<{ items: ResourceResponseDto[]; total: number }> {
+  async findAll(page: number = 1, limit: number = 10, categoryId?: string, search?: string, user?: User): Promise<{ items: ResourceResponseDto[]; total: number }> {
     try {
+      const isSuperadmin = user ? UserFilterUtils.isSuperadmin(user) : false;
+      const userId = user?.userId;
+      
       const queryBuilder = this.resourceRepository
         .createQueryBuilder('resource')
         .leftJoinAndSelect('resource.category', 'category')
         .leftJoinAndSelect('resource.course', 'course')
         .leftJoinAndSelect('resource.uploadedBy', 'uploadedBy')
         .where('resource.isActive = :isActive', { isActive: true });
+
+      // Apply user-based filtering
+      if (userId && !isSuperadmin) {
+        queryBuilder.andWhere('resource.uploaded_by_id = :userId', { userId });
+      }
 
       if (categoryId) {
         queryBuilder.andWhere('resource.categoryId = :categoryId', { categoryId });
@@ -99,7 +109,7 @@ export class ResourcesService {
     }
   }
 
-  async findOne(id: string): Promise<ResourceResponseDto> {
+  async findOne(id: string, user?: User): Promise<ResourceResponseDto> {
     try {
       const resource = await this.resourceRepository.findOne({
         where: { resourceId: id, isActive: true },
@@ -108,6 +118,16 @@ export class ResourcesService {
 
       if (!resource) {
         throw new NotFoundException(`Resource with ID ${id} not found`);
+      }
+
+      // Check if user has access to this resource
+      if (user) {
+        const isSuperadmin = UserFilterUtils.isSuperadmin(user);
+        const userId = user.userId;
+        
+        if (!isSuperadmin && resource.uploadedById !== userId) {
+          throw new NotFoundException(`Resource with ID ${id} not found`);
+        }
       }
 
       // Increment view count

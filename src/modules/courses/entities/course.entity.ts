@@ -76,6 +76,9 @@ export class Course {
   @Column("jsonb", { name: "manifest", nullable: true })
   manifest: any | null;
 
+  @Column("uuid", { name: "created_by", nullable: true })
+  createdBy: string;
+
   // @OneToMany(() => Assignment, (assignment) => assignment.course)
   // assignments: Assignment[];
 
@@ -96,6 +99,10 @@ export class Course {
   @ManyToOne(() => User)
   @JoinColumn([{ name: "instructor_id", referencedColumnName: "userId" }])
   instructor: User;
+
+  @ManyToOne(() => User)
+  @JoinColumn([{ name: "created_by", referencedColumnName: "userId" }])
+  creator: User;
 
   // Course enrollments relationship
   @OneToMany(() => CourseEnrollment, (enrollment) => enrollment.course)

@@ -141,7 +141,7 @@ export class ExamsController {
     @Body() createExamDto: CreateExamDto,
     @Request() req,
   ): Promise<Exam> {
-    return this.examsService.create(createExamDto, req.user.userId);
+    return this.examsService.create(createExamDto, req.user.userId, req.user.userId);
   }
 
   // Debug endpoint to check database structure
@@ -261,6 +261,7 @@ export class ExamsController {
     @Query('page') page = 1,
     @Query('limit') limit = 10,
     @Query('courseId') courseId?: string,
+    @Request() req?: any,
   ): Promise<{ items: Exam[]; total: number }> {
     return this.examsService.findAll({
       page,
@@ -268,7 +269,7 @@ export class ExamsController {
       examType: ExamType.PROCTORED,
       status: ExamStatus.PUBLISHED,
       courseId,
-    });
+    }, req?.user);
   }
 
   @Post('proctored/:examId/start')
@@ -338,7 +339,7 @@ export class ExamsController {
   ): Promise<Exam> {
     // Ensure exam type is practicum
     createExamDto.examType = ExamType.PRACTICUM;
-    return this.examsService.create(createExamDto, req.user.userId);
+    return this.examsService.create(createExamDto, req.user.userId, req.user.userId);
   }
 
   @Get('practicum/:examId/complete')
@@ -470,6 +471,7 @@ export class ExamsController {
     @Query('page') page = 1,
     @Query('limit') limit = 10,
     @Query('courseId') courseId?: string,
+    @Request() req?: any,
   ): Promise<{ items: Exam[]; total: number }> {
     return this.examsService.findAll({
       page,
@@ -477,7 +479,7 @@ export class ExamsController {
       examType: ExamType.PRACTICUM,
       status: 'published' as any,
       courseId,
-    });
+    }, req?.user);
   }
 
   @Post('practicum/:examId/start')
@@ -597,7 +599,7 @@ export class ExamsController {
       examType: examType as ExamType,
       courseId,
       instructorId: req.user.role === 'editor' ? req.user.userId : undefined,
-    });
+    }, req.user);
   }
 
   @Get(':id')

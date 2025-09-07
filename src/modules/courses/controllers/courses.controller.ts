@@ -9,6 +9,7 @@ import {
   Delete,
   UseGuards,
   Query,
+  Request,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { CoursesService } from '../services/courses.service';
@@ -20,6 +21,7 @@ import { Course } from '../entities/course.entity';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { FindCoursesDto } from '../dto/find-courses.dto';
 import { PaginatedCoursesResponseDto } from '../dto/paginated-courses-response.dto';
+import { User } from '../../users/entities/user.entity';
 
 @ApiTags('Courses')
 @Controller('courses')
@@ -33,8 +35,9 @@ export class CoursesController {
   @ApiResponse({ status: 201, description: 'Course created successfully', type: Course })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 409, description: 'Course with this title already exists' })
-  create(@Body() createCourseDto: CreateCourseDto): Promise<Course> {
-    return this.coursesService.create(createCourseDto);
+  create(@Body() createCourseDto: CreateCourseDto, @Request() req): Promise<Course> {
+    const user: User = req.user;
+    return this.coursesService.create(createCourseDto, user.userId);
   }
 
   @Get()
@@ -49,8 +52,9 @@ export class CoursesController {
   @ApiQuery({ name: 'page', required: false, description: 'Page number for pagination', example: 1 })
   @ApiQuery({ name: 'limit', required: false, description: 'Number of items per page', example: 10 })
   @ApiQuery({ name: 'sortOrder', required: false, description: 'Sort order (ASC or DESC)', example: 'DESC' })
-  findAll(@Query() query: FindCoursesDto): Promise<PaginatedCoursesResponseDto> {
-    return this.coursesService.findAll(query);
+  findAll(@Query() query: FindCoursesDto, @Request() req): Promise<PaginatedCoursesResponseDto> {
+    const user: User = req.user;
+    return this.coursesService.findAll(query, user);
   }
 
   @Get('list')
@@ -58,8 +62,9 @@ export class CoursesController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get courses for dropdown' })
   @ApiResponse({ status: 200, description: 'Courses for dropdown retrieved successfully' })
-  getCoursesForDropdown() {
-    return this.coursesService.getCoursesForDropdown();
+  getCoursesForDropdown(@Request() req) {
+    const user: User = req.user;
+    return this.coursesService.getCoursesForDropdown(user);
   }
 
   @Get(':id')
@@ -68,8 +73,9 @@ export class CoursesController {
   @ApiOperation({ summary: 'Get a course by ID' })
   @ApiResponse({ status: 200, description: 'Course found', type: Course })
   @ApiResponse({ status: 404, description: 'Course not found' })
-  findOne(@Param('id') id: string): Promise<Course> {
-    return this.coursesService.findOne(id);
+  findOne(@Param('id') id: string, @Request() req): Promise<Course> {
+    const user: User = req.user;
+    return this.coursesService.findOne(id, user);
   }
 
   @Put(':id')

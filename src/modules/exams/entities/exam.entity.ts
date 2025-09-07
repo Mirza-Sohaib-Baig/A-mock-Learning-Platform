@@ -13,6 +13,7 @@ import { ExamQuestion } from './exam-question.entity';
 import { ExamRubric } from './exam-rubric.entity';
 import { ExamTimeslot } from './exam-timeslot.entity';
 import { Course } from '../../courses/entities/course.entity';
+import { User } from '../../users/entities/user.entity';
 
 export enum ExamType {
   PRACTICUM = 'practicum',
@@ -39,9 +40,9 @@ export enum ExamStatus {
 
 @Entity('exams')
 @Index(['courseId'])
-@Index(['instructorId'])
 @Index(['status'])
 @Index(['examType'])
+@Index(['instructorId'])
 export class Exam {
   @PrimaryGeneratedColumn('uuid')
   examId: string;
@@ -100,6 +101,9 @@ export class Exam {
   @Column({ type: 'boolean', default: false })
   isActive: boolean;
 
+  @Column({ type: 'uuid', nullable: true, name: 'created_by' })
+  createdBy: string;
+
   @Column({ type: 'uuid' })
   instructorId: string;
 
@@ -129,6 +133,10 @@ export class Exam {
   @ManyToOne(() => Course, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'courseId' })
   course: Course;
+
+  @ManyToOne(() => User)
+  @JoinColumn({ name: 'created_by', referencedColumnName: 'userId' })
+  creator: User;
 
   @OneToMany(() => ExamQuestion, (question) => question.exam, {
     cascade: true,

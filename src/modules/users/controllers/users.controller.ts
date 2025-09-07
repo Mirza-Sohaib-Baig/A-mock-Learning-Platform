@@ -79,8 +79,9 @@ export class UsersController {
         @Query('search') search?: string,
         @Query('role') role?: string,
         @Query('domain') domain?: string,
+        @Request() req?: any,
     ) {
-        return this.usersService.findAll({ page, limit, search, role, domain });
+        return this.usersService.findAll({ page, limit, search, role, domain }, req?.user);
     }
 
     @Get('by-role/:role')
@@ -174,8 +175,8 @@ export class UsersController {
     @ApiOperation({ summary: 'Get a user by ID' })
     @ApiResponse({ status: 200, description: 'User found', type: User })
     @ApiResponse({ status: 404, description: 'User not found' })
-    async findOne(@Param('id') userId: string): Promise<User> {
-        return this.usersService.findOne(userId);
+    async findOne(@Param('id') userId: string, @Request() req: any): Promise<User> {
+        return this.usersService.findOne(userId, req.user);
     }
 
     @Put(':id')

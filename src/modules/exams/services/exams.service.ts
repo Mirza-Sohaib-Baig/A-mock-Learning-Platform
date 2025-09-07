@@ -47,6 +47,8 @@ import {
   ExamReviewQuestionDto,
 } from '../dto/exam-review-response.dto';
 import { QuestionLibraryService } from '../../question-library/question-library.service';
+import { User } from '../../users/entities/user.entity';
+import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
 
 @Injectable()
 export class ExamsService {
@@ -91,7 +93,8 @@ export class ExamsService {
   // Exam CRUD Operations
   async create(
     createExamDto: CreateExamDto,
-    instructorId: string,
+    createdByUserId?: string,
+    instructorId?: string,
   ): Promise<Exam> {
     try {
       // Validate exam type specific requirements
@@ -99,7 +102,8 @@ export class ExamsService {
 
       const exam = this.examRepository.create({
         ...createExamDto,
-        instructorId,
+        createdBy: createdByUserId,
+        instructorId: instructorId || createdByUserId, // Use provided instructorId or default to creator
         examDate: new Date(createExamDto.examDate),
       });
 
@@ -121,7 +125,7 @@ export class ExamsService {
     examType?: ExamType;
     courseId?: string;
     instructorId?: string;
-  }): Promise<{ items: Exam[]; total: number }> {
+  }, user?: User): Promise<{ items: Exam[]; total: number }> {
     try {
       const {
         page = 1,
@@ -134,10 +138,22 @@ export class ExamsService {
       } = params;
       const skip = (page - 1) * limit;
 
+      const isSuperadmin = user ? UserFilterUtils.isSuperadmin(user) : false;
+      const userId = user?.userId;
+
+
       const queryBuilder = this.examRepository.createQueryBuilder('exam');
 
+      // Apply user-based filtering
+      if (userId && !isSuperadmin) {
+        queryBuilder.andWhere(
+          '(exam.created_by = :userId OR exam.instructorId = :userId)',
+          { userId }
+        );
+      }
+
       if (search) {
-        queryBuilder.where(
+        queryBuilder.andWhere(
           'exam.title ILIKE :search OR exam.description ILIKE :search',
           { search: `%${search}%` },
         );
@@ -174,7 +190,7 @@ export class ExamsService {
     }
   }
 
-  async findOne(examId: string): Promise<Exam> {
+  async findOne(examId: string, user?: User): Promise<Exam> {
     try {
       const exam = await this.examRepository.findOne({
         where: { examId },
@@ -184,6 +200,18 @@ export class ExamsService {
 
       if (!exam) {
         throw new NotFoundException(`Exam with ID ${examId} not found`);
+      }
+
+      // Check if user has access to this exam
+      if (user) {
+        const isSuperadmin = UserFilterUtils.isSuperadmin(user);
+        const userId = user.userId;
+        
+        if (!isSuperadmin) {
+          if (exam.createdBy !== userId && exam.instructorId !== userId) {
+            throw new NotFoundException(`Exam with ID ${examId} not found`);
+          }
+        }
       }
 
       return exam;
@@ -1169,7 +1197,6 @@ export class ExamsService {
         publishedAt: exam.publishedAt,
         scheduledFor: exam.scheduledFor,
         isActive: exam.isActive,
-        instructorId: exam.instructorId,
         createdAt: exam.createdAt,
         updatedAt: exam.updatedAt,
 
@@ -1524,7 +1551,7 @@ export class ExamsService {
         instructions: originalExam.instructions,
         status: ExamStatus.DRAFT, // Always start as draft
         isActive: false, // Always start as inactive
-        instructorId: originalExam.instructorId,
+        createdBy: originalExam.createdBy, // Copy the creator
         problem: originalExam.problem, // Copy practicum problem
         rubric: originalExam.rubric, // Copy practicum rubric
         examScore: originalExam.examScore, // Copy exam score

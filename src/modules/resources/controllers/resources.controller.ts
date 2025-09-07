@@ -126,12 +126,14 @@ export class ResourcesController {
     @Query('limit') limit?: number,
     @Query('search') search?: string,
     @Query('categoryId') categoryId?: string,
+    @Req() req?: any,
   ) {
     return this.resourcesService.findAll(
       page || 1,
       limit || 10,
       categoryId,
       search,
+      req?.user,
     );
   }
 
@@ -202,8 +204,8 @@ export class ResourcesController {
     status: HttpStatus.NOT_FOUND,
     description: 'Resource not found',
   })
-  async findOne(@Param('id') id: string): Promise<ResourceResponseDto> {
-    return this.resourcesService.findOne(id);
+  async findOne(@Param('id') id: string, @Req() req: any): Promise<ResourceResponseDto> {
+    return this.resourcesService.findOne(id, req.user);
   }
 
   @Patch(':id')

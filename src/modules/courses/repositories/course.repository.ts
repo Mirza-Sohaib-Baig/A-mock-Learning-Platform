@@ -5,6 +5,7 @@ import { Course } from '../entities/course.entity';
 import { FindCoursesDto, SortOrder } from '../dto/find-courses.dto';
 import { CourseWithEnrollmentCount } from '../dto/paginated-courses-response.dto';
 import { EnrollmentStatus } from '../entities/course-enrollment.entity';
+import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
 
 @Injectable()
 export class CourseRepository {
@@ -15,16 +16,27 @@ export class CourseRepository {
 
   async findAll(
     params: FindCoursesDto,
+    userId?: string,
+    isSuperadmin?: boolean,
   ): Promise<{ items: CourseWithEnrollmentCount[]; total: number }> {
     const { search, page = 1, limit = 10, sortOrder = SortOrder.DESC } = params;
 
     // First, get the courses with instructor information
     const baseQuery = this.repository
       .createQueryBuilder('course')
-      .leftJoinAndSelect('course.instructor', 'instructor');
+      .leftJoinAndSelect('course.instructor', 'instructor')
+      .leftJoinAndSelect('course.creator', 'creator');
+
+    // Apply user-based filtering
+    if (userId && !isSuperadmin) {
+      baseQuery.andWhere(
+        '(course.created_by = :userId OR course.instructor_id = :userId)',
+        { userId }
+      );
+    }
 
     if (search) {
-      baseQuery.where(
+      baseQuery.andWhere(
         'course.title ILIKE :search OR course.description ILIKE :search',
         { search: `%${search}%` },
       );
@@ -83,7 +95,7 @@ export class CourseRepository {
   async findOne(courseId: string): Promise<Course | null> {
     return this.repository.findOne({
       where: { courseId },
-      relations: ['instructor'],
+      relations: ['instructor', 'creator'],
     });
   }
 

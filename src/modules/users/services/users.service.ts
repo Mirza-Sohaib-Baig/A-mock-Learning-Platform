@@ -22,6 +22,7 @@ import { QuickStatsResponseDto } from '../dto/quick-stats.dto';
 import { UserCourseInteraction, CourseInteractionType } from '../../learner/courses/entities/user-course-interaction.entity';
 import { DeleteAccountDto } from '../dto/delete-account.dto';
 import { ToggleThemeDto, ThemeResponseDto } from '../dto/toggle-theme.dto';
+import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
 
 @Injectable()
 export class UsersService {
@@ -164,7 +165,7 @@ export class UsersService {
     search?: string;
     role?: string;
     domain?: string;
-  }): Promise<{
+  }, currentUser?: User): Promise<{
     items: User[];
     total: number;
   }> {
@@ -172,9 +173,17 @@ export class UsersService {
 
     this.logger.log(`Finding users with params:`, { page, limit, search, role, domain });
 
+    const isSuperadmin = currentUser ? UserFilterUtils.isSuperadmin(currentUser) : false;
+    const userId = currentUser?.userId;
+
     const queryBuilder = this.userRepository
       .createQueryBuilder('user')
       .leftJoinAndSelect('user.roles', 'roles');
+
+    // Apply user-based filtering
+    if (userId && !isSuperadmin) {
+      queryBuilder.andWhere('user.user_id = :userId', { userId });
+    }
 
     if (search) {
       queryBuilder.andWhere(
@@ -271,12 +280,23 @@ export class UsersService {
     };
   }
 
-  async findOne(userId: string): Promise<User> {
+  async findOne(userId: string, currentUser?: User): Promise<User> {
     const user = await this.userRepository.findOne({
       where: { userId },
       relations: ['roles'],
     });
     if (!user) throw new NotFoundException('User not found');
+
+    // Check if current user has access to this user
+    if (currentUser) {
+      const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
+      const currentUserId = currentUser.userId;
+      
+      if (!isSuperadmin && user.userId !== currentUserId) {
+        throw new NotFoundException('User not found');
+      }
+    }
+
     return user;
   }
 

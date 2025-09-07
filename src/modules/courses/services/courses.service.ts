@@ -14,6 +14,7 @@ import { FindCoursesDto } from '../dto/find-courses.dto';
 import { PaginatedCoursesResponseDto } from '../dto/paginated-courses-response.dto';
 import { CourseEnrollmentService } from './course-enrollment.service';
 import { CourseEnrollment, EnrollmentStatus } from '../entities/course-enrollment.entity';
+import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
 
 @Injectable()
 export class CoursesService {
@@ -32,12 +33,17 @@ export class CoursesService {
     private readonly enrollmentService: CourseEnrollmentService,
   ) {}
 
-  async create(createCourseDto: CreateCourseDto): Promise<Course> {
+  async create(createCourseDto: CreateCourseDto, createdByUserId?: string): Promise<Course> {
     // Extract instructorId from DTO
     const { instructorId, ...courseData } = createCourseDto;
     
     // Create course object
     const course = this.courseRepository.create(courseData);
+    
+    // Set the creator of the course
+    if (createdByUserId) {
+      course.createdBy = createdByUserId;
+    }
     
     // If instructorId is provided, find and set the instructor
     if (instructorId) {
@@ -78,10 +84,14 @@ export class CoursesService {
     }
   }
 
-  async findAll(params: FindCoursesDto): Promise<PaginatedCoursesResponseDto> {
+  async findAll(params: FindCoursesDto, user?: User): Promise<PaginatedCoursesResponseDto> {
     const { page = 1, limit = 10 } = params;
     
-    const { items, total } = await this.courseRepo.findAll(params);
+    // Apply user-based filtering
+    const isSuperadmin = user ? UserFilterUtils.isSuperadmin(user) : false;
+    const userId = user?.userId;
+    
+    const { items, total } = await this.courseRepo.findAll(params, userId, isSuperadmin);
     
     return {
       items,
@@ -92,11 +102,20 @@ export class CoursesService {
     };
   }
 
-  async getCoursesForDropdown(): Promise<Array<{ courseId: string; title: string }>> {
-    const courses = await this.courseRepository.find({
-      select: ['courseId', 'title'],
-      order: { title: 'ASC' },
-    });
+  async getCoursesForDropdown(user?: User): Promise<Array<{ courseId: string; title: string }>> {
+    const isSuperadmin = user ? UserFilterUtils.isSuperadmin(user) : false;
+    const userId = user?.userId;
+    
+    let queryBuilder = this.courseRepository.createQueryBuilder('course')
+      .select(['course.courseId', 'course.title'])
+      .orderBy('course.title', 'ASC');
+    
+    // Apply user-based filtering
+    if (!isSuperadmin && userId) {
+      queryBuilder = UserFilterUtils.addCourseFilterToQueryBuilder(queryBuilder, userId, isSuperadmin, 'course');
+    }
+    
+    const courses = await queryBuilder.getMany();
 
     return courses.map(course => ({
       courseId: course.courseId,
@@ -106,10 +125,24 @@ export class CoursesService {
 
 
 
-  async findOne(courseId: string): Promise<Course> {
+  async findOne(courseId: string, user?: User): Promise<Course> {
     const course = await this.courseRepo.findOne(courseId);
     if (!course) {
       throw new NotFoundException('Course not found');
+    }
+
+    // Check if user has access to this course
+    if (user) {
+      const isSuperadmin = UserFilterUtils.isSuperadmin(user);
+      const userId = user.userId;
+      
+      if (!isSuperadmin) {
+        // Check if user is either the creator or instructor of the course
+        const hasAccess = course.createdBy === userId || course.instructor?.userId === userId;
+        if (!hasAccess) {
+          throw new NotFoundException('Course not found');
+        }
+      }
     }
 
     // Get enrolled students for this course
