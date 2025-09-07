@@ -13,6 +13,7 @@ import { CourseQuizzesService } from './services/course-quizzes.service';
 import { ScormQuizAttemptsService } from './services/scorm-quiz-attempts.service';
 import { QuestionLibrary } from '../question-library/entities/question-library.entity';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
+import { CoursesModule } from '../courses/courses.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
       CourseEnrollment,
       Course,
     ]),
+    CoursesModule,
   ],
   controllers: [CourseQuizAttemptsController, CourseQuizzesController, ScormQuizAttemptsController],
   providers: [CourseQuizAttemptsService, CourseQuizzesService, ScormQuizAttemptsService],
