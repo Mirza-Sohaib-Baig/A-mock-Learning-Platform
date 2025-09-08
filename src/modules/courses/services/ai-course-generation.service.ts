@@ -283,11 +283,20 @@ export class AiCourseGenerationService {
       return course;
     }
 
-    // If instructor is assigned, check if it's the same user or if user is admin
+    // If instructor is assigned, check if it's the same user or if user is admin/superadmin
     if (course.instructor.userId !== userId) {
-      // Check if user is admin
+      // Check if user is admin or superadmin
       const isAdmin = user?.roles?.includes('admin') || user?.roles?.includes('Admin');
-      if (!isAdmin) {
+      const isSuperadmin = user?.roles?.some((role: any) => {
+        if (typeof role === 'string') {
+          return role === 'superadmin';
+        } else if (role && typeof role === 'object' && 'name' in role) {
+          return role.name === 'superadmin';
+        }
+        return false;
+      });
+      
+      if (!isAdmin && !isSuperadmin) {
         throw new BadRequestException('You do not have permission to modify this course');
       }
     }
