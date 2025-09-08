@@ -18,6 +18,21 @@ export class RolesGuard implements CanActivate {
     }
     
     const { user } = context.switchToHttp().getRequest();
+    
+    // Check if user has superadmin role - superadmin bypasses all role restrictions
+    const hasSuperadminRole = user.roles?.some((role: any) => {
+      if (typeof role === 'string') {
+        return role === 'superadmin';
+      } else if (role && typeof role === 'object' && 'name' in role) {
+        return role.name === 'superadmin';
+      }
+      return false;
+    });
+    
+    if (hasSuperadminRole) {
+      return true; // Superadmin has access to everything
+    }
+    
     return requiredRoles.some(role => user.roles?.includes(role));
   }
 }
