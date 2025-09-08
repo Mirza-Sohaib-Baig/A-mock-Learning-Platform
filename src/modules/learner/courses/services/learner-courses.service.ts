@@ -8,6 +8,7 @@ import { CourseEnrollment, EnrollmentStatus } from '../../../courses/entities/co
 import { LearnerCoursesFilterDto, CourseTab } from '../dto/learner-courses-filter.dto';
 import { LearnerCourseResponseDto, PaginatedLearnerCoursesResponseDto } from '../dto/learner-courses-response.dto';
 import { CourseFavoriteResponseDto } from '../dto/course-favorite-response.dto';
+import { SpacesService } from '../../../courses/services/spaces.service';
 
 @Injectable()
 export class LearnerCoursesService {
@@ -20,6 +21,7 @@ export class LearnerCoursesService {
     private readonly userCourseInteractionRepository: Repository<UserCourseInteraction>,
     @InjectRepository(CourseEnrollment)
     private readonly courseEnrollmentRepository: Repository<CourseEnrollment>,
+    private readonly spacesService: SpacesService,
   ) {}
 
   async findAllCourses(filterDto: LearnerCoursesFilterDto, userId?: string): Promise<PaginatedLearnerCoursesResponseDto> {
@@ -934,5 +936,65 @@ export class LearnerCoursesService {
         'instructor.lastName',
         'instructor.email'
       ]);
+  }
+
+  /**
+   * Get a file from a course's DigitalOcean bucket (learner access)
+   * This method bypasses the restrictive access control of the main courses service
+   */
+  async getCourseFile(courseId: string, filePath: string): Promise<{ content: string; contentType: string; size: number }> {
+    // Find the course without access restrictions
+    const course = await this.courseRepository.findOne({
+      where: { courseId },
+      select: ['courseId', 'bucketUrl']
+    });
+    
+    if (!course) {
+      throw new NotFoundException('Course not found');
+    }
+    
+    if (!course.bucketUrl) {
+      throw new NotFoundException('Course bucket not configured');
+    }
+
+    const bucketName = this.spacesService.extractBucketNameFromUrl(course.bucketUrl);
+    if (!bucketName) {
+      throw new NotFoundException('Invalid course bucket URL format');
+    }
+
+    // Handle .html requests for video files by redirecting to .json
+    if (filePath.endsWith('.html')) {
+      const jsonPath = filePath.replace('.html', '.json');
+      
+      try {
+        // First try to get the .json file
+        return await this.spacesService.getFile(bucketName, jsonPath);
+      } catch (error) {
+        // If .json file doesn't exist, try the original .html path
+        try {
+          return await this.spacesService.getFile(bucketName, filePath);
+        } catch (innerError) {
+          // If both .json and .html files don't exist, throw NotFoundException
+          if (innerError.name === 'FileNotFound') {
+            throw new NotFoundException(`File not found: ${filePath}`);
+          }
+          throw innerError;
+        }
+      }
+    }
+
+    try {
+      return await this.spacesService.getFile(bucketName, filePath);
+    } catch (error) {
+      // Handle specific error types
+      if (error.name === 'FileNotFound') {
+        throw new NotFoundException(`File not found: ${filePath}`);
+      }
+      if (error.name === 'BucketNotFound') {
+        throw new NotFoundException(`Course bucket not found: ${bucketName}`);
+      }
+      // Re-throw other errors
+      throw error;
+    }
   }
 } 

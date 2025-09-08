@@ -275,4 +275,50 @@ export class LearnerCoursesController {
     return { isFavorited, courseId };
   }
 
+  @Get(':courseId/files/*filePath')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get a file from a course bucket',
+    description: 'Retrieve a file from a course bucket for learners. This endpoint allows public access to course files.',
+  })
+  @ApiParam({
+    name: 'courseId',
+    description: 'The unique identifier of the course',
+    example: 'uuid-here',
+  })
+  @ApiParam({
+    name: 'filePath',
+    description: 'The path to the file within the course bucket',
+    example: 'module-1/lesson-1/lecture.json',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'File content retrieved successfully',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Course or file not found',
+  })
+  async getCourseFile(
+    @Param('courseId') courseId: string,
+    @Param('filePath') filePath: string,
+  ): Promise<{ content: string; contentType: string; size: number }> {
+    console.log('=== LEARNER CONTROLLER: getCourseFile called ===');
+    console.log('courseId:', courseId);
+    console.log('filePath (raw):', filePath);
+    
+    const decodedPath = decodeURIComponent(filePath);
+    console.log('filePath (decoded):', decodedPath);
+    
+    try {
+      const result = await this.learnerCoursesService.getCourseFile(courseId, decodedPath);
+      console.log('Learner Controller: getCourseFile completed successfully');
+      return result;
+    } catch (error) {
+      console.error('Learner Controller: getCourseFile failed:', error);
+      throw error;
+    }
+  }
+
 } 
