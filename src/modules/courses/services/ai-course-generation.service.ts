@@ -17,6 +17,7 @@ import {
 } from '../dto/generate-course-content.dto';
 import { Course } from '../entities/course.entity';
 import { User } from '../../users/entities/user.entity';
+import { CoursesService } from './courses.service';
 
 interface OpenAIMessage {
   role: 'system' | 'user' | 'assistant';
@@ -55,6 +56,7 @@ export class AiCourseGenerationService {
     @InjectRepository(Course)
     private courseRepository: Repository<Course>,
     private readonly configService: ConfigService,
+    private readonly coursesService: CoursesService,
   ) {
     this.openaiApiKey = this.configService.get<string>('OPENAI_API_KEY') || '';
     this.openaiModel = this.configService.get<string>('OPENAI_MODEL', 'gpt-4');
@@ -77,30 +79,49 @@ export class AiCourseGenerationService {
     try {
       this.logger.log(`Generating course content for course: ${dto.courseId}`);
 
-      // Validate course exists and user has access
-      const course = await this.validateCourseAccess(dto.courseId, userId, user);
+      // 1. Check if course exists
+      const course = await this.coursesService.getCourseById(dto.courseId);
+      if (!course) {
+        throw new NotFoundException('Course not found');
+      }
 
-      // Create or get conversation
+      // 2. Check if course has a manifest, create empty one if needed
+      let manifest = course.manifest;
+      if (!manifest) {
+        this.logger.log(`Creating empty manifest for new course: ${dto.courseId}`);
+        manifest = {
+          title: course.title || 'Untitled Course',
+          modules: []
+        };
+        
+        // Save the empty manifest to database
+        await this.coursesService.updateCourseManifest(dto.courseId, manifest);
+      }
+
+      // 3. Create or get conversation
       const conversationId = uuidv4();
       const conversation = await this.createConversation(dto.courseId, userId, conversationId);
 
-      // Build the generation prompt
-      const prompt = this.buildGenerationPrompt(dto);
+      // 4. Build course context for AI processing
+      const courseContext = this.buildCourseContextFromManifest(manifest, course);
 
-      // Call OpenAI API
+      // 5. Build the generation prompt with course context
+      const prompt = this.buildGenerationPrompt(dto, courseContext);
+
+      // 6. Call OpenAI API
       const response = await this.callOpenAI(prompt);
 
-      // Parse and validate the response
+      // 7. Parse and validate the response
       const generatedContent = this.parseCourseContentResponse(response);
 
-      // Save conversation message
+      // 8. Save conversation message
       await this.saveConversationMessage(conversationId, 'user', dto.userPrompt);
       await this.saveConversationMessage(conversationId, 'assistant', response.choices[0].message.content, generatedContent);
 
-      // Save content snapshot
+      // 9. Save content snapshot
       await this.saveContentSnapshot(dto.courseId, conversationId, generatedContent);
 
-      // Log usage for monitoring
+      // 10. Log usage for monitoring
       this.logUsage(dto, userId, response.usage);
 
       this.logger.log(`Successfully generated course content for conversation: ${conversationId}`);
@@ -133,11 +154,31 @@ export class AiCourseGenerationService {
       // Validate conversation exists and user has access
       const conversation = await this.validateConversationAccess(dto.conversationId, userId);
 
+      // Get course and manifest
+      const course = await this.coursesService.getCourseById(dto.courseId);
+      if (!course) {
+        throw new NotFoundException('Course not found');
+      }
+
+      // Ensure course has a manifest
+      let manifest = course.manifest;
+      if (!manifest) {
+        this.logger.log(`Creating empty manifest for course during modification: ${dto.courseId}`);
+        manifest = {
+          title: course.title || 'Untitled Course',
+          modules: []
+        };
+        await this.coursesService.updateCourseManifest(dto.courseId, manifest);
+      }
+
       // Get conversation history
       const messages = await this.getConversationMessages(dto.conversationId);
 
-      // Build the modification prompt
-      const prompt = this.buildModificationPrompt(dto, messages);
+      // Build course context
+      const courseContext = this.buildCourseContextFromManifest(manifest, course);
+
+      // Build the modification prompt with course context
+      const prompt = this.buildModificationPrompt(dto, messages, courseContext);
 
       // Call OpenAI API
       const response = await this.callOpenAI(prompt);
@@ -382,12 +423,14 @@ export class AiCourseGenerationService {
     });
   }
 
-  private buildGenerationPrompt(dto: GenerateCourseContentDto): string {
+  private buildGenerationPrompt(dto: GenerateCourseContentDto, courseContext: any): string {
     return `You are an expert course designer and instructional designer. Create a comprehensive course outline and content structure for the following course:
 
-Course Title: ${dto.title}
-Course Description: ${dto.description}
+Course Title: ${courseContext.title}
+Course Description: ${courseContext.description}
 User Requirements: ${dto.userPrompt}
+
+${courseContext.context}
 
 Please generate a complete course structure including:
 
@@ -404,6 +447,7 @@ Requirements:
 - Consider different learning styles
 - Make objectives clear and measurable
 - Estimate realistic duration for each section
+- Build upon the existing course structure provided above
 
 Format your response as a valid JSON object with the following structure:
 {
@@ -430,13 +474,61 @@ Format your response as a valid JSON object with the following structure:
 Ensure the response is valid JSON and provides a comprehensive course structure.`;
   }
 
-  private buildModificationPrompt(dto: ModifyCourseContentDto, messages: any[]): string {
+  private buildCourseContextFromManifest(manifest: any, course: any): any {
+    const courseContext = this.buildCourseContext(manifest);
+    
+    return {
+      title: course.title || 'Untitled Course',
+      description: course.description || '',
+      context: courseContext
+    };
+  }
+
+  private buildCourseContext(manifest: any): string {
+    if (!manifest || !manifest.modules || manifest.modules.length === 0) {
+      return 'No existing course structure found. This is a new course - create a comprehensive structure from scratch.';
+    }
+
+    let context = 'Existing Course Structure:\n\n';
+    
+    manifest.modules.forEach((module: any, moduleIndex: number) => {
+      context += `Module ${moduleIndex + 1}: ${module.title}\n`;
+      if (module.description) {
+        context += `Description: ${module.description}\n`;
+      }
+      
+      if (module.lessons && module.lessons.length > 0) {
+        context += 'Lessons:\n';
+        module.lessons.forEach((lesson: any, lessonIndex: number) => {
+          context += `  ${lessonIndex + 1}. ${lesson.title}\n`;
+          if (lesson.description) {
+            context += `     Description: ${lesson.description}\n`;
+          }
+          
+          if (lesson.files && lesson.files.length > 0) {
+            context += '     Files:\n';
+            lesson.files.forEach((file: any) => {
+              context += `       - ${file.title} (${file.type})\n`;
+            });
+          }
+        });
+      }
+      context += '\n';
+    });
+
+    return context;
+  }
+
+  private buildModificationPrompt(dto: ModifyCourseContentDto, messages: any[], courseContext: any): string {
     const conversationHistory = messages
       .slice(-6) // Keep last 6 messages for context
       .map(msg => `${msg.role}: ${msg.content}`)
       .join('\n');
 
-    return `You are an expert course designer. Based on the conversation history and current course content, please modify the course according to the user's request.
+    return `You are an expert course designer. Based on the conversation history, current course content, and existing course structure, please modify the course according to the user's request.
+
+Course Context:
+${courseContext.context}
 
 Conversation History:
 ${conversationHistory}
@@ -447,7 +539,7 @@ ${JSON.stringify(dto.currentContent, null, 2)}
 User Request: ${dto.userPrompt}
 Modification Type: ${dto.modificationType}
 
-Please modify the course content according to the user's request while maintaining consistency and quality. Ensure the modifications are logical and improve the course structure.
+Please modify the course content according to the user's request while maintaining consistency and quality. Ensure the modifications are logical and improve the course structure. Consider the existing course structure when making modifications.
 
 Format your response as a valid JSON object with the same structure as the current content:
 {

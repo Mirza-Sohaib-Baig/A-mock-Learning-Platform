@@ -21,6 +21,7 @@ import { Course } from '../entities/course.entity';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { FindCoursesDto } from '../dto/find-courses.dto';
 import { PaginatedCoursesResponseDto } from '../dto/paginated-courses-response.dto';
+import { CourseOutlineResponseDto } from '../dto/course-outline-response.dto';
 import { User } from '../../users/entities/user.entity';
 
 @ApiTags('Courses')
@@ -76,6 +77,24 @@ export class CoursesController {
   findOne(@Param('id') id: string, @Request() req): Promise<Course> {
     const user: User = req.user;
     return this.coursesService.findOne(id, user);
+  }
+
+  @Get(':id/outline')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ 
+    summary: 'Get course outline for AI processing',
+    description: 'Retrieve course structure/manifest for AI help functionality. Returns only the course outline without exposing internal course structure to users.'
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Course outline retrieved successfully', 
+    type: CourseOutlineResponseDto 
+  })
+  @ApiResponse({ status: 404, description: 'Course not found or manifest not available' })
+  getCourseOutline(@Param('id') courseId: string, @Request() req): Promise<CourseOutlineResponseDto> {
+    const user: User = req.user;
+    return this.coursesService.getCourseOutline(courseId, user);
   }
 
   @Put(':id')

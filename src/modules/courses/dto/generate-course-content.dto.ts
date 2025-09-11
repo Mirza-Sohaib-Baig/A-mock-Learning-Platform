@@ -40,17 +40,7 @@ export class GenerateCourseContentDto {
   courseId: string;
 
   @IsString()
-  title: string;
-
-  @IsString()
-  description: string;
-
-  @IsString()
   userPrompt: string;
-
-  @IsOptional()
-  @IsString()
-  context?: string;
 }
 
 export class ModifyCourseContentDto {

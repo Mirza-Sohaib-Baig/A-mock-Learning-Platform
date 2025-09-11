@@ -15,6 +15,7 @@ import { PaginatedCoursesResponseDto } from '../dto/paginated-courses-response.d
 import { CourseEnrollmentService } from './course-enrollment.service';
 import { CourseEnrollment, EnrollmentStatus } from '../entities/course-enrollment.entity';
 import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
+import { CourseOutlineResponseDto, CourseOutlineDataDto } from '../dto/course-outline-response.dto';
 
 @Injectable()
 export class CoursesService {
@@ -659,5 +660,92 @@ export class CoursesService {
     ];
     
     return binaryTypes.includes(contentType);
+  }
+
+  /**
+   * Get course outline for AI processing
+   * Creates an empty manifest if the course doesn't have one
+   */
+  async getCourseOutline(courseId: string, user?: User): Promise<CourseOutlineResponseDto> {
+    const course = await this.findOne(courseId, user);
+    
+    if (!course) {
+      throw new NotFoundException('Course not found');
+    }
+
+    // If course doesn't have a manifest, create an empty one
+    if (!course.manifest) {
+      this.logger.log(`Creating empty manifest for course: ${courseId}`);
+      const emptyManifest = this.createEmptyManifest(course);
+      await this.updateCourseManifest(courseId, emptyManifest);
+      course.manifest = emptyManifest;
+    }
+
+    // Transform the manifest to match the expected structure
+    const courseOutlineData: CourseOutlineDataDto = {
+      courseId: course.courseId,
+      title: course.title || 'Untitled Course',
+      description: course.description || '',
+      manifest: {
+        title: course.manifest.title || course.title || 'Untitled Course',
+        modules: course.manifest.modules?.map(module => ({
+          title: module.title || 'Untitled Module',
+          description: module.description || '',
+          lessons: module.lessons?.map(lesson => ({
+            title: lesson.title || 'Untitled Lesson',
+            description: lesson.description || '',
+            files: lesson.files?.map(file => ({
+              title: file.title || 'Untitled File',
+              type: file.type || 'lecture',
+              path: file.path || ''
+            })) || []
+          })) || []
+        })) || []
+      }
+    };
+
+    return {
+      success: true,
+      data: courseOutlineData
+    };
+  }
+
+  /**
+   * Create an empty manifest for a new course
+   */
+  private createEmptyManifest(course: Course): any {
+    return {
+      title: course.title || 'Untitled Course',
+      modules: []
+    };
+  }
+
+  /**
+   * Update course manifest in the database
+   */
+  async updateCourseManifest(courseId: string, manifest: any): Promise<void> {
+    try {
+      await this.courseRepository.update(courseId, { manifest });
+      this.logger.log(`Updated manifest for course: ${courseId}`);
+    } catch (error) {
+      this.logger.error(`Failed to update manifest for course ${courseId}: ${error.message}`);
+      throw new Error(`Failed to update course manifest: ${error.message}`);
+    }
+  }
+
+  /**
+   * Get course by ID for internal use (without access validation)
+   */
+  async getCourseById(courseId: string): Promise<Course | null> {
+    try {
+      const course = await this.courseRepository.findOne({
+        where: { courseId },
+        relations: ['instructor', 'creator']
+      });
+      return course;
+    } catch (error) {
+      this.logger.error(`Failed to get course by ID ${courseId}: ${error.message}`);
+      return null;
+    }
   }
 }
