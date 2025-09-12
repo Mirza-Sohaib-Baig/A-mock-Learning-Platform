@@ -89,6 +89,7 @@ export class AiCourseGenerationController {
       await this.aiCourseGenerationService.getUserCourseConversations(
         courseId,
         req.user.userId,
+        req.user,
       );
 
     return {

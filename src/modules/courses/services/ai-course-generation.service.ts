@@ -107,12 +107,14 @@ export class AiCourseGenerationService {
       // 2. Check if course has a manifest, create empty one if needed
       let manifest = course.manifest;
       if (!manifest) {
-        this.logger.log(`Creating empty manifest for new course: ${dto.courseId}`);
+        this.logger.log(
+          `Creating empty manifest for new course: ${dto.courseId}`,
+        );
         manifest = {
           title: course.title || 'Untitled Course',
-          modules: []
+          modules: [],
         };
-        
+
         // Save the empty manifest to database
         await this.coursesService.updateCourseManifest(dto.courseId, manifest);
       }
@@ -126,7 +128,10 @@ export class AiCourseGenerationService {
       );
 
       // 4. Build course context for AI processing
-      const courseContext = this.buildCourseContextFromManifest(manifest, course);
+      const courseContext = this.buildCourseContextFromManifest(
+        manifest,
+        course,
+      );
 
       // 5. Build the generation prompt with course context
       const prompt = this.buildGenerationPrompt(dto, courseContext);
@@ -217,10 +222,12 @@ export class AiCourseGenerationService {
       // Ensure course has a manifest
       let manifest = course.manifest;
       if (!manifest) {
-        this.logger.log(`Creating empty manifest for course during modification: ${dto.courseId}`);
+        this.logger.log(
+          `Creating empty manifest for course during modification: ${dto.courseId}`,
+        );
         manifest = {
           title: course.title || 'Untitled Course',
-          modules: []
+          modules: [],
         };
         await this.coursesService.updateCourseManifest(dto.courseId, manifest);
       }
@@ -229,7 +236,10 @@ export class AiCourseGenerationService {
       const messages = await this.getConversationMessages(dto.conversationId);
 
       // Build course context
-      const courseContext = this.buildCourseContextFromManifest(manifest, course);
+      const courseContext = this.buildCourseContextFromManifest(
+        manifest,
+        course,
+      );
 
       // Build the modification prompt with course context
       const prompt = this.buildModificationPrompt(dto, messages, courseContext);
@@ -353,6 +363,7 @@ export class AiCourseGenerationService {
   async getUserCourseConversations(
     courseId: string,
     userId: string,
+    user?: any,
   ): Promise<{
     courseId: string;
     conversations: Array<{
@@ -375,8 +386,8 @@ export class AiCourseGenerationService {
         `Getting all conversations for user ${userId} in course ${courseId}`,
       );
 
-      // Validate course exists and user has access
-      await this.validateCourseAccess(courseId, userId);
+      // Validate course exists and user has access (read-only for conversations)
+      await this.validateCourseAccess(courseId, userId, user, false);
 
       // Get all conversations for this user and course
       const conversations = await this.courseConversationRepository.find({
@@ -498,6 +509,7 @@ export class AiCourseGenerationService {
     courseId: string,
     userId: string,
     user?: any,
+    requireModifyPermission: boolean = true,
   ): Promise<Course> {
     const course = await this.courseRepository.findOne({
       where: { courseId },
@@ -508,35 +520,60 @@ export class AiCourseGenerationService {
       throw new NotFoundException('Course not found');
     }
 
+    // If user is not provided (not authenticated), deny access
+    if (!user) {
+      throw new BadRequestException('Authentication required');
+    }
+
+    // Check if user is admin or superadmin (they have access to everything)
+    const isAdmin =
+      user?.roles?.includes('admin') ||
+      user?.roles?.includes('Admin') ||
+      user?.roles?.includes('editor') ||
+      user?.roles?.includes('Editor');
+
+    const isSuperadmin = user?.roles?.some((role: any) => {
+      if (typeof role === 'string') {
+        return role === 'superadmin' || role === 'Superadmin';
+      } else if (role && typeof role === 'object' && 'name' in role) {
+        return role.name === 'superadmin' || role.name === 'Superadmin';
+      }
+      return false;
+    });
+
+    // Superadmin and admin always have access
+    if (isSuperadmin || isAdmin) {
+      return course;
+    }
+
     // Check if course has an instructor assigned
     if (!course.instructor) {
-      // If no instructor is assigned, allow the request (course might be newly created)
-      // For now, we'll allow access to courses without instructors
+      // If no instructor is assigned and user has appropriate role, allow access
+      if (!requireModifyPermission) {
+        return course; // Allow read access for conversations
+      }
       this.logger.warn(
         `Course ${courseId} has no instructor assigned. Allowing access for user ${userId}`,
       );
       return course;
     }
 
-    // If instructor is assigned, check if it's the same user or if user is admin/superadmin
-    if (course.instructor.userId !== userId) {
-      // Check if user is admin or superadmin
-      const isAdmin = user?.roles?.includes('admin') || user?.roles?.includes('Admin');
-      const isSuperadmin = user?.roles?.some((role: any) => {
-        if (typeof role === 'string') {
-          return role === 'superadmin';
-        } else if (role && typeof role === 'object' && 'name' in role) {
-          return role.name === 'superadmin';
-        }
-        return false;
-      });
-      
-      if (!isAdmin && !isSuperadmin) {
-        throw new BadRequestException('You do not have permission to modify this course');
-      }
+    // If instructor is assigned, check if it's the same user
+    if (course.instructor.userId === userId) {
+      return course; // Course instructor always has access
     }
 
-    return course;
+    // For read-only operations (like getting conversations), be more permissive
+    if (!requireModifyPermission) {
+      // Allow users with editor role or if they are enrolled in the course
+      // For now, we'll allow access - you might want to add enrollment check here
+      return course;
+    }
+
+    // For modify operations, require instructor, admin, or superadmin
+    throw new BadRequestException(
+      'You do not have permission to modify this course',
+    );
   }
 
   private async validateConversationAccess(
@@ -635,7 +672,10 @@ export class AiCourseGenerationService {
     });
   }
 
-  private buildGenerationPrompt(dto: GenerateCourseContentDto, courseContext: any): string {
+  private buildGenerationPrompt(
+    dto: GenerateCourseContentDto,
+    courseContext: any,
+  ): string {
     return `You are an expert course designer and instructional designer. Create a comprehensive course outline and content structure for the following course:
 
 Course Title: ${courseContext.title}
@@ -688,11 +728,11 @@ Ensure the response is valid JSON and provides a comprehensive course structure.
 
   private buildCourseContextFromManifest(manifest: any, course: any): any {
     const courseContext = this.buildCourseContext(manifest);
-    
+
     return {
       title: course.title || 'Untitled Course',
       description: course.description || '',
-      context: courseContext
+      context: courseContext,
     };
   }
 
@@ -702,13 +742,13 @@ Ensure the response is valid JSON and provides a comprehensive course structure.
     }
 
     let context = 'Existing Course Structure:\n\n';
-    
+
     manifest.modules.forEach((module: any, moduleIndex: number) => {
       context += `Module ${moduleIndex + 1}: ${module.title}\n`;
       if (module.description) {
         context += `Description: ${module.description}\n`;
       }
-      
+
       if (module.lessons && module.lessons.length > 0) {
         context += 'Lessons:\n';
         module.lessons.forEach((lesson: any, lessonIndex: number) => {
@@ -716,7 +756,7 @@ Ensure the response is valid JSON and provides a comprehensive course structure.
           if (lesson.description) {
             context += `     Description: ${lesson.description}\n`;
           }
-          
+
           if (lesson.files && lesson.files.length > 0) {
             context += '     Files:\n';
             lesson.files.forEach((file: any) => {
