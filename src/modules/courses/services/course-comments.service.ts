@@ -184,15 +184,19 @@ export class CourseCommentsService {
       throw new ForbiddenException('You can only delete your own comments');
     }
 
-    // Soft delete
+    // Soft delete the comment
     comment.isActive = false;
     await this.commentRepository.save(comment);
 
-    // Also soft delete all replies
-    await this.replyRepository.update(
-      { commentId, isActive: true },
-      { isActive: false },
-    );
+    // Soft delete all replies individually to trigger count updates
+    const replies = await this.replyRepository.find({
+      where: { commentId, isActive: true },
+    });
+
+    for (const reply of replies) {
+      reply.isActive = false;
+      await this.replyRepository.save(reply); // This triggers the database trigger
+    }
   }
 
   /**
@@ -318,11 +322,11 @@ export class CourseCommentsService {
       throw new ForbiddenException('You can only delete your own replies');
     }
 
-    // Soft delete
+    // Soft delete the reply - this will trigger the database trigger to update counts
     reply.isActive = false;
     await this.replyRepository.save(reply);
 
-    // Also soft delete all nested replies
+    // Also soft delete all nested replies recursively
     await this.softDeleteNestedReplies(replyId);
   }
 
@@ -522,7 +526,7 @@ export class CourseCommentsService {
       replies.map(async (reply) => {
         const replyDto = await this.transformReplyToDto(reply, userId);
 
-        // Load nested replies
+        // Load nested replies (only active ones)
         const nestedReplies = await this.replyRepository.find({
           where: {
             parentReplyId: reply.replyId,
@@ -682,6 +686,7 @@ export class CourseCommentsService {
     });
 
     for (const nested of nestedReplies) {
+      // Soft delete the nested reply - this will trigger the database trigger
       nested.isActive = false;
       await this.replyRepository.save(nested);
 
