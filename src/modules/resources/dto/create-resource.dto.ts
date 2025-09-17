@@ -1,6 +1,7 @@
 import { IsString, IsNotEmpty, IsOptional, IsEnum, IsUUID, MinLength, MaxLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { ResourceFormat } from '../entities/resource.entity';
+import { IsOptionalUUID } from '../../../common/validators/optional-uuid.validator';
 
 export class CreateResourceDto {
   @ApiProperty({
@@ -17,11 +18,11 @@ export class CreateResourceDto {
   @ApiProperty({
     description: 'Category ID',
     example: '123e4567-e89b-12d3-a456-426614174000',
-    required: true,
+    required: false,
   })
-  @IsUUID()
-  @IsNotEmpty()
-  categoryId: string;
+  @IsOptionalUUID()
+  @IsOptional()
+  categoryId?: string;
 
   @ApiProperty({
     description: 'Resource format type',
@@ -38,7 +39,7 @@ export class CreateResourceDto {
     example: '123e4567-e89b-12d3-a456-426614174000',
     required: false,
   })
-  @IsUUID()
+  @IsOptionalUUID()
   @IsOptional()
   courseId?: string;
 

@@ -26,13 +26,40 @@ export class ResourcesService {
 
   async create(createResourceDto: CreateResourceDto, uploadedById: string): Promise<ResourceResponseDto> {
     try {
-      // Validate category exists
-      const category = await this.categoryRepository.findOne({
-        where: { categoryId: createResourceDto.categoryId }
-      });
+      let categoryId = createResourceDto.categoryId;
+      
+      // If no categoryId provided or it's "undefined", find or create a default "General" category
+      if (!categoryId || categoryId === 'undefined') {
+        let defaultCategory = await this.categoryRepository.findOne({
+          where: { 
+            name: 'General',
+            type: CategoryType.RESOURCE
+          }
+        });
 
-      if (!category) {
-        throw new NotFoundException(`Category with ID ${createResourceDto.categoryId} not found`);
+        if (!defaultCategory) {
+          // Create default category if it doesn't exist
+          defaultCategory = await this.categoryRepository.save({
+            name: 'General',
+            description: 'Default category for resources',
+            type: CategoryType.RESOURCE,
+            color: '#6B7280',
+            icon: 'folder',
+            sortOrder: 0,
+            isActive: true
+          });
+        }
+        
+        categoryId = defaultCategory.categoryId;
+      } else {
+        // Validate provided category exists
+        const category = await this.categoryRepository.findOne({
+          where: { categoryId: createResourceDto.categoryId }
+        });
+
+        if (!category) {
+          throw new NotFoundException(`Category with ID ${createResourceDto.categoryId} not found`);
+        }
       }
 
       // Check if resource with same title exists
@@ -46,6 +73,8 @@ export class ResourcesService {
 
       const resource = this.resourceRepository.create({
         ...createResourceDto,
+        categoryId,
+        courseId: createResourceDto.courseId === 'undefined' ? null : createResourceDto.courseId,
         uploadedById,
       });
 
