@@ -47,7 +47,7 @@ export class Resource {
   format: ResourceFormat;
 
   @Column({ type: 'uuid', nullable: true, name: 'course_id' })
-  courseId: string;
+  courseId: string | null;
 
   @Column({ type: 'uuid', name: 'uploaded_by_id' })
   uploadedById: string;

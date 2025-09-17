@@ -72,9 +72,11 @@ export class ResourcesService {
       }
 
       const resource = this.resourceRepository.create({
-        ...createResourceDto,
+        title: createResourceDto.title,
         categoryId,
+        format: createResourceDto.format,
         courseId: createResourceDto.courseId === 'undefined' ? null : createResourceDto.courseId,
+        content: createResourceDto.content,
         uploadedById,
       });
 

@@ -20,7 +20,7 @@ export class CategoryResponseDto {
 
 export class CourseResponseDto {
   @ApiProperty()
-  courseId: string;
+  courseId: string | null;
 
   @ApiProperty()
   title: string;
@@ -95,7 +95,7 @@ export class ResourceResponseDto {
   format: ResourceFormat;
 
   @ApiProperty({ required: false })
-  courseId?: string;
+  courseId?: string | null;
 
   @ApiProperty()
   uploadedById: string;
