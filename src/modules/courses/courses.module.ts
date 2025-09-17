@@ -5,16 +5,21 @@ import { CoursesController } from './controllers/courses.controller';
 import { UploadController } from './controllers/upload.controller';
 import { CourseEnrollmentController } from './controllers/course-enrollment.controller';
 import { AiCourseGenerationController } from './controllers/ai-course-generation.controller';
+import { CourseCommentsController } from './controllers/course-comments.controller';
 import { CoursesService } from './services/courses.service';
 import { SpacesService } from './services/spaces.service';
 import { MuxService } from './services/mux.service';
 import { CourseEnrollmentService } from './services/course-enrollment.service';
 import { AiCourseGenerationService } from './services/ai-course-generation.service';
+import { CourseCommentsService } from './services/course-comments.service';
 import { Course } from './entities/course.entity';
 import { CourseEnrollment } from './entities/course-enrollment.entity';
 import { CourseConversation } from './entities/course-conversation.entity';
 import { ConversationMessage } from './entities/conversation-message.entity';
 import { CourseContentSnapshot } from './entities/course-content-snapshot.entity';
+import { CourseComment } from './entities/course-comment.entity';
+import { CommentReply } from './entities/comment-reply.entity';
+import { CommentLike } from './entities/comment-like.entity';
 import { User } from '../users/entities/user.entity';
 import { CourseRepository } from './repositories/course.repository';
 import { UploadChunkDto } from './dto/upload-chunk.dto';
@@ -22,35 +27,41 @@ import { UploadChunkDto } from './dto/upload-chunk.dto';
 @Module({
   imports: [
     TypeOrmModule.forFeature([
-      Course, 
-      CourseEnrollment, 
+      Course,
+      CourseEnrollment,
       CourseConversation,
       ConversationMessage,
       CourseContentSnapshot,
-      User
+      CourseComment,
+      CommentReply,
+      CommentLike,
+      User,
     ]),
     ConfigModule,
   ],
   controllers: [
-    CoursesController, 
-    UploadController, 
+    CoursesController,
+    UploadController,
     CourseEnrollmentController,
-    AiCourseGenerationController
+    AiCourseGenerationController,
+    CourseCommentsController,
   ],
   providers: [
-    CoursesService, 
-    CourseEnrollmentService, 
-    SpacesService, 
-    MuxService, 
+    CoursesService,
+    CourseEnrollmentService,
+    SpacesService,
+    MuxService,
     CourseRepository,
-    AiCourseGenerationService
+    AiCourseGenerationService,
+    CourseCommentsService,
   ],
   exports: [
-    CoursesService, 
-    CourseEnrollmentService, 
-    SpacesService, 
+    CoursesService,
+    CourseEnrollmentService,
+    SpacesService,
     TypeOrmModule,
-    AiCourseGenerationService
+    AiCourseGenerationService,
+    CourseCommentsService,
   ],
 })
 export class CoursesModule {}

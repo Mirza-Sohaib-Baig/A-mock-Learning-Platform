@@ -1,4 +1,11 @@
-import { IsString, IsOptional, IsUUID, IsArray, IsObject, IsEnum } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsUUID,
+  IsArray,
+  IsObject,
+  IsEnum,
+} from 'class-validator';
 
 export enum ModificationType {
   ADD_SECTION = 'add_section',
@@ -40,17 +47,7 @@ export class GenerateCourseContentDto {
   courseId: string;
 
   @IsString()
-  title: string;
-
-  @IsString()
-  description: string;
-
-  @IsString()
   userPrompt: string;
-
-  @IsOptional()
-  @IsString()
-  context?: string;
 }
 
 export class ModifyCourseContentDto {
@@ -121,4 +118,30 @@ export class SaveCourseContentResponseDto {
     message: string;
     savedAt: string;
   };
-} 
+}
+
+export class UserCourseConversationsResponseDto {
+  success: boolean;
+  data: {
+    courseId: string;
+    conversations: Array<{
+      conversationId: string;
+      isActive: boolean;
+      createdAt: string;
+      updatedAt: string;
+      messageCount: number;
+      lastMessage?: {
+        role: string;
+        content: string;
+        timestamp: string;
+      };
+      messages: Array<{
+        role: string;
+        content: string;
+        timestamp: string;
+        contentSnapshot?: any;
+      }>;
+    }>;
+    totalConversations: number;
+  };
+}

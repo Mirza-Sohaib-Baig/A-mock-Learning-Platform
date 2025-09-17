@@ -16,6 +16,7 @@ import {
   DifficultyLevel,
   ModificationType
 } from '../../../src/modules/courses/dto/generate-course-content.dto';
+import { CoursesService } from '../../../src/modules/courses/services/courses.service';
 
 describe('AiCourseGenerationService', () => {
   let service: AiCourseGenerationService;
@@ -24,6 +25,7 @@ describe('AiCourseGenerationService', () => {
   let courseContentSnapshotRepository: Repository<CourseContentSnapshot>;
   let courseRepository: Repository<Course>;
   let configService: ConfigService;
+  let coursesService: CoursesService;
 
   const mockCourseConversationRepository = {
     create: jest.fn(),
@@ -52,6 +54,12 @@ describe('AiCourseGenerationService', () => {
 
   const mockConfigService = {
     get: jest.fn(),
+  };
+
+  const mockCoursesService = {
+    getCourseOutline: jest.fn(),
+    getCourseById: jest.fn(),
+    updateCourseManifest: jest.fn(),
   };
 
   const mockUser: User = {
@@ -106,6 +114,10 @@ describe('AiCourseGenerationService', () => {
           provide: ConfigService,
           useValue: mockConfigService,
         },
+        {
+          provide: CoursesService,
+          useValue: mockCoursesService,
+        },
       ],
     }).compile();
 
@@ -121,6 +133,7 @@ describe('AiCourseGenerationService', () => {
     );
     courseRepository = module.get<Repository<Course>>(getRepositoryToken(Course));
     configService = module.get<ConfigService>(ConfigService);
+    coursesService = module.get<CoursesService>(CoursesService);
 
     // Mock config values
     mockConfigService.get.mockImplementation((key: string) => {
@@ -151,14 +164,44 @@ describe('AiCourseGenerationService', () => {
   describe('generateCourseContent', () => {
     const generateDto: GenerateCourseContentDto = {
       courseId: 'course-123',
-      title: 'Test Course',
-      description: 'Test Description',
       userPrompt: 'Create a course about JavaScript',
     };
 
-    it('should generate course content successfully', async () => {
-      // Mock course repository
-      mockCourseRepository.findOne.mockResolvedValue(mockCourse);
+    const mockCourseOutline = {
+      success: true,
+      data: {
+        courseId: 'course-123',
+        title: 'Test Course',
+        description: 'Test Description',
+        manifest: {
+          title: 'Test Course',
+          modules: [
+            {
+              title: 'Module 1',
+              description: 'First module',
+              lessons: [
+                {
+                  title: 'Lesson 1',
+                  description: 'First lesson',
+                  files: [
+                    {
+                      title: 'Lecture 1',
+                      type: 'lecture',
+                      path: 'module-1/lesson-1/lecture.html'
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    };
+
+    it('should generate course content successfully for course with manifest', async () => {
+      // Mock course with manifest
+      const courseWithManifest = { ...mockCourse, manifest: mockCourseOutline.data.manifest };
+      mockCoursesService.getCourseById.mockResolvedValue(courseWithManifest);
 
       // Mock conversation repository
       const mockConversation = { id: 'conv-123', conversationId: 'conv-uuid' };
@@ -202,8 +245,60 @@ describe('AiCourseGenerationService', () => {
       expect(result.generatedContent).toEqual(mockGeneratedContent);
     });
 
+    it('should generate course content successfully for course without manifest', async () => {
+      // Mock course without manifest
+      const courseWithoutManifest = { ...mockCourse, manifest: null };
+      mockCoursesService.getCourseById.mockResolvedValue(courseWithoutManifest);
+      mockCoursesService.updateCourseManifest.mockResolvedValue(undefined);
+
+      // Mock conversation repository
+      const mockConversation = { id: 'conv-123', conversationId: 'conv-uuid' };
+      mockCourseConversationRepository.create.mockReturnValue(mockConversation);
+      mockCourseConversationRepository.save.mockResolvedValue(mockConversation);
+
+      // Mock message repository
+      const mockMessage = { id: 'msg-123' };
+      mockConversationMessageRepository.create.mockReturnValue(mockMessage);
+      mockConversationMessageRepository.save.mockResolvedValue(mockMessage);
+
+      // Mock snapshot repository
+      const mockSnapshot = { id: 'snapshot-123' };
+      mockCourseContentSnapshotRepository.create.mockReturnValue(mockSnapshot);
+      mockCourseContentSnapshotRepository.save.mockResolvedValue(mockSnapshot);
+
+      // Mock OpenAI API response
+      (global.fetch as jest.Mock).mockResolvedValue({
+        ok: true,
+        json: jest.fn().mockResolvedValue({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify(mockGeneratedContent),
+              },
+            },
+          ],
+          usage: {
+            total_tokens: 1000,
+            prompt_tokens: 500,
+            completion_tokens: 500,
+          },
+        }),
+      });
+
+      const result = await service.generateCourseContent(generateDto, 'user-123');
+
+      expect(mockCoursesService.getCourseById).toHaveBeenCalledWith('course-123');
+      expect(mockCoursesService.updateCourseManifest).toHaveBeenCalledWith('course-123', {
+        title: 'Test Course',
+        modules: []
+      });
+      expect(result).toHaveProperty('generatedContent');
+      expect(result).toHaveProperty('conversationId');
+      expect(result).toHaveProperty('message');
+    });
+
     it('should throw NotFoundException when course not found', async () => {
-      mockCourseRepository.findOne.mockResolvedValue(null);
+      mockCoursesService.getCourseById.mockResolvedValue(null);
 
       await expect(service.generateCourseContent(generateDto, 'user-123')).rejects.toThrow(
         NotFoundException,

@@ -30,17 +30,19 @@ Authorization: Bearer <your-jwt-token>
 **Description**: Generate initial course outline and content structure based on user prompt.
 
 **Request Body**:
+
 ```json
 {
   "courseId": "string (UUID)",
   "title": "string",
-  "description": "string", 
+  "description": "string",
   "userPrompt": "string",
   "context": "string (optional)"
 }
 ```
 
 **Response**:
+
 ```json
 {
   "success": true,
@@ -65,6 +67,7 @@ Authorization: Bearer <your-jwt-token>
 ```
 
 **Example Request**:
+
 ```json
 {
   "courseId": "97c23885-731c-4357-8324-7c6070f77c9b",
@@ -75,6 +78,7 @@ Authorization: Bearer <your-jwt-token>
 ```
 
 **Example Response**:
+
 ```json
 {
   "success": true,
@@ -83,7 +87,11 @@ Authorization: Bearer <your-jwt-token>
       "outline": [
         {
           "section": "Introduction to JavaScript",
-          "topics": ["What is JavaScript", "Setting up your environment", "Basic syntax"],
+          "topics": [
+            "What is JavaScript",
+            "Setting up your environment",
+            "Basic syntax"
+          ],
           "description": "Get started with JavaScript fundamentals and set up your development environment"
         },
         {
@@ -120,6 +128,7 @@ Authorization: Bearer <your-jwt-token>
 **Description**: Modify existing course content based on user feedback and conversation context.
 
 **Request Body**:
+
 ```json
 {
   "courseId": "string (UUID)",
@@ -137,6 +146,7 @@ Authorization: Bearer <your-jwt-token>
 ```
 
 **Response**:
+
 ```json
 {
   "success": true,
@@ -161,6 +171,7 @@ Authorization: Bearer <your-jwt-token>
 ```
 
 **Example Request**:
+
 ```json
 {
   "courseId": "97c23885-731c-4357-8324-7c6070f77c9b",
@@ -178,6 +189,7 @@ Authorization: Bearer <your-jwt-token>
 ```
 
 **Example Response**:
+
 ```json
 {
   "success": true,
@@ -186,12 +198,21 @@ Authorization: Bearer <your-jwt-token>
       "outline": [
         {
           "section": "Introduction to JavaScript",
-          "topics": ["What is JavaScript", "Setting up your environment", "Basic syntax"],
+          "topics": [
+            "What is JavaScript",
+            "Setting up your environment",
+            "Basic syntax"
+          ],
           "description": "Get started with JavaScript fundamentals and set up your development environment"
         },
         {
           "section": "Error Handling and Debugging",
-          "topics": ["Try-catch blocks", "Console debugging", "Common errors", "Best practices"],
+          "topics": [
+            "Try-catch blocks",
+            "Console debugging",
+            "Common errors",
+            "Best practices"
+          ],
           "description": "Learn how to handle errors gracefully and debug your JavaScript code effectively"
         }
       ],
@@ -237,7 +258,14 @@ Authorization: Bearer <your-jwt-token>
 
 **Description**: Retrieve conversation history and current content for a specific conversation.
 
+### 4. Get User Course Conversations
+
+**Endpoint**: `GET /api/courses/{courseId}/conversations`
+
+**Description**: Retrieve all chat conversations between a user and AI for a specific course. This endpoint returns all conversation history for the authenticated user in the specified course.
+
 **Response**:
+
 ```json
 {
   "success": true,
@@ -264,6 +292,7 @@ Authorization: Bearer <your-jwt-token>
 ```
 
 **Example Response**:
+
 ```json
 {
   "success": true,
@@ -317,13 +346,76 @@ Authorization: Bearer <your-jwt-token>
 }
 ```
 
-### 4. Save Course Content
+**Response**:
+
+```json
+{
+  "success": true,
+  "data": {
+    "courseId": "string",
+    "conversations": [
+      {
+        "conversationId": "string",
+        "isActive": true,
+        "createdAt": "2024-01-15T10:30:00Z",
+        "updatedAt": "2024-01-15T10:45:00Z",
+        "messageCount": 6,
+        "lastMessage": {
+          "role": "assistant",
+          "content": "I've successfully updated the course content...",
+          "timestamp": "2024-01-15T10:45:00Z"
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Create a JavaScript course",
+            "timestamp": "2024-01-15T10:30:00Z"
+          },
+          {
+            "role": "assistant",
+            "content": "I've created a comprehensive JavaScript course...",
+            "timestamp": "2024-01-15T10:31:15Z",
+            "contentSnapshot": {
+              "outline": [...],
+              "learningObjectives": [...],
+              "prerequisites": [...],
+              "estimatedDuration": "8-10 hours",
+              "difficultyLevel": "beginner"
+            }
+          }
+        ]
+      }
+    ],
+    "totalConversations": 1
+  }
+}
+```
+
+**Example Usage**:
+
+```bash
+curl -X GET "https://your-api.com/api/courses/97c23885-731c-4357-8324-7c6070f77c9b/conversations" \
+  -H "Authorization: Bearer YOUR_JWT_TOKEN" \
+  -H "Content-Type: application/json"
+```
+
+**Features**:
+
+- Returns all conversations for the authenticated user in the specified course
+- Includes complete message history for each conversation
+- Shows conversation metadata (creation date, update date, message count)
+- Provides last message preview for quick overview
+- Orders conversations by most recently updated first
+- Requires Admin or Editor role
+
+### 5. Save Course Content
 
 **Endpoint**: `POST /api/courses/{courseId}/save-content`
 
 **Description**: Save the final generated/modified course content to the course.
 
 **Request Body**:
+
 ```json
 {
   "content": {
@@ -338,6 +430,7 @@ Authorization: Bearer <your-jwt-token>
 ```
 
 **Response**:
+
 ```json
 {
   "success": true,
@@ -350,6 +443,7 @@ Authorization: Bearer <your-jwt-token>
 ```
 
 **Example Request**:
+
 ```json
 {
   "content": {
@@ -364,6 +458,7 @@ Authorization: Bearer <your-jwt-token>
 ```
 
 **Example Response**:
+
 ```json
 {
   "success": true,
@@ -380,6 +475,7 @@ Authorization: Bearer <your-jwt-token>
 ### Common Error Codes
 
 **400 Bad Request**:
+
 ```json
 {
   "success": false,
@@ -394,6 +490,7 @@ Authorization: Bearer <your-jwt-token>
 ```
 
 **401 Unauthorized**:
+
 ```json
 {
   "success": false,
@@ -405,6 +502,7 @@ Authorization: Bearer <your-jwt-token>
 ```
 
 **403 Forbidden**:
+
 ```json
 {
   "success": false,
@@ -416,6 +514,7 @@ Authorization: Bearer <your-jwt-token>
 ```
 
 **404 Not Found**:
+
 ```json
 {
   "success": false,
@@ -427,6 +526,7 @@ Authorization: Bearer <your-jwt-token>
 ```
 
 **429 Too Many Requests**:
+
 ```json
 {
   "success": false,
@@ -438,6 +538,7 @@ Authorization: Bearer <your-jwt-token>
 ```
 
 **500 Internal Server Error**:
+
 ```json
 {
   "success": false,
@@ -467,11 +568,13 @@ Authorization: Bearer <your-jwt-token>
 ### Prompt Examples
 
 **Good Prompts**:
+
 - "Create a beginner-friendly course on React hooks with practical examples"
 - "Add a section about state management using Redux Toolkit"
 - "Make the course more advanced and include TypeScript"
 
 **Poor Prompts**:
+
 - "Make it better" (too vague)
 - "Fix everything" (not specific)
 - "Add more content" (unclear what to add)
@@ -513,11 +616,11 @@ const generateContent = async (courseData) => {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
+      Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify(courseData)
+    body: JSON.stringify(courseData),
   });
-  
+
   const result = await response.json();
   return result.data;
 };
@@ -528,11 +631,11 @@ const modifyContent = async (modificationData) => {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
+      Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify(modificationData)
+    body: JSON.stringify(modificationData),
   });
-  
+
   const result = await response.json();
   return result.data;
 };
@@ -543,14 +646,14 @@ const saveContent = async (courseId, content, conversationId) => {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
+      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({
       content,
-      conversationId
-    })
+      conversationId,
+    }),
   });
-  
+
   const result = await response.json();
   return result.data;
 };
@@ -570,7 +673,7 @@ const useAiCourseGeneration = () => {
   const generateContent = useCallback(async (courseData) => {
     setLoading(true);
     setError(null);
-    
+
     try {
       const result = await generateContent(courseData);
       setConversationId(result.conversationId);
@@ -584,32 +687,35 @@ const useAiCourseGeneration = () => {
     }
   }, []);
 
-  const modifyContent = useCallback(async (userPrompt, modificationType) => {
-    if (!conversationId || !content) {
-      throw new Error('No active conversation or content');
-    }
-    
-    setLoading(true);
-    setError(null);
-    
-    try {
-      const result = await modifyContent({
-        courseId: courseData.courseId,
-        conversationId,
-        userPrompt,
-        currentContent: content,
-        modificationType
-      });
-      
-      setContent(result.modifiedContent);
-      return result;
-    } catch (err) {
-      setError(err.message);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  }, [conversationId, content]);
+  const modifyContent = useCallback(
+    async (userPrompt, modificationType) => {
+      if (!conversationId || !content) {
+        throw new Error('No active conversation or content');
+      }
+
+      setLoading(true);
+      setError(null);
+
+      try {
+        const result = await modifyContent({
+          courseId: courseData.courseId,
+          conversationId,
+          userPrompt,
+          currentContent: content,
+          modificationType,
+        });
+
+        setContent(result.modifiedContent);
+        return result;
+      } catch (err) {
+        setError(err.message);
+        throw err;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [conversationId, content],
+  );
 
   return {
     loading,
@@ -617,7 +723,7 @@ const useAiCourseGeneration = () => {
     content,
     conversationId,
     generateContent,
-    modifyContent
+    modifyContent,
   };
 };
 ```
@@ -644,8 +750,9 @@ For technical support or questions about the AI Course Generation API:
 ## Changelog
 
 ### Version 1.0.0 (Current)
+
 - Initial release of AI Course Generation API
 - Support for content generation and modification
 - Conversation history management
 - Content saving functionality
-- Rate limiting and error handling 
+- Rate limiting and error handling
