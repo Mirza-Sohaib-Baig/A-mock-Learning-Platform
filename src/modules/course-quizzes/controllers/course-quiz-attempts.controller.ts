@@ -21,6 +21,7 @@ import {
 import { CourseQuizAttemptsService } from '../services/course-quiz-attempts.service';
 import { StartQuizAttemptDto } from '../dto/start-quiz-attempt.dto';
 import { SubmitQuizAttemptDto } from '../dto/submit-quiz-attempt.dto';
+import { CourseQuizReviewResponseDto } from '../dto/course-quiz-review-response.dto';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { Request as ExpressRequest } from 'express';
 import { Req } from '@nestjs/common';
@@ -194,5 +195,41 @@ export class CourseQuizAttemptsController {
     }
 
     return this.quizAttemptsService.getCourseQuizAttempts(courseId, userId);
+  }
+
+  @Get(':attemptId/review')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get quiz attempt review',
+    description: 'Get detailed review of a submitted quiz attempt including answers, correct answers, and explanations.',
+  })
+  @ApiParam({
+    name: 'attemptId',
+    description: 'The unique identifier of the quiz attempt',
+    example: 'uuid-here',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Quiz attempt review retrieved successfully',
+    type: CourseQuizReviewResponseDto,
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'Quiz not yet submitted or cannot be reviewed',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Quiz attempt not found',
+  })
+  async getQuizReview(
+    @Param('attemptId') attemptId: string,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<CourseQuizReviewResponseDto> {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('User not authenticated');
+    }
+
+    return this.quizAttemptsService.getQuizReview(attemptId, userId);
   }
 } 

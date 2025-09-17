@@ -10,15 +10,25 @@ import { ExamTimeslot } from './entities/exam-timeslot.entity';
 import { ExamBooking } from './entities/exam-booking.entity';
 import { ExamInstance } from './entities/exam-instance.entity';
 import { CourseProgress } from '../learner/resources/entities/course-progress.entity';
+import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
 import { QuestionLibraryModule } from '../question-library/question-library.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Exam, ExamQuestion, ExamRubric, ExamTimeslot, ExamBooking, ExamInstance, CourseProgress]),
+    TypeOrmModule.forFeature([
+      Exam,
+      ExamQuestion,
+      ExamRubric,
+      ExamTimeslot,
+      ExamBooking,
+      ExamInstance,
+      CourseProgress,
+      CourseEnrollment,
+    ]),
     QuestionLibraryModule,
   ],
   controllers: [ExamsController, QuestionCategoriesController],
   providers: [ExamsService],
   exports: [ExamsService],
 })
-export class ExamsModule {} 
+export class ExamsModule {}

@@ -21,6 +21,7 @@ import {
 import { ScormQuizAttemptsService } from '../services/scorm-quiz-attempts.service';
 import { StartScormQuizAttemptDto } from '../dto/start-scorm-quiz-attempt.dto';
 import { CompleteScormQuizAttemptDto } from '../dto/complete-scorm-quiz-attempt.dto';
+import { ScormQuizReviewResponseDto } from '../dto/scorm-quiz-review-response.dto';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { Request as ExpressRequest } from 'express';
 import { Req } from '@nestjs/common';
@@ -37,7 +38,9 @@ interface AuthenticatedRequest extends ExpressRequest {
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class ScormQuizAttemptsController {
-  constructor(private readonly scormQuizAttemptsService: ScormQuizAttemptsService) {}
+  constructor(
+    private readonly scormQuizAttemptsService: ScormQuizAttemptsService,
+  ) {}
 
   @Get('debug/data')
   @HttpCode(HttpStatus.OK)
@@ -67,7 +70,7 @@ export class ScormQuizAttemptsController {
     return {
       message: 'SCORM Quiz Attempts API is working!',
       timestamp: new Date().toISOString(),
-      status: 'success'
+      status: 'success',
     };
   }
 
@@ -75,7 +78,8 @@ export class ScormQuizAttemptsController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: 'Start a new SCORM quiz attempt',
-    description: 'Start tracking a SCORM quiz attempt for an enrolled user. Works with existing course manifest structure.',
+    description:
+      'Start tracking a SCORM quiz attempt for an enrolled user. Works with existing course manifest structure.',
   })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -102,7 +106,10 @@ export class ScormQuizAttemptsController {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    return this.scormQuizAttemptsService.startScormQuizAttempt(userId, startDto);
+    return this.scormQuizAttemptsService.startScormQuizAttempt(
+      userId,
+      startDto,
+    );
   }
 
   @Post('complete')
@@ -132,14 +139,18 @@ export class ScormQuizAttemptsController {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    return this.scormQuizAttemptsService.completeScormQuizAttempt(userId, completeDto);
+    return this.scormQuizAttemptsService.completeScormQuizAttempt(
+      userId,
+      completeDto,
+    );
   }
 
   @Get(':attemptId')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get SCORM quiz attempt details',
-    description: 'Get detailed information about a specific SCORM quiz attempt.',
+    description:
+      'Get detailed information about a specific SCORM quiz attempt.',
   })
   @ApiParam({
     name: 'attemptId',
@@ -170,7 +181,8 @@ export class ScormQuizAttemptsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get user SCORM quiz attempts',
-    description: 'Get all SCORM quiz attempts for the authenticated user, optionally filtered by course.',
+    description:
+      'Get all SCORM quiz attempts for the authenticated user, optionally filtered by course.',
   })
   @ApiQuery({
     name: 'courseId',
@@ -191,14 +203,18 @@ export class ScormQuizAttemptsController {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    return this.scormQuizAttemptsService.getUserScormQuizAttempts(userId, courseId);
+    return this.scormQuizAttemptsService.getUserScormQuizAttempts(
+      userId,
+      courseId,
+    );
   }
 
   @Get('course/:courseId/attempts')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get course SCORM quiz attempts',
-    description: 'Get all SCORM quiz attempts for a specific course, optionally filtered by user.',
+    description:
+      'Get all SCORM quiz attempts for a specific course, optionally filtered by user.',
   })
   @ApiParam({
     name: 'courseId',
@@ -225,14 +241,18 @@ export class ScormQuizAttemptsController {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    return this.scormQuizAttemptsService.getCourseScormQuizAttempts(courseId, userId);
+    return this.scormQuizAttemptsService.getCourseScormQuizAttempts(
+      courseId,
+      userId,
+    );
   }
 
   @Get('course/:courseId/lesson/:lessonSlug/attempts')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get quiz attempts by lesson',
-    description: 'Get all SCORM quiz attempts for a specific lesson within a course.',
+    description:
+      'Get all SCORM quiz attempts for a specific lesson within a course.',
   })
   @ApiParam({
     name: 'courseId',
@@ -265,14 +285,19 @@ export class ScormQuizAttemptsController {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    return this.scormQuizAttemptsService.getQuizAttemptsByLesson(courseId, lessonSlug, userId);
+    return this.scormQuizAttemptsService.getQuizAttemptsByLesson(
+      courseId,
+      lessonSlug,
+      userId,
+    );
   }
 
   @Get('course/:courseId/statistics')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get quiz statistics',
-    description: 'Get statistics for all quiz attempts in a course or specific lesson.',
+    description:
+      'Get statistics for all quiz attempts in a course or specific lesson.',
   })
   @ApiParam({
     name: 'courseId',
@@ -293,14 +318,18 @@ export class ScormQuizAttemptsController {
     @Param('courseId') courseId: string,
     @Query('lessonSlug') lessonSlug?: string,
   ) {
-    return this.scormQuizAttemptsService.getQuizStatistics(courseId, lessonSlug);
+    return this.scormQuizAttemptsService.getQuizStatistics(
+      courseId,
+      lessonSlug,
+    );
   }
 
   @Get('course/:courseId/enrolled-students')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get enrolled students for a course',
-    description: 'Get list of all students enrolled in a specific course with their details.',
+    description:
+      'Get list of all students enrolled in a specific course with their details.',
   })
   @ApiParam({
     name: 'courseId',
@@ -315,9 +344,44 @@ export class ScormQuizAttemptsController {
     status: HttpStatus.NOT_FOUND,
     description: 'Course not found',
   })
-  async getEnrolledStudents(
-    @Param('courseId') courseId: string,
-  ) {
+  async getEnrolledStudents(@Param('courseId') courseId: string) {
     return this.scormQuizAttemptsService.getEnrolledStudents(courseId);
   }
-} 
+
+  @Get(':attemptId/review')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get SCORM quiz attempt review',
+    description:
+      'Get detailed review of a completed SCORM quiz attempt including answers, correct answers, and explanations.',
+  })
+  @ApiParam({
+    name: 'attemptId',
+    description: 'The unique identifier of the SCORM quiz attempt',
+    example: 'uuid-here',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'SCORM quiz attempt review retrieved successfully',
+    type: ScormQuizReviewResponseDto,
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'Quiz not yet completed or cannot be reviewed',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'SCORM quiz attempt not found',
+  })
+  async getScormQuizReview(
+    @Param('attemptId') attemptId: string,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<ScormQuizReviewResponseDto> {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('User not authenticated');
+    }
+
+    return this.scormQuizAttemptsService.getScormQuizReview(attemptId, userId);
+  }
+}

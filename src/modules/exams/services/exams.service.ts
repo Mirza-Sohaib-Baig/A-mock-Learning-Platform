@@ -7,7 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, Not, In, Raw } from 'typeorm';
+import { Repository, DataSource, Not, In } from 'typeorm';
 import { Exam, ExamStatus, ExamType } from '../entities/exam.entity';
 import { ExamQuestion } from '../entities/exam-question.entity';
 import { ExamRubric } from '../entities/exam-rubric.entity';
@@ -19,22 +19,22 @@ import {
 } from '../entities/exam-instance.entity';
 import { CourseProgress } from '../../learner/resources/entities/course-progress.entity';
 import { Course } from '../../courses/entities/course.entity';
+import {
+  CourseEnrollment,
+  EnrollmentStatus,
+} from '../../courses/entities/course-enrollment.entity';
 import { CreateExamDto } from '../dto/create-exam.dto';
 import { UpdateExamDto } from '../dto/update-exam.dto';
 import { CreateQuestionDto } from '../dto/create-question.dto';
 import { CreateRubricDto } from '../dto/create-rubric.dto';
 import { PublishExamDto } from '../dto/publish-exam.dto';
-import { GetAvailableExamsDto } from '../dto/get-available-exams.dto';
 import { UpcomingExamResponseDto } from '../dto/upcoming-exams-response.dto';
 import { PastExamResponseDto } from '../dto/past-exams-response.dto';
 import { StartExamDto } from '../dto/start-exam.dto';
 import { SubmitAnswerDto } from '../dto/submit-answer.dto';
 import { NavigateExamDto } from '../dto/navigate-exam.dto';
 import { SubmitExamDto, ExamResultResponseDto } from '../dto/submit-exam.dto';
-import {
-  ExamQuestionResponseDto,
-  ExamSessionResponseDto,
-} from '../dto/exam-question-response.dto';
+import { ExamSessionResponseDto } from '../dto/exam-question-response.dto';
 import { ExamSummaryDto } from '../dto/exam-summary.dto';
 import {
   TimeslotPaginationDto,
@@ -69,6 +69,8 @@ export class ExamsService {
     private readonly examInstanceRepository: Repository<ExamInstance>,
     @InjectRepository(CourseProgress)
     private readonly courseProgressRepository: Repository<CourseProgress>,
+    @InjectRepository(CourseEnrollment)
+    private readonly courseEnrollmentRepository: Repository<CourseEnrollment>,
     private readonly dataSource: DataSource,
     private readonly questionLibraryService: QuestionLibraryService,
   ) {}
@@ -117,15 +119,18 @@ export class ExamsService {
     }
   }
 
-  async findAll(params: {
-    page?: number;
-    limit?: number;
-    search?: string;
-    status?: ExamStatus;
-    examType?: ExamType;
-    courseId?: string;
-    instructorId?: string;
-  }, user?: User): Promise<{ items: Exam[]; total: number }> {
+  async findAll(
+    params: {
+      page?: number;
+      limit?: number;
+      search?: string;
+      status?: ExamStatus;
+      examType?: ExamType;
+      courseId?: string;
+      instructorId?: string;
+    },
+    user?: User,
+  ): Promise<{ items: Exam[]; total: number }> {
     try {
       const {
         page = 1,
@@ -141,14 +146,13 @@ export class ExamsService {
       const isSuperadmin = user ? UserFilterUtils.isSuperadmin(user) : false;
       const userId = user?.userId;
 
-
       const queryBuilder = this.examRepository.createQueryBuilder('exam');
 
       // Apply user-based filtering
       if (userId && !isSuperadmin) {
         queryBuilder.andWhere(
           '(exam.created_by = :userId OR exam.instructorId = :userId)',
-          { userId }
+          { userId },
         );
       }
 
@@ -206,7 +210,7 @@ export class ExamsService {
       if (user) {
         const isSuperadmin = UserFilterUtils.isSuperadmin(user);
         const userId = user.userId;
-        
+
         if (!isSuperadmin) {
           if (exam.createdBy !== userId && exam.instructorId !== userId) {
             throw new NotFoundException(`Exam with ID ${examId} not found`);
@@ -2368,15 +2372,23 @@ export class ExamsService {
     await queryRunner.startTransaction();
 
     try {
-      // TODO: TEMPORARILY COMMENTED OUT FOR TESTING - COURSES PART NOT COMPLETE
       // Check if user is enrolled in the course
-      // const enrollment = await queryRunner.manager.findOne(CourseProgress, {
-      //   where: { userId, courseId },
-      // });
+      const enrollment = await queryRunner.manager.findOne(CourseEnrollment, {
+        where: {
+          userId,
+          courseId,
+          enrollmentStatus: In([
+            EnrollmentStatus.ENROLLED,
+            EnrollmentStatus.COMPLETED,
+          ]),
+        },
+      });
 
-      // if (!enrollment) {
-      //   throw new BadRequestException('User is not enrolled in this course');
-      // }
+      if (!enrollment) {
+        throw new BadRequestException(
+          'User is not enrolled in this course or enrollment is not active',
+        );
+      }
 
       // Check if exam exists and belongs to the course
       const exam = await queryRunner.manager.findOne(Exam, {
@@ -3032,15 +3044,23 @@ export class ExamsService {
     search?: string,
   ): Promise<Exam[]> {
     try {
-      // TODO: TEMPORARILY COMMENTED OUT FOR TESTING - COURSES PART NOT COMPLETE
       // First, check if user is enrolled in the course
-      // const enrollment = await this.courseProgressRepository.findOne({
-      //   where: { userId, courseId },
-      // });
+      const enrollment = await this.courseEnrollmentRepository.findOne({
+        where: {
+          userId,
+          courseId,
+          enrollmentStatus: In([
+            EnrollmentStatus.ENROLLED,
+            EnrollmentStatus.COMPLETED,
+          ]),
+        },
+      });
 
-      // if (!enrollment) {
-      //   throw new BadRequestException('User is not enrolled in this course');
-      // }
+      if (!enrollment) {
+        throw new BadRequestException(
+          'User is not enrolled in this course or enrollment is not active',
+        );
+      }
 
       // Get exams that user has active bookings for (exclude cancelled bookings)
       const userActiveBookings = await this.bookingRepository.find({
@@ -3129,6 +3149,12 @@ export class ExamsService {
         .leftJoinAndSelect('booking.course', 'course')
         .leftJoinAndSelect('booking.timeslot', 'timeslot')
         .leftJoinAndSelect('exam.questions', 'questions')
+        // Join with course enrollments to ensure user is still enrolled
+        .leftJoin(
+          'course_enrollments',
+          'enrollment',
+          'enrollment.course_id = booking.courseId AND enrollment.user_id = booking.userId',
+        )
         .where('booking.userId = :userId', { userId })
         .andWhere('booking.status = :status', { status: BookingStatus.BOOKED })
         .andWhere(
@@ -3136,6 +3162,16 @@ export class ExamsService {
           // This allows rescheduled exams to appear properly
           'timeslot.date >= :today',
           { today },
+        )
+        // Only show exams for courses where user is enrolled or has completed
+        .andWhere(
+          'enrollment.enrollment_status IN (:...validEnrollmentStatuses)',
+          {
+            validEnrollmentStatuses: [
+              EnrollmentStatus.ENROLLED,
+              EnrollmentStatus.COMPLETED,
+            ],
+          },
         )
         // Exclude exams that have already been attempted by the user
         .andWhere(
