@@ -5,6 +5,7 @@ This document describes the APIs for retrieving detailed quiz results, answers, 
 ## Overview
 
 The Course Quiz Review API provides comprehensive information about completed quiz attempts, including:
+
 - User's submitted answers vs. correct answers
 - Question explanations and feedback
 - Detailed scoring breakdown
@@ -12,11 +13,13 @@ The Course Quiz Review API provides comprehensive information about completed qu
 - Next available actions (retake, review, etc.)
 
 ## Base URL
+
 ```
 /api/course-quiz-attempts
 ```
 
 ## Authentication
+
 All endpoints require JWT authentication via the `Authorization: Bearer <token>` header.
 
 ---
@@ -30,9 +33,11 @@ All endpoints require JWT authentication via the `Authorization: Bearer <token>`
 **Description:** Get detailed information about a specific quiz attempt including question responses. Enhanced to include complete quiz and question information.
 
 **Path Parameters:**
+
 - `attemptId` (string, required): The unique identifier of the quiz attempt
 
 **Response:** `200 OK`
+
 ```typescript
 {
   attemptId: string;
@@ -49,7 +54,7 @@ All endpoints require JWT authentication via the `Authorization: Bearer <token>`
   timeSpent?: number; // in minutes
   isLate: boolean;
   metadata?: any;
-  
+
   quiz: {
     quizId: string;
     title: string;
@@ -79,7 +84,7 @@ All endpoints require JWT authentication via the `Authorization: Bearer <token>`
       }
     ];
   };
-  
+
   questionAttempts: [
     {
       questionAttemptId: string;
@@ -111,17 +116,20 @@ All endpoints require JWT authentication via the `Authorization: Bearer <token>`
 **Description:** Get comprehensive review of a submitted quiz attempt with detailed breakdown of each question, including user answers, correct answers, explanations, and scoring.
 
 **Path Parameters:**
+
 - `attemptId` (string, required): The unique identifier of the quiz attempt
 
 **Requirements:**
+
 - Quiz attempt must be in "submitted" status
 - User must be the owner of the attempt
 
 **Response:** `200 OK`
+
 ```typescript
 {
   attemptId: string;
-  
+
   quiz: {
     quizId: string;
     title: string;
@@ -130,12 +138,12 @@ All endpoints require JWT authentication via the `Authorization: Bearer <token>`
     timeLimit: number; // in minutes
     totalPoints: number;
   };
-  
+
   course: {
     courseId: string;
     title: string;
   };
-  
+
   attempt: {
     attemptNumber: number;
     startedAt: Date;
@@ -144,7 +152,7 @@ All endpoints require JWT authentication via the `Authorization: Bearer <token>`
     status: string;
     isLate: boolean;
   };
-  
+
   results: {
     score: number;
     maxScore: number;
@@ -155,7 +163,7 @@ All endpoints require JWT authentication via the `Authorization: Bearer <token>`
     incorrectAnswers: number;
     unansweredQuestions: number;
   };
-  
+
   questions: [
     {
       questionId: string;
@@ -173,7 +181,7 @@ All endpoints require JWT authentication via the `Authorization: Bearer <token>`
       timeSpent?: number; // Time spent on this question in seconds
     }
   ];
-  
+
   nextActions: {
     canRetake: boolean;
     remainingAttempts: number;
@@ -183,6 +191,7 @@ All endpoints require JWT authentication via the `Authorization: Bearer <token>`
 ```
 
 **Error Responses:**
+
 - `400 Bad Request`: Quiz attempt is not submitted yet
 - `404 Not Found`: Quiz attempt not found
 - `401 Unauthorized`: User not authenticated or not authorized to view this attempt
@@ -196,12 +205,15 @@ All endpoints require JWT authentication via the `Authorization: Bearer <token>`
 ```javascript
 // GET /api/course-quiz-attempts/550e8400-e29b-41d4-a716-446655440000
 
-const response = await fetch('/api/course-quiz-attempts/550e8400-e29b-41d4-a716-446655440000', {
-  headers: {
-    'Authorization': `Bearer ${token}`,
-    'Content-Type': 'application/json',
+const response = await fetch(
+  '/api/course-quiz-attempts/550e8400-e29b-41d4-a716-446655440000',
+  {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
   },
-});
+);
 
 const attemptData = await response.json();
 console.log('Quiz attempt:', attemptData);
@@ -212,17 +224,22 @@ console.log('Quiz attempt:', attemptData);
 ```javascript
 // GET /api/course-quiz-attempts/550e8400-e29b-41d4-a716-446655440000/review
 
-const response = await fetch('/api/course-quiz-attempts/550e8400-e29b-41d4-a716-446655440000/review', {
-  headers: {
-    'Authorization': `Bearer ${token}`,
-    'Content-Type': 'application/json',
+const response = await fetch(
+  '/api/course-quiz-attempts/550e8400-e29b-41d4-a716-446655440000/review',
+  {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
   },
-});
+);
 
 const reviewData = await response.json();
 
 // Display results summary
-console.log(`Score: ${reviewData.results.score}/${reviewData.results.maxScore}`);
+console.log(
+  `Score: ${reviewData.results.score}/${reviewData.results.maxScore}`,
+);
 console.log(`Percentage: ${reviewData.results.percentage}%`);
 console.log(`Passed: ${reviewData.results.passed}`);
 
@@ -233,11 +250,11 @@ reviewData.questions.forEach((question, index) => {
   console.log(`Correct Answer: ${JSON.stringify(question.correctAnswer)}`);
   console.log(`Correct: ${question.isCorrect}`);
   console.log(`Points: ${question.pointsEarned}/${question.maxPoints}`);
-  
+
   if (question.explanation) {
     console.log(`Explanation: ${question.explanation}`);
   }
-  
+
   if (question.feedback) {
     console.log(`Feedback: ${question.feedback}`);
   }
@@ -253,6 +270,7 @@ reviewData.questions.forEach((question, index) => {
 The quiz review API provides all the data needed to create a comprehensive results interface similar to the image you showed. Here's how to structure the frontend:
 
 #### 1. Results Header
+
 ```javascript
 // Display overall results
 const { results, quiz, attempt } = reviewData;
@@ -260,39 +278,56 @@ const { results, quiz, attempt } = reviewData;
 // Show score and grade
 <div className="results-header">
   <h2>Your Grade: {results.percentage.toFixed(1)}%</h2>
-  <p>To pass you need to score {quiz.passingScore}% or higher. You have scored {results.percentage.toFixed(1)}%.</p>
+  <p>
+    To pass you need to score {quiz.passingScore}% or higher. You have scored{' '}
+    {results.percentage.toFixed(1)}%.
+  </p>
   <div className="score-breakdown">
-    <span>Final Score: {results.score} out of {results.maxScore}</span>
+    <span>
+      Final Score: {results.score} out of {results.maxScore}
+    </span>
     <span>Status: {results.passed ? 'PASSED' : 'FAILED'}</span>
   </div>
-</div>
+</div>;
 ```
 
 #### 2. Question-by-Question Review
+
 ```javascript
 // Display each question with answers
 reviewData.questions.map((question, index) => (
   <div key={question.questionId} className="question-review">
     <h3>Question {index + 1}</h3>
     <p className="question-text">{question.questionText}</p>
-    
+
     {/* Show options for multiple choice */}
     {question.questionType === 'multiple_choice' && (
       <div className="options">
-        {question.options.map(option => (
-          <div key={option.id} className={`option ${
-            option.id === question.correctAnswer.answer ? 'correct' : 
-            option.id === question.userAnswer?.answer ? 'selected' : ''
-          }`}>
+        {question.options.map((option) => (
+          <div
+            key={option.id}
+            className={`option ${
+              option.id === question.correctAnswer.answer
+                ? 'correct'
+                : option.id === question.userAnswer?.answer
+                  ? 'selected'
+                  : ''
+            }`}
+          >
             <span className="option-label">{option.id.toUpperCase()}.</span>
             <span className="option-text">{option.text}</span>
-            {option.id === question.correctAnswer.answer && <span className="correct-indicator">✓</span>}
-            {option.id === question.userAnswer?.answer && !question.isCorrect && <span className="incorrect-indicator">✗</span>}
+            {option.id === question.correctAnswer.answer && (
+              <span className="correct-indicator">✓</span>
+            )}
+            {option.id === question.userAnswer?.answer &&
+              !question.isCorrect && (
+                <span className="incorrect-indicator">✗</span>
+              )}
           </div>
         ))}
       </div>
     )}
-    
+
     {/* Show explanation */}
     {question.explanation && (
       <div className="explanation">
@@ -300,19 +335,22 @@ reviewData.questions.map((question, index) => (
         <p>{question.explanation}</p>
       </div>
     )}
-    
+
     {/* Show scoring */}
     <div className="question-score">
-      <span>Points: {question.pointsEarned}/{question.maxPoints}</span>
+      <span>
+        Points: {question.pointsEarned}/{question.maxPoints}
+      </span>
       <span className={question.isCorrect ? 'correct' : 'incorrect'}>
         {question.isCorrect ? 'Correct' : 'Incorrect'}
       </span>
     </div>
   </div>
-))
+));
 ```
 
 #### 3. Next Actions
+
 ```javascript
 // Show available actions
 const { nextActions } = reviewData;
@@ -323,15 +361,11 @@ const { nextActions } = reviewData;
       Retake Quiz ({nextActions.remainingAttempts} attempts remaining)
     </button>
   )}
-  
-  <button onClick={() => window.print()}>
-    Print Results
-  </button>
-  
-  <button onClick={() => navigateBack()}>
-    Back to Course
-  </button>
-</div>
+
+  <button onClick={() => window.print()}>Print Results</button>
+
+  <button onClick={() => navigateBack()}>Back to Course</button>
+</div>;
 ```
 
 ---
@@ -339,62 +373,66 @@ const { nextActions } = reviewData;
 ## Question Types and Answer Formats
 
 ### Multiple Choice
+
 ```typescript
 // User Answer Format
 {
-  answer: "b" // Selected option ID
+  answer: 'b'; // Selected option ID
 }
 
-// Correct Answer Format  
+// Correct Answer Format
 {
-  answer: "b" // Correct option ID
+  answer: 'b'; // Correct option ID
 }
 
 // Options Format
 [
-  { id: "a", text: "Option A text" },
-  { id: "b", text: "Option B text" },
-  { id: "c", text: "Option C text" },
-  { id: "d", text: "Option D text" }
-]
+  { id: 'a', text: 'Option A text' },
+  { id: 'b', text: 'Option B text' },
+  { id: 'c', text: 'Option C text' },
+  { id: 'd', text: 'Option D text' },
+];
 ```
 
 ### True/False
+
 ```typescript
 // User Answer Format
 {
-  answer: true // or false
+  answer: true; // or false
 }
 
 // Correct Answer Format
 {
-  answer: true // or false
+  answer: true; // or false
 }
 ```
 
 ### Fill in the Blank
+
 ```typescript
 // User Answer Format
 {
-  answer: "user typed answer"
+  answer: 'user typed answer';
 }
 
 // Correct Answer Format
 {
-  answer: "expected answer"
+  answer: 'expected answer';
 }
 ```
 
 ### Essay/Short Answer
+
 ```typescript
 // User Answer Format
 {
-  answer: "User's essay response..."
+  answer: "User's essay response...";
 }
 
 // Correct Answer Format
 {
-  answer: "Sample answer or grading rubric"
+  answer: 'Sample answer or grading rubric';
 }
 ```
 
@@ -404,16 +442,19 @@ const { nextActions } = reviewData;
 
 ```javascript
 try {
-  const response = await fetch(`/api/course-quiz-attempts/${attemptId}/review`, {
-    headers: {
-      'Authorization': `Bearer ${token}`,
-      'Content-Type': 'application/json',
+  const response = await fetch(
+    `/api/course-quiz-attempts/${attemptId}/review`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
     },
-  });
+  );
 
   if (!response.ok) {
     const error = await response.json();
-    
+
     switch (response.status) {
       case 400:
         console.error('Quiz not yet submitted:', error.message);
@@ -428,13 +469,12 @@ try {
       default:
         console.error('Unexpected error:', error.message);
     }
-    
+
     return;
   }
 
   const reviewData = await response.json();
   // Process the review data...
-  
 } catch (error) {
   console.error('Network error:', error);
   // Handle network errors
@@ -452,4 +492,3 @@ try {
 5. **Extensibility**: The metadata fields allow for future enhancements without breaking changes
 
 This API provides all the information needed to create a comprehensive quiz results interface that matches the design shown in your image, including user answers, correct answers, explanations, and detailed scoring breakdowns.
-
