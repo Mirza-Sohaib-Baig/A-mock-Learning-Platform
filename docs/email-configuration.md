@@ -1,6 +1,6 @@
 # Email Configuration Guide
 
-This application supports both **Mailtrap** (for testing) and **SendGrid** (for production) email providers. You can easily switch between them using environment variables.
+This application supports **Mailtrap** (for development/testing), **Brevo** (for staging), and **SendGrid** (for production) email providers. You can easily switch between them using environment variables.
 
 ## Configuration
 
@@ -8,9 +8,9 @@ This application supports both **Mailtrap** (for testing) and **SendGrid** (for 
 
 Add these variables to your `.env` file:
 
-#### For Mailtrap (Testing - Default)
+#### For Mailtrap (Development/Testing - Default)
 ```env
-# Email Provider (mailtrap or sendgrid)
+# Email Provider (mailtrap, brevo, or sendgrid)
 EMAIL_PROVIDER=mailtrap
 
 # Mailtrap Configuration
@@ -21,9 +21,22 @@ MAILTRAP_PASSWORD=8aa9d3ce76ba0e
 MAILTRAP_FROM_EMAIL=noreply@yourcompany.com
 ```
 
+#### For Brevo (Staging)
+```env
+# Email Provider (mailtrap, brevo, or sendgrid)
+EMAIL_PROVIDER=brevo
+
+# Brevo Configuration
+BREVO_HOST=smtp-relay.brevo.com
+BREVO_PORT=587
+BREVO_USERNAME=your_brevo_username
+BREVO_PASSWORD=your_brevo_password
+BREVO_FROM_EMAIL=your_verified_sender@yourdomain.com
+```
+
 #### For SendGrid (Production)
 ```env
-# Email Provider (mailtrap or sendgrid)
+# Email Provider (mailtrap, brevo, or sendgrid)
 EMAIL_PROVIDER=sendgrid
 
 # SendGrid Configuration
@@ -33,9 +46,14 @@ SENDGRID_FROM_EMAIL=your_verified_sender@yourdomain.com
 
 ## Switching Between Providers
 
-### To use Mailtrap (Testing)
+### To use Mailtrap (Development/Testing)
 ```env
 EMAIL_PROVIDER=mailtrap
+```
+
+### To use Brevo (Staging)
+```env
+EMAIL_PROVIDER=brevo
 ```
 
 ### To use SendGrid (Production)
@@ -87,6 +105,25 @@ Content-Type: application/json
 - **Username**: `9fe917cf1a661d`
 - **Password**: `8aa9d3ce76ba0e`
 
+## Brevo Setup
+
+1. Go to [Brevo.com](https://www.brevo.com)
+2. Create an account
+3. Go to Settings → SMTP & API
+4. Navigate to SMTP settings
+5. Copy your SMTP credentials:
+   - **Host**: `smtp-relay.brevo.com`
+   - **Port**: `587`
+   - **Username**: Your Brevo login email
+   - **Password**: Your Brevo SMTP key (not your account password)
+6. Verify your sender email address
+7. Add credentials to your `.env` file
+
+### Brevo Requirements
+- **SMTP Key**: Use your Brevo SMTP key, not your account password
+- **From Email**: Must be verified in Brevo dashboard
+- **Sender Verification**: Required for production use
+
 ## SendGrid Setup
 
 1. Go to [SendGrid.com](https://sendgrid.com)
@@ -117,12 +154,18 @@ The application uses HTML email templates for:
    - Verify credentials in `.env`
    - Check application logs
 
-2. **SendGrid emails not sent**
+2. **Brevo emails not sent**
+   - Verify SMTP credentials are correct
+   - Ensure sender email is verified in Brevo dashboard
+   - Check that you're using SMTP key, not account password
+   - Check Brevo dashboard for errors
+
+3. **SendGrid emails not sent**
    - Verify API key format (starts with `SG.`)
    - Ensure sender email is verified
    - Check SendGrid dashboard for errors
 
-3. **Email service not initialized**
+4. **Email service not initialized**
    - Check `EMAIL_PROVIDER` environment variable
    - Verify all required credentials are set
    - Check application startup logs
@@ -138,6 +181,12 @@ Look for these log messages in your application:
 🔧 Host: sandbox.smtp.mailtrap.io:2525
 🔧 Username: 9fe917cf1a661d
 ✅ Mailtrap initialized successfully
+
+🔧 Initializing email service with provider: brevo
+🔧 Initializing Brevo...
+🔧 Host: smtp-relay.brevo.com:587
+🔧 Username: your-email@domain.com
+✅ Brevo initialized successfully
 ```
 
 **Successful Email Send:**
@@ -148,6 +197,12 @@ Look for these log messages in your application:
 ✅ Email sent successfully to user@example.com
 📧 Message ID: <message-id>
 📧 Preview URL: https://mailtrap.io/inboxes/...
+
+📧 Starting email send process for: user@example.com
+📧 Using provider: brevo
+📧 Sending email via Brevo to: user@example.com
+✅ Email sent successfully to user@example.com
+📧 Message ID: <message-id>
 ```
 
 ## Security Notes
