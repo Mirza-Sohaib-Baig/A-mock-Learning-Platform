@@ -28,19 +28,19 @@ export class BasicUserInfoDto {
 
 export class ProfileDataDto {
   @ApiProperty({ description: 'Bio' })
-  bio?: string;
+  bio?: string | null;
 
   @ApiProperty({ description: 'LinkedIn URL' })
-  linkedinUrl?: string;
+  linkedinUrl?: string | null;
 
   @ApiProperty({ description: 'Website URL' })
-  websiteUrl?: string;
+  websiteUrl?: string | null;
 
   @ApiProperty({ description: 'Portfolio URL' })
-  portfolioUrl?: string;
+  portfolioUrl?: string | null;
 
   @ApiProperty({ description: 'Phone number' })
-  phone?: string;
+  phone?: string | null;
 
   @ApiProperty({ description: 'Skills and interests' })
   skillsAndInterests?: string[];
@@ -214,4 +214,4 @@ export class AccountDataExportDto {
 
   @ApiProperty({ description: 'Total certifications earned' })
   totalCertificationsEarned: number;
-} 
+}

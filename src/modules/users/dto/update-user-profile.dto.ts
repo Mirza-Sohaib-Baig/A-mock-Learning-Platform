@@ -1,11 +1,17 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsOptional, IsString, IsArray, IsEnum } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  IsArray,
+  IsEnum,
+  IsBoolean,
+} from 'class-validator';
 
 export enum CareerStage {
   Learner = 'Learner',
   Interns = 'Interns',
   JuniorDeveloper = 'Junior Developer',
-  DevOpsEngineer = 'DevOps Engineer'
+  DevOpsEngineer = 'DevOps Engineer',
 }
 
 export class UpdateUserProfileDto {
@@ -39,14 +45,61 @@ export class UpdateUserProfileDto {
   @IsString()
   resumePath?: string;
 
-  @ApiProperty({ description: 'Skills and interests', type: [String], required: false })
+  @ApiProperty({
+    description: 'Skills and interests',
+    type: [String],
+    required: false,
+  })
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
   skillsAndInterests?: string[];
 
-  @ApiProperty({ description: 'Career stage', enum: CareerStage, required: false })
+  @ApiProperty({
+    description: 'Career stage',
+    enum: CareerStage,
+    required: false,
+  })
   @IsOptional()
   @IsEnum(CareerStage)
   careerStage?: CareerStage;
-} 
+
+  // Profile Visibility Settings
+  @ApiProperty({
+    description:
+      'Profile information visibility (LinkedIn, Website, Portfolio)',
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  profileInformationVisible?: boolean;
+
+  @ApiProperty({ description: 'Bio section visibility', required: false })
+  @IsOptional()
+  @IsBoolean()
+  bioVisible?: boolean;
+
+  @ApiProperty({
+    description: 'Skills and interests section visibility',
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  skillsInterestsVisible?: boolean;
+
+  @ApiProperty({
+    description: 'Learning goals section visibility',
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  learningGoalsVisible?: boolean;
+
+  @ApiProperty({
+    description: 'Employment history section visibility',
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  employmentHistoryVisible?: boolean;
+}

@@ -7,21 +7,54 @@ import { LearningGoal } from '../entities/learning-goal.entity';
 import { EmploymentHistory } from '../entities/employment-history.entity';
 import { ProfileQuestion } from '../entities/profile-question.entity';
 import { ProfileQuestionAnswer } from '../entities/profile-question-answer.entity';
-import { CreateCareerObjectiveDto, UpdateCareerObjectiveDto } from '../dto/career-objective.dto';
-import { CreateLearningGoalDto, UpdateLearningGoalDto } from '../dto/learning-goal.dto';
-import { CreateEmploymentHistoryDto, UpdateEmploymentHistoryDto } from '../dto/employment-history.dto';
-import { CreateProfileQuestionAnswerDto, UpdateProfileQuestionAnswerDto } from '../dto/profile-question.dto';
+import {
+  CreateCareerObjectiveDto,
+  UpdateCareerObjectiveDto,
+} from '../dto/career-objective.dto';
+import {
+  CreateLearningGoalDto,
+  UpdateLearningGoalDto,
+} from '../dto/learning-goal.dto';
+import {
+  CreateEmploymentHistoryDto,
+  UpdateEmploymentHistoryDto,
+} from '../dto/employment-history.dto';
+import {
+  CreateProfileQuestionAnswerDto,
+  UpdateProfileQuestionAnswerDto,
+} from '../dto/profile-question.dto';
 import { UpdateUserProfileDto } from '../dto/update-user-profile.dto';
+import { UpdateProfileVisibilityDto } from '../dto/update-profile-visibility.dto';
 import { ProfileCompletionService } from './profile-completion.service';
 import { User } from '../entities/user.entity';
 import { AttachmentsService } from '../../attachments/services/attachments.service';
 import { UploadResumeDto, ResumeResponseDto } from '../dto/resume.dto';
-import { ProfileImageResponseDto, BannerImageResponseDto, UserImagesResponseDto } from '../dto/profile-image.dto';
+import {
+  ProfileImageResponseDto,
+  BannerImageResponseDto,
+  UserImagesResponseDto,
+} from '../dto/profile-image.dto';
 import { Course } from '../../courses/entities/course.entity';
 import { CourseProgress } from '../../learner/resources/entities/course-progress.entity';
-import { UserCourseInteraction, CourseInteractionType } from '../../learner/courses/entities/user-course-interaction.entity';
-import { ExamInstance, ExamInstanceStatus } from '../../exams/entities/exam-instance.entity';
-import { AccountDataExportDto, BasicUserInfoDto, ProfileDataDto, CourseCompletionDto, CertificationDto, CareerObjectiveDto, LearningGoalDto, EmploymentHistoryDto, ExamResultDto } from '../dto/account-data-export.dto';
+import {
+  UserCourseInteraction,
+  CourseInteractionType,
+} from '../../learner/courses/entities/user-course-interaction.entity';
+import {
+  ExamInstance,
+  ExamInstanceStatus,
+} from '../../exams/entities/exam-instance.entity';
+import {
+  AccountDataExportDto,
+  BasicUserInfoDto,
+  ProfileDataDto,
+  CourseCompletionDto,
+  CertificationDto,
+  CareerObjectiveDto,
+  LearningGoalDto,
+  EmploymentHistoryDto,
+  ExamResultDto,
+} from '../dto/account-data-export.dto';
 import * as puppeteer from 'puppeteer';
 
 @Injectable()
@@ -50,7 +83,7 @@ export class ProfileService {
     @InjectRepository(ExamInstance)
     private examInstanceRepository: Repository<ExamInstance>,
     private profileCompletionService: ProfileCompletionService,
-    private attachmentsService: AttachmentsService
+    private attachmentsService: AttachmentsService,
   ) {}
 
   // ===== PROFILE QUESTIONS & ANSWERS =====
@@ -61,18 +94,20 @@ export class ProfileService {
   async getProfileQuestions(): Promise<ProfileQuestion[]> {
     return this.profileQuestionRepository.find({
       where: { isActive: true },
-      order: { sortOrder: 'ASC' }
+      order: { sortOrder: 'ASC' },
     });
   }
 
   /**
    * Get user's answers to profile questions
    */
-  async getUserProfileAnswers(userId: string): Promise<ProfileQuestionAnswer[]> {
+  async getUserProfileAnswers(
+    userId: string,
+  ): Promise<ProfileQuestionAnswer[]> {
     return this.profileQuestionAnswerRepository.find({
       where: { user: { userId } },
       relations: ['question'],
-      order: { createdAt: 'ASC' }
+      order: { createdAt: 'ASC' },
     });
   }
 
@@ -80,12 +115,12 @@ export class ProfileService {
    * Answer a profile question
    */
   async answerProfileQuestion(
-    userId: string, 
-    createAnswerDto: CreateProfileQuestionAnswerDto
+    userId: string,
+    createAnswerDto: CreateProfileQuestionAnswerDto,
   ): Promise<ProfileQuestionAnswer> {
     // Check if question exists and is active
     const question = await this.profileQuestionRepository.findOne({
-      where: { id: createAnswerDto.questionId, isActive: true }
+      where: { id: createAnswerDto.questionId, isActive: true },
     });
 
     if (!question) {
@@ -94,16 +129,17 @@ export class ProfileService {
 
     // Check if user already answered this question
     const existingAnswer = await this.profileQuestionAnswerRepository.findOne({
-      where: { 
-        user: { userId }, 
-        question: { id: createAnswerDto.questionId } 
-      }
+      where: {
+        user: { userId },
+        question: { id: createAnswerDto.questionId },
+      },
     });
 
     if (existingAnswer) {
       // Update existing answer
       existingAnswer.answerValue = createAnswerDto.answerValue;
-      existingAnswer.answerMetadata = createAnswerDto.answerMetadata || existingAnswer.answerMetadata;
+      existingAnswer.answerMetadata =
+        createAnswerDto.answerMetadata || existingAnswer.answerMetadata;
       existingAnswer.updatedAt = new Date();
       return this.profileQuestionAnswerRepository.save(existingAnswer);
     }
@@ -125,11 +161,11 @@ export class ProfileService {
   async updateProfileAnswer(
     userId: string,
     answerId: string,
-    updateAnswerDto: UpdateProfileQuestionAnswerDto
+    updateAnswerDto: UpdateProfileQuestionAnswerDto,
   ): Promise<ProfileQuestionAnswer> {
     const answer = await this.profileQuestionAnswerRepository.findOne({
       where: { id: answerId, user: { userId } },
-      relations: ['question']
+      relations: ['question'],
     });
 
     if (!answer) {
@@ -138,7 +174,7 @@ export class ProfileService {
 
     Object.assign(answer, updateAnswerDto);
     answer.updatedAt = new Date();
-    
+
     return this.profileQuestionAnswerRepository.save(answer);
   }
 
@@ -155,18 +191,18 @@ export class ProfileService {
    * Update user's basic profile
    */
   async updateUserProfile(
-    userId: string, 
-    updateProfileDto: UpdateUserProfileDto
+    userId: string,
+    updateProfileDto: UpdateUserProfileDto,
   ): Promise<UserProfile> {
     let profile = await this.userProfileRepository.findOne({
-      where: { user: { userId } }
+      where: { user: { userId } },
     });
 
     if (!profile) {
       // Create new profile if it doesn't exist
       profile = this.userProfileRepository.create({
         user: { userId },
-        ...updateProfileDto
+        ...updateProfileDto,
       });
     } else {
       // Update existing profile
@@ -192,8 +228,8 @@ export class ProfileService {
           imageUrl: true,
           roles: true,
           bannerUrl: true,
-        }
-      }
+        },
+      },
     });
 
     if (!profile) {
@@ -209,6 +245,137 @@ export class ProfileService {
     return profile;
   }
 
+  /**
+   * Update profile visibility settings
+   */
+  async updateProfileVisibility(
+    userId: string,
+    visibilityDto: UpdateProfileVisibilityDto,
+  ): Promise<UserProfile> {
+    let profile = await this.userProfileRepository.findOne({
+      where: { user: { userId } },
+    });
+
+    if (!profile) {
+      // Create new profile if it doesn't exist with visibility settings
+      profile = this.userProfileRepository.create({
+        user: { userId },
+        careerStage: 'Learner',
+        skillsAndInterests: [],
+        ...visibilityDto,
+      });
+    } else {
+      // Update existing profile with visibility settings
+      Object.assign(profile, visibilityDto);
+    }
+
+    return this.userProfileRepository.save(profile);
+  }
+
+  /**
+   * Get another user's profile with visibility filtering applied
+   */
+  async getPublicUserProfile(
+    targetUserId: string,
+    requestingUserId?: string,
+  ): Promise<UserProfile | null> {
+    const profile = await this.userProfileRepository.findOne({
+      where: { user: { userId: targetUserId } },
+      relations: ['user'],
+      select: {
+        user: {
+          userId: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          imageUrl: true,
+          bannerUrl: true,
+        },
+      },
+    });
+
+    if (!profile) {
+      return null;
+    }
+
+    // If requesting their own profile, return everything
+    if (requestingUserId === targetUserId) {
+      return profile;
+    }
+
+    // Apply visibility filtering for other users
+    const filteredProfile = { ...profile };
+
+    // Filter profile information (LinkedIn, Website, Portfolio)
+    if (!profile.profileInformationVisible) {
+      filteredProfile.linkedinUrl = null;
+      filteredProfile.websiteUrl = null;
+      filteredProfile.portfolioUrl = null;
+      filteredProfile.phone = null;
+    }
+
+    // Filter bio
+    if (!profile.bioVisible) {
+      filteredProfile.bio = null;
+    }
+
+    // Filter skills and interests
+    if (!profile.skillsInterestsVisible) {
+      filteredProfile.skillsAndInterests = [];
+    }
+
+    return filteredProfile;
+  }
+
+  /**
+   * Check if a user's profile section is visible to another user
+   */
+  async isProfileSectionVisible(
+    targetUserId: string,
+    section:
+      | 'profileInformation'
+      | 'bio'
+      | 'skillsInterests'
+      | 'learningGoals'
+      | 'employmentHistory',
+    requestingUserId?: string,
+  ): Promise<boolean> {
+    // Own profile is always visible
+    if (requestingUserId === targetUserId) {
+      return true;
+    }
+
+    const profile = await this.userProfileRepository.findOne({
+      where: { user: { userId: targetUserId } },
+      select: [
+        'profileInformationVisible',
+        'bioVisible',
+        'skillsInterestsVisible',
+        'learningGoalsVisible',
+        'employmentHistoryVisible',
+      ],
+    });
+
+    if (!profile) {
+      return false;
+    }
+
+    switch (section) {
+      case 'profileInformation':
+        return profile.profileInformationVisible ?? true;
+      case 'bio':
+        return profile.bioVisible ?? true;
+      case 'skillsInterests':
+        return profile.skillsInterestsVisible ?? true;
+      case 'learningGoals':
+        return profile.learningGoalsVisible ?? true;
+      case 'employmentHistory':
+        return profile.employmentHistoryVisible ?? false;
+      default:
+        return false;
+    }
+  }
+
   // ===== CAREER OBJECTIVES =====
 
   /**
@@ -217,20 +384,41 @@ export class ProfileService {
   async getCareerObjectives(userId: string): Promise<CareerObjective[]> {
     return this.careerObjectiveRepository.find({
       where: { user: { userId } },
-      order: { sortOrder: 'ASC' }
+      order: { sortOrder: 'ASC' },
     });
+  }
+
+  /**
+   * Get user's career objectives with visibility filtering
+   */
+  async getCareerObjectivesForUser(
+    targetUserId: string,
+    requestingUserId?: string,
+  ): Promise<CareerObjective[]> {
+    // Check if learning goals are visible
+    const isVisible = await this.isProfileSectionVisible(
+      targetUserId,
+      'learningGoals',
+      requestingUserId,
+    );
+
+    if (!isVisible) {
+      return [];
+    }
+
+    return this.getCareerObjectives(targetUserId);
   }
 
   /**
    * Create a new career objective
    */
   async createCareerObjective(
-    userId: string, 
-    createDto: CreateCareerObjectiveDto
+    userId: string,
+    createDto: CreateCareerObjectiveDto,
   ): Promise<CareerObjective> {
     const objective = this.careerObjectiveRepository.create({
       user: { userId },
-      ...createDto
+      ...createDto,
     });
 
     return this.careerObjectiveRepository.save(objective);
@@ -242,10 +430,10 @@ export class ProfileService {
   async updateCareerObjective(
     userId: string,
     objectiveId: string,
-    updateDto: UpdateCareerObjectiveDto
+    updateDto: UpdateCareerObjectiveDto,
   ): Promise<CareerObjective> {
     const objective = await this.careerObjectiveRepository.findOne({
-      where: { id: objectiveId, user: { userId } }
+      where: { id: objectiveId, user: { userId } },
     });
 
     if (!objective) {
@@ -254,17 +442,20 @@ export class ProfileService {
 
     Object.assign(objective, updateDto);
     objective.updatedAt = new Date();
-    
+
     return this.careerObjectiveRepository.save(objective);
   }
 
   /**
    * Delete a career objective
    */
-  async deleteCareerObjective(userId: string, objectiveId: string): Promise<void> {
+  async deleteCareerObjective(
+    userId: string,
+    objectiveId: string,
+  ): Promise<void> {
     const result = await this.careerObjectiveRepository.delete({
       id: objectiveId,
-      user: { userId }
+      user: { userId },
     });
 
     if (result.affected === 0) {
@@ -280,20 +471,41 @@ export class ProfileService {
   async getLearningGoals(userId: string): Promise<LearningGoal[]> {
     return this.learningGoalRepository.find({
       where: { user: { userId } },
-      order: { sortOrder: 'ASC' }
+      order: { sortOrder: 'ASC' },
     });
+  }
+
+  /**
+   * Get user's learning goals with visibility filtering
+   */
+  async getLearningGoalsForUser(
+    targetUserId: string,
+    requestingUserId?: string,
+  ): Promise<LearningGoal[]> {
+    // Check if learning goals are visible
+    const isVisible = await this.isProfileSectionVisible(
+      targetUserId,
+      'learningGoals',
+      requestingUserId,
+    );
+
+    if (!isVisible) {
+      return [];
+    }
+
+    return this.getLearningGoals(targetUserId);
   }
 
   /**
    * Create a new learning goal
    */
   async createLearningGoal(
-    userId: string, 
-    createDto: CreateLearningGoalDto
+    userId: string,
+    createDto: CreateLearningGoalDto,
   ): Promise<LearningGoal> {
     const goal = this.learningGoalRepository.create({
       user: { userId },
-      ...createDto
+      ...createDto,
     });
 
     return this.learningGoalRepository.save(goal);
@@ -305,10 +517,10 @@ export class ProfileService {
   async updateLearningGoal(
     userId: string,
     goalId: string,
-    updateDto: UpdateLearningGoalDto
+    updateDto: UpdateLearningGoalDto,
   ): Promise<LearningGoal> {
     const goal = await this.learningGoalRepository.findOne({
-      where: { id: goalId, user: { userId } }
+      where: { id: goalId, user: { userId } },
     });
 
     if (!goal) {
@@ -317,7 +529,7 @@ export class ProfileService {
 
     Object.assign(goal, updateDto);
     goal.updatedAt = new Date();
-    
+
     return this.learningGoalRepository.save(goal);
   }
 
@@ -327,7 +539,7 @@ export class ProfileService {
   async deleteLearningGoal(userId: string, goalId: string): Promise<void> {
     const result = await this.learningGoalRepository.delete({
       id: goalId,
-      user: { userId }
+      user: { userId },
     });
 
     if (result.affected === 0) {
@@ -343,33 +555,57 @@ export class ProfileService {
   async getEmploymentHistory(userId: string): Promise<EmploymentHistory[]> {
     return this.employmentHistoryRepository.find({
       where: { user: { userId } },
-      order: { sortOrder: 'ASC' }
+      order: { sortOrder: 'ASC' },
     });
+  }
+
+  /**
+   * Get user's employment history with visibility filtering
+   */
+  async getEmploymentHistoryForUser(
+    targetUserId: string,
+    requestingUserId?: string,
+  ): Promise<EmploymentHistory[]> {
+    // Check if employment history is visible
+    const isVisible = await this.isProfileSectionVisible(
+      targetUserId,
+      'employmentHistory',
+      requestingUserId,
+    );
+
+    if (!isVisible) {
+      return [];
+    }
+
+    return this.getEmploymentHistory(targetUserId);
   }
 
   /**
    * Create a new employment history entry
    */
   async createEmploymentHistory(
-    userId: string, 
-    createDto: CreateEmploymentHistoryDto
+    userId: string,
+    createDto: CreateEmploymentHistoryDto,
   ): Promise<EmploymentHistory> {
     const employment = new EmploymentHistory();
-    
+
     employment.user = { userId } as User;
     employment.jobTitle = createDto.jobTitle;
     employment.companyName = createDto.companyName;
     employment.employmentType = createDto.employmentType;
     employment.workMode = createDto.workMode;
     employment.startDate = new Date(createDto.startDate);
-    
+
     // Handle endDate - set to null if isCurrent and no endDate, otherwise convert to Date
-    if (createDto.isCurrent && (!createDto.endDate || createDto.endDate.trim() === '')) {
+    if (
+      createDto.isCurrent &&
+      (!createDto.endDate || createDto.endDate.trim() === '')
+    ) {
       employment.endDate = null;
     } else if (createDto.endDate) {
       employment.endDate = new Date(createDto.endDate);
     }
-    
+
     employment.isCurrent = createDto.isCurrent || false;
     employment.location = createDto.location || null;
     employment.salary = createDto.salary || null;
@@ -387,10 +623,10 @@ export class ProfileService {
   async updateEmploymentHistory(
     userId: string,
     employmentId: string,
-    updateDto: UpdateEmploymentHistoryDto
+    updateDto: UpdateEmploymentHistoryDto,
   ): Promise<EmploymentHistory> {
     const employment = await this.employmentHistoryRepository.findOne({
-      where: { id: employmentId, user: { userId } }
+      where: { id: employmentId, user: { userId } },
     });
 
     if (!employment) {
@@ -399,9 +635,12 @@ export class ProfileService {
 
     // Create a processed update object with converted dates
     const processedUpdate: any = { ...updateDto };
-    
+
     // Handle endDate - set to null if isCurrent and no endDate, otherwise convert to Date
-    if (updateDto.isCurrent && (!updateDto.endDate || updateDto.endDate.trim() === '')) {
+    if (
+      updateDto.isCurrent &&
+      (!updateDto.endDate || updateDto.endDate.trim() === '')
+    ) {
       processedUpdate.endDate = null;
     } else if (updateDto.endDate) {
       processedUpdate.endDate = new Date(updateDto.endDate);
@@ -414,17 +653,20 @@ export class ProfileService {
 
     Object.assign(employment, processedUpdate);
     employment.updatedAt = new Date();
-    
+
     return this.employmentHistoryRepository.save(employment);
   }
 
   /**
    * Delete an employment history entry
    */
-  async deleteEmploymentHistory(userId: string, employmentId: string): Promise<void> {
+  async deleteEmploymentHistory(
+    userId: string,
+    employmentId: string,
+  ): Promise<void> {
     const result = await this.employmentHistoryRepository.delete({
       id: employmentId,
-      user: { userId }
+      user: { userId },
     });
 
     if (result.affected === 0) {
@@ -440,8 +682,11 @@ export class ProfileService {
   async getProfileCompletion(userId: string) {
     const questions = await this.getProfileQuestions();
     const userAnswers = await this.getUserProfileAnswers(userId);
-    
-    return this.profileCompletionService.calculateProfileCompletion(questions, userAnswers);
+
+    return this.profileCompletionService.calculateProfileCompletion(
+      questions,
+      userAnswers,
+    );
   }
 
   /**
@@ -450,7 +695,7 @@ export class ProfileService {
   async getCompleteProfile(userId: string) {
     // Ensure user profile exists
     const profile = await this.getOrCreateUserProfile(userId);
-    
+
     const [
       questions,
       userAnswers,
@@ -467,7 +712,11 @@ export class ProfileService {
       // this.getCertificates(userId) // Removed as per edit hint
     ]);
 
-    const completionData = this.profileCompletionService.calculateProfileCompletion(questions, userAnswers);
+    const completionData =
+      this.profileCompletionService.calculateProfileCompletion(
+        questions,
+        userAnswers,
+      );
 
     return {
       profile,
@@ -476,7 +725,10 @@ export class ProfileService {
       learningGoals,
       employmentHistory,
       // certificates, // Removed as per edit hint
-      questionsStatus: this.profileCompletionService.getProfileQuestionsStatus(questions, userAnswers)
+      questionsStatus: this.profileCompletionService.getProfileQuestionsStatus(
+        questions,
+        userAnswers,
+      ),
     };
   }
 
@@ -486,9 +738,9 @@ export class ProfileService {
    * Upload a resume for the user
    */
   async uploadResume(
-    userId: string, 
-    file: Express.Multer.File, 
-    uploadDto: UploadResumeDto
+    userId: string,
+    file: Express.Multer.File,
+    uploadDto: UploadResumeDto,
   ): Promise<ResumeResponseDto> {
     // Get or create user profile
     const profile = await this.getOrCreateUserProfile(userId);
@@ -525,13 +777,17 @@ export class ProfileService {
    */
   async getResume(userId: string): Promise<ResumeResponseDto | null> {
     const profile = await this.getOrCreateUserProfile(userId);
-    
+
     if (!profile.resumePath) {
       return null;
     }
 
     // Get attachment details from the file path
-    const attachments = await this.attachmentsService.getAttachments('User', userId, 'resume');
+    const attachments = await this.attachmentsService.getAttachments(
+      'User',
+      userId,
+      'resume',
+    );
     const resumeAttachment = attachments[0]; // Should be only one resume per user
 
     if (!resumeAttachment) {
@@ -556,18 +812,24 @@ export class ProfileService {
    */
   async deleteResume(userId: string): Promise<void> {
     const profile = await this.getOrCreateUserProfile(userId);
-    
+
     if (!profile.resumePath) {
       throw new NotFoundException('No resume found to delete');
     }
 
     // Get attachment to delete the file
-    const attachments = await this.attachmentsService.getAttachments('User', userId, 'resume');
+    const attachments = await this.attachmentsService.getAttachments(
+      'User',
+      userId,
+      'resume',
+    );
     const resumeAttachment = attachments[0];
 
     if (resumeAttachment) {
       // Delete the attachment (this will also delete the file)
-      await this.attachmentsService.deleteAttachment(resumeAttachment.attachmentId);
+      await this.attachmentsService.deleteAttachment(
+        resumeAttachment.attachmentId,
+      );
     }
 
     // Clear resume path from profile
@@ -597,8 +859,8 @@ export class ProfileService {
    * Upload a profile image for the user
    */
   async uploadProfileImage(
-    userId: string, 
-    file: Express.Multer.File
+    userId: string,
+    file: Express.Multer.File,
   ): Promise<ProfileImageResponseDto> {
     // Get user entity to update imageUrl
     const user = await this.userRepository.findOne({ where: { userId } });
@@ -638,14 +900,20 @@ export class ProfileService {
   /**
    * Get user's current profile image information
    */
-  async getProfileImage(userId: string): Promise<ProfileImageResponseDto | null> {
+  async getProfileImage(
+    userId: string,
+  ): Promise<ProfileImageResponseDto | null> {
     const user = await this.userRepository.findOne({ where: { userId } });
     if (!user || !user.imageUrl) {
       return null;
     }
 
     // Get attachment details from the file path
-    const attachments = await this.attachmentsService.getAttachments('User', userId, 'avatar');
+    const attachments = await this.attachmentsService.getAttachments(
+      'User',
+      userId,
+      'avatar',
+    );
     const profileImageAttachment = attachments[0]; // Should be only one profile image per user
 
     if (!profileImageAttachment) {
@@ -677,12 +945,18 @@ export class ProfileService {
     }
 
     // Get attachment to delete the file
-    const attachments = await this.attachmentsService.getAttachments('User', userId, 'avatar');
+    const attachments = await this.attachmentsService.getAttachments(
+      'User',
+      userId,
+      'avatar',
+    );
     const profileImageAttachment = attachments[0];
 
     if (profileImageAttachment) {
       // Delete the attachment (this will also delete the file)
-      await this.attachmentsService.deleteAttachment(profileImageAttachment.attachmentId);
+      await this.attachmentsService.deleteAttachment(
+        profileImageAttachment.attachmentId,
+      );
     }
 
     // Clear imageUrl from user
@@ -696,8 +970,8 @@ export class ProfileService {
    * Upload a banner image for the user
    */
   async uploadBannerImage(
-    userId: string, 
-    file: Express.Multer.File
+    userId: string,
+    file: Express.Multer.File,
   ): Promise<BannerImageResponseDto> {
     // Get user entity to update bannerUrl
     const user = await this.userRepository.findOne({ where: { userId } });
@@ -744,7 +1018,11 @@ export class ProfileService {
     }
 
     // Get attachment details from the file path
-    const attachments = await this.attachmentsService.getAttachments('User', userId, 'banner');
+    const attachments = await this.attachmentsService.getAttachments(
+      'User',
+      userId,
+      'banner',
+    );
     const bannerImageAttachment = attachments[0]; // Should be only one banner image per user
 
     if (!bannerImageAttachment) {
@@ -776,12 +1054,18 @@ export class ProfileService {
     }
 
     // Get attachment to delete the file
-    const attachments = await this.attachmentsService.getAttachments('User', userId, 'banner');
+    const attachments = await this.attachmentsService.getAttachments(
+      'User',
+      userId,
+      'banner',
+    );
     const bannerImageAttachment = attachments[0];
 
     if (bannerImageAttachment) {
       // Delete the attachment (this will also delete the file)
-      await this.attachmentsService.deleteAttachment(bannerImageAttachment.attachmentId);
+      await this.attachmentsService.deleteAttachment(
+        bannerImageAttachment.attachmentId,
+      );
     }
 
     // Clear bannerUrl from user
@@ -810,17 +1094,19 @@ export class ProfileService {
   async downloadAccountData(userId: string): Promise<Buffer> {
     // Gather all user data
     const accountData = await this.gatherUserAccountData(userId);
-    
+
     // Generate PDF
     const pdfBuffer = await this.generateAccountDataPDF(accountData);
-    
+
     return pdfBuffer;
   }
 
   /**
    * Gather all user account data for export
    */
-  private async gatherUserAccountData(userId: string): Promise<AccountDataExportDto> {
+  private async gatherUserAccountData(
+    userId: string,
+  ): Promise<AccountDataExportDto> {
     const [
       user,
       profile,
@@ -829,7 +1115,7 @@ export class ProfileService {
       employmentHistory,
       courses,
       examResults,
-      profileCompletion
+      profileCompletion,
     ] = await Promise.all([
       this.getUserBasicInfo(userId),
       this.getOrCreateUserProfile(userId),
@@ -838,7 +1124,7 @@ export class ProfileService {
       this.getEmploymentHistory(userId),
       this.getUserCoursesData(userId),
       this.getUserExamResults(userId),
-      this.getProfileCompletion(userId)
+      this.getProfileCompletion(userId),
     ]);
 
     // Transform data to DTOs
@@ -850,7 +1136,7 @@ export class ProfileService {
       email: user.email,
       dateCreated: user.dateCreated,
       status: user.status,
-      roles: user.roles?.map(role => role.name) || []
+      roles: user.roles?.map((role) => role.name) || [],
     };
 
     const profileData: ProfileDataDto = {
@@ -861,35 +1147,41 @@ export class ProfileService {
       phone: profile.phone,
       skillsAndInterests: profile.skillsAndInterests,
       careerStage: profile.careerStage,
-      completionPercentage: profileCompletion.completionPercentage || 0
+      completionPercentage: profileCompletion.completionPercentage || 0,
     };
 
-    const careerObjectivesData: CareerObjectiveDto[] = careerObjectives.map(obj => ({
-      title: obj.title,
-      description: obj.description,
-      progressPercentage: obj.progressPercentage,
-      isCompleted: obj.isCompleted,
-      createdAt: obj.createdAt
-    }));
+    const careerObjectivesData: CareerObjectiveDto[] = careerObjectives.map(
+      (obj) => ({
+        title: obj.title,
+        description: obj.description,
+        progressPercentage: obj.progressPercentage,
+        isCompleted: obj.isCompleted,
+        createdAt: obj.createdAt,
+      }),
+    );
 
-    const learningGoalsData: LearningGoalDto[] = learningGoals.map(goal => ({
+    const learningGoalsData: LearningGoalDto[] = learningGoals.map((goal) => ({
       title: goal.title,
       description: goal.description,
       targetDate: goal.targetDate,
       isCompleted: goal.isCompleted,
-      createdAt: goal.createdAt
+      createdAt: goal.createdAt,
     }));
 
-    const employmentHistoryData: EmploymentHistoryDto[] = employmentHistory.map(emp => ({
-      companyName: emp.companyName,
-      jobTitle: emp.jobTitle,
-      startDate: emp.startDate,
-      endDate: emp.endDate || undefined,
-      description: emp.description || undefined,
-      isCurrent: emp.isCurrent
-    }));
+    const employmentHistoryData: EmploymentHistoryDto[] = employmentHistory.map(
+      (emp) => ({
+        companyName: emp.companyName,
+        jobTitle: emp.jobTitle,
+        startDate: emp.startDate,
+        endDate: emp.endDate || undefined,
+        description: emp.description || undefined,
+        isCurrent: emp.isCurrent,
+      }),
+    );
 
-    const totalCoursesCompleted = courses.filter(course => course.isCompleted).length;
+    const totalCoursesCompleted = courses.filter(
+      (course) => course.isCompleted,
+    ).length;
 
     return {
       userInfo,
@@ -903,7 +1195,7 @@ export class ProfileService {
       exportedAt: new Date(),
       totalLearningHours: this.calculateTotalLearningHours(courses),
       totalCoursesCompleted,
-      totalCertificationsEarned: 0 // Skip certifications for now
+      totalCertificationsEarned: 0, // Skip certifications for now
     };
   }
 
@@ -913,7 +1205,7 @@ export class ProfileService {
   private async getUserBasicInfo(userId: string) {
     const user = await this.userRepository.findOne({
       where: { userId },
-      relations: ['roles']
+      relations: ['roles'],
     });
 
     if (!user) {
@@ -926,57 +1218,73 @@ export class ProfileService {
   /**
    * Get user's courses enrollment and progress data
    */
-  private async getUserCoursesData(userId: string): Promise<CourseCompletionDto[]> {
+  private async getUserCoursesData(
+    userId: string,
+  ): Promise<CourseCompletionDto[]> {
     // Get enrolled courses
     const enrolledCourses = await this.userCourseInteractionRepository.find({
       where: {
         userId,
         interactionType: CourseInteractionType.ENROLL,
-        isActive: true
+        isActive: true,
       },
-      relations: ['course']
+      relations: ['course'],
     });
 
     // Get course progress for enrolled courses
-    const courseIds = enrolledCourses.map(interaction => interaction.courseId);
-    const courseProgresses = courseIds.length > 0 ? await this.courseProgressRepository.find({
-      where: {
-        userId,
-        courseId: In(courseIds)
-      },
-      relations: ['course']
-    }) : [];
+    const courseIds = enrolledCourses.map(
+      (interaction) => interaction.courseId,
+    );
+    const courseProgresses =
+      courseIds.length > 0
+        ? await this.courseProgressRepository.find({
+            where: {
+              userId,
+              courseId: In(courseIds),
+            },
+            relations: ['course'],
+          })
+        : [];
 
     // Get completion interactions
-    const completedInteractions = await this.userCourseInteractionRepository.find({
-      where: {
-        userId,
-        interactionType: CourseInteractionType.COMPLETE,
-        isActive: true
-      }
-    });
+    const completedInteractions =
+      await this.userCourseInteractionRepository.find({
+        where: {
+          userId,
+          interactionType: CourseInteractionType.COMPLETE,
+          isActive: true,
+        },
+      });
 
-    const completedCourseIds = new Set(completedInteractions.map(interaction => interaction.courseId));
+    const completedCourseIds = new Set(
+      completedInteractions.map((interaction) => interaction.courseId),
+    );
 
     // Merge data
     const coursesData: CourseCompletionDto[] = [];
 
     for (const enrollment of enrolledCourses) {
-      const progress = courseProgresses.find(p => p.courseId === enrollment.courseId);
+      const progress = courseProgresses.find(
+        (p) => p.courseId === enrollment.courseId,
+      );
       const isCompleted = completedCourseIds.has(enrollment.courseId);
-      const completedInteraction = completedInteractions.find(c => c.courseId === enrollment.courseId);
+      const completedInteraction = completedInteractions.find(
+        (c) => c.courseId === enrollment.courseId,
+      );
 
-              coursesData.push({
-          courseId: enrollment.courseId,
-          title: enrollment.course?.title || 'Unknown Course',
-          description: enrollment.course?.description || '',
-          level: enrollment.course?.level || '',
-          enrolledAt: enrollment.createdAt,
-          progressPercentage: this.calculateProgressPercentage(progress?.progressDetails),
-          lastAccessed: progress?.lastAccessed || undefined,
-          isCompleted,
-          completedAt: completedInteraction?.createdAt || undefined
-        });
+      coursesData.push({
+        courseId: enrollment.courseId,
+        title: enrollment.course?.title || 'Unknown Course',
+        description: enrollment.course?.description || '',
+        level: enrollment.course?.level || '',
+        enrolledAt: enrollment.createdAt,
+        progressPercentage: this.calculateProgressPercentage(
+          progress?.progressDetails,
+        ),
+        lastAccessed: progress?.lastAccessed || undefined,
+        isCompleted,
+        completedAt: completedInteraction?.createdAt || undefined,
+      });
     }
 
     return coursesData;
@@ -989,19 +1297,19 @@ export class ProfileService {
     const examInstances = await this.examInstanceRepository.find({
       where: {
         userId,
-        status: ExamInstanceStatus.GRADED
+        status: ExamInstanceStatus.GRADED,
       },
       relations: ['exam', 'exam.course'],
-      order: { submittedAt: 'DESC' }
+      order: { submittedAt: 'DESC' },
     });
 
-    return examInstances.map(instance => ({
+    return examInstances.map((instance) => ({
       examTitle: instance.exam?.title || 'Unknown Exam',
       courseTitle: instance.exam?.course?.title || 'Unknown Course',
       score: instance.score || 0,
       percentage: Number(instance.percentage) || 0,
       passed: instance.passed || false,
-      dateTaken: instance.submittedAt || instance.createdAt
+      dateTaken: instance.submittedAt || instance.createdAt,
     }));
   }
 
@@ -1019,7 +1327,9 @@ export class ProfileService {
     }
 
     if (progressDetails.completed && progressDetails.total) {
-      return Math.round((progressDetails.completed / progressDetails.total) * 100);
+      return Math.round(
+        (progressDetails.completed / progressDetails.total) * 100,
+      );
     }
 
     return 0;
@@ -1030,33 +1340,35 @@ export class ProfileService {
    */
   private calculateTotalLearningHours(courses: CourseCompletionDto[]): number {
     // This is a placeholder - implement based on your course duration tracking
-    return courses.filter(course => course.isCompleted).length * 10; // Assume 10 hours per course
+    return courses.filter((course) => course.isCompleted).length * 10; // Assume 10 hours per course
   }
 
   /**
    * Generate PDF from account data
    */
-  private async generateAccountDataPDF(accountData: AccountDataExportDto): Promise<Buffer> {
+  private async generateAccountDataPDF(
+    accountData: AccountDataExportDto,
+  ): Promise<Buffer> {
     const htmlContent = this.generateAccountDataHTML(accountData);
-    
+
     const browser = await puppeteer.launch({
       headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox']
+      args: ['--no-sandbox', '--disable-setuid-sandbox'],
     });
 
     try {
       const page = await browser.newPage();
       await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
-      
+
       const pdfBuffer = await page.pdf({
         format: 'A4',
         margin: {
           top: '20px',
           right: '20px',
           bottom: '20px',
-          left: '20px'
+          left: '20px',
         },
-        printBackground: true
+        printBackground: true,
       });
 
       return Buffer.from(pdfBuffer);
@@ -1070,11 +1382,13 @@ export class ProfileService {
    */
   private generateAccountDataHTML(data: AccountDataExportDto): string {
     const formatDate = (date: Date | null | undefined) => {
-      return date ? new Date(date).toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric'
-      }) : 'N/A';
+      return date
+        ? new Date(date).toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+          })
+        : 'N/A';
     };
 
     return `
@@ -1223,7 +1537,7 @@ export class ProfileService {
                     <div class="stat-label">Profile Complete</div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-number">${data.examResults.filter(exam => exam.passed).length}</div>
+                    <div class="stat-number">${data.examResults.filter((exam) => exam.passed).length}</div>
                     <div class="stat-label">Exams Passed</div>
                 </div>
             </div>
@@ -1247,26 +1561,39 @@ export class ProfileService {
                 </div>
             </div>
             
-            ${data.profile.bio ? `
+            ${
+              data.profile.bio
+                ? `
             <div class="info-item">
                 <strong>Bio:</strong><br>
                 ${data.profile.bio}
             </div>
-            ` : ''}
+            `
+                : ''
+            }
             
-            ${data.profile.skillsAndInterests && data.profile.skillsAndInterests.length > 0 ? `
+            ${
+              data.profile.skillsAndInterests &&
+              data.profile.skillsAndInterests.length > 0
+                ? `
             <div class="info-item">
                 <strong>Skills & Interests:</strong><br>
                 ${data.profile.skillsAndInterests.join(', ')}
             </div>
-            ` : ''}
+            `
+                : ''
+            }
         </div>
 
         <!-- Courses -->
-        ${data.courses && data.courses.length > 0 ? `
+        ${
+          data.courses && data.courses.length > 0
+            ? `
         <div class="section">
             <h2>📚 Course Progress</h2>
-            ${data.courses.map(course => `
+            ${data.courses
+              .map(
+                (course) => `
                 <div class="course-item">
                     <div class="course-title">${course.title}</div>
                     <div style="margin-bottom: 10px;">
@@ -1285,15 +1612,23 @@ export class ProfileService {
                         ${course.completedAt ? ` | Completed: ${formatDate(course.completedAt)}` : ''}
                     </div>
                 </div>
-            `).join('')}
+            `,
+              )
+              .join('')}
         </div>
-        ` : ''}
+        `
+            : ''
+        }
 
         <!-- Career Objectives -->
-        ${data.careerObjectives && data.careerObjectives.length > 0 ? `
+        ${
+          data.careerObjectives && data.careerObjectives.length > 0
+            ? `
         <div class="section">
             <h2>🎯 Career Objectives</h2>
-            ${data.careerObjectives.map(objective => `
+            ${data.careerObjectives
+              .map(
+                (objective) => `
                 <div class="goal-item">
                     <div class="goal-title">${objective.title}</div>
                     ${objective.description ? `<p style="margin: 8px 0; color: #666;">${objective.description}</p>` : ''}
@@ -1309,15 +1644,23 @@ export class ProfileService {
                         </span>
                     </div>
                 </div>
-            `).join('')}
+            `,
+              )
+              .join('')}
         </div>
-        ` : ''}
+        `
+            : ''
+        }
 
         <!-- Learning Goals -->
-        ${data.learningGoals && data.learningGoals.length > 0 ? `
+        ${
+          data.learningGoals && data.learningGoals.length > 0
+            ? `
         <div class="section">
             <h2>📖 Learning Goals</h2>
-            ${data.learningGoals.map(goal => `
+            ${data.learningGoals
+              .map(
+                (goal) => `
                 <div class="goal-item">
                     <div class="goal-title">${goal.title}</div>
                     ${goal.description ? `<p style="margin: 8px 0; color: #666;">${goal.description}</p>` : ''}
@@ -1329,15 +1672,23 @@ export class ProfileService {
                         </span>
                     </div>
                 </div>
-            `).join('')}
+            `,
+              )
+              .join('')}
         </div>
-        ` : ''}
+        `
+            : ''
+        }
 
         <!-- Employment History -->
-        ${data.employmentHistory && data.employmentHistory.length > 0 ? `
+        ${
+          data.employmentHistory && data.employmentHistory.length > 0
+            ? `
         <div class="section">
             <h2>💼 Employment History</h2>
-            ${data.employmentHistory.map(job => `
+            ${data.employmentHistory
+              .map(
+                (job) => `
                 <div class="employment-item">
                     <div class="employment-title">${job.jobTitle} at ${job.companyName}</div>
                     <div style="margin: 8px 0; color: #666;">
@@ -1346,15 +1697,23 @@ export class ProfileService {
                     </div>
                     ${job.description ? `<p style="margin: 8px 0; color: #666;">${job.description}</p>` : ''}
                 </div>
-            `).join('')}
+            `,
+              )
+              .join('')}
         </div>
-        ` : ''}
+        `
+            : ''
+        }
 
         <!-- Exam Results -->
-        ${data.examResults && data.examResults.length > 0 ? `
+        ${
+          data.examResults && data.examResults.length > 0
+            ? `
         <div class="section">
             <h2>🏆 Exam Results</h2>
-            ${data.examResults.map(exam => `
+            ${data.examResults
+              .map(
+                (exam) => `
                 <div class="exam-item">
                     <div class="exam-title">${exam.examTitle}</div>
                     <div style="margin: 8px 0; color: #666;">Course: ${exam.courseTitle}</div>
@@ -1368,9 +1727,13 @@ export class ProfileService {
                         Date Taken: ${formatDate(exam.dateTaken)}
                     </div>
                 </div>
-            `).join('')}
+            `,
+              )
+              .join('')}
         </div>
-        ` : ''}
+        `
+            : ''
+        }
 
         <!-- Footer -->
         <div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #E0E0E0; text-align: center; color: #666; font-size: 12px;">
@@ -1380,4 +1743,4 @@ export class ProfileService {
     </html>
     `;
   }
-} 
+}
