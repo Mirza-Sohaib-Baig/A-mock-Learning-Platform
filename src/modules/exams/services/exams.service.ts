@@ -3081,7 +3081,10 @@ export class ExamsService {
         .createQueryBuilder('exam')
         .where('exam.courseId = :courseId', { courseId })
         .andWhere('exam.status = :status', { status: ExamStatus.PUBLISHED })
-        .andWhere('exam.isActive = :isActive', { isActive: true });
+        .andWhere('exam.isActive = :isActive', { isActive: true })
+        .andWhere('exam.examDate >= :today', { 
+          today: new Date().toISOString().split('T')[0] 
+        });
 
       // Exclude exams with active bookings (allow cancelled bookings to be rebooked)
       if (activeBookingExamIds.length > 0) {
