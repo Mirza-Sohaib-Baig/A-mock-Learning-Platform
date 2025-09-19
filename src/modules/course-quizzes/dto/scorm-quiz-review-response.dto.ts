@@ -33,10 +33,23 @@ export class ScormQuizReviewQuestionDto {
   userAnswer?: any;
 
   @ApiProperty({
-    description: 'Correct answer for the question',
-    example: 'B',
+    description:
+      "Detailed breakdown of user's answer choices for multi-select questions. Allows frontend to render each choice with appropriate colors (green for correct selections, red for incorrect selections).",
+    example: {
+      selectedChoices: ['B', 'C'],
+      choiceResults: {
+        A: { selected: false, correct: true }, // Missed correct answer (light green border)
+        B: { selected: true, correct: true }, // Correct selection (green background)
+        C: { selected: true, correct: false }, // Incorrect selection (red background)
+        D: { selected: false, correct: false }, // Not selected, not correct (normal)
+      },
+    },
+    required: false,
   })
-  correctAnswer: any;
+  answerBreakdown?: {
+    selectedChoices: string[];
+    choiceResults: Record<string, { selected: boolean; correct: boolean }>;
+  };
 
   @ApiProperty({
     description: "Whether the user's answer was correct",

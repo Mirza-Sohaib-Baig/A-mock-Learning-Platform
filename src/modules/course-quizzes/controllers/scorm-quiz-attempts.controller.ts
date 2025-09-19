@@ -353,7 +353,7 @@ export class ScormQuizAttemptsController {
   @ApiOperation({
     summary: 'Get SCORM quiz attempt review',
     description:
-      'Get detailed review of a completed SCORM quiz attempt including answers, correct answers, and explanations.',
+      'Get detailed review of a completed SCORM quiz attempt including user answers, correctness status, and explanations (without revealing correct answers).',
   })
   @ApiParam({
     name: 'attemptId',

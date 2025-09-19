@@ -657,6 +657,103 @@ export class ScormQuizAttemptsService {
 
                   if (isCorrect) correctAnswers++;
 
+                  // Generate detailed breakdown for multi-select questions
+                  let answerBreakdown:
+                    | {
+                        selectedChoices: string[];
+                        choiceResults: Record<
+                          string,
+                          { selected: boolean; correct: boolean }
+                        >;
+                      }
+                    | undefined = undefined;
+
+                  // Check if this is a multi-select question (enhanced detection)
+                  const hasCommaInUserAnswer =
+                    typeof (userResponse as any)?.answer === 'string' &&
+                    (userResponse as any).answer.includes(',');
+                  const isArrayUserAnswer = Array.isArray((userResponse as any)?.answer);
+                  const isArrayCorrectAnswer = Array.isArray(correctAnswer?.answer);
+
+                  const isMultiSelect =
+                    isArrayCorrectAnswer || hasCommaInUserAnswer || isArrayUserAnswer;
+
+                  if (isMultiSelect) {
+                    // Parse user's selected choices
+                    let selectedChoices: string[] = [];
+                    if (Array.isArray((userResponse as any)?.answer)) {
+                      selectedChoices = (userResponse as any).answer;
+                    } else if (typeof (userResponse as any)?.answer === 'string') {
+                      selectedChoices = (userResponse as any).answer
+                        .split(',')
+                        .map((choice) => choice.trim());
+                    } else if (
+                      typeof userResponse === 'string' &&
+                      userResponse.includes(',')
+                    ) {
+                      selectedChoices = userResponse
+                        .split(',')
+                        .map((choice) => choice.trim());
+                    } else if (Array.isArray(userResponse)) {
+                      selectedChoices = userResponse;
+                    }
+
+                    // Parse correct answer choices
+                    let correctChoices: string[] = [];
+                    if (Array.isArray(correctAnswer?.answer)) {
+                      correctChoices = correctAnswer.answer;
+                    } else if (typeof correctAnswer?.answer === 'string') {
+                      correctChoices = correctAnswer.answer
+                        .split(',')
+                        .map((choice) => choice.trim());
+                    } else if (Array.isArray(correctAnswer)) {
+                      correctChoices = correctAnswer;
+                    }
+
+                    // Build choice results for each option
+                    const choiceResults: Record<
+                      string,
+                      { selected: boolean; correct: boolean }
+                    > = {};
+                    const options =
+                      question?.options || question?.choices || {};
+
+                    // Handle both object format {A: "text", B: "text"} and array format
+                    let optionKeys: string[] = [];
+                    if (
+                      typeof options === 'object' &&
+                      !Array.isArray(options)
+                    ) {
+                      optionKeys = Object.keys(options);
+                    } else if (Array.isArray(options)) {
+                      optionKeys = options.map((_, index) =>
+                        String.fromCharCode(65 + index),
+                      ); // A, B, C, D...
+                    } else {
+                      // Fallback: assume standard A, B, C, D format based on selected choices
+                      const maxOptions = Math.max(
+                        selectedChoices.length + correctChoices.length,
+                        4,
+                      );
+                      optionKeys = Array.from({ length: maxOptions }, (_, i) =>
+                        String.fromCharCode(65 + i),
+                      );
+                    }
+
+                    optionKeys.forEach((optionKey) => {
+                      choiceResults[optionKey] = {
+                        selected: selectedChoices.includes(optionKey),
+                        correct: correctChoices.includes(optionKey),
+                      };
+                    });
+
+                    answerBreakdown = {
+                      selectedChoices,
+                      choiceResults,
+                    };
+                  }
+
+
                   return {
                     questionId,
                     questionText:
@@ -666,7 +763,7 @@ export class ScormQuizAttemptsService {
                     options:
                       question?.options || question?.choices || undefined,
                     userAnswer: userResponse,
-                    correctAnswer: correctAnswer,
+                    answerBreakdown,
                     isCorrect,
                     explanation: question?.explanation || undefined,
                     points: 1, // SCORM quizzes typically have 1 point per question
@@ -688,13 +785,138 @@ export class ScormQuizAttemptsService {
       }
     }
 
-    // If no detailed questions available, create basic structure from metadata
-    if (reviewQuestions.length === 0 && attempt.metadata) {
-      totalQuestions = attempt.metadata.totalQuestions || 0;
-      correctAnswers =
-        attempt.metadata.correctAnswers ||
-        Math.round(((attempt.score || 0) * totalQuestions) / 100);
+    // If no detailed questions available, create basic structure from metadata and user responses
+    if (reviewQuestions.length === 0) {
+      // Create basic questions from user responses with answerBreakdown for multiselect
+      if (attempt.userResponses && typeof attempt.userResponses === 'object') {
+        reviewQuestions = Object.entries(attempt.userResponses).map(
+          ([questionId, userResponse]) => {
+            // Check if this is a multi-select question
+            const isMultiSelect =
+              (typeof (userResponse as any)?.answer === 'string' &&
+                (userResponse as any).answer.includes(',')) ||
+              Array.isArray((userResponse as any)?.answer);
+
+            let answerBreakdown:
+              | {
+                  selectedChoices: string[];
+                  choiceResults: Record<
+                    string,
+                    { selected: boolean; correct: boolean }
+                  >;
+                }
+              | undefined = undefined;
+
+            if (isMultiSelect) {
+              // Parse user's selected choices
+              let selectedChoices: string[] = [];
+              if (Array.isArray((userResponse as any)?.answer)) {
+                selectedChoices = (userResponse as any).answer;
+              } else if (typeof (userResponse as any)?.answer === 'string') {
+                selectedChoices = (userResponse as any).answer
+                  .split(',')
+                  .map((choice) => choice.trim());
+              }
+
+              // Since we don't have correct answers, we'll mark all as unknown correctness
+              // Frontend can still highlight user selections
+              const choiceResults: Record<
+                string,
+                { selected: boolean; correct: boolean }
+              > = {};
+
+              // Assume standard A, B, C, D format
+              ['A', 'B', 'C', 'D'].forEach((optionKey) => {
+                choiceResults[optionKey] = {
+                  selected: selectedChoices.includes(optionKey),
+                  correct: false, // We don't have correct answer info in fallback
+                };
+              });
+
+              answerBreakdown = {
+                selectedChoices,
+                choiceResults,
+              };
+            }
+
+            return {
+              questionId,
+              questionText: `Question ${questionId}`,
+              options: undefined,
+              userAnswer: userResponse,
+              answerBreakdown,
+              isCorrect: false, // We don't have correct answer info in fallback
+              explanation: undefined,
+              points: 1,
+            };
+          },
+        );
+      }
+
+      if (attempt.metadata) {
+        totalQuestions = attempt.metadata.totalQuestions || reviewQuestions.length;
+        correctAnswers =
+          attempt.metadata.correctAnswers ||
+          Math.round(((attempt.score || 0) * totalQuestions) / 100);
+      } else {
+        totalQuestions = reviewQuestions.length;
+        correctAnswers = Math.round(((attempt.score || 0) * totalQuestions) / 100);
+      }
     }
+
+    // Post-process questions to ensure answerBreakdown is added for multiselect questions
+    console.log('POST-PROCESSING QUESTIONS - Before:', reviewQuestions.length);
+    reviewQuestions = reviewQuestions.map((question) => {
+      // Check if this question needs answerBreakdown
+      const isMultiSelect =
+        (typeof (question.userAnswer as any)?.answer === 'string' &&
+          (question.userAnswer as any).answer.includes(',')) ||
+        Array.isArray((question.userAnswer as any)?.answer);
+
+      if (isMultiSelect && !question.answerBreakdown) {
+        // Parse user's selected choices
+        let selectedChoices: string[] = [];
+        if (Array.isArray((question.userAnswer as any)?.answer)) {
+          selectedChoices = (question.userAnswer as any).answer;
+        } else if (typeof (question.userAnswer as any)?.answer === 'string') {
+          selectedChoices = (question.userAnswer as any).answer
+            .split(',')
+            .map((choice) => choice.trim());
+        }
+
+        // Build choice results for each option
+        const choiceResults: Record<
+          string,
+          { selected: boolean; correct: boolean }
+        > = {};
+
+        // Get available options from the question
+        let optionKeys: string[] = [];
+        if (question.options && typeof question.options === 'object') {
+          optionKeys = Object.keys(question.options);
+        } else {
+          // Fallback to standard A, B, C, D format
+          optionKeys = ['A', 'B', 'C', 'D'];
+        }
+
+        optionKeys.forEach((optionKey) => {
+          choiceResults[optionKey] = {
+            selected: selectedChoices.includes(optionKey),
+            correct: false, // We don't have correct answer info in this context
+          };
+        });
+
+        return {
+          ...question,
+          answerBreakdown: {
+            selectedChoices,
+            choiceResults,
+          },
+        };
+      }
+
+      return question;
+    });
 
     const maxScore = totalQuestions * 1; // 1 point per question for SCORM
     const incorrectAnswers = totalQuestions - correctAnswers;
