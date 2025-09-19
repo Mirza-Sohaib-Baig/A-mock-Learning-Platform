@@ -640,14 +640,18 @@ export class ScormQuizAttemptsService {
             if (quizData.content && quizData.content.questions) {
               const questions = quizData.content.questions;
 
-              // Create detailed review questions
-              reviewQuestions = Object.entries(attempt.userResponses).map(
-                ([questionId, userResponse]) => {
-                  const question = questions.find(
-                    (q: any) => q.id === questionId,
-                  );
+              // Process all questions in their original order
+              reviewQuestions = questions.map((question: any) => {
+                const questionId = question.id;
+                const userResponse = attempt.userResponses[questionId];
+                
+                // Check if this question was answered
+                const isAnswered = userResponse !== undefined;
+                
+                let isCorrect = false;
+                if (isAnswered) {
                   const correctAnswer = question?.correctAnswer;
-                  const isCorrect = question
+                  isCorrect = question
                     ? this.compareAnswers(
                         userResponse,
                         correctAnswer,
@@ -656,24 +660,26 @@ export class ScormQuizAttemptsService {
                     : false;
 
                   if (isCorrect) correctAnswers++;
+                }
 
-                  // Generate detailed breakdown for multi-select questions
-                  let answerBreakdown:
-                    | {
-                        selectedChoices: string[];
-                        choiceResults: Record<
-                          string,
-                          { selected: boolean; correct: boolean }
-                        >;
-                      }
-                    | undefined = undefined;
+                // Generate detailed breakdown for multi-select questions (only for answered questions)
+                let answerBreakdown:
+                  | {
+                      selectedChoices: string[];
+                      choiceResults: Record<
+                        string,
+                        { selected: boolean; correct: boolean }
+                      >;
+                    }
+                  | undefined = undefined;
 
+                if (isAnswered) {
                   // Check if this is a multi-select question (enhanced detection)
                   const hasCommaInUserAnswer =
                     typeof (userResponse as any)?.answer === 'string' &&
                     (userResponse as any).answer.includes(',');
                   const isArrayUserAnswer = Array.isArray((userResponse as any)?.answer);
-                  const isArrayCorrectAnswer = Array.isArray(correctAnswer?.answer);
+                  const isArrayCorrectAnswer = Array.isArray(question?.correctAnswer?.answer);
 
                   const isMultiSelect =
                     isArrayCorrectAnswer || hasCommaInUserAnswer || isArrayUserAnswer;
@@ -700,6 +706,7 @@ export class ScormQuizAttemptsService {
 
                     // Parse correct answer choices
                     let correctChoices: string[] = [];
+                    const correctAnswer = question?.correctAnswer;
                     if (Array.isArray(correctAnswer?.answer)) {
                       correctChoices = correctAnswer.answer;
                     } else if (typeof correctAnswer?.answer === 'string') {
@@ -752,24 +759,23 @@ export class ScormQuizAttemptsService {
                       choiceResults,
                     };
                   }
+                }
 
-
-                  return {
-                    questionId,
-                    questionText:
-                      question?.questionText ||
-                      question?.text ||
-                      `Question ${questionId}`,
-                    options:
-                      question?.options || question?.choices || undefined,
-                    userAnswer: userResponse,
-                    answerBreakdown,
-                    isCorrect,
-                    explanation: question?.explanation || undefined,
-                    points: 1, // SCORM quizzes typically have 1 point per question
-                  };
-                },
-              );
+                return {
+                  questionId,
+                  questionText:
+                    question?.questionText ||
+                    question?.text ||
+                    `Question ${questionId}`,
+                  options:
+                    question?.options || question?.choices || undefined,
+                  userAnswer: isAnswered ? userResponse : null,
+                  answerBreakdown,
+                  isCorrect,
+                  explanation: question?.explanation || undefined,
+                  points: 1, // SCORM quizzes typically have 1 point per question
+                };
+              });
 
               totalQuestions = reviewQuestions.length;
             }
@@ -787,6 +793,8 @@ export class ScormQuizAttemptsService {
 
     // If no detailed questions available, create basic structure from metadata and user responses
     if (reviewQuestions.length === 0) {
+      // Note: In fallback mode, we can only include answered questions since we don't have
+      // access to the complete quiz structure to determine unanswered questions
       // Create basic questions from user responses with answerBreakdown for multiselect
       if (attempt.userResponses && typeof attempt.userResponses === 'object') {
         reviewQuestions = Object.entries(attempt.userResponses).map(
@@ -854,32 +862,34 @@ export class ScormQuizAttemptsService {
       }
 
       if (attempt.metadata) {
-        totalQuestions = attempt.metadata.totalQuestions || reviewQuestions.length;
+        totalQuestions =
+          attempt.metadata.totalQuestions || reviewQuestions.length;
         correctAnswers =
           attempt.metadata.correctAnswers ||
           Math.round(((attempt.score || 0) * totalQuestions) / 100);
       } else {
         totalQuestions = reviewQuestions.length;
-        correctAnswers = Math.round(((attempt.score || 0) * totalQuestions) / 100);
+        correctAnswers = Math.round(
+          ((attempt.score || 0) * totalQuestions) / 100,
+        );
       }
     }
 
     // Post-process questions to ensure answerBreakdown is added for multiselect questions
-    console.log('POST-PROCESSING QUESTIONS - Before:', reviewQuestions.length);
     reviewQuestions = reviewQuestions.map((question) => {
       // Check if this question needs answerBreakdown
       const isMultiSelect =
-        (typeof (question.userAnswer as any)?.answer === 'string' &&
-          (question.userAnswer as any).answer.includes(',')) ||
-        Array.isArray((question.userAnswer as any)?.answer);
+        (typeof question.userAnswer?.answer === 'string' &&
+          question.userAnswer.answer.includes(',')) ||
+        Array.isArray(question.userAnswer?.answer);
 
       if (isMultiSelect && !question.answerBreakdown) {
         // Parse user's selected choices
         let selectedChoices: string[] = [];
-        if (Array.isArray((question.userAnswer as any)?.answer)) {
-          selectedChoices = (question.userAnswer as any).answer;
-        } else if (typeof (question.userAnswer as any)?.answer === 'string') {
-          selectedChoices = (question.userAnswer as any).answer
+        if (Array.isArray(question.userAnswer?.answer)) {
+          selectedChoices = question.userAnswer.answer;
+        } else if (typeof question.userAnswer?.answer === 'string') {
+          selectedChoices = question.userAnswer.answer
             .split(',')
             .map((choice) => choice.trim());
         }

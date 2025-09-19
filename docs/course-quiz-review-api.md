@@ -113,7 +113,7 @@ All endpoints require JWT authentication via the `Authorization: Bearer <token>`
 
 **Endpoint:** `GET /course-quiz-attempts/:attemptId/review`
 
-**Description:** Get comprehensive review of a submitted quiz attempt with detailed breakdown of each question, including user answers, correct answers, explanations, and scoring.
+**Description:** Get comprehensive review of a submitted quiz attempt with detailed breakdown of each question, including user answers, correct answers, explanations, and scoring. Questions are returned in their original quiz order, including unanswered questions.
 
 **Path Parameters:**
 
@@ -167,18 +167,17 @@ All endpoints require JWT authentication via the `Authorization: Bearer <token>`
   questions: [
     {
       questionId: string;
-      order: number;
       questionText: string;
-      questionType: string; // 'multiple_choice', 'true_false', 'essay', etc.
+      questionType?: string; // 'multiple_choice', 'true_false', 'essay', etc.
       options?: any; // For multiple choice, matching, etc.
-      maxPoints: number;
-      pointsEarned: number;
-      userAnswer?: any; // User's submitted answer
-      correctAnswer: any; // The correct answer
+      points: number;
+      userAnswer?: any; // User's submitted answer (null for unanswered questions)
+      answerBreakdown?: { // Available for multiselect questions
+        selectedChoices: string[];
+        choiceResults: Record<string, { selected: boolean; correct: boolean }>;
+      };
       isCorrect: boolean;
       explanation?: string; // Explanation of the correct answer
-      feedback?: string; // Specific feedback for this question
-      timeSpent?: number; // Time spent on this question in seconds
     }
   ];
 
@@ -195,6 +194,37 @@ All endpoints require JWT authentication via the `Authorization: Bearer <token>`
 - `400 Bad Request`: Quiz attempt is not submitted yet
 - `404 Not Found`: Quiz attempt not found
 - `401 Unauthorized`: User not authenticated or not authorized to view this attempt
+
+---
+
+## Key Features
+
+### Question Ordering
+
+- Questions are returned in their **original quiz order**, not in the order they were answered
+- This ensures the frontend can display questions in the same sequence as they appeared in the quiz
+- Both answered and unanswered questions maintain their original positions
+
+### Unanswered Questions
+
+- **All questions** from the quiz are included in the response, even if not answered
+- Unanswered questions have:
+  - `userAnswer: null`
+  - `isCorrect: false`
+  - `answerBreakdown: undefined`
+- This allows the frontend to show which questions were skipped
+
+### Multiselect Question Support
+
+- Questions with comma-separated answers (e.g., `"A,C"`) or array answers automatically get `answerBreakdown`
+- The breakdown provides detailed information for each option:
+  - `selected`: Whether the user selected this option
+  - `correct`: Whether this option is actually correct
+- Enables sophisticated UI highlighting:
+  - **Green background**: Correct selection
+  - **Red background**: Incorrect selection
+  - **Light green border**: Missed correct answer
+  - **Normal**: Not selected, not correct
 
 ---
 
@@ -294,38 +324,78 @@ const { results, quiz, attempt } = reviewData;
 #### 2. Question-by-Question Review
 
 ```javascript
-// Display each question with answers
+// Display each question with answers (questions are already in correct order)
 reviewData.questions.map((question, index) => (
   <div key={question.questionId} className="question-review">
     <h3>Question {index + 1}</h3>
     <p className="question-text">{question.questionText}</p>
 
-    {/* Show options for multiple choice */}
-    {question.questionType === 'multiple_choice' && (
-      <div className="options">
-        {question.options.map((option) => (
-          <div
-            key={option.id}
-            className={`option ${
-              option.id === question.correctAnswer.answer
-                ? 'correct'
-                : option.id === question.userAnswer?.answer
-                  ? 'selected'
-                  : ''
-            }`}
-          >
-            <span className="option-label">{option.id.toUpperCase()}.</span>
-            <span className="option-text">{option.text}</span>
-            {option.id === question.correctAnswer.answer && (
-              <span className="correct-indicator">✓</span>
-            )}
-            {option.id === question.userAnswer?.answer &&
-              !question.isCorrect && (
-                <span className="incorrect-indicator">✗</span>
-              )}
+    {/* Handle unanswered questions */}
+    {question.userAnswer === null ? (
+      <div className="unanswered-question">
+        <p className="unanswered-notice">This question was not answered</p>
+        {question.options && (
+          <div className="options">
+            {Object.entries(question.options).map(([optionId, optionText]) => (
+              <div key={optionId} className="option unanswered">
+                <span className="option-label">{optionId.toUpperCase()}.</span>
+                <span className="option-text">{optionText}</span>
+              </div>
+            ))}
           </div>
-        ))}
+        )}
       </div>
+    ) : (
+      <>
+        {/* Show options for answered questions */}
+        {question.options && (
+          <div className="options">
+            {Object.entries(question.options).map(([optionId, optionText]) => {
+              let optionClass = 'option';
+              let indicator = null;
+
+              if (question.answerBreakdown) {
+                // Multiselect question with detailed breakdown
+                const choiceResult =
+                  question.answerBreakdown.choiceResults[optionId];
+                if (choiceResult?.selected && choiceResult?.correct) {
+                  optionClass += ' correct-selection'; // Green background
+                  indicator = <span className="correct-indicator">✓</span>;
+                } else if (choiceResult?.selected && !choiceResult?.correct) {
+                  optionClass += ' incorrect-selection'; // Red background
+                  indicator = <span className="incorrect-indicator">✗</span>;
+                } else if (!choiceResult?.selected && choiceResult?.correct) {
+                  optionClass += ' missed-correct'; // Light green border
+                  indicator = <span className="missed-indicator">✓</span>;
+                }
+              } else {
+                // Single-select question
+                const isSelected = question.userAnswer?.answer === optionId;
+                if (isSelected) {
+                  optionClass += question.isCorrect
+                    ? ' correct-selection'
+                    : ' incorrect-selection';
+                  indicator = question.isCorrect ? (
+                    <span className="correct-indicator">✓</span>
+                  ) : (
+                    <span className="incorrect-indicator">✗</span>
+                  );
+                }
+              }
+
+              return (
+                <div key={optionId} className={optionClass}>
+                  <span className="option-label">
+                    {optionId.toUpperCase()}.
+                  </span>
+                  <span className="option-text">{optionText}</span>
+                  {indicator}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </>
     )}
 
     {/* Show explanation */}
@@ -339,10 +409,22 @@ reviewData.questions.map((question, index) => (
     {/* Show scoring */}
     <div className="question-score">
       <span>
-        Points: {question.pointsEarned}/{question.maxPoints}
+        Points: {question.isCorrect ? question.points : 0}/{question.points}
       </span>
-      <span className={question.isCorrect ? 'correct' : 'incorrect'}>
-        {question.isCorrect ? 'Correct' : 'Incorrect'}
+      <span
+        className={
+          question.userAnswer === null
+            ? 'unanswered'
+            : question.isCorrect
+              ? 'correct'
+              : 'incorrect'
+        }
+      >
+        {question.userAnswer === null
+          ? 'Unanswered'
+          : question.isCorrect
+            ? 'Correct'
+            : 'Incorrect'}
       </span>
     </div>
   </div>

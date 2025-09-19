@@ -26,7 +26,8 @@ export class ScormQuizReviewQuestionDto {
   options?: any[];
 
   @ApiProperty({
-    description: "User's submitted answer",
+    description:
+      "User's submitted answer. Will be null for unanswered questions.",
     example: 'B',
     required: false,
   })
