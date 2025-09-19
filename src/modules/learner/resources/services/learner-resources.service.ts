@@ -246,7 +246,17 @@ export class LearnerResourcesService {
 
     interactions.forEach(interaction => {
       if (result[interaction.resourceId]) {
-        result[interaction.resourceId][`is${interaction.interactionType.charAt(0).toUpperCase() + interaction.interactionType.slice(1)}`] = true;
+        // Map interaction types to their correct property names
+        const propertyMap = {
+          [InteractionType.FAVORITE]: 'isFavorited',
+          [InteractionType.LIKE]: 'isLiked',
+          [InteractionType.DISLIKE]: 'isDisliked',
+        };
+        
+        const propertyName = propertyMap[interaction.interactionType];
+        if (propertyName) {
+          result[interaction.resourceId][propertyName] = true;
+        }
       }
     });
 
