@@ -18,8 +18,8 @@ import { AttachmentsModule } from './modules/attachments/attachments.module';
 import { LearnerModule } from './modules/learner/learner.module';
 import { AiModule } from './modules/ai/ai.module';
 import { CourseQuizzesModule } from './modules/course-quizzes/course-quizzes.module';
+import { ScormProgressModule } from './modules/scorm-progress/scorm-progress.module';
 import { ThrottlerModule } from '@nestjs/throttler';
-
 
 @Module({
   imports: [
@@ -51,6 +51,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
     LearnerModule, // Added LearnerModule
     AiModule, // Added AiModule
     CourseQuizzesModule, // Added CourseQuizzesModule
+    ScormProgressModule, // Added ScormProgressModule
   ],
   controllers: [AppController],
   providers: [AppService],
