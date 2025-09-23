@@ -1,0 +1,29 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AdminController } from './controllers/admin.controller';
+import { AdminService } from './services/admin.service';
+import { User } from '../users/entities/user.entity';
+import { Course } from '../courses/entities/course.entity';
+import { Exam } from '../exams/entities/exam.entity';
+import { Resource } from '../resources/entities/resource.entity';
+import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
+import { ExamInstance } from '../exams/entities/exam-instance.entity';
+import { CourseQuizAttempt } from '../course-quizzes/entities/course-quiz-attempt.entity';
+
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([
+      User,
+      Course,
+      Exam,
+      Resource,
+      CourseEnrollment,
+      ExamInstance,
+      CourseQuizAttempt,
+    ]),
+  ],
+  controllers: [AdminController],
+  providers: [AdminService],
+  exports: [AdminService],
+})
+export class AdminModule {}

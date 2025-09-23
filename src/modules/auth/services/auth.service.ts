@@ -51,6 +51,9 @@ export class AuthService {
   }
 
   async login(user: User): Promise<LoginResponseDto> {
+    // Update user's last active timestamp
+    await this.userService.updateLastActive(user.userId);
+    
     const rolePermissions =
       user.roles?.flatMap((role) => role.permissions || []).map((perm) => perm.name) ?? [];
 
@@ -106,6 +109,9 @@ export class AuthService {
       });
       // Note: User profile will be automatically created by UsersService.create()
     }
+
+    // Update user's last active timestamp
+    await this.userService.updateLastActive(user.userId);
 
     const payload = {
       email: user.email,
