@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException, ConflictException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+  Logger,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Course } from '../entities/course.entity';
@@ -13,14 +18,20 @@ import { MuxService } from './mux.service';
 import { FindCoursesDto } from '../dto/find-courses.dto';
 import { PaginatedCoursesResponseDto } from '../dto/paginated-courses-response.dto';
 import { CourseEnrollmentService } from './course-enrollment.service';
-import { CourseEnrollment, EnrollmentStatus } from '../entities/course-enrollment.entity';
+import {
+  CourseEnrollment,
+  EnrollmentStatus,
+} from '../entities/course-enrollment.entity';
 import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
-import { CourseOutlineResponseDto, CourseOutlineDataDto } from '../dto/course-outline-response.dto';
+import {
+  CourseOutlineResponseDto,
+  CourseOutlineDataDto,
+} from '../dto/course-outline-response.dto';
 
 @Injectable()
 export class CoursesService {
   private readonly logger = new Logger(CoursesService.name);
-  
+
   constructor(
     @InjectRepository(Course)
     private readonly courseRepository: Repository<Course>,
@@ -34,48 +45,53 @@ export class CoursesService {
     private readonly enrollmentService: CourseEnrollmentService,
   ) {}
 
-  async create(createCourseDto: CreateCourseDto, createdByUserId?: string): Promise<Course> {
+  async create(
+    createCourseDto: CreateCourseDto,
+    createdByUserId?: string,
+  ): Promise<Course> {
     // Extract instructorId from DTO
     const { instructorId, ...courseData } = createCourseDto;
-    
+
     // Create course object
     const course = this.courseRepository.create(courseData);
-    
+
     // Set the creator of the course
     if (createdByUserId) {
       course.createdBy = createdByUserId;
     }
-    
+
     // If instructorId is provided, find and set the instructor
     if (instructorId) {
       const instructor = await this.userRepository.findOne({
-        where: { userId: instructorId }
+        where: { userId: instructorId },
       });
-      
+
       if (!instructor) {
-        throw new NotFoundException(`Instructor with ID ${instructorId} not found`);
+        throw new NotFoundException(
+          `Instructor with ID ${instructorId} not found`,
+        );
       }
-      
+
       course.instructor = instructor;
     }
-    
+
     // Save the course first to get the courseId
     const savedCourse = await this.courseRepository.save(course);
-    
+
     try {
       // Create DigitalOcean Spaces bucket for the course
       const bucketName = await this.spacesService.createCourseBucket(
         savedCourse.courseId,
-        savedCourse.title || 'Untitled Course'
+        savedCourse.title || 'Untitled Course',
       );
-      
+
       // Update the course with bucket URL
       const bucketUrl = `https://${bucketName}.nyc3.digitaloceanspaces.com`;
-      
+
       await this.courseRepository.update(savedCourse.courseId, {
         bucketUrl,
       });
-      
+
       // Return the updated course
       return this.findOne(savedCourse.courseId);
     } catch (error) {
@@ -85,15 +101,22 @@ export class CoursesService {
     }
   }
 
-  async findAll(params: FindCoursesDto, user?: User): Promise<PaginatedCoursesResponseDto> {
+  async findAll(
+    params: FindCoursesDto,
+    user?: User,
+  ): Promise<PaginatedCoursesResponseDto> {
     const { page = 1, limit = 10 } = params;
-    
+
     // Apply user-based filtering
     const isSuperadmin = user ? UserFilterUtils.isSuperadmin(user) : false;
     const userId = user?.userId;
-    
-    const { items, total } = await this.courseRepo.findAll(params, userId, isSuperadmin);
-    
+
+    const { items, total } = await this.courseRepo.findAll(
+      params,
+      userId,
+      isSuperadmin,
+    );
+
     return {
       items,
       total,
@@ -103,28 +126,34 @@ export class CoursesService {
     };
   }
 
-  async getCoursesForDropdown(user?: User): Promise<Array<{ courseId: string; title: string }>> {
+  async getCoursesForDropdown(
+    user?: User,
+  ): Promise<Array<{ courseId: string; title: string }>> {
     const isSuperadmin = user ? UserFilterUtils.isSuperadmin(user) : false;
     const userId = user?.userId;
-    
-    let queryBuilder = this.courseRepository.createQueryBuilder('course')
+
+    let queryBuilder = this.courseRepository
+      .createQueryBuilder('course')
       .select(['course.courseId', 'course.title'])
       .orderBy('course.title', 'ASC');
-    
+
     // Apply user-based filtering
     if (!isSuperadmin && userId) {
-      queryBuilder = UserFilterUtils.addCourseFilterToQueryBuilder(queryBuilder, userId, isSuperadmin, 'course');
+      queryBuilder = UserFilterUtils.addCourseFilterToQueryBuilder(
+        queryBuilder,
+        userId,
+        isSuperadmin,
+        'course',
+      );
     }
-    
+
     const courses = await queryBuilder.getMany();
 
-    return courses.map(course => ({
+    return courses.map((course) => ({
       courseId: course.courseId,
       title: course.title || 'Untitled Course',
     }));
   }
-
-
 
   async findOne(courseId: string, user?: User): Promise<Course> {
     const course = await this.courseRepo.findOne(courseId);
@@ -136,10 +165,11 @@ export class CoursesService {
     if (user) {
       const isSuperadmin = UserFilterUtils.isSuperadmin(user);
       const userId = user.userId;
-      
+
       if (!isSuperadmin) {
         // Check if user is either the creator or instructor of the course
-        const hasAccess = course.createdBy === userId || course.instructor?.userId === userId;
+        const hasAccess =
+          course.createdBy === userId || course.instructor?.userId === userId;
         if (!hasAccess) {
           throw new NotFoundException('Course not found');
         }
@@ -159,7 +189,7 @@ export class CoursesService {
     // Add enrolled students array to the course response
     const courseWithEnrolledStudents = {
       ...course,
-      enrolledStudents: enrollments.map(enrollment => ({
+      enrolledStudents: enrollments.map((enrollment) => ({
         userId: enrollment.userId,
         username: enrollment.user.username,
         firstName: enrollment.user.firstName,
@@ -173,36 +203,42 @@ export class CoursesService {
     return courseWithEnrolledStudents;
   }
 
-  async update(courseId: string, updateCourseDto: UpdateCourseDto): Promise<Course> {
+  async update(
+    courseId: string,
+    updateCourseDto: UpdateCourseDto,
+  ): Promise<Course> {
     const course = await this.findOne(courseId);
-    
+
     // Extract instructorId and studentIds from DTO (support both field names)
-    const { instructorId, studentIds, students, ...updateData } = updateCourseDto;
-    
+    const { instructorId, studentIds, students, ...updateData } =
+      updateCourseDto;
+
     // Use either studentIds or students field, prioritizing studentIds
     const finalStudentIds = studentIds || students;
-    
+
     // Create the update object with proper typing
     const updateObject: Partial<Course> = { ...updateData };
-    
+
     // If instructorId is provided, find and set the instructor
     if (instructorId !== undefined) {
       if (instructorId) {
         const instructor = await this.userRepository.findOne({
-          where: { userId: instructorId }
+          where: { userId: instructorId },
         });
-        
+
         if (!instructor) {
-          throw new NotFoundException(`Instructor with ID ${instructorId} not found`);
+          throw new NotFoundException(
+            `Instructor with ID ${instructorId} not found`,
+          );
         }
-        
+
         updateObject.instructor = instructor;
       } else {
         // If instructorId is null/empty, remove the instructor
         updateObject.instructor = undefined;
       }
     }
-    
+
     // Update course basic information
     const updatedCourse = await this.courseRepo.update(courseId, updateObject);
     if (!updatedCourse) {
@@ -220,14 +256,18 @@ export class CoursesService {
           },
         });
 
-        const currentStudentIds = currentEnrollments.map(e => e.userId);
+        const currentStudentIds = currentEnrollments.map((e) => e.userId);
         const newStudentIds = finalStudentIds || [];
 
         // Find students to remove (in current but not in new list)
-        const studentsToRemove = currentStudentIds.filter(id => !newStudentIds.includes(id));
-        
+        const studentsToRemove = currentStudentIds.filter(
+          (id) => !newStudentIds.includes(id),
+        );
+
         // Find students to add (in new but not in current list)
-        const studentsToAdd = newStudentIds.filter(id => !currentStudentIds.includes(id));
+        const studentsToAdd = newStudentIds.filter(
+          (id) => !currentStudentIds.includes(id),
+        );
 
         // Remove students who are no longer in the list
         if (studentsToRemove.length > 0) {
@@ -237,15 +277,21 @@ export class CoursesService {
             .set({ enrollmentStatus: EnrollmentStatus.SUSPENDED })
             .where('courseId = :courseId', { courseId })
             .andWhere('userId IN (:...userIds)', { userIds: studentsToRemove })
-            .andWhere('enrollmentStatus = :status', { status: EnrollmentStatus.ENROLLED })
+            .andWhere('enrollmentStatus = :status', {
+              status: EnrollmentStatus.ENROLLED,
+            })
             .execute();
-          this.logger.log(`Removed ${studentsToRemove.length} students from course ${courseId}`);
+          this.logger.log(
+            `Removed ${studentsToRemove.length} students from course ${courseId}`,
+          );
         }
 
         // Add new students
         if (studentsToAdd.length > 0) {
           await this.enrollmentService.enrollStudents(courseId, studentsToAdd);
-          this.logger.log(`Enrolled ${studentsToAdd.length} students in course ${courseId}`);
+          this.logger.log(
+            `Enrolled ${studentsToAdd.length} students in course ${courseId}`,
+          );
         }
 
         // If no students provided, remove all enrollments
@@ -255,32 +301,38 @@ export class CoursesService {
             .update(CourseEnrollment)
             .set({ enrollmentStatus: EnrollmentStatus.SUSPENDED })
             .where('courseId = :courseId', { courseId })
-            .andWhere('enrollmentStatus = :status', { status: EnrollmentStatus.ENROLLED })
+            .andWhere('enrollmentStatus = :status', {
+              status: EnrollmentStatus.ENROLLED,
+            })
             .execute();
           this.logger.log(`Removed all students from course ${courseId}`);
         }
       } catch (error) {
-        this.logger.error(`Failed to update student enrollments in course ${courseId}: ${error.message}`);
+        this.logger.error(
+          `Failed to update student enrollments in course ${courseId}: ${error.message}`,
+        );
         // Don't fail the entire update if enrollment fails
         // You might want to handle this differently based on your requirements
       }
     }
-    
+
     return updatedCourse;
   }
 
   async remove(courseId: string): Promise<void> {
     const course = await this.findOne(courseId);
-    
+
     try {
       // Delete the DigitalOcean Spaces bucket if it exists
       if (course.bucketUrl) {
-        const bucketName = this.spacesService.extractBucketNameFromUrl(course.bucketUrl);
+        const bucketName = this.spacesService.extractBucketNameFromUrl(
+          course.bucketUrl,
+        );
         if (bucketName) {
           await this.spacesService.deleteCourseBucket(bucketName);
         }
       }
-      
+
       // Delete the course from database
       const deleted = await this.courseRepo.delete(courseId);
       if (!deleted) {
@@ -294,128 +346,161 @@ export class CoursesService {
   /**
    * Upload a file to a course's DigitalOcean bucket and update manifest
    */
-  async uploadFile(courseId: string, uploadFileDto: UploadFileDto): Promise<FileResponseDto> {
-  const course = await this.findOne(courseId);
-  
-  if (!course.bucketUrl) {
-    throw new NotFoundException('Course bucket not configured');
-  }
-
-  const bucketName = this.spacesService.extractBucketNameFromUrl(course.bucketUrl);
-  if (!bucketName) {
-    throw new NotFoundException('Invalid course bucket URL format');
-  }
-
-  // Generate the actual file path using fileTitle if provided
-  let actualFilePath = uploadFileDto.path;
-  if (uploadFileDto.fileTitle) {
-    const pathParts = uploadFileDto.path.split('/');
-    
-    // Determine the correct extension
-    let extension: string;
-    if (uploadFileDto.fileType === 'video') {
-      extension = '.json';
-    } else {
-      // For non-video files, preserve the original extension from the path
-      const originalExtension = uploadFileDto.path.split('.').pop()?.toLowerCase();
-      if (originalExtension && originalExtension !== 'html') {
-        extension = `.${originalExtension}`;
-      } else {
-        extension = '.html'; // Default for HTML files
-      }
-    }
-    
-    const fileName = uploadFileDto.fileTitle.replace(/[^a-zA-Z0-9-]/g, '-').toLowerCase() + extension;
-    pathParts[pathParts.length - 1] = fileName;
-    actualFilePath = pathParts.join('/');
-  }
-
-  let fileUrl: string;
-  let fileSize: number;
-  let contentType: string;
-
-  if (uploadFileDto.fileType === 'video') {
-    // content is now the Spaces key (e.g., "uploads/..mkv")
-    const key = uploadFileDto.content;
-    const fileName = actualFilePath.split('/').pop()?.replace('.json', '.mp4') || 'video.mp4';
-
-    // Generate presigned GET URL for MUX to pull from Spaces
-    const signedUrl = await this.spacesService.getDownloadUrl(bucketName, key, 3600);
-
-    try {
-      const muxData = await this.muxService.createAssetFromUrl(signedUrl, fileName);
-      
-      // ✅ SUCCESS: Video is now on MUX - clean up Digital Ocean
-      await this.spacesService.deleteFile(bucketName, key);
-      this.logger.log(`Cleaned up temporary video file: ${key}`);
-      
-      // Create video metadata JSON
-      const videoMetadata = {
-        playbackId: muxData.playbackId,
-        assetId: muxData.assetId,
-        status: muxData.status,
-        duration: muxData.duration,
-        aspectRatio: muxData.aspectRatio,
-        mp4Url: muxData.mp4Url,
-        uploadedAt: new Date().toISOString(),
-        fileName: fileName,
-      };
-
-      // Upload metadata JSON to DigitalOcean
-      const { url, size } = await this.spacesService.uploadFile(
-        bucketName,
-        actualFilePath,
-        JSON.stringify(videoMetadata, null, 2),
-        'application/json'
-      );
-
-      fileUrl = url;
-      fileSize = size;
-      contentType = 'application/json';
-    } catch (e) {
-      this.logger.error('MUX upload failed:', e);
-      // ❌ FAILED: Keep the file on Digital Ocean for debugging
-      this.logger.log(`Keeping temporary video file for debugging: ${key}`);
-      throw new Error(`Failed to upload video: ${e.message}`);
-    }
-  } else {
-    // Handle regular file upload
-    contentType = uploadFileDto.contentType || this.getContentTypeFromPath(actualFilePath);
-    
-    const { url, size } = await this.spacesService.uploadFile(
-      bucketName,
-      actualFilePath,
-      uploadFileDto.content, // Pass base64 content directly
-      contentType,
-      uploadFileDto.makePublic || false // Pass the makePublic parameter
-    );
-
-    fileUrl = url;
-    fileSize = size;
-  }
-
-  // Update manifest using the actual file path
-  await this.updateFileInManifest(courseId, actualFilePath, fileUrl, fileSize, contentType, uploadFileDto);
-
-  return {
-    path: actualFilePath,
-    url: fileUrl,
-    size: fileSize,
-    contentType,
-  };
-}
-
-  /**
-   * Get a file from a course's DigitalOcean bucket
-   */
-  async getFile(courseId: string, filePath: string): Promise<{ content: string; contentType: string; size: number }> {
+  async uploadFile(
+    courseId: string,
+    uploadFileDto: UploadFileDto,
+  ): Promise<FileResponseDto> {
     const course = await this.findOne(courseId);
-    
+
     if (!course.bucketUrl) {
       throw new NotFoundException('Course bucket not configured');
     }
 
-    const bucketName = this.spacesService.extractBucketNameFromUrl(course.bucketUrl);
+    const bucketName = this.spacesService.extractBucketNameFromUrl(
+      course.bucketUrl,
+    );
+    if (!bucketName) {
+      throw new NotFoundException('Invalid course bucket URL format');
+    }
+
+    // Generate the actual file path using fileTitle if provided
+    let actualFilePath = uploadFileDto.path;
+    if (uploadFileDto.fileTitle) {
+      const pathParts = uploadFileDto.path.split('/');
+
+      // Determine the correct extension
+      let extension: string;
+      if (uploadFileDto.fileType === 'video') {
+        extension = '.json';
+      } else {
+        // For non-video files, preserve the original extension from the path
+        const originalExtension = uploadFileDto.path
+          .split('.')
+          .pop()
+          ?.toLowerCase();
+        if (originalExtension && originalExtension !== 'html') {
+          extension = `.${originalExtension}`;
+        } else {
+          extension = '.html'; // Default for HTML files
+        }
+      }
+
+      const fileName =
+        uploadFileDto.fileTitle.replace(/[^a-zA-Z0-9-]/g, '-').toLowerCase() +
+        extension;
+      pathParts[pathParts.length - 1] = fileName;
+      actualFilePath = pathParts.join('/');
+    }
+
+    let fileUrl: string;
+    let fileSize: number;
+    let contentType: string;
+
+    if (uploadFileDto.fileType === 'video') {
+      // content is now the Spaces key (e.g., "uploads/..mkv")
+      const key = uploadFileDto.content;
+      const fileName =
+        actualFilePath.split('/').pop()?.replace('.json', '.mp4') ||
+        'video.mp4';
+
+      // Generate presigned GET URL for MUX to pull from Spaces
+      const signedUrl = await this.spacesService.getDownloadUrl(
+        bucketName,
+        key,
+        3600,
+      );
+
+      try {
+        const muxData = await this.muxService.createAssetFromUrl(
+          signedUrl,
+          fileName,
+        );
+
+        // ✅ SUCCESS: Video is now on MUX - clean up Digital Ocean
+        await this.spacesService.deleteFile(bucketName, key);
+        this.logger.log(`Cleaned up temporary video file: ${key}`);
+
+        // Create video metadata JSON
+        const videoMetadata = {
+          playbackId: muxData.playbackId,
+          assetId: muxData.assetId,
+          status: muxData.status,
+          duration: muxData.duration,
+          aspectRatio: muxData.aspectRatio,
+          mp4Url: muxData.mp4Url,
+          uploadedAt: new Date().toISOString(),
+          fileName: fileName,
+        };
+
+        // Upload metadata JSON to DigitalOcean
+        const { url, size } = await this.spacesService.uploadFile(
+          bucketName,
+          actualFilePath,
+          JSON.stringify(videoMetadata, null, 2),
+          'application/json',
+        );
+
+        fileUrl = url;
+        fileSize = size;
+        contentType = 'application/json';
+      } catch (e) {
+        this.logger.error('MUX upload failed:', e);
+        // ❌ FAILED: Keep the file on Digital Ocean for debugging
+        this.logger.log(`Keeping temporary video file for debugging: ${key}`);
+        throw new Error(`Failed to upload video: ${e.message}`);
+      }
+    } else {
+      // Handle regular file upload
+      contentType =
+        uploadFileDto.contentType ||
+        this.getContentTypeFromPath(actualFilePath);
+
+      const { url, size } = await this.spacesService.uploadFile(
+        bucketName,
+        actualFilePath,
+        uploadFileDto.content, // Pass base64 content directly
+        contentType,
+        uploadFileDto.makePublic || false, // Pass the makePublic parameter
+      );
+
+      fileUrl = url;
+      fileSize = size;
+    }
+
+    // Update manifest using the actual file path
+    await this.updateFileInManifest(
+      courseId,
+      actualFilePath,
+      fileUrl,
+      fileSize,
+      contentType,
+      uploadFileDto,
+    );
+
+    return {
+      path: actualFilePath,
+      url: fileUrl,
+      size: fileSize,
+      contentType,
+    };
+  }
+
+  /**
+   * Get a file from a course's DigitalOcean bucket
+   */
+  async getFile(
+    courseId: string,
+    filePath: string,
+  ): Promise<{ content: string; contentType: string; size: number }> {
+    const course = await this.findOne(courseId);
+
+    if (!course.bucketUrl) {
+      throw new NotFoundException('Course bucket not configured');
+    }
+
+    const bucketName = this.spacesService.extractBucketNameFromUrl(
+      course.bucketUrl,
+    );
     if (!bucketName) {
       throw new NotFoundException('Invalid course bucket URL format');
     }
@@ -423,14 +508,18 @@ export class CoursesService {
     // Handle .html requests for video files by redirecting to .json
     if (filePath.endsWith('.html')) {
       const jsonPath = filePath.replace('.html', '.json');
-      
+
       try {
         // First try to get the .json file
-        this.logger.log(`Attempting to redirect .html request to .json: ${filePath} -> ${jsonPath}`);
+        this.logger.log(
+          `Attempting to redirect .html request to .json: ${filePath} -> ${jsonPath}`,
+        );
         return await this.spacesService.getFile(bucketName, jsonPath);
       } catch (error) {
         // If .json file doesn't exist, try the original .html path
-        this.logger.log(`Video .json file not found at ${jsonPath}, trying original path ${filePath}`);
+        this.logger.log(
+          `Video .json file not found at ${jsonPath}, trying original path ${filePath}`,
+        );
         try {
           return await this.spacesService.getFile(bucketName, filePath);
         } catch (innerError) {
@@ -462,25 +551,27 @@ export class CoursesService {
    * Update file metadata in the course manifest using file path
    */
   private async updateFileInManifest(
-    courseId: string, 
-    filePath: string, 
-    fileUrl: string, 
-    fileSize: number, 
+    courseId: string,
+    filePath: string,
+    fileUrl: string,
+    fileSize: number,
     contentType: string,
-    uploadFileDto: UploadFileDto
+    uploadFileDto: UploadFileDto,
   ): Promise<void> {
     const course = await this.findOne(courseId);
-    
+
     if (!course.manifest) {
       throw new Error('Course manifest not found');
     }
 
     const manifest = course.manifest;
-    
+
     // Parse file path: "module-abc123def/lesson-xyz789ghi/file.html"
     const pathParts = filePath.split('/');
     if (pathParts.length < 3) {
-      throw new Error('Invalid file path format. Expected: module-X/lesson-Y/filename');
+      throw new Error(
+        'Invalid file path format. Expected: module-X/lesson-Y/filename',
+      );
     }
 
     const moduleSlug = pathParts[0]; // "module-abc123def"
@@ -488,37 +579,51 @@ export class CoursesService {
     const fileName = pathParts[2]; // "file.html"
 
     // Find the module by slug (not by parsing order)
-    const moduleIndex = manifest.modules.findIndex(m => m.slug === moduleSlug);
+    const moduleIndex = manifest.modules.findIndex(
+      (m) => m.slug === moduleSlug,
+    );
     if (moduleIndex === -1) {
       throw new Error(`Module with slug ${moduleSlug} not found`);
     }
 
     // Find the lesson by slug (not by parsing order)
-    const lessonIndex = manifest.modules[moduleIndex].lessons.findIndex(l => l.slug === lessonSlug);
+    const lessonIndex = manifest.modules[moduleIndex].lessons.findIndex(
+      (l) => l.slug === lessonSlug,
+    );
     if (lessonIndex === -1) {
       throw new Error(`Lesson with slug ${lessonSlug} not found`);
     }
 
     // Find existing file by path or create new one
-    const fileIndex = manifest.modules[moduleIndex].lessons[lessonIndex].files.findIndex(f => f.path === filePath);
-    
+    const fileIndex = manifest.modules[moduleIndex].lessons[
+      lessonIndex
+    ].files.findIndex((f) => f.path === filePath);
+
     const fileData = {
-      order: fileIndex !== -1 ? manifest.modules[moduleIndex].lessons[lessonIndex].files[fileIndex].order : 
-             manifest.modules[moduleIndex].lessons[lessonIndex].files.length + 1,
-      title: uploadFileDto.fileTitle || (fileIndex !== -1 ? manifest.modules[moduleIndex].lessons[lessonIndex].files[fileIndex].title : `File ${fileName}`),
+      order:
+        fileIndex !== -1
+          ? manifest.modules[moduleIndex].lessons[lessonIndex].files[fileIndex]
+              .order
+          : manifest.modules[moduleIndex].lessons[lessonIndex].files.length + 1,
+      title:
+        uploadFileDto.fileTitle ||
+        (fileIndex !== -1
+          ? manifest.modules[moduleIndex].lessons[lessonIndex].files[fileIndex]
+              .title
+          : `File ${fileName}`),
       type: uploadFileDto.fileType || 'lecture',
       path: filePath,
       url: fileUrl,
       size: fileSize,
       contentType: contentType,
-      uploadedAt: new Date().toISOString()
+      uploadedAt: new Date().toISOString(),
     };
 
     if (fileIndex !== -1) {
       // Update existing file
       manifest.modules[moduleIndex].lessons[lessonIndex].files[fileIndex] = {
         ...manifest.modules[moduleIndex].lessons[lessonIndex].files[fileIndex],
-        ...fileData
+        ...fileData,
       };
     } else {
       // Add new file
@@ -536,36 +641,36 @@ export class CoursesService {
     const extension = path.split('.').pop()?.toLowerCase() || '';
 
     const contentTypes: { [key: string]: string } = {
-      'html': 'text/html',
-      'htm': 'text/html',
-      'css': 'text/css',
-      'js': 'application/javascript',
-      'json': 'application/json',
-      'txt': 'text/plain',
-      'md': 'text/markdown',
-      'xml': 'application/xml',
-      'svg': 'image/svg+xml',
-      'png': 'image/png',
-      'jpg': 'image/jpeg',
-      'jpeg': 'image/jpeg',
-      'gif': 'image/gif',
-      'pdf': 'application/pdf',
-      'mp4': 'video/mp4',
-      'mp3': 'audio/mpeg',
-      'wav': 'audio/wav',
-      'vtt': 'text/vtt',
+      html: 'text/html',
+      htm: 'text/html',
+      css: 'text/css',
+      js: 'application/javascript',
+      json: 'application/json',
+      txt: 'text/plain',
+      md: 'text/markdown',
+      xml: 'application/xml',
+      svg: 'image/svg+xml',
+      png: 'image/png',
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      gif: 'image/gif',
+      pdf: 'application/pdf',
+      mp4: 'video/mp4',
+      mp3: 'audio/mpeg',
+      wav: 'audio/wav',
+      vtt: 'text/vtt',
       // Add Office document extensions
-      'doc': 'application/msword',
-      'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'xls': 'application/vnd.ms-excel',
-      'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'ppt': 'application/vnd.ms-powerpoint',
-      'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      doc: 'application/msword',
+      docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      xls: 'application/vnd.ms-excel',
+      xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      ppt: 'application/vnd.ms-powerpoint',
+      pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
       // Add more common file types
-      'zip': 'application/zip',
-      'rar': 'application/x-rar-compressed',
-      'avi': 'video/avi',
-      'mov': 'video/mov',
+      zip: 'application/zip',
+      rar: 'application/x-rar-compressed',
+      avi: 'video/avi',
+      mov: 'video/mov',
       'text/csv': 'text/csv',
       'application/csv': 'application/csv',
     };
@@ -576,36 +681,41 @@ export class CoursesService {
 
   async deleteFile(courseId: string, filePath: string): Promise<void> {
     const course = await this.findOne(courseId);
-    
+
     if (!course.bucketUrl) {
       throw new NotFoundException('Course bucket not configured');
     }
 
-    const bucketName = this.spacesService.extractBucketNameFromUrl(course.bucketUrl);
+    const bucketName = this.spacesService.extractBucketNameFromUrl(
+      course.bucketUrl,
+    );
     if (!bucketName) {
       throw new NotFoundException('Invalid course bucket URL format');
     }
 
     // Delete from DigitalOcean
     await this.spacesService.deleteFile(bucketName, filePath);
-    
+
     // Remove from manifest
     await this.removeFileFromManifest(courseId, filePath);
   }
 
-  private async removeFileFromManifest(courseId: string, filePath: string): Promise<void> {
+  private async removeFileFromManifest(
+    courseId: string,
+    filePath: string,
+  ): Promise<void> {
     const course = await this.findOne(courseId);
-    
+
     if (!course.manifest) {
       throw new Error('Course manifest not found');
     }
 
     const manifest = course.manifest;
-    
+
     // Find and remove the file from manifest
     for (const module of manifest.modules) {
       for (const lesson of module.lessons) {
-        const fileIndex = lesson.files.findIndex(f => f.path === filePath);
+        const fileIndex = lesson.files.findIndex((f) => f.path === filePath);
         if (fileIndex !== -1) {
           lesson.files.splice(fileIndex, 1);
           await this.courseRepository.update(courseId, { manifest });
@@ -620,12 +730,14 @@ export class CoursesService {
    */
   async listBucketFiles(courseId: string, prefix?: string): Promise<string[]> {
     const course = await this.findOne(courseId);
-    
+
     if (!course.bucketUrl) {
       throw new NotFoundException('Course bucket not configured');
     }
 
-    const bucketName = this.spacesService.extractBucketNameFromUrl(course.bucketUrl);
+    const bucketName = this.spacesService.extractBucketNameFromUrl(
+      course.bucketUrl,
+    );
     if (!bucketName) {
       throw new NotFoundException('Invalid course bucket URL format');
     }
@@ -656,9 +768,9 @@ export class CoursesService {
       'audio/wav',
       'application/zip',
       'application/x-rar-compressed',
-      'application/octet-stream'
+      'application/octet-stream',
     ];
-    
+
     return binaryTypes.includes(contentType);
   }
 
@@ -666,9 +778,12 @@ export class CoursesService {
    * Get course outline for AI processing
    * Creates an empty manifest if the course doesn't have one
    */
-  async getCourseOutline(courseId: string, user?: User): Promise<CourseOutlineResponseDto> {
+  async getCourseOutline(
+    courseId: string,
+    user?: User,
+  ): Promise<CourseOutlineResponseDto> {
     const course = await this.findOne(courseId, user);
-    
+
     if (!course) {
       throw new NotFoundException('Course not found');
     }
@@ -688,25 +803,28 @@ export class CoursesService {
       description: course.description || '',
       manifest: {
         title: course.manifest.title || course.title || 'Untitled Course',
-        modules: course.manifest.modules?.map(module => ({
-          title: module.title || 'Untitled Module',
-          description: module.description || '',
-          lessons: module.lessons?.map(lesson => ({
-            title: lesson.title || 'Untitled Lesson',
-            description: lesson.description || '',
-            files: lesson.files?.map(file => ({
-              title: file.title || 'Untitled File',
-              type: file.type || 'lecture',
-              path: file.path || ''
-            })) || []
-          })) || []
-        })) || []
-      }
+        modules:
+          course.manifest.modules?.map((module) => ({
+            title: module.title || 'Untitled Module',
+            description: module.description || '',
+            lessons:
+              module.lessons?.map((lesson) => ({
+                title: lesson.title || 'Untitled Lesson',
+                description: lesson.description || '',
+                files:
+                  lesson.files?.map((file) => ({
+                    title: file.title || 'Untitled File',
+                    type: file.type || 'lecture',
+                    path: file.path || '',
+                  })) || [],
+              })) || [],
+          })) || [],
+      },
     };
 
     return {
       success: true,
-      data: courseOutlineData
+      data: courseOutlineData,
     };
   }
 
@@ -716,7 +834,7 @@ export class CoursesService {
   private createEmptyManifest(course: Course): any {
     return {
       title: course.title || 'Untitled Course',
-      modules: []
+      modules: [],
     };
   }
 
@@ -728,7 +846,9 @@ export class CoursesService {
       await this.courseRepository.update(courseId, { manifest });
       this.logger.log(`Updated manifest for course: ${courseId}`);
     } catch (error) {
-      this.logger.error(`Failed to update manifest for course ${courseId}: ${error.message}`);
+      this.logger.error(
+        `Failed to update manifest for course ${courseId}: ${error.message}`,
+      );
       throw new Error(`Failed to update course manifest: ${error.message}`);
     }
   }
@@ -740,11 +860,13 @@ export class CoursesService {
     try {
       const course = await this.courseRepository.findOne({
         where: { courseId },
-        relations: ['instructor', 'creator']
+        relations: ['instructor', 'creator'],
       });
       return course;
     } catch (error) {
-      this.logger.error(`Failed to get course by ID ${courseId}: ${error.message}`);
+      this.logger.error(
+        `Failed to get course by ID ${courseId}: ${error.message}`,
+      );
       return null;
     }
   }

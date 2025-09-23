@@ -9,6 +9,7 @@ import {
   HttpStatus,
   HttpCode,
   UnauthorizedException,
+  Req,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -20,13 +21,15 @@ import {
 } from '@nestjs/swagger';
 import { LearnerCoursesService } from '../services/learner-courses.service';
 import { LearnerCoursesFilterDto } from '../dto/learner-courses-filter.dto';
-import { PaginatedLearnerCoursesResponseDto, LearnerCourseResponseDto } from '../dto/learner-courses-response.dto';
+import {
+  PaginatedLearnerCoursesResponseDto,
+  LearnerCourseResponseDto,
+} from '../dto/learner-courses-response.dto';
 import { CourseFavoriteResponseDto } from '../dto/course-favorite-response.dto';
 import { ToggleCourseFavoriteDto } from '../dto/toggle-course-favorite.dto';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { Public } from '../../../../common/decorators/public.decorator';
 import { Request as ExpressRequest } from 'express';
-import { Req } from '@nestjs/common';
 
 interface AuthenticatedRequest extends ExpressRequest {
   user?: {
@@ -46,7 +49,8 @@ export class LearnerCoursesController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get all courses for learners with tab-based filtering',
-    description: 'Retrieve a paginated list of courses based on the selected tab (All Available, Enrolled, Popular, Top Rated, Favorites) with filtering options for learners. Includes favorite status for authenticated users.',
+    description:
+      'Retrieve a paginated list of courses based on the selected tab (All Available, Enrolled, Popular, Top Rated, Favorites) with filtering options for learners. Includes favorite status for authenticated users.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -57,16 +61,62 @@ export class LearnerCoursesController {
     status: HttpStatus.UNAUTHORIZED,
     description: 'User not authenticated',
   })
-  @ApiQuery({ name: 'tab', required: false, description: 'Tab to filter courses by view type', enum: ['all-available', 'enrolled', 'popular', 'top-rated', 'favorites'], example: 'all-available' })
-  @ApiQuery({ name: 'search', required: false, description: 'Search term for course title or description' })
-  @ApiQuery({ name: 'level', required: false, description: 'Course level filter' })
-  @ApiQuery({ name: 'language', required: false, description: 'Course language filter' })
-  @ApiQuery({ name: 'deliveryMode', required: false, description: 'Course delivery mode filter' })
-  @ApiQuery({ name: 'instructorId', required: false, description: 'Instructor ID filter' })
-  @ApiQuery({ name: 'page', required: false, description: 'Page number for pagination', example: 1 })
-  @ApiQuery({ name: 'limit', required: false, description: 'Number of items per page', example: 10 })
-  @ApiQuery({ name: 'sortBy', required: false, description: 'Sort field', example: 'dateCreated' })
-  @ApiQuery({ name: 'sortOrder', required: false, description: 'Sort order', example: 'DESC' })
+  @ApiQuery({
+    name: 'tab',
+    required: false,
+    description: 'Tab to filter courses by view type',
+    enum: ['all-available', 'enrolled', 'popular', 'top-rated', 'favorites'],
+    example: 'all-available',
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Search term for course title or description',
+  })
+  @ApiQuery({
+    name: 'level',
+    required: false,
+    description: 'Course level filter',
+  })
+  @ApiQuery({
+    name: 'language',
+    required: false,
+    description: 'Course language filter',
+  })
+  @ApiQuery({
+    name: 'deliveryMode',
+    required: false,
+    description: 'Course delivery mode filter',
+  })
+  @ApiQuery({
+    name: 'instructorId',
+    required: false,
+    description: 'Instructor ID filter',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number for pagination',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Number of items per page',
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'sortBy',
+    required: false,
+    description: 'Sort field',
+    example: 'dateCreated',
+  })
+  @ApiQuery({
+    name: 'sortOrder',
+    required: false,
+    description: 'Sort order',
+    example: 'DESC',
+  })
   async getAllCourses(
     @Query() filterDto: LearnerCoursesFilterDto,
     @Req() req: AuthenticatedRequest,
@@ -103,22 +153,63 @@ export class LearnerCoursesController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get user favorite courses',
-    description: 'Retrieve all courses favorited by the current user with filtering, sorting, and pagination',
+    description:
+      'Retrieve all courses favorited by the current user with filtering, sorting, and pagination',
   })
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Favorite courses retrieved successfully',
     type: PaginatedLearnerCoursesResponseDto,
   })
-  @ApiQuery({ name: 'search', required: false, description: 'Search term for course title or description' })
-  @ApiQuery({ name: 'level', required: false, description: 'Course level filter' })
-  @ApiQuery({ name: 'language', required: false, description: 'Course language filter' })
-  @ApiQuery({ name: 'deliveryMode', required: false, description: 'Course delivery mode filter' })
-  @ApiQuery({ name: 'instructorId', required: false, description: 'Instructor ID filter' })
-  @ApiQuery({ name: 'page', required: false, description: 'Page number for pagination', example: 1 })
-  @ApiQuery({ name: 'limit', required: false, description: 'Number of items per page', example: 10 })
-  @ApiQuery({ name: 'sortBy', required: false, description: 'Sort field', example: 'dateCreated' })
-  @ApiQuery({ name: 'sortOrder', required: false, description: 'Sort order', example: 'DESC' })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Search term for course title or description',
+  })
+  @ApiQuery({
+    name: 'level',
+    required: false,
+    description: 'Course level filter',
+  })
+  @ApiQuery({
+    name: 'language',
+    required: false,
+    description: 'Course language filter',
+  })
+  @ApiQuery({
+    name: 'deliveryMode',
+    required: false,
+    description: 'Course delivery mode filter',
+  })
+  @ApiQuery({
+    name: 'instructorId',
+    required: false,
+    description: 'Instructor ID filter',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number for pagination',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Number of items per page',
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'sortBy',
+    required: false,
+    description: 'Sort field',
+    example: 'dateCreated',
+  })
+  @ApiQuery({
+    name: 'sortOrder',
+    required: false,
+    description: 'Sort order',
+    example: 'DESC',
+  })
   async getUserFavoriteCourses(
     @Query() filterDto: LearnerCoursesFilterDto,
     @Req() req: AuthenticatedRequest,
@@ -162,7 +253,8 @@ export class LearnerCoursesController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get courses by instructor',
-    description: 'Retrieve courses taught by a specific instructor with filtering and pagination. Includes favorite status for authenticated users.',
+    description:
+      'Retrieve courses taught by a specific instructor with filtering and pagination. Includes favorite status for authenticated users.',
   })
   @ApiParam({
     name: 'instructorId',
@@ -182,21 +274,61 @@ export class LearnerCoursesController {
     status: HttpStatus.NOT_FOUND,
     description: 'Instructor not found',
   })
-  @ApiQuery({ name: 'search', required: false, description: 'Search term for course title or description' })
-  @ApiQuery({ name: 'level', required: false, description: 'Course level filter' })
-  @ApiQuery({ name: 'language', required: false, description: 'Course language filter' })
-  @ApiQuery({ name: 'deliveryMode', required: false, description: 'Course delivery mode filter' })
-  @ApiQuery({ name: 'page', required: false, description: 'Page number for pagination', example: 1 })
-  @ApiQuery({ name: 'limit', required: false, description: 'Number of items per page', example: 10 })
-  @ApiQuery({ name: 'sortBy', required: false, description: 'Sort field', example: 'dateCreated' })
-  @ApiQuery({ name: 'sortOrder', required: false, description: 'Sort order', example: 'DESC' })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Search term for course title or description',
+  })
+  @ApiQuery({
+    name: 'level',
+    required: false,
+    description: 'Course level filter',
+  })
+  @ApiQuery({
+    name: 'language',
+    required: false,
+    description: 'Course language filter',
+  })
+  @ApiQuery({
+    name: 'deliveryMode',
+    required: false,
+    description: 'Course delivery mode filter',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number for pagination',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Number of items per page',
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'sortBy',
+    required: false,
+    description: 'Sort field',
+    example: 'dateCreated',
+  })
+  @ApiQuery({
+    name: 'sortOrder',
+    required: false,
+    description: 'Sort order',
+    example: 'DESC',
+  })
   async getCoursesByInstructor(
     @Param('instructorId') instructorId: string,
     @Query() filterDto: LearnerCoursesFilterDto,
     @Req() req: AuthenticatedRequest,
   ): Promise<PaginatedLearnerCoursesResponseDto> {
     const userId = req.user?.userId;
-    return this.learnerCoursesService.findCoursesByInstructor(instructorId, filterDto, userId);
+    return this.learnerCoursesService.findCoursesByInstructor(
+      instructorId,
+      filterDto,
+      userId,
+    );
   }
 
   @Post(':courseId/favorite')
@@ -271,7 +403,11 @@ export class LearnerCoursesController {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    const isFavorited = await this.learnerCoursesService.getCourseFavoriteStatus(userId, courseId);
+    const isFavorited =
+      await this.learnerCoursesService.getCourseFavoriteStatus(
+        userId,
+        courseId,
+      );
     return { isFavorited, courseId };
   }
 
@@ -280,7 +416,8 @@ export class LearnerCoursesController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get a file from a course bucket',
-    description: 'Retrieve a file from a course bucket for learners. This endpoint allows public access to course files.',
+    description:
+      'Retrieve a file from a course bucket for learners. This endpoint allows public access to course files.',
   })
   @ApiParam({
     name: 'courseId',
@@ -303,16 +440,38 @@ export class LearnerCoursesController {
   async getCourseFile(
     @Param('courseId') courseId: string,
     @Param('filePath') filePath: string,
+    @Req() req: ExpressRequest,
   ): Promise<{ content: string; contentType: string; size: number }> {
     console.log('=== LEARNER CONTROLLER: getCourseFile called ===');
     console.log('courseId:', courseId);
     console.log('filePath (raw):', filePath);
-    
-    const decodedPath = decodeURIComponent(filePath);
+    console.log('req.url:', req.url);
+    console.log('req.path:', req.path);
+    console.log('req.params:', req.params);
+
+    // Extract the actual file path from the URL
+    // URL format: /learner/courses/{courseId}/files/{filePath}
+    const urlParts = req.url.split('/');
+    const filesIndex = urlParts.indexOf('files');
+    let actualFilePath = filePath;
+
+    if (filesIndex !== -1 && filesIndex < urlParts.length - 1) {
+      // Join all parts after 'files' to reconstruct the file path
+      actualFilePath = urlParts.slice(filesIndex + 1).join('/');
+      // Remove query parameters if any
+      actualFilePath = actualFilePath.split('?')[0];
+    }
+
+    console.log('actualFilePath (reconstructed):', actualFilePath);
+
+    const decodedPath = decodeURIComponent(actualFilePath);
     console.log('filePath (decoded):', decodedPath);
-    
+
     try {
-      const result = await this.learnerCoursesService.getCourseFile(courseId, decodedPath);
+      const result = await this.learnerCoursesService.getCourseFile(
+        courseId,
+        decodedPath,
+      );
       console.log('Learner Controller: getCourseFile completed successfully');
       return result;
     } catch (error) {
@@ -320,5 +479,4 @@ export class LearnerCoursesController {
       throw error;
     }
   }
-
-} 
+}
