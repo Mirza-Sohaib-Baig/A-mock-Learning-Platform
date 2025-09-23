@@ -11,7 +11,13 @@ import {
   Query,
   Request,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { CoursesService } from '../services/courses.service';
 import { CreateCourseDto } from '../dto/create-course.dto';
 import { UpdateCourseDto } from '../dto/update-course.dto';
@@ -33,10 +39,20 @@ export class CoursesController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create a new course' })
-  @ApiResponse({ status: 201, description: 'Course created successfully', type: Course })
+  @ApiResponse({
+    status: 201,
+    description: 'Course created successfully',
+    type: Course,
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
-  @ApiResponse({ status: 409, description: 'Course with this title already exists' })
-  create(@Body() createCourseDto: CreateCourseDto, @Request() req): Promise<Course> {
+  @ApiResponse({
+    status: 409,
+    description: 'Course with this title already exists',
+  })
+  create(
+    @Body() createCourseDto: CreateCourseDto,
+    @Request() req,
+  ): Promise<Course> {
     const user: User = req.user;
     return this.coursesService.create(createCourseDto, user.userId);
   }
@@ -44,16 +60,43 @@ export class CoursesController {
   @Get()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get all courses',
-    description: 'Get paginated list of courses with search and sorting by creation date (newest first)'
+    description:
+      'Get paginated list of courses with search and sorting by creation date (newest first)',
   })
-  @ApiResponse({ status: 200, description: 'List of courses', type: PaginatedCoursesResponseDto })
-  @ApiQuery({ name: 'search', required: false, description: 'Search term for course title or description' })
-  @ApiQuery({ name: 'page', required: false, description: 'Page number for pagination', example: 1 })
-  @ApiQuery({ name: 'limit', required: false, description: 'Number of items per page', example: 10 })
-  @ApiQuery({ name: 'sortOrder', required: false, description: 'Sort order (ASC or DESC)', example: 'DESC' })
-  findAll(@Query() query: FindCoursesDto, @Request() req): Promise<PaginatedCoursesResponseDto> {
+  @ApiResponse({
+    status: 200,
+    description: 'List of courses',
+    type: PaginatedCoursesResponseDto,
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Search term for course title or description',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number for pagination',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Number of items per page',
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'sortOrder',
+    required: false,
+    description: 'Sort order (ASC or DESC)',
+    example: 'DESC',
+  })
+  findAll(
+    @Query() query: FindCoursesDto,
+    @Request() req,
+  ): Promise<PaginatedCoursesResponseDto> {
     const user: User = req.user;
     return this.coursesService.findAll(query, user);
   }
@@ -62,7 +105,10 @@ export class CoursesController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get courses for dropdown' })
-  @ApiResponse({ status: 200, description: 'Courses for dropdown retrieved successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Courses for dropdown retrieved successfully',
+  })
   getCoursesForDropdown(@Request() req) {
     const user: User = req.user;
     return this.coursesService.getCoursesForDropdown(user);
@@ -82,17 +128,24 @@ export class CoursesController {
   @Get(':id/outline')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get course outline for AI processing',
-    description: 'Retrieve course structure/manifest for AI help functionality. Returns only the course outline without exposing internal course structure to users.'
+    description:
+      'Retrieve course structure/manifest for AI help functionality. Returns only the course outline without exposing internal course structure to users.',
   })
-  @ApiResponse({ 
-    status: 200, 
-    description: 'Course outline retrieved successfully', 
-    type: CourseOutlineResponseDto 
+  @ApiResponse({
+    status: 200,
+    description: 'Course outline retrieved successfully',
+    type: CourseOutlineResponseDto,
   })
-  @ApiResponse({ status: 404, description: 'Course not found or manifest not available' })
-  getCourseOutline(@Param('id') courseId: string, @Request() req): Promise<CourseOutlineResponseDto> {
+  @ApiResponse({
+    status: 404,
+    description: 'Course not found or manifest not available',
+  })
+  getCourseOutline(
+    @Param('id') courseId: string,
+    @Request() req,
+  ): Promise<CourseOutlineResponseDto> {
     const user: User = req.user;
     return this.coursesService.getCourseOutline(courseId, user);
   }
@@ -101,9 +154,16 @@ export class CoursesController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update a course' })
-  @ApiResponse({ status: 200, description: 'Course updated successfully', type: Course })
+  @ApiResponse({
+    status: 200,
+    description: 'Course updated successfully',
+    type: Course,
+  })
   @ApiResponse({ status: 404, description: 'Course not found' })
-  @ApiResponse({ status: 409, description: 'Course with this title already exists' })
+  @ApiResponse({
+    status: 409,
+    description: 'Course with this title already exists',
+  })
   update(
     @Param('id') id: string,
     @Body() updateCourseDto: UpdateCourseDto,
@@ -114,13 +174,21 @@ export class CoursesController {
   @Patch(':id')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Partially update a course',
-    description: 'Update specific fields of a course. Only send the fields you want to change.'
+    description:
+      'Update specific fields of a course. Only send the fields you want to change.',
   })
-  @ApiResponse({ status: 200, description: 'Course partially updated successfully', type: Course })
+  @ApiResponse({
+    status: 200,
+    description: 'Course partially updated successfully',
+    type: Course,
+  })
   @ApiResponse({ status: 404, description: 'Course not found' })
-  @ApiResponse({ status: 409, description: 'Course with this title already exists' })
+  @ApiResponse({
+    status: 409,
+    description: 'Course with this title already exists',
+  })
   patch(
     @Param('id') id: string,
     @Body() updateCourseDto: UpdateCourseDto,
@@ -141,8 +209,14 @@ export class CoursesController {
   @Post(':id/files')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Upload a file to a course bucket and update manifest' })
-  @ApiResponse({ status: 201, description: 'File uploaded successfully', type: FileResponseDto })
+  @ApiOperation({
+    summary: 'Upload a file to a course bucket and update manifest',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'File uploaded successfully',
+    type: FileResponseDto,
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 404, description: 'Course not found' })
   @ApiResponse({ status: 500, description: 'DigitalOcean Spaces error' })
@@ -161,20 +235,42 @@ export class CoursesController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get a file from a course bucket' })
-  @ApiResponse({ status: 200, description: 'File content retrieved successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'File content retrieved successfully',
+  })
   @ApiResponse({ status: 404, description: 'Course or file not found' })
   @ApiResponse({ status: 500, description: 'DigitalOcean Spaces error' })
   async getFile(
     @Param('id') courseId: string,
     @Param('filePath') filePath: string,
+    @Request() req,
   ): Promise<{ content: string; contentType: string; size: number }> {
     console.log('=== CONTROLLER: getFile called ===');
     console.log('courseId:', courseId);
     console.log('filePath (raw):', filePath);
-    
-    const decodedPath = decodeURIComponent(filePath);
+    console.log('req.url:', req.url);
+    console.log('req.path:', req.path);
+    console.log('req.params:', req.params);
+
+    // Extract the actual file path from the URL
+    // URL format: /courses/{courseId}/files/{filePath}
+    const urlParts = req.url.split('/');
+    const filesIndex = urlParts.indexOf('files');
+    let actualFilePath = filePath;
+
+    if (filesIndex !== -1 && filesIndex < urlParts.length - 1) {
+      // Join all parts after 'files' to reconstruct the file path
+      actualFilePath = urlParts.slice(filesIndex + 1).join('/');
+      // Remove query parameters if any
+      actualFilePath = actualFilePath.split('?')[0];
+    }
+
+    console.log('actualFilePath (reconstructed):', actualFilePath);
+
+    const decodedPath = decodeURIComponent(actualFilePath);
     console.log('filePath (decoded):', decodedPath);
-    
+
     try {
       const result = await this.coursesService.getFile(courseId, decodedPath);
       console.log('Controller: getFile completed successfully');
@@ -191,7 +287,11 @@ export class CoursesController {
   @ApiOperation({ summary: 'List files in a course bucket (for debugging)' })
   @ApiResponse({ status: 200, description: 'Files listed successfully' })
   @ApiResponse({ status: 404, description: 'Course not found' })
-  @ApiQuery({ name: 'prefix', required: false, description: 'File path prefix to filter by' })
+  @ApiQuery({
+    name: 'prefix',
+    required: false,
+    description: 'File path prefix to filter by',
+  })
   async listBucketFiles(
     @Param('id') courseId: string,
     @Query('prefix') prefix?: string,
@@ -209,14 +309,31 @@ export class CoursesController {
   async deleteFile(
     @Param('id') courseId: string,
     @Param('filePath') filePath: string,
+    @Request() req,
   ): Promise<void> {
     console.log('=== CONTROLLER: deleteFile called ===');
     console.log('courseId:', courseId);
     console.log('filePath (raw):', filePath);
-    
-    const decodedPath = decodeURIComponent(filePath);
+    console.log('req.url:', req.url);
+
+    // Extract the actual file path from the URL
+    // URL format: /courses/{courseId}/files/{filePath}
+    const urlParts = req.url.split('/');
+    const filesIndex = urlParts.indexOf('files');
+    let actualFilePath = filePath;
+
+    if (filesIndex !== -1 && filesIndex < urlParts.length - 1) {
+      // Join all parts after 'files' to reconstruct the file path
+      actualFilePath = urlParts.slice(filesIndex + 1).join('/');
+      // Remove query parameters if any
+      actualFilePath = actualFilePath.split('?')[0];
+    }
+
+    console.log('actualFilePath (reconstructed):', actualFilePath);
+
+    const decodedPath = decodeURIComponent(actualFilePath);
     console.log('filePath (decoded):', decodedPath);
-    
+
     try {
       await this.coursesService.deleteFile(courseId, decodedPath);
       console.log('Controller: deleteFile completed successfully');
@@ -225,6 +342,4 @@ export class CoursesController {
       throw error;
     }
   }
-
-
 }
