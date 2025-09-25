@@ -1,0 +1,156 @@
+@startuml WMS_Architecture
+
+!define RECTANGLE rectangle
+!define DATABASE database
+!define STORAGE storage
+!define CLOUD cloud
+
+skinparam componentStyle rectangle
+skinparam rectangle {
+    BackgroundColor<<frontend>> #E1F5FE
+    BorderColor<<frontend>> #01579B
+    BackgroundColor<<service>> #F3E5F5
+    BorderColor<<service>> #4A148C
+    BackgroundColor<<database>> #E8F5E9
+    BorderColor<<database>> #1B5E20
+    BackgroundColor<<cache>> #FFF3E0
+    BorderColor<<cache>> #E65100
+}
+
+package "Client Layer" {
+    [Next.js Frontend] <<frontend>> as UI
+    [Dashboard Module] <<frontend>> as Dashboard
+    [Inventory Module] <<frontend>> as Inventory
+    [Orders Module] <<frontend>> as Orders
+    [Reports Module] <<frontend>> as Reports
+    
+    UI --> Dashboard
+    UI --> Inventory
+    UI --> Orders
+    UI --> Reports
+}
+
+package "API Gateway" {
+    [NGINX Load Balancer] as Gateway
+    [Rate Limiting] as RateLimit
+    [Auth Validation] as AuthCheck
+    [Request Routing] as Routing
+    
+    Gateway --> RateLimit
+    Gateway --> AuthCheck
+    Gateway --> Routing
+}
+
+package "Application Services (NestJS)" {
+    [Authentication Service] <<service>> as AuthSvc
+    note right of AuthSvc
+        - JWT Management
+        - RBAC
+        - Session Control
+        - MFA Support
+    end note
+    
+    [Inventory Service] <<service>> as InvSvc
+    note right of InvSvc
+        - Stock Management
+        - Location Tracking
+        - Cycle Counting
+        - Adjustments
+    end note
+    
+    [Order Service] <<service>> as OrderSvc
+    note right of OrderSvc
+        - Order Processing
+        - Fulfillment
+        - Pick Lists
+        - Wave Planning
+    end note
+    
+    [Shipping Service] <<service>> as ShipSvc
+    note right of ShipSvc
+        - Carrier Integration
+        - Label Generation
+        - Rate Shopping
+        - Tracking
+    end note
+    
+    [Reporting Service] <<service>> as ReportSvc
+    [Customer Service] <<service>> as CustSvc
+}
+
+package "Shared Services" {
+    [Notification Service] <<service>> as NotifySvc
+    [Audit Service] <<service>> as AuditSvc
+    [Integration Service] <<service>> as IntegSvc
+}
+
+package "Data Access Layer" {
+    [TypeORM] as ORM
+    [Query Builder] as QB
+    [Repository Pattern] as Repo
+    
+    ORM --> QB
+    ORM --> Repo
+}
+
+package "Cache Layer" {
+    DATABASE Redis <<cache>> as Redis
+    [L1: Memory Cache] <<cache>> as L1
+    [L2: Redis Cache] <<cache>> as L2
+    
+    L1 --> L2
+    L2 --> Redis
+}
+
+package "Database Layer" {
+    DATABASE "PostgreSQL Primary" <<database>> as PGPrimary
+    DATABASE "PostgreSQL Replica 1" <<database>> as PGReplica1
+    DATABASE "PostgreSQL Replica 2" <<database>> as PGReplica2
+    
+    PGPrimary --> PGReplica1 : Replication
+    PGPrimary --> PGReplica2 : Replication
+}
+
+package "External Systems" {
+    CLOUD "Shipping Carriers" as Carriers
+    CLOUD "ERP Systems" as ERP
+    CLOUD "Email Provider" as Email
+    CLOUD "SMS Gateway" as SMS
+}
+
+' Connections
+UI ..> Gateway : HTTPS/WebSocket
+Gateway --> AuthSvc : REST/gRPC
+Gateway --> InvSvc : REST/gRPC
+Gateway --> OrderSvc : REST/gRPC
+Gateway --> ShipSvc : REST/gRPC
+Gateway --> ReportSvc : REST/gRPC
+Gateway --> CustSvc : REST/gRPC
+
+AuthSvc --> ORM
+InvSvc --> ORM
+OrderSvc --> ORM
+ShipSvc --> ORM
+ReportSvc --> ORM
+CustSvc --> ORM
+
+AuthSvc --> L1
+InvSvc --> L1
+OrderSvc --> L1
+
+ORM --> PGPrimary : Write
+ORM --> PGReplica1 : Read
+ReportSvc ..> PGReplica2 : Reporting
+
+ShipSvc --> IntegSvc
+IntegSvc --> Carriers
+IntegSvc --> ERP
+
+NotifySvc --> Email
+NotifySvc --> SMS
+
+OrderSvc --> NotifySvc
+OrderSvc --> AuditSvc
+InvSvc --> AuditSvc
+
+@enduml

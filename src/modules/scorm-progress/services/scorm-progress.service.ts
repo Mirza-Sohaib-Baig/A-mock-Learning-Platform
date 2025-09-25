@@ -428,13 +428,37 @@ export class ScormProgressService {
     }
   }
 
-  private async initializeLessonProgress(
+  async initializeLessonProgress(
     userId: string,
     courseId: string,
     lessonSlug: string,
     moduleSlug?: string,
     lessonTitle?: string,
   ): Promise<LessonProgress> {
+    this.logger.log(
+      `Initializing lesson progress for user ${userId}, course ${courseId}, lesson ${lessonSlug}`,
+    );
+
+    // Check if lesson progress already exists
+    const existingProgress = await this.lessonProgressRepository.findOne({
+      where: {
+        userId,
+        courseId,
+        lessonSlug,
+      },
+    });
+
+    if (existingProgress) {
+      this.logger.log(
+        `Lesson progress already exists for user ${userId}, lesson ${lessonSlug}, returning existing record`,
+      );
+      return existingProgress;
+    }
+
+    this.logger.log(
+      `No existing lesson progress found, creating new record for user ${userId}, lesson ${lessonSlug}`,
+    );
+
     const course = await this.courseRepository.findOne({
       where: { courseId },
     });
@@ -466,13 +490,34 @@ export class ScormProgressService {
       scormData: {},
     });
 
-    const savedProgress =
-      await this.lessonProgressRepository.save(lessonProgress);
-    this.logger.log(
-      `Lesson progress initialized for user ${userId}, lesson ${lessonSlug}`,
-    );
-
-    return savedProgress;
+    try {
+      const savedProgress =
+        await this.lessonProgressRepository.save(lessonProgress);
+      this.logger.log(
+        `Lesson progress initialized for user ${userId}, lesson ${lessonSlug}`,
+      );
+      return savedProgress;
+    } catch (error) {
+      // Handle duplicate key constraint violation
+      if (error.code === '23505' && error.constraint === 'UQ_lesson_progress_user_course_lesson') {
+        this.logger.warn(
+          `Duplicate lesson progress detected for user ${userId}, lesson ${lessonSlug}, fetching existing record`,
+        );
+        // Fetch and return the existing record
+        const existingProgress = await this.lessonProgressRepository.findOne({
+          where: {
+            userId,
+            courseId,
+            lessonSlug,
+          },
+        });
+        if (existingProgress) {
+          return existingProgress;
+        }
+      }
+      // Re-throw if it's not a duplicate key error or if we can't find the existing record
+      throw error;
+    }
   }
 
   private async initializeCourseProgress(
