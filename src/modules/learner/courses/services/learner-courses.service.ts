@@ -3,10 +3,22 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 import { Course } from '../../../courses/entities/course.entity';
 import { User } from '../../../users/entities/user.entity';
-import { UserCourseInteraction, CourseInteractionType } from '../entities/user-course-interaction.entity';
-import { CourseEnrollment, EnrollmentStatus } from '../../../courses/entities/course-enrollment.entity';
-import { LearnerCoursesFilterDto, CourseTab } from '../dto/learner-courses-filter.dto';
-import { LearnerCourseResponseDto, PaginatedLearnerCoursesResponseDto } from '../dto/learner-courses-response.dto';
+import {
+  UserCourseInteraction,
+  CourseInteractionType,
+} from '../entities/user-course-interaction.entity';
+import {
+  CourseEnrollment,
+  EnrollmentStatus,
+} from '../../../courses/entities/course-enrollment.entity';
+import {
+  LearnerCoursesFilterDto,
+  CourseTab,
+} from '../dto/learner-courses-filter.dto';
+import {
+  LearnerCourseResponseDto,
+  PaginatedLearnerCoursesResponseDto,
+} from '../dto/learner-courses-response.dto';
 import { CourseFavoriteResponseDto } from '../dto/course-favorite-response.dto';
 import { SpacesService } from '../../../courses/services/spaces.service';
 
@@ -24,8 +36,22 @@ export class LearnerCoursesService {
     private readonly spacesService: SpacesService,
   ) {}
 
-  async findAllCourses(filterDto: LearnerCoursesFilterDto, userId?: string): Promise<PaginatedLearnerCoursesResponseDto> {
-    const { tab = CourseTab.ALL_AVAILABLE, page = 1, limit = 10, search, level, language, deliveryMode, instructorId, sortBy = 'dateCreated', sortOrder = 'DESC' } = filterDto;
+  async findAllCourses(
+    filterDto: LearnerCoursesFilterDto,
+    userId?: string,
+  ): Promise<PaginatedLearnerCoursesResponseDto> {
+    const {
+      tab = CourseTab.ALL_AVAILABLE,
+      page = 1,
+      limit = 10,
+      search,
+      level,
+      language,
+      deliveryMode,
+      instructorId,
+      sortBy = 'dateCreated',
+      sortOrder = 'DESC',
+    } = filterDto;
 
     try {
       let queryBuilder: SelectQueryBuilder<Course>;
@@ -37,19 +63,19 @@ export class LearnerCoursesService {
             throw new Error('User ID required for enrolled courses');
           }
           return this.getEnrolledCourses(userId, filterDto);
-        
+
         case CourseTab.POPULAR:
           return this.getPopularCourses(filterDto, userId);
-        
+
         case CourseTab.TOP_RATED:
           return this.getTopRatedCourses(filterDto, userId);
-        
+
         case CourseTab.FAVORITES:
           if (!userId) {
             throw new Error('User ID required for favorite courses');
           }
           return this.getUserFavoriteCourses(userId, filterDto);
-        
+
         case CourseTab.ALL_AVAILABLE:
         default:
           queryBuilder = this.buildBaseQuery();
@@ -57,7 +83,13 @@ export class LearnerCoursesService {
       }
 
       // Apply filters for all available courses
-      this.applyFilters(queryBuilder, { search, level, language, deliveryMode, instructorId });
+      this.applyFilters(queryBuilder, {
+        search,
+        level,
+        language,
+        deliveryMode,
+        instructorId,
+      });
 
       // Apply sorting
       this.applySorting(queryBuilder, sortBy, sortOrder);
@@ -78,11 +110,16 @@ export class LearnerCoursesService {
       }
 
       // Transform to response DTOs
-      let transformedCourses = courses.map(course => this.transformToResponseDto(course));
+      let transformedCourses = courses.map((course) =>
+        this.transformToResponseDto(course),
+      );
 
       // If userId is provided, add favorite status to each course
       if (userId) {
-        transformedCourses = await this.addFavoriteStatusToCourses(transformedCourses, userId);
+        transformedCourses = await this.addFavoriteStatusToCourses(
+          transformedCourses,
+          userId,
+        );
       }
 
       return {
@@ -133,14 +170,20 @@ export class LearnerCoursesService {
     return this.transformToResponseDto(course);
   }
 
-  async findCoursesByInstructor(instructorId: string, filterDto: LearnerCoursesFilterDto, userId?: string): Promise<PaginatedLearnerCoursesResponseDto> {
+  async findCoursesByInstructor(
+    instructorId: string,
+    filterDto: LearnerCoursesFilterDto,
+    userId?: string,
+  ): Promise<PaginatedLearnerCoursesResponseDto> {
     // Verify instructor exists
     const instructor = await this.userRepository.findOne({
-      where: { userId: instructorId }
+      where: { userId: instructorId },
     });
 
     if (!instructor) {
-      throw new NotFoundException(`Instructor with ID ${instructorId} not found`);
+      throw new NotFoundException(
+        `Instructor with ID ${instructorId} not found`,
+      );
     }
 
     // Create filter with instructor ID
@@ -148,8 +191,21 @@ export class LearnerCoursesService {
     return this.findAllCourses(filterWithInstructor, userId);
   }
 
-  async getEnrolledCourses(userId: string, filterDto: LearnerCoursesFilterDto): Promise<PaginatedLearnerCoursesResponseDto> {
-    const { page = 1, limit = 10, search, level, language, deliveryMode, instructorId, sortBy = 'dateCreated', sortOrder = 'DESC' } = filterDto;
+  async getEnrolledCourses(
+    userId: string,
+    filterDto: LearnerCoursesFilterDto,
+  ): Promise<PaginatedLearnerCoursesResponseDto> {
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      level,
+      language,
+      deliveryMode,
+      instructorId,
+      sortBy = 'dateCreated',
+      sortOrder = 'DESC',
+    } = filterDto;
 
     try {
       const queryBuilder = this.courseRepository
@@ -177,13 +233,21 @@ export class LearnerCoursesService {
           'enrollment.enrollmentId',
           'enrollment.enrollmentStatus',
           'enrollment.enrollmentDate',
-          'enrollment.progressPercentage'
+          'enrollment.progressPercentage',
         ])
         .where('enrollment.userId = :userId', { userId })
-        .andWhere('enrollment.enrollmentStatus = :status', { status: EnrollmentStatus.ENROLLED });
+        .andWhere('enrollment.enrollmentStatus = :status', {
+          status: EnrollmentStatus.ENROLLED,
+        });
 
       // Apply filters
-      this.applyFilters(queryBuilder, { search, level, language, deliveryMode, instructorId });
+      this.applyFilters(queryBuilder, {
+        search,
+        level,
+        language,
+        deliveryMode,
+        instructorId,
+      });
 
       // Apply sorting
       this.applySorting(queryBuilder, sortBy, sortOrder);
@@ -205,7 +269,10 @@ export class LearnerCoursesService {
       });
 
       // Add favorite status
-      transformedCourses = await this.addFavoriteStatusToCourses(transformedCourses, userId);
+      transformedCourses = await this.addFavoriteStatusToCourses(
+        transformedCourses,
+        userId,
+      );
 
       return {
         courses: transformedCourses,
@@ -222,8 +289,21 @@ export class LearnerCoursesService {
     }
   }
 
-  async getPopularCourses(filterDto: LearnerCoursesFilterDto, userId?: string): Promise<PaginatedLearnerCoursesResponseDto> {
-    const { page = 1, limit = 10, search, level, language, deliveryMode, instructorId, sortBy = 'enrollmentCount', sortOrder = 'DESC' } = filterDto;
+  async getPopularCourses(
+    filterDto: LearnerCoursesFilterDto,
+    userId?: string,
+  ): Promise<PaginatedLearnerCoursesResponseDto> {
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      level,
+      language,
+      deliveryMode,
+      instructorId,
+      sortBy = 'enrollmentCount',
+      sortOrder = 'DESC',
+    } = filterDto;
 
     try {
       // Simple approach: Get all courses with instructor info
@@ -247,7 +327,7 @@ export class LearnerCoursesService {
           'instructor.userId',
           'instructor.firstName',
           'instructor.lastName',
-          'instructor.email'
+          'instructor.email',
         ]);
 
       // Apply basic filters
@@ -258,10 +338,14 @@ export class LearnerCoursesService {
         queryBuilder.andWhere('course.language = :language', { language });
       }
       if (deliveryMode) {
-        queryBuilder.andWhere('course.deliveryMode = :deliveryMode', { deliveryMode });
+        queryBuilder.andWhere('course.deliveryMode = :deliveryMode', {
+          deliveryMode,
+        });
       }
       if (instructorId && this.isValidUUID(instructorId)) {
-        queryBuilder.andWhere('instructor.userId = :instructorId', { instructorId });
+        queryBuilder.andWhere('instructor.userId = :instructorId', {
+          instructorId,
+        });
       }
 
       // Get total count for pagination
@@ -275,11 +359,16 @@ export class LearnerCoursesService {
       const courses = await queryBuilder.getMany();
 
       // Transform to response DTOs
-      let transformedCourses = courses.map(course => this.transformToResponseDto(course));
+      let transformedCourses = courses.map((course) =>
+        this.transformToResponseDto(course),
+      );
 
       // If userId is provided, add favorite status to each course
       if (userId) {
-        transformedCourses = await this.addFavoriteStatusToCourses(transformedCourses, userId);
+        transformedCourses = await this.addFavoriteStatusToCourses(
+          transformedCourses,
+          userId,
+        );
       }
 
       return {
@@ -297,8 +386,21 @@ export class LearnerCoursesService {
     }
   }
 
-  async getTopRatedCourses(filterDto: LearnerCoursesFilterDto, userId?: string): Promise<PaginatedLearnerCoursesResponseDto> {
-    const { page = 1, limit = 10, search, level, language, deliveryMode, instructorId, sortBy = 'rating', sortOrder = 'DESC' } = filterDto;
+  async getTopRatedCourses(
+    filterDto: LearnerCoursesFilterDto,
+    userId?: string,
+  ): Promise<PaginatedLearnerCoursesResponseDto> {
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      level,
+      language,
+      deliveryMode,
+      instructorId,
+      sortBy = 'rating',
+      sortOrder = 'DESC',
+    } = filterDto;
 
     try {
       // Simple approach: Get all courses with instructor info
@@ -322,11 +424,17 @@ export class LearnerCoursesService {
           'instructor.userId',
           'instructor.firstName',
           'instructor.lastName',
-          'instructor.email'
+          'instructor.email',
         ]);
 
       // Apply filters
-      this.applyFilters(queryBuilder, { search, level, language, deliveryMode, instructorId });
+      this.applyFilters(queryBuilder, {
+        search,
+        level,
+        language,
+        deliveryMode,
+        instructorId,
+      });
 
       // Get total count for pagination
       const total = await queryBuilder.getCount();
@@ -339,11 +447,16 @@ export class LearnerCoursesService {
       const courses = await queryBuilder.getMany();
 
       // Transform to response DTOs
-      let transformedCourses = courses.map(course => this.transformToResponseDto(course));
+      let transformedCourses = courses.map((course) =>
+        this.transformToResponseDto(course),
+      );
 
       // If userId is provided, add favorite status to each course
       if (userId) {
-        transformedCourses = await this.addFavoriteStatusToCourses(transformedCourses, userId);
+        transformedCourses = await this.addFavoriteStatusToCourses(
+          transformedCourses,
+          userId,
+        );
       }
 
       return {
@@ -395,7 +508,11 @@ export class LearnerCoursesService {
     };
   }
 
-  async toggleCourseFavorite(userId: string, courseId: string, metadata?: any): Promise<CourseFavoriteResponseDto> {
+  async toggleCourseFavorite(
+    userId: string,
+    courseId: string,
+    metadata?: any,
+  ): Promise<CourseFavoriteResponseDto> {
     // Check if course exists
     const course = await this.courseRepository.findOne({ where: { courseId } });
     if (!course) {
@@ -409,21 +526,28 @@ export class LearnerCoursesService {
     }
 
     // Check if favorite interaction already exists (active or inactive)
-    const existingInteraction = await this.userCourseInteractionRepository.findOne({
-      where: {
-        userId,
-        courseId,
-        interactionType: CourseInteractionType.FAVORITE,
-      },
-    });
+    const existingInteraction =
+      await this.userCourseInteractionRepository.findOne({
+        where: {
+          userId,
+          courseId,
+          interactionType: CourseInteractionType.FAVORITE,
+        },
+      });
 
     // Debug logging
     console.log('Toggle favorite - User ID:', userId);
     console.log('Toggle favorite - Course ID:', courseId);
     console.log('Existing interaction found:', !!existingInteraction);
     if (existingInteraction) {
-      console.log('Existing interaction - ID:', existingInteraction.interactionId);
-      console.log('Existing interaction - Active:', existingInteraction.isActive);
+      console.log(
+        'Existing interaction - ID:',
+        existingInteraction.interactionId,
+      );
+      console.log(
+        'Existing interaction - Active:',
+        existingInteraction.isActive,
+      );
     }
 
     if (existingInteraction) {
@@ -432,7 +556,7 @@ export class LearnerCoursesService {
         console.log('Deactivating existing favorite interaction');
         await this.userCourseInteractionRepository.update(
           { interactionId: existingInteraction.interactionId },
-          { isActive: false }
+          { isActive: false },
         );
 
         return {
@@ -447,11 +571,11 @@ export class LearnerCoursesService {
         console.log('Reactivating existing favorite interaction');
         await this.userCourseInteractionRepository.update(
           { interactionId: existingInteraction.interactionId },
-          { 
+          {
             isActive: true,
             metadata: metadata || existingInteraction.metadata,
-            updatedAt: new Date()
-          }
+            updatedAt: new Date(),
+          },
         );
 
         return {
@@ -485,7 +609,10 @@ export class LearnerCoursesService {
     }
   }
 
-  async getCourseFavoriteStatus(userId: string, courseId: string): Promise<boolean> {
+  async getCourseFavoriteStatus(
+    userId: string,
+    courseId: string,
+  ): Promise<boolean> {
     const interaction = await this.userCourseInteractionRepository.findOne({
       where: {
         userId,
@@ -498,18 +625,32 @@ export class LearnerCoursesService {
     return !!interaction;
   }
 
-  async getUserFavoriteCourses(userId: string, filterDto: LearnerCoursesFilterDto): Promise<PaginatedLearnerCoursesResponseDto> {
-    const { page = 1, limit = 10, search, level, language, deliveryMode, instructorId, sortBy = 'dateCreated', sortOrder = 'DESC' } = filterDto;
+  async getUserFavoriteCourses(
+    userId: string,
+    filterDto: LearnerCoursesFilterDto,
+  ): Promise<PaginatedLearnerCoursesResponseDto> {
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      level,
+      language,
+      deliveryMode,
+      instructorId,
+      sortBy = 'dateCreated',
+      sortOrder = 'DESC',
+    } = filterDto;
 
     // First, get the favorite course IDs
-    const favoriteInteractions = await this.userCourseInteractionRepository.find({
-      where: {
-        userId,
-        interactionType: CourseInteractionType.FAVORITE,
-        isActive: true,
-      },
-      select: ['courseId'],
-    });
+    const favoriteInteractions =
+      await this.userCourseInteractionRepository.find({
+        where: {
+          userId,
+          interactionType: CourseInteractionType.FAVORITE,
+          isActive: true,
+        },
+        select: ['courseId'],
+      });
 
     if (favoriteInteractions.length === 0) {
       return {
@@ -523,13 +664,17 @@ export class LearnerCoursesService {
       };
     }
 
-    const favoriteCourseIds = favoriteInteractions.map(interaction => interaction.courseId);
+    const favoriteCourseIds = favoriteInteractions.map(
+      (interaction) => interaction.courseId,
+    );
 
     // Now fetch the actual course data using the course repository
     const queryBuilder = this.courseRepository
       .createQueryBuilder('course')
       .leftJoinAndSelect('course.instructor', 'instructor')
-      .where('course.courseId IN (:...courseIds)', { courseIds: favoriteCourseIds });
+      .where('course.courseId IN (:...courseIds)', {
+        courseIds: favoriteCourseIds,
+      });
 
     // Debug: Log the query and parameters
     console.log('Favorite course IDs:', favoriteCourseIds);
@@ -537,7 +682,13 @@ export class LearnerCoursesService {
     console.log('Query parameters:', queryBuilder.getParameters());
 
     // Apply filters for favorite courses
-    this.applyFilters(queryBuilder, { search, level, language, deliveryMode, instructorId });
+    this.applyFilters(queryBuilder, {
+      search,
+      level,
+      language,
+      deliveryMode,
+      instructorId,
+    });
 
     // Apply sorting for favorite courses
     this.applySorting(queryBuilder, sortBy, sortOrder);
@@ -556,36 +707,52 @@ export class LearnerCoursesService {
       courses = await queryBuilder.getMany();
       console.log('Using getMany() - Entity objects for favorites');
     } catch (error) {
-      console.log('getMany() failed for favorites, falling back to getRawMany()');
+      console.log(
+        'getMany() failed for favorites, falling back to getRawMany()',
+      );
       // Fallback to raw data
       courses = await queryBuilder.getRawMany();
       console.log('Using getRawMany() - Raw data for favorites');
     }
 
     // Debug: Log the courses data
-    console.log('Courses data from favorites query (using course repository):', JSON.stringify(courses, null, 2));
-    
+    console.log(
+      'Courses data from favorites query (using course repository):',
+      JSON.stringify(courses, null, 2),
+    );
+
     // Additional debugging for the first course
     if (courses.length > 0) {
       console.log('First course object type:', typeof courses[0]);
       console.log('First course constructor:', courses[0].constructor.name);
       console.log('First course keys:', Object.keys(courses[0]));
       console.log('First course courseId field:', courses[0].courseId);
-      console.log('First course course_courseId field:', courses[0].course_courseId);
-      console.log('First course course_course_id field:', courses[0].course_course_id);
+      console.log(
+        'First course course_courseId field:',
+        courses[0].course_courseId,
+      );
+      console.log(
+        'First course course_course_id field:',
+        courses[0].course_course_id,
+      );
     }
 
     // Transform to response DTOs using the standard transformer
-    let transformedCourses = courses.map(course => this.transformToResponseDto(course));
+    let transformedCourses = courses.map((course) =>
+      this.transformToResponseDto(course),
+    );
 
     // Since these are already favorite courses, set isFavorited to true directly
-    transformedCourses = transformedCourses.map(course => ({
+    transformedCourses = transformedCourses.map((course) => ({
       ...course,
       isFavorited: true,
     }));
 
     // Debug: Log the transformed courses
-    console.log('Transformed courses from favorites:', JSON.stringify(transformedCourses, null, 2));
+    console.log(
+      'Transformed courses from favorites:',
+      JSON.stringify(transformedCourses, null, 2),
+    );
 
     // Calculate pagination metadata
     const totalPages = Math.ceil(total / limit);
@@ -603,30 +770,42 @@ export class LearnerCoursesService {
     };
   }
 
-  private async addFavoriteStatusToCourses(courses: LearnerCourseResponseDto[], userId: string): Promise<LearnerCourseResponseDto[]> {
+  private async addFavoriteStatusToCourses(
+    courses: LearnerCourseResponseDto[],
+    userId: string,
+  ): Promise<LearnerCourseResponseDto[]> {
     // Get all favorite course IDs for this user
-    const favoriteInteractions = await this.userCourseInteractionRepository.find({
-      where: {
-        userId,
-        interactionType: CourseInteractionType.FAVORITE,
-        isActive: true,
-      },
-      select: ['courseId'],
-    });
+    const favoriteInteractions =
+      await this.userCourseInteractionRepository.find({
+        where: {
+          userId,
+          interactionType: CourseInteractionType.FAVORITE,
+          isActive: true,
+        },
+        select: ['courseId'],
+      });
 
-    const favoriteCourseIds = new Set(favoriteInteractions.map(interaction => interaction.courseId));
+    const favoriteCourseIds = new Set(
+      favoriteInteractions.map((interaction) => interaction.courseId),
+    );
 
     // Debug logging
     console.log('User ID:', userId);
     console.log('Favorite course IDs:', Array.from(favoriteCourseIds));
-    console.log('Course IDs to check:', courses.map(c => c.courseId));
-    console.log('Courses with favorite status:', courses.map(course => ({
-      courseId: course.courseId,
-      isFavorited: favoriteCourseIds.has(course.courseId)
-    })));
+    console.log(
+      'Course IDs to check:',
+      courses.map((c) => c.courseId),
+    );
+    console.log(
+      'Courses with favorite status:',
+      courses.map((course) => ({
+        courseId: course.courseId,
+        isFavorited: favoriteCourseIds.has(course.courseId),
+      })),
+    );
 
     // Add isFavorited property to each course
-    return courses.map(course => ({
+    return courses.map((course) => ({
       ...course,
       isFavorited: favoriteCourseIds.has(course.courseId),
     }));
@@ -640,14 +819,14 @@ export class LearnerCoursesService {
       language?: string;
       deliveryMode?: string;
       instructorId?: string;
-    }
+    },
   ): void {
     const { search, level, language, deliveryMode, instructorId } = filters;
 
     if (search) {
       queryBuilder.andWhere(
         '(course.title ILIKE :search OR course.description ILIKE :search)',
-        { search: `%${search}%` }
+        { search: `%${search}%` },
       );
     }
 
@@ -660,28 +839,33 @@ export class LearnerCoursesService {
     }
 
     if (deliveryMode) {
-      queryBuilder.andWhere('course.deliveryMode = :deliveryMode', { deliveryMode });
+      queryBuilder.andWhere('course.deliveryMode = :deliveryMode', {
+        deliveryMode,
+      });
     }
 
     // Only apply instructor filter if it's a valid UUID
     if (instructorId && this.isValidUUID(instructorId)) {
-      queryBuilder.andWhere('instructor.userId = :instructorId', { instructorId });
+      queryBuilder.andWhere('instructor.userId = :instructorId', {
+        instructorId,
+      });
     }
   }
 
   private isValidUUID(uuid: string): boolean {
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     return uuidRegex.test(uuid);
   }
 
   private applySorting(
     queryBuilder: SelectQueryBuilder<Course>,
     sortBy: string,
-    sortOrder: 'ASC' | 'DESC'
+    sortOrder: 'ASC' | 'DESC',
   ): void {
     const allowedSortFields = ['title', 'dateCreated', 'duration', 'level'];
     const field = allowedSortFields.includes(sortBy) ? sortBy : 'dateCreated';
-    
+
     if (field === 'title') {
       queryBuilder.orderBy('course.title', sortOrder);
     } else if (field === 'duration') {
@@ -693,7 +877,11 @@ export class LearnerCoursesService {
     }
   }
 
-  public transformToResponseDto(course: any, isEnrolled: boolean = false, rawData?: any): LearnerCourseResponseDto {
+  public transformToResponseDto(
+    course: any,
+    isEnrolled: boolean = false,
+    rawData?: any,
+  ): LearnerCourseResponseDto {
     // Debug: Log the course object to see its structure
     console.log('Transforming course object:', JSON.stringify(course, null, 2));
 
@@ -746,7 +934,10 @@ export class LearnerCoursesService {
       }
 
       // Add rating information if available
-      if (course.averageRating !== undefined && course.ratingCount !== undefined) {
+      if (
+        course.averageRating !== undefined &&
+        course.ratingCount !== undefined
+      ) {
         result.rating = {
           averageRating: parseFloat(course.averageRating) || 0,
           ratingCount: parseInt(course.ratingCount) || 0,
@@ -760,7 +951,10 @@ export class LearnerCoursesService {
         };
       }
 
-      console.log('Entity transformation result:', JSON.stringify(result, null, 2));
+      console.log(
+        'Entity transformation result:',
+        JSON.stringify(result, null, 2),
+      );
       return result;
     } else {
       // Raw data from query
@@ -780,7 +974,8 @@ export class LearnerCoursesService {
         manifest: course.course_manifest || course.manifest,
         instructor: {
           userId: course.instructor_userId || course.instructor?.userId,
-          firstName: course.instructor_firstName || course.instructor?.firstName,
+          firstName:
+            course.instructor_firstName || course.instructor?.firstName,
           lastName: course.instructor_lastName || course.instructor?.lastName,
           email: course.instructor_email || course.instructor?.email,
         },
@@ -788,17 +983,26 @@ export class LearnerCoursesService {
       };
 
       // Add enrollment information if available
-      if (isEnrolled && (course.enrollment_enrollmentId || course.enrollmentId)) {
+      if (
+        isEnrolled &&
+        (course.enrollment_enrollmentId || course.enrollmentId)
+      ) {
         result.enrollment = {
           enrollmentId: course.enrollment_enrollmentId || course.enrollmentId,
-          enrollmentStatus: course.enrollment_enrollmentStatus || course.enrollmentStatus,
-          enrollmentDate: course.enrollment_enrollmentDate || course.enrollmentDate,
-          progressPercentage: course.enrollment_progressPercentage || course.progressPercentage,
+          enrollmentStatus:
+            course.enrollment_enrollmentStatus || course.enrollmentStatus,
+          enrollmentDate:
+            course.enrollment_enrollmentDate || course.enrollmentDate,
+          progressPercentage:
+            course.enrollment_progressPercentage || course.progressPercentage,
         };
       }
 
       // Add rating information if available
-      if (course.averageRating !== undefined && course.ratingCount !== undefined) {
+      if (
+        course.averageRating !== undefined &&
+        course.ratingCount !== undefined
+      ) {
         result.rating = {
           averageRating: parseFloat(course.averageRating) || 0,
           ratingCount: parseInt(course.ratingCount) || 0,
@@ -812,41 +1016,83 @@ export class LearnerCoursesService {
         };
       }
 
-      console.log('Raw data transformation result:', JSON.stringify(result, null, 2));
+      console.log(
+        'Raw data transformation result:',
+        JSON.stringify(result, null, 2),
+      );
       return result;
     }
   }
 
-  private transformFavoritesDataToResponseDto(course: any): LearnerCourseResponseDto {
+  private transformFavoritesDataToResponseDto(
+    course: any,
+  ): LearnerCourseResponseDto {
     // Debug: Log the course object to see its structure
-    console.log('Transforming favorites course object:', JSON.stringify(course, null, 2));
-    
+    console.log(
+      'Transforming favorites course object:',
+      JSON.stringify(course, null, 2),
+    );
+
     // Handle favorites data structure from user_course_interactions join
     const transformedCourse = {
-      courseId: course.course_courseId || course.courseId || course.course?.courseId,
+      courseId:
+        course.course_courseId || course.courseId || course.course?.courseId,
       title: course.course_title || course.title || course.course?.title,
-      description: course.course_description || course.description || course.course?.description,
-      imageUrl: course.course_imageUrl || course.imageUrl || course.course?.imageUrl,
-      duration: course.course_duration || course.duration || course.course?.duration,
+      description:
+        course.course_description ||
+        course.description ||
+        course.course?.description,
+      imageUrl:
+        course.course_imageUrl || course.imageUrl || course.course?.imageUrl,
+      duration:
+        course.course_duration || course.duration || course.course?.duration,
       level: course.course_level || course.level || course.course?.level,
-      language: course.course_language || course.language || course.course?.language,
-      deliveryMode: course.course_deliveryMode || course.deliveryMode || course.course?.deliveryMode,
-      bucketUrl: course.course_bucketUrl || course.bucketUrl || course.course?.bucketUrl,
-      githubRepoUrl: course.course_githubRepoUrl || course.githubRepoUrl || course.course?.githubRepoUrl,
-      dateCreated: course.course_dateCreated || course.dateCreated || course.course?.dateCreated,
-      updatedAt: course.course_updatedAt || course.updatedAt || course.course?.updatedAt,
-      manifest: course.course_manifest || course.manifest || course.course?.manifest,
+      language:
+        course.course_language || course.language || course.course?.language,
+      deliveryMode:
+        course.course_deliveryMode ||
+        course.deliveryMode ||
+        course.course?.deliveryMode,
+      bucketUrl:
+        course.course_bucketUrl || course.bucketUrl || course.course?.bucketUrl,
+      githubRepoUrl:
+        course.course_githubRepoUrl ||
+        course.githubRepoUrl ||
+        course.course?.githubRepoUrl,
+      dateCreated:
+        course.course_dateCreated ||
+        course.dateCreated ||
+        course.course?.dateCreated,
+      updatedAt:
+        course.course_updatedAt || course.updatedAt || course.course?.updatedAt,
+      manifest:
+        course.course_manifest || course.manifest || course.course?.manifest,
       instructor: {
-        userId: course.instructor_userId || course.instructor?.userId || course.course?.instructor?.userId,
-        firstName: course.instructor_firstName || course.instructor?.firstName || course.course?.instructor?.firstName,
-        lastName: course.instructor_lastName || course.instructor?.lastName || course.course?.instructor?.lastName,
-        email: course.instructor_email || course.instructor?.email || course.course?.instructor?.email,
+        userId:
+          course.instructor_userId ||
+          course.instructor?.userId ||
+          course.course?.instructor?.userId,
+        firstName:
+          course.instructor_firstName ||
+          course.instructor?.firstName ||
+          course.course?.instructor?.firstName,
+        lastName:
+          course.instructor_lastName ||
+          course.instructor?.lastName ||
+          course.course?.instructor?.lastName,
+        email:
+          course.instructor_email ||
+          course.instructor?.email ||
+          course.course?.instructor?.email,
       },
     };
 
     // Debug: Log the transformed course
-    console.log('Transformed course result:', JSON.stringify(transformedCourse, null, 2));
-    
+    console.log(
+      'Transformed course result:',
+      JSON.stringify(transformedCourse, null, 2),
+    );
+
     return transformedCourse;
   }
 
@@ -866,14 +1112,14 @@ export class LearnerCoursesService {
       language?: string;
       deliveryMode?: string;
       instructorId?: string;
-    }
+    },
   ): void {
     const { search, level, language, deliveryMode, instructorId } = filters;
 
     if (search) {
       queryBuilder.andWhere(
         '(course.title ILIKE :search OR course.description ILIKE :search)',
-        { search: `%${search}%` }
+        { search: `%${search}%` },
       );
     }
 
@@ -886,22 +1132,26 @@ export class LearnerCoursesService {
     }
 
     if (deliveryMode) {
-      queryBuilder.andWhere('course.deliveryMode = :deliveryMode', { deliveryMode });
+      queryBuilder.andWhere('course.deliveryMode = :deliveryMode', {
+        deliveryMode,
+      });
     }
 
     if (instructorId && this.isValidUUID(instructorId)) {
-      queryBuilder.andWhere('instructor.userId = :instructorId', { instructorId });
+      queryBuilder.andWhere('instructor.userId = :instructorId', {
+        instructorId,
+      });
     }
   }
 
   private applySortingForFavorites(
     queryBuilder: SelectQueryBuilder<UserCourseInteraction>,
     sortBy: string,
-    sortOrder: 'ASC' | 'DESC'
+    sortOrder: 'ASC' | 'DESC',
   ): void {
     const allowedSortFields = ['title', 'dateCreated', 'duration', 'level'];
     const field = allowedSortFields.includes(sortBy) ? sortBy : 'dateCreated';
-    
+
     if (field === 'title') {
       queryBuilder.orderBy('course.title', sortOrder);
     } else if (field === 'duration') {
@@ -934,7 +1184,7 @@ export class LearnerCoursesService {
         'instructor.userId',
         'instructor.firstName',
         'instructor.lastName',
-        'instructor.email'
+        'instructor.email',
       ]);
   }
 
@@ -942,22 +1192,27 @@ export class LearnerCoursesService {
    * Get a file from a course's DigitalOcean bucket (learner access)
    * This method bypasses the restrictive access control of the main courses service
    */
-  async getCourseFile(courseId: string, filePath: string): Promise<{ content: string; contentType: string; size: number }> {
+  async getCourseFile(
+    courseId: string,
+    filePath: string,
+  ): Promise<{ content: string; contentType: string; size: number }> {
     // Find the course without access restrictions
     const course = await this.courseRepository.findOne({
       where: { courseId },
-      select: ['courseId', 'bucketUrl']
+      select: ['courseId', 'bucketUrl'],
     });
-    
+
     if (!course) {
       throw new NotFoundException('Course not found');
     }
-    
+
     if (!course.bucketUrl) {
       throw new NotFoundException('Course bucket not configured');
     }
 
-    const bucketName = this.spacesService.extractBucketNameFromUrl(course.bucketUrl);
+    const bucketName = this.spacesService.extractBucketNameFromUrl(
+      course.bucketUrl,
+    );
     if (!bucketName) {
       throw new NotFoundException('Invalid course bucket URL format');
     }
@@ -965,7 +1220,7 @@ export class LearnerCoursesService {
     // Handle .html requests for video files by redirecting to .json
     if (filePath.endsWith('.html')) {
       const jsonPath = filePath.replace('.html', '.json');
-      
+
       try {
         // First try to get the .json file
         return await this.spacesService.getFile(bucketName, jsonPath);
@@ -997,4 +1252,4 @@ export class LearnerCoursesService {
       throw error;
     }
   }
-} 
+}
