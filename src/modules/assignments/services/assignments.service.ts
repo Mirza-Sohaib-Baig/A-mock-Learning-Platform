@@ -220,7 +220,7 @@ export class AssignmentsService {
         attachableId: uuidv4(), // Generate a proper UUID for the attachment
         field: 'submission',
         uploadedById: userId,
-        type: AttachmentType.ASSIGNMENT_SUBMISSION
+        type: AttachmentType.OTHER
       });
 
       this.logger.log(`File uploaded successfully. Attachment ID: ${attachment.attachmentId}, File Path: ${attachment.filePath}`);
@@ -277,7 +277,7 @@ export class AssignmentsService {
       attachableId: submission.requirementId,
       field: 'submission',
       uploadedById: userId,
-      type: AttachmentType.ASSIGNMENT_ZIP_SUBMISSION
+      type: AttachmentType.OTHER
     });
 
     return {
@@ -426,7 +426,7 @@ export class AssignmentsService {
         attachableId: uuidv4(), // Generate a proper UUID for the attachment
         field: 'submission',
         uploadedById: userId,
-        type: AttachmentType.ASSIGNMENT_ZIP_SUBMISSION
+        type: AttachmentType.OTHER
       });
 
       this.logger.log(`Code ZIP uploaded successfully. Attachment ID: ${attachment.attachmentId}, File Path: ${attachment.filePath}`);
@@ -730,7 +730,7 @@ export class AssignmentsService {
                 if (attachments.length > 0) {
                   // Find the most recent assignment attachment for this user
                   const recentAttachment = attachments
-                    .filter(att => att.type === AttachmentType.ASSIGNMENT_SUBMISSION)
+                    .filter(att => att.type === AttachmentType.OTHER)
                     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
                   
                   if (recentAttachment) {
@@ -834,7 +834,7 @@ export class AssignmentsService {
                 if (attachments.length > 0) {
                   // Find the most recent assignment ZIP attachment for this user
                   const recentAttachment = attachments
-                    .filter(att => att.type === AttachmentType.ASSIGNMENT_ZIP_SUBMISSION)
+                    .filter(att => att.type === AttachmentType.OTHER)
                     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
                   
                   if (recentAttachment) {
