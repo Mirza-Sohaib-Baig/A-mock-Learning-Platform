@@ -71,7 +71,7 @@ export class UsersController {
     @ApiQuery({ name: 'page', required: false, description: 'Page number', example: 1 })
     @ApiQuery({ name: 'limit', required: false, description: 'Items per page', example: 10 })
     @ApiQuery({ name: 'search', required: false, description: 'Search term' })
-    @ApiQuery({ name: 'role', required: false, description: 'Filter by role', example: 'admin' })
+    @ApiQuery({ name: 'role', required: false, description: 'Filter by role(s). Use comma-separated values for multiple roles', example: 'admin' })
     @ApiQuery({ name: 'domain', required: false, description: 'Filter by domain' })
     async findAll(
         @Query('page') page: number = 1,

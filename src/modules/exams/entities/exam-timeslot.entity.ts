@@ -39,10 +39,10 @@ export class ExamTimeslot {
   @Column({ type: 'time' })
   endTime: string;
 
-  @Column({ type: 'int', default: 1 })
+  @Column({ type: 'int', default: 1, name: 'maxCapacity' })
   maxCapacity: number;
 
-  @Column({ type: 'int', default: 0 })
+  @Column({ type: 'int', default: 0, name: 'currentBookings' })
   currentBookings: number;
 
   @Column({
