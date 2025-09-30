@@ -1,0 +1,228 @@
+{
+  "courseId": "05ecbb91-29a1-4121-89ad-45980ccef92f",
+  "userId": "f9e8d7c6-b5a4-3210-9876-543210fedcba",
+  "courseTitle": "Complete Web Development Bootcamp",
+  "overallCompletionStatus": "completed",
+  "overallProgressPercentage": 100,
+  "totalModules": 4,
+  "totalLessons": 12,
+  "completedModules": 4,
+  "completedLessons": 12,
+  "inProgressLessons": 0,
+  "notStartedLessons": 0,
+  "totalTimeSpent": 41850,
+  "estimatedTotalTime": 43200,
+  "firstAccessed": "2024-01-10T08:00:00.000Z",
+  "lastAccessed": "2024-02-15T16:30:00.000Z",
+  "completedAt": "2024-02-15T16:30:00.000Z",
+  "modules": [
+    {
+      "moduleSlug": "module-1",
+      "moduleTitle": "HTML & CSS Fundamentals",
+      "completionStatus": "completed",
+      "progressPercentage": 100,
+      "totalLessons": 4,
+      "completedLessons": 4,
+      "inProgressLessons": 0,
+      "notStartedLessons": 0,
+      "timeSpent": 8100,
+      "lessons": [
+        {
+          "lessonSlug": "lesson-1-1",
+          "lessonTitle": "Introduction to HTML",
+          "moduleSlug": "module-1",
+          "completionStatus": "completed",
+          "progressPercentage": 100,
+          "timeSpent": 1950,
+          "firstAccessed": "2024-01-10T08:00:00.000Z",
+          "lastAccessed": "2024-01-10T10:15:00.000Z",
+          "completedAt": "2024-01-10T10:15:00.000Z",
+          "score": 98,
+          "passed": true
+        },
+        {
+          "lessonSlug": "lesson-1-2",
+          "lessonTitle": "HTML Structure and Semantics",
+          "moduleSlug": "module-1",
+          "completionStatus": "completed",
+          "progressPercentage": 100,
+          "timeSpent": 2250,
+          "firstAccessed": "2024-01-10T10:30:00.000Z",
+          "lastAccessed": "2024-01-10T13:00:00.000Z",
+          "completedAt": "2024-01-10T13:00:00.000Z",
+          "score": 94,
+          "passed": true
+        },
+        {
+          "lessonSlug": "lesson-1-3",
+          "lessonTitle": "CSS Basics and Styling",
+          "moduleSlug": "module-1",
+          "completionStatus": "completed",
+          "progressPercentage": 100,
+          "timeSpent": 2100,
+          "firstAccessed": "2024-01-11T09:00:00.000Z",
+          "lastAccessed": "2024-01-11T11:45:00.000Z",
+          "completedAt": "2024-01-11T11:45:00.000Z",
+          "score": 96,
+          "passed": true
+        },
+        {
+          "lessonSlug": "lesson-1-4",
+          "lessonTitle": "Responsive Design with CSS",
+          "moduleSlug": "module-1",
+          "completionStatus": "completed",
+          "progressPercentage": 100,
+          "timeSpent": 1800,
+          "firstAccessed": "2024-01-11T14:00:00.000Z",
+          "lastAccessed": "2024-01-11T16:30:00.000Z",
+          "completedAt": "2024-01-11T16:30:00.000Z",
+          "score": 92,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "moduleSlug": "module-2",
+      "moduleTitle": "JavaScript Programming",
+      "completionStatus": "completed",
+      "progressPercentage": 100,
+      "totalLessons": 4,
+      "completedLessons": 4,
+      "inProgressLessons": 0,
+      "notStartedLessons": 0,
+      "timeSpent": 12600,
+      "lessons": [
+        {
+          "lessonSlug": "lesson-2-1",
+          "lessonTitle": "JavaScript Fundamentals",
+          "moduleSlug": "module-2",
+          "completionStatus": "completed",
+          "progressPercentage": 100,
+          "timeSpent": 3000,
+          "firstAccessed": "2024-01-15T09:00:00.000Z",
+          "lastAccessed": "2024-01-15T14:00:00.000Z",
+          "completedAt": "2024-01-15T14:00:00.000Z",
+          "score": 89,
+          "passed": true
+        },
+        {
+          "lessonSlug": "lesson-2-2",
+          "lessonTitle": "DOM Manipulation",
+          "moduleSlug": "module-2",
+          "completionStatus": "completed",
+          "progressPercentage": 100,
+          "timeSpent": 3300,
+          "firstAccessed": "2024-01-16T10:00:00.000Z",
+          "lastAccessed": "2024-01-16T15:30:00.000Z",
+          "completedAt": "2024-01-16T15:30:00.000Z",
+          "score": 91,
+          "passed": true
+        },
+        {
+          "lessonSlug": "lesson-2-3",
+          "lessonTitle": "Event Handling",
+          "moduleSlug": "module-2",
+          "completionStatus": "completed",
+          "progressPercentage": 100,
+          "timeSpent": 2850,
+          "firstAccessed": "2024-01-17T11:00:00.000Z",
+          "lastAccessed": "2024-01-17T15:45:00.000Z",
+          "completedAt": "2024-01-17T15:45:00.000Z",
+          "score": 87,
+          "passed": true
+        },
+        {
+          "lessonSlug": "lesson-2-4",
+          "lessonTitle": "Asynchronous JavaScript",
+          "moduleSlug": "module-2",
+          "completionStatus": "completed",
+          "progressPercentage": 100,
+          "timeSpent": 3450,
+          "firstAccessed": "2024-01-18T09:30:00.000Z",
+          "lastAccessed": "2024-01-18T15:15:00.000Z",
+          "completedAt": "2024-01-18T15:15:00.000Z",
+          "score": 93,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "moduleSlug": "module-3",
+      "moduleTitle": "React Framework",
+      "completionStatus": "completed",
+      "progressPercentage": 100,
+      "totalLessons": 3,
+      "completedLessons": 3,
+      "inProgressLessons": 0,
+      "notStartedLessons": 0,
+      "timeSpent": 11700,
+      "lessons": [
+        {
+          "lessonSlug": "lesson-3-1",
+          "lessonTitle": "React Components",
+          "moduleSlug": "module-3",
+          "completionStatus": "completed",
+          "progressPercentage": 100,
+          "timeSpent": 3900,
+          "firstAccessed": "2024-01-25T10:00:00.000Z",
+          "lastAccessed": "2024-01-25T16:30:00.000Z",
+          "completedAt": "2024-01-25T16:30:00.000Z",
+          "score": 95,
+          "passed": true
+        },
+        {
+          "lessonSlug": "lesson-3-2",
+          "lessonTitle": "State Management",
+          "moduleSlug": "module-3",
+          "completionStatus": "completed",
+          "progressPercentage": 100,
+          "timeSpent": 4200,
+          "firstAccessed": "2024-01-30T09:15:00.000Z",
+          "lastAccessed": "2024-01-30T16:25:00.000Z",
+          "completedAt": "2024-01-30T16:25:00.000Z",
+          "score": 88,
+          "passed": true
+        },
+        {
+          "lessonSlug": "lesson-3-3",
+          "lessonTitle": "React Hooks",
+          "moduleSlug": "module-3",
+          "completionStatus": "completed",
+          "progressPercentage": 100,
+          "timeSpent": 3600,
+          "firstAccessed": "2024-02-05T11:00:00.000Z",
+          "lastAccessed": "2024-02-05T17:00:00.000Z",
+          "completedAt": "2024-02-05T17:00:00.000Z",
+          "score": 97,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "moduleSlug": "module-4",
+      "moduleTitle": "Backend Development",
+      "completionStatus": "completed",
+      "progressPercentage": 100,
+      "totalLessons": 1,
+      "completedLessons": 1,
+      "inProgressLessons": 0,
+      "notStartedLessons": 0,
+      "timeSpent": 9450,
+      "lessons": [
+        {
+          "lessonSlug": "lesson-4-1",
+          "lessonTitle": "Node.js and Express",
+          "moduleSlug": "module-4",
+          "completionStatus": "completed",
+          "progressPercentage": 100,
+          "timeSpent": 9450,
+          "firstAccessed": "2024-02-10T08:30:00.000Z",
+          "lastAccessed": "2024-02-15T16:30:00.000Z",
+          "completedAt": "2024-02-15T16:30:00.000Z",
+          "score": 90,
+          "passed": true
+        }
+      ]
+    }
+  ]
+}

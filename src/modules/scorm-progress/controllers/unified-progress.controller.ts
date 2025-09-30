@@ -23,7 +23,11 @@ import {
   ApiBearerAuth,
   ApiBody,
 } from '@nestjs/swagger';
-import { UnifiedProgressService, VideoProgressEvent, LessonProgressUpdate } from '../services/unified-progress.service';
+import {
+  UnifiedProgressService,
+  VideoProgressEvent,
+  LessonProgressUpdate,
+} from '../services/unified-progress.service';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { Request as ExpressRequest } from 'express';
 import { Req } from '@nestjs/common';
@@ -131,13 +135,16 @@ export class SetVideoBookmarkDto {
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class UnifiedProgressController {
-  constructor(private readonly unifiedProgressService: UnifiedProgressService) {}
+  constructor(
+    private readonly unifiedProgressService: UnifiedProgressService,
+  ) {}
 
   @Get('courses/:courseId/summary')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get unified course progress summary',
-    description: 'Get comprehensive progress summary for a user in a specific course using the unified table',
+    description:
+      'Get comprehensive progress summary for a user in a specific course using the unified table',
   })
   @ApiParam({
     name: 'courseId',
@@ -161,29 +168,29 @@ export class UnifiedProgressController {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    const progress = await this.unifiedProgressService.getCourseProgressSummary(userId, courseId);
-    
+    const progress = await this.unifiedProgressService.getCourseProgressSummary(
+      userId,
+      courseId,
+    );
+
     return {
-      success: true,
-      data: {
-        courseId: progress.courseId,
-        overallProgress: progress.overallProgressPercentage,
-        overallCompletionStatus: progress.overallCompletionStatus,
-        overallSuccessStatus: progress.overallSuccessStatus,
-        totalLessons: progress.totalLessons,
-        completedLessons: progress.completedLessons,
-        inProgressLessons: progress.inProgressLessons,
-        notStartedLessons: progress.notStartedLessons,
-        totalTimeSpent: progress.totalTimeSpent,
-        currentLesson: progress.currentLessonSlug,
-        currentModule: progress.currentModuleSlug,
-        contentProgress: progress.contentProgress,
-        lessonProgress: progress.lessonProgress,
-        activeSessions: progress.getActiveSessions().length,
-        firstAccessed: progress.firstAccessed,
-        lastAccessed: progress.lastAccessed,
-        completedAt: progress.completedAt,
-      },
+      courseId: progress.courseId,
+      overallProgress: progress.overallProgressPercentage,
+      overallCompletionStatus: progress.overallCompletionStatus,
+      overallSuccessStatus: progress.overallSuccessStatus,
+      totalLessons: progress.totalLessons,
+      completedLessons: progress.completedLessons,
+      inProgressLessons: progress.inProgressLessons,
+      notStartedLessons: progress.notStartedLessons,
+      totalTimeSpent: progress.totalTimeSpent,
+      currentLesson: progress.currentLessonSlug,
+      currentModule: progress.currentModuleSlug,
+      contentProgress: progress.contentProgress,
+      lessonProgress: progress.lessonProgress,
+      activeSessions: progress.getActiveSessions().length,
+      firstAccessed: progress.firstAccessed,
+      lastAccessed: progress.lastAccessed,
+      completedAt: progress.completedAt,
     };
   }
 
@@ -191,7 +198,8 @@ export class UnifiedProgressController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get lesson progress details',
-    description: 'Get detailed progress information for all lessons in a course',
+    description:
+      'Get detailed progress information for all lessons in a course',
   })
   @ApiParam({
     name: 'courseId',
@@ -211,17 +219,19 @@ export class UnifiedProgressController {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    const progress = await this.unifiedProgressService.getCourseProgressSummary(userId, courseId);
-    
+    const progress = await this.unifiedProgressService.getCourseProgressSummary(
+      userId,
+      courseId,
+    );
+
     return {
-      success: true,
-      data: {
-        courseId: progress.courseId,
-        lessons: Object.entries(progress.lessonProgress).map(([lessonSlug, lessonData]) => ({
+      courseId: progress.courseId,
+      lessons: Object.entries(progress.lessonProgress).map(
+        ([lessonSlug, lessonData]) => ({
           lessonSlug,
           ...lessonData,
-        })),
-      },
+        }),
+      ),
     };
   }
 
@@ -255,20 +265,17 @@ export class UnifiedProgressController {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    const lessonProgress = await this.unifiedProgressService.getLessonProgress(userId, courseId, lessonSlug);
-    
+    const lessonProgress = await this.unifiedProgressService.getLessonProgress(
+      userId,
+      courseId,
+      lessonSlug,
+    );
+
     if (!lessonProgress) {
-      return {
-        success: true,
-        data: null,
-        message: 'No progress found for this lesson',
-      };
+      return null;
     }
 
-    return {
-      success: true,
-      data: lessonProgress,
-    };
+    return lessonProgress;
   }
 
   @Put('lessons/update')
@@ -295,7 +302,9 @@ export class UnifiedProgressController {
     }
 
     if (!dto.courseId || !dto.lessonSlug) {
-      throw new BadRequestException('Missing required fields: courseId, lessonSlug');
+      throw new BadRequestException(
+        'Missing required fields: courseId, lessonSlug',
+      );
     }
 
     const updateData: LessonProgressUpdate = {
@@ -313,16 +322,15 @@ export class UnifiedProgressController {
       metadata: dto.metadata,
     };
 
-    const progress = await this.unifiedProgressService.updateLessonProgress(userId, updateData);
+    const progress = await this.unifiedProgressService.updateLessonProgress(
+      userId,
+      updateData,
+    );
 
     return {
-      success: true,
-      message: 'Lesson progress updated successfully',
-      data: {
-        courseId: progress.courseId,
-        overallProgress: progress.overallProgressPercentage,
-        lessonProgress: progress.getLessonProgress(dto.lessonSlug),
-      },
+      courseId: progress.courseId,
+      overallProgress: progress.overallProgressPercentage,
+      lessonProgress: progress.getLessonProgress(dto.lessonSlug),
     };
   }
 
@@ -330,7 +338,8 @@ export class UnifiedProgressController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Track video progress',
-    description: 'Track video viewing progress and update unified progress data',
+    description:
+      'Track video viewing progress and update unified progress data',
   })
   @ApiBody({
     type: TrackVideoProgressDto,
@@ -350,7 +359,9 @@ export class UnifiedProgressController {
     }
 
     if (!dto.courseId || !dto.lessonSlug || !dto.playbackId) {
-      throw new BadRequestException('Missing required fields: courseId, lessonSlug, playbackId');
+      throw new BadRequestException(
+        'Missing required fields: courseId, lessonSlug, playbackId',
+      );
     }
 
     if (dto.currentTime < 0 || dto.duration <= 0) {
@@ -358,7 +369,9 @@ export class UnifiedProgressController {
     }
 
     if (dto.progressPercentage < 0 || dto.progressPercentage > 100) {
-      throw new BadRequestException('Progress percentage must be between 0 and 100');
+      throw new BadRequestException(
+        'Progress percentage must be between 0 and 100',
+      );
     }
 
     const progressEvent: VideoProgressEvent = {
@@ -379,14 +392,10 @@ export class UnifiedProgressController {
     );
 
     return {
-      success: true,
-      message: 'Video progress tracked successfully',
-      data: {
-        courseId: progress.courseId,
-        overallProgress: progress.overallProgressPercentage,
-        lessonProgress: progress.getLessonProgress(dto.lessonSlug),
-        videoProgress: progressEvent.progressPercentage,
-      },
+      courseId: progress.courseId,
+      overallProgress: progress.overallProgressPercentage,
+      lessonProgress: progress.getLessonProgress(dto.lessonSlug),
+      videoProgress: progressEvent.progressPercentage,
     };
   }
 
@@ -429,7 +438,9 @@ export class UnifiedProgressController {
     }
 
     if (!courseId || !lessonSlug) {
-      throw new BadRequestException('Missing required query parameters: courseId, lessonSlug');
+      throw new BadRequestException(
+        'Missing required query parameters: courseId, lessonSlug',
+      );
     }
 
     const analytics = await this.unifiedProgressService.getVideoAnalytics(
@@ -438,10 +449,7 @@ export class UnifiedProgressController {
       playbackId,
     );
 
-    return {
-      success: true,
-      data: analytics,
-    };
+    return analytics;
   }
 
   @Get('video/bookmark/:playbackId')
@@ -483,7 +491,9 @@ export class UnifiedProgressController {
     }
 
     if (!courseId || !lessonSlug) {
-      throw new BadRequestException('Missing required query parameters: courseId, lessonSlug');
+      throw new BadRequestException(
+        'Missing required query parameters: courseId, lessonSlug',
+      );
     }
 
     const bookmark = await this.unifiedProgressService.getVideoBookmark(
@@ -494,19 +504,12 @@ export class UnifiedProgressController {
     );
 
     if (!bookmark) {
-      return {
-        success: true,
-        data: null,
-        message: 'No bookmark found for this video',
-      };
+      return null;
     }
 
     return {
-      success: true,
-      data: {
-        ...bookmark,
-        progressPercentage: (bookmark.currentTime / bookmark.duration) * 100,
-      },
+      ...bookmark,
+      progressPercentage: (bookmark.currentTime / bookmark.duration) * 100,
     };
   }
 
@@ -534,7 +537,9 @@ export class UnifiedProgressController {
     }
 
     if (!dto.courseId || !dto.lessonSlug || !dto.playbackId) {
-      throw new BadRequestException('Missing required fields: courseId, lessonSlug, playbackId');
+      throw new BadRequestException(
+        'Missing required fields: courseId, lessonSlug, playbackId',
+      );
     }
 
     if (dto.currentTime < 0 || dto.duration <= 0) {
@@ -552,13 +557,9 @@ export class UnifiedProgressController {
     );
 
     return {
-      success: true,
-      message: 'Video bookmark set successfully',
-      data: {
-        currentTime: dto.currentTime,
-        duration: dto.duration,
-        progressPercentage: (dto.currentTime / dto.duration) * 100,
-      },
+      currentTime: dto.currentTime,
+      duration: dto.duration,
+      progressPercentage: (dto.currentTime / dto.duration) * 100,
     };
   }
 
@@ -587,14 +588,15 @@ export class UnifiedProgressController {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    const activeSessions = await this.unifiedProgressService.getActiveScormSessions(userId, courseId);
+    const activeSessions =
+      await this.unifiedProgressService.getActiveScormSessions(
+        userId,
+        courseId,
+      );
 
     return {
-      success: true,
-      data: {
-        sessions: activeSessions,
-        count: activeSessions.length,
-      },
+      sessions: activeSessions,
+      count: activeSessions.length,
     };
   }
 
@@ -602,7 +604,8 @@ export class UnifiedProgressController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Test unified progress endpoint',
-    description: 'Simple test endpoint to verify the unified progress API is working',
+    description:
+      'Simple test endpoint to verify the unified progress API is working',
   })
   @ApiResponse({
     status: HttpStatus.OK,

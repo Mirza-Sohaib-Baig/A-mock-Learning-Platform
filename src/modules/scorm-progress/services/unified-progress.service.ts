@@ -1,16 +1,22 @@
 import {
   Injectable,
   NotFoundException,
-  BadRequestException,
   ForbiddenException,
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { UnifiedCourseProgress, UnifiedCompletionStatus, UnifiedSuccessStatus } from '../entities/unified-course-progress.entity';
+import {
+  UnifiedCourseProgress,
+  UnifiedCompletionStatus,
+  UnifiedSuccessStatus,
+} from '../entities/unified-course-progress.entity';
 import { Course } from '../../courses/entities/course.entity';
 import { User } from '../../users/entities/user.entity';
-import { CourseEnrollment, EnrollmentStatus } from '../../courses/entities/course-enrollment.entity';
+import {
+  CourseEnrollment,
+  EnrollmentStatus,
+} from '../../courses/entities/course-enrollment.entity';
 
 export interface VideoProgressEvent {
   playbackId: string;
@@ -86,7 +92,9 @@ export class UnifiedProgressService {
     }
 
     // Calculate total lessons from manifest
-    const totalLessons = this.calculateTotalLessonsFromManifest(course.manifest);
+    const totalLessons = this.calculateTotalLessonsFromManifest(
+      course.manifest,
+    );
 
     const progress = this.unifiedProgressRepository.create({
       userId,
@@ -121,7 +129,10 @@ export class UnifiedProgressService {
     userId: string,
     updateData: LessonProgressUpdate,
   ): Promise<UnifiedCourseProgress> {
-    const progress = await this.getOrCreateCourseProgress(userId, updateData.courseId);
+    const progress = await this.getOrCreateCourseProgress(
+      userId,
+      updateData.courseId,
+    );
 
     // Update lesson progress
     progress.updateLessonProgress(updateData.lessonSlug, {
@@ -209,11 +220,16 @@ export class UnifiedProgressService {
     };
 
     // Update lesson progress
-    const overallLessonProgress = this.calculateLessonProgress(currentLesson.contentProgress);
+    const overallLessonProgress = this.calculateLessonProgress(
+      currentLesson.contentProgress,
+    );
     progress.updateLessonProgress(lessonSlug, {
       progressPercentage: overallLessonProgress,
       timeSpent: Math.floor(progressEvent.currentTime),
-      completionStatus: overallLessonProgress >= 95 ? UnifiedCompletionStatus.COMPLETED : UnifiedCompletionStatus.IN_PROGRESS,
+      completionStatus:
+        overallLessonProgress >= 95
+          ? UnifiedCompletionStatus.COMPLETED
+          : UnifiedCompletionStatus.IN_PROGRESS,
       contentProgress: currentLesson.contentProgress,
     });
 
@@ -259,7 +275,7 @@ export class UnifiedProgressService {
   ): Promise<any> {
     const progress = await this.getOrCreateCourseProgress(userId, courseId);
     const lessonProgress = progress.getLessonProgress(lessonSlug);
-    
+
     if (!lessonProgress) {
       return null;
     }
@@ -340,13 +356,15 @@ export class UnifiedProgressService {
     });
 
     const activeSessions: any[] = [];
-    progressRecords.forEach(progress => {
+    progressRecords.forEach((progress) => {
       const sessions = progress.getActiveSessions();
-      activeSessions.push(...sessions.map(session => ({
-        ...session,
-        courseId: progress.courseId,
-        userId: progress.userId,
-      })));
+      activeSessions.push(
+        ...sessions.map((session) => ({
+          ...session,
+          courseId: progress.courseId,
+          userId: progress.userId,
+        })),
+      );
     });
 
     return activeSessions;
@@ -361,7 +379,7 @@ export class UnifiedProgressService {
     sessionData: any,
   ): Promise<UnifiedCourseProgress> {
     const progress = await this.getOrCreateCourseProgress(userId, courseId);
-    
+
     progress.addScormSession({
       sessionId: sessionData.sessionId,
       scoId: sessionData.scoId,
@@ -402,16 +420,14 @@ export class UnifiedProgressService {
     updates: any,
   ): Promise<UnifiedCourseProgress> {
     const progress = await this.getOrCreateCourseProgress(userId, courseId);
-    
+
     progress.updateScormSession(sessionId, {
       ...updates,
       lastAccessed: new Date(),
     });
 
     const savedProgress = await this.unifiedProgressRepository.save(progress);
-    this.logger.log(
-      `Updated SCORM session ${sessionId} for user ${userId}`,
-    );
+    this.logger.log(`Updated SCORM session ${sessionId} for user ${userId}`);
 
     return savedProgress;
   }
@@ -430,7 +446,10 @@ export class UnifiedProgressService {
 
     const videoKey = `video_${playbackId}`;
     const videoProgressData = progressRecords
-      .map(record => record.getLessonProgress(lessonSlug)?.contentProgress?.[videoKey])
+      .map(
+        (record) =>
+          record.getLessonProgress(lessonSlug)?.contentProgress?.[videoKey],
+      )
       .filter(Boolean);
 
     if (videoProgressData.length === 0) {
@@ -445,16 +464,19 @@ export class UnifiedProgressService {
     }
 
     const totalViews = videoProgressData.length;
-    const averageWatchTime = videoProgressData.reduce(
-      (sum, data) => sum + (data?.timeSpent || 0),
-      0,
-    ) / totalViews;
-    
-    const completionRate = (videoProgressData.filter(data => data?.completed).length / totalViews) * 100;
-    const engagementScore = videoProgressData.reduce(
-      (sum, data) => sum + (data?.metadata?.engagement || 0),
-      0,
-    ) / totalViews;
+    const averageWatchTime =
+      videoProgressData.reduce((sum, data) => sum + (data?.timeSpent || 0), 0) /
+      totalViews;
+
+    const completionRate =
+      (videoProgressData.filter((data) => data?.completed).length /
+        totalViews) *
+      100;
+    const engagementScore =
+      videoProgressData.reduce(
+        (sum, data) => sum + (data?.metadata?.engagement || 0),
+        0,
+      ) / totalViews;
 
     return {
       playbackId,
@@ -471,7 +493,7 @@ export class UnifiedProgressService {
    */
   private calculateTotalLessonsFromManifest(manifest: any): number {
     if (!manifest?.modules) return 0;
-    
+
     return manifest.modules.reduce((total: number, module: any) => {
       return total + (module.lessons?.length || 0);
     }, 0);
@@ -490,27 +512,30 @@ export class UnifiedProgressService {
 
   private calculateEngagementScore(progressEvent: VideoProgressEvent): number {
     let score = 0;
-    
+
     // Base score from progress percentage
     score += progressEvent.progressPercentage * 0.6;
-    
+
     // Bonus for completion
     if (progressEvent.eventType === 'complete') {
       score += 20;
     }
-    
+
     // Bonus for seeking (indicates active engagement)
     if (progressEvent.eventType === 'seek') {
       score += 10;
     }
-    
+
     return Math.min(score, 100);
   }
 
   /**
    * Validate user enrollment
    */
-  private async validateUserEnrollment(userId: string, courseId: string): Promise<void> {
+  private async validateUserEnrollment(
+    userId: string,
+    courseId: string,
+  ): Promise<void> {
     const enrollment = await this.enrollmentRepository.findOne({
       where: {
         userId,

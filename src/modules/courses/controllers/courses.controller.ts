@@ -28,6 +28,10 @@ import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { FindCoursesDto } from '../dto/find-courses.dto';
 import { PaginatedCoursesResponseDto } from '../dto/paginated-courses-response.dto';
 import { CourseOutlineResponseDto } from '../dto/course-outline-response.dto';
+import {
+  CourseProgressResponseDto,
+  CourseProgressSummaryDto,
+} from '../dto/course-progress-response.dto';
 import { User } from '../../users/entities/user.entity';
 
 @ApiTags('Courses')
@@ -341,5 +345,35 @@ export class CoursesController {
       console.error('Controller: deleteFile failed:', error);
       throw error;
     }
+  }
+
+  @Get(':id/progress')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Get course progress tracking information',
+    description:
+      'Retrieve detailed progress information including total lessons, modules, and their completion status for the authenticated user',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Course progress retrieved successfully',
+    type: CourseProgressSummaryDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Course not found or user not enrolled',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async getCourseProgress(
+    @Param('id') courseId: string,
+    @Request() req,
+  ): Promise<CourseProgressSummaryDto> {
+    const userId = req.user.userId;
+    console.log('=== CONTROLLER: getCourseProgress called ===');
+    console.log('courseId:', courseId);
+    console.log('userId:', userId);
+
+    return this.coursesService.getCourseProgress(courseId, userId);
   }
 }

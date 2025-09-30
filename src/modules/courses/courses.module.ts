@@ -23,6 +23,7 @@ import { CommentLike } from './entities/comment-like.entity';
 import { User } from '../users/entities/user.entity';
 import { CourseRepository } from './repositories/course.repository';
 import { UploadChunkDto } from './dto/upload-chunk.dto';
+import { UnifiedCourseProgress } from '../scorm-progress/entities/unified-course-progress.entity';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { UploadChunkDto } from './dto/upload-chunk.dto';
       CommentReply,
       CommentLike,
       User,
+      UnifiedCourseProgress,
     ]),
     ConfigModule,
   ],

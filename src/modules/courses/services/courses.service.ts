@@ -27,6 +27,14 @@ import {
   CourseOutlineResponseDto,
   CourseOutlineDataDto,
 } from '../dto/course-outline-response.dto';
+import {
+  CourseProgressResponseDto,
+  CourseProgressSummaryDto,
+  ModuleProgressDto,
+  LessonProgressDto,
+  CompletionStatus,
+} from '../dto/course-progress-response.dto';
+import { UnifiedCourseProgress } from '../../scorm-progress/entities/unified-course-progress.entity';
 
 @Injectable()
 export class CoursesService {
@@ -39,6 +47,8 @@ export class CoursesService {
     private readonly userRepository: Repository<User>,
     @InjectRepository(CourseEnrollment)
     private readonly courseEnrollmentRepository: Repository<CourseEnrollment>,
+    @InjectRepository(UnifiedCourseProgress)
+    private readonly unifiedProgressRepository: Repository<UnifiedCourseProgress>,
     private readonly courseRepo: CourseRepository,
     private readonly spacesService: SpacesService,
     private readonly muxService: MuxService, // Add this line
@@ -386,8 +396,11 @@ export class CoursesService {
       }
 
       const fileName =
-        uploadFileDto.fileTitle.replace(/[^a-zA-Z0-9-]/g, '-').toLowerCase() +
-        extension;
+        uploadFileDto.fileTitle
+          .replace(/[^a-zA-Z0-9-]/g, '-') // Replace non-alphanumeric chars with dashes
+          .replace(/-+/g, '-') // Replace multiple consecutive dashes with single dash
+          .replace(/^-|-$/g, '') // Remove leading and trailing dashes
+          .toLowerCase() + extension;
       pathParts[pathParts.length - 1] = fileName;
       actualFilePath = pathParts.join('/');
     }
@@ -869,5 +882,281 @@ export class CoursesService {
       );
       return null;
     }
+  }
+
+  /**
+   * Get course progress tracking information for a user
+   */
+  async getCourseProgress(
+    courseId: string,
+    userId: string,
+  ): Promise<CourseProgressSummaryDto> {
+    try {
+      // Get course details
+      const course = await this.findOne(courseId);
+      if (!course) {
+        throw new NotFoundException('Course not found');
+      }
+
+      // Check if user is enrolled in the course
+      const enrollment = await this.courseEnrollmentRepository.findOne({
+        where: { courseId, userId },
+      });
+
+      if (!enrollment) {
+        throw new NotFoundException('User is not enrolled in this course');
+      }
+
+      // Get unified progress data
+      const unifiedProgress = await this.unifiedProgressRepository.findOne({
+        where: { courseId, userId },
+      });
+
+      // If no progress exists, create initial progress structure
+      if (!unifiedProgress) {
+        const progressSummary = await this.createInitialProgressSummary(
+          course,
+          userId,
+        );
+        return progressSummary;
+      }
+
+      // Build progress summary from existing data
+      const progressSummary = await this.buildProgressSummary(
+        course,
+        unifiedProgress,
+      );
+
+      return progressSummary;
+    } catch (error) {
+      this.logger.error(
+        `Failed to get course progress for user ${userId}, course ${courseId}: ${error.message}`,
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Create initial progress summary for a user who hasn't started the course
+   */
+  private async createInitialProgressSummary(
+    course: Course,
+    userId: string,
+  ): Promise<CourseProgressSummaryDto> {
+    const manifest = course.manifest;
+    if (!manifest || !manifest.modules) {
+      throw new Error('Course manifest is missing or invalid');
+    }
+
+    const modules: ModuleProgressDto[] = [];
+    let totalLessons = 0;
+
+    // Process each module
+    for (const module of manifest.modules) {
+      const lessons: LessonProgressDto[] = [];
+
+      // Process each lesson in the module
+      if (module.lessons) {
+        for (const lesson of module.lessons) {
+          lessons.push({
+            lessonSlug: lesson.slug,
+            lessonTitle: lesson.title || 'Untitled Lesson',
+            moduleSlug: module.slug,
+            completionStatus: CompletionStatus.NOT_STARTED,
+            progressPercentage: 0,
+            timeSpent: 0,
+          });
+          totalLessons++;
+        }
+      }
+
+      modules.push({
+        moduleSlug: module.slug,
+        moduleTitle: module.title || 'Untitled Module',
+        completionStatus: CompletionStatus.NOT_STARTED,
+        progressPercentage: 0,
+        totalLessons: lessons.length,
+        completedLessons: 0,
+        inProgressLessons: 0,
+        notStartedLessons: lessons.length,
+        timeSpent: 0,
+        lessons,
+      });
+    }
+
+    return {
+      courseId: course.courseId,
+      userId,
+      courseTitle: course.title || 'Untitled Course',
+      overallCompletionStatus: CompletionStatus.NOT_STARTED,
+      overallProgressPercentage: 0,
+      totalModules: modules.length,
+      totalLessons,
+      completedModules: 0,
+      completedLessons: 0,
+      inProgressLessons: 0,
+      notStartedLessons: totalLessons,
+      totalTimeSpent: 0,
+      modules,
+    };
+  }
+
+  /**
+   * Build progress summary from existing unified progress data
+   */
+  private async buildProgressSummary(
+    course: Course,
+    unifiedProgress: UnifiedCourseProgress,
+  ): Promise<CourseProgressSummaryDto> {
+    const manifest = course.manifest;
+    if (!manifest || !manifest.modules) {
+      throw new Error('Course manifest is missing or invalid');
+    }
+
+    const modules: ModuleProgressDto[] = [];
+    let totalLessons = 0;
+    let completedModules = 0;
+
+    // Process each module
+    for (const module of manifest.modules) {
+      const lessons: LessonProgressDto[] = [];
+      let moduleTimeSpent = 0;
+      let moduleCompletedLessons = 0;
+      let moduleInProgressLessons = 0;
+      let moduleNotStartedLessons = 0;
+
+      // Process each lesson in the module
+      if (module.lessons) {
+        for (const lesson of module.lessons) {
+          const lessonProgress = unifiedProgress.getLessonProgress(lesson.slug);
+
+          let completionStatus = CompletionStatus.NOT_STARTED;
+          let progressPercentage = 0;
+          let timeSpent = 0;
+          let firstAccessed: Date | undefined;
+          let lastAccessed: Date | undefined;
+          let completedAt: Date | undefined;
+          let score: number | undefined;
+          let passed: boolean | undefined;
+
+          if (lessonProgress) {
+            // Map unified completion status to our DTO status
+            switch (lessonProgress.completionStatus) {
+              case 'not_started':
+                completionStatus = CompletionStatus.NOT_STARTED;
+                moduleNotStartedLessons++;
+                break;
+              case 'in_progress':
+                completionStatus = CompletionStatus.IN_PROGRESS;
+                moduleInProgressLessons++;
+                break;
+              case 'completed':
+                completionStatus = CompletionStatus.COMPLETED;
+                moduleCompletedLessons++;
+                break;
+              case 'failed':
+                completionStatus = CompletionStatus.FAILED;
+                break;
+              default:
+                completionStatus = CompletionStatus.NOT_STARTED;
+                moduleNotStartedLessons++;
+            }
+
+            progressPercentage = lessonProgress.progressPercentage || 0;
+            timeSpent = lessonProgress.timeSpent || 0;
+            moduleTimeSpent += timeSpent;
+            firstAccessed = lessonProgress.firstAccessed;
+            lastAccessed = lessonProgress.lastAccessed;
+            completedAt = lessonProgress.completedAt;
+            score = lessonProgress.score;
+            passed = lessonProgress.passed;
+          } else {
+            moduleNotStartedLessons++;
+          }
+
+          lessons.push({
+            lessonSlug: lesson.slug,
+            lessonTitle: lesson.title || 'Untitled Lesson',
+            moduleSlug: module.slug,
+            completionStatus,
+            progressPercentage,
+            timeSpent,
+            firstAccessed,
+            lastAccessed,
+            completedAt,
+            score,
+            passed,
+          });
+          totalLessons++;
+        }
+      }
+
+      // Determine module completion status
+      let moduleCompletionStatus = CompletionStatus.NOT_STARTED;
+      let moduleProgressPercentage = 0;
+
+      if (moduleCompletedLessons === lessons.length && lessons.length > 0) {
+        moduleCompletionStatus = CompletionStatus.COMPLETED;
+        moduleProgressPercentage = 100;
+        completedModules++;
+      } else if (moduleInProgressLessons > 0 || moduleCompletedLessons > 0) {
+        moduleCompletionStatus = CompletionStatus.IN_PROGRESS;
+        moduleProgressPercentage =
+          lessons.length > 0
+            ? Math.round((moduleCompletedLessons / lessons.length) * 100)
+            : 0;
+      }
+
+      modules.push({
+        moduleSlug: module.slug,
+        moduleTitle: module.title || 'Untitled Module',
+        completionStatus: moduleCompletionStatus,
+        progressPercentage: moduleProgressPercentage,
+        totalLessons: lessons.length,
+        completedLessons: moduleCompletedLessons,
+        inProgressLessons: moduleInProgressLessons,
+        notStartedLessons: moduleNotStartedLessons,
+        timeSpent: moduleTimeSpent,
+        lessons,
+      });
+    }
+
+    // Map overall completion status
+    let overallCompletionStatus = CompletionStatus.NOT_STARTED;
+    switch (unifiedProgress.overallCompletionStatus) {
+      case 'not_started':
+        overallCompletionStatus = CompletionStatus.NOT_STARTED;
+        break;
+      case 'in_progress':
+        overallCompletionStatus = CompletionStatus.IN_PROGRESS;
+        break;
+      case 'completed':
+        overallCompletionStatus = CompletionStatus.COMPLETED;
+        break;
+      case 'failed':
+        overallCompletionStatus = CompletionStatus.FAILED;
+        break;
+    }
+
+    return {
+      courseId: course.courseId,
+      userId: unifiedProgress.userId,
+      courseTitle: course.title || 'Untitled Course',
+      overallCompletionStatus,
+      overallProgressPercentage:
+        Number(unifiedProgress.overallProgressPercentage) || 0,
+      totalModules: modules.length,
+      totalLessons: unifiedProgress.totalLessons || totalLessons,
+      completedModules,
+      completedLessons: unifiedProgress.completedLessons || 0,
+      inProgressLessons: unifiedProgress.inProgressLessons || 0,
+      notStartedLessons: unifiedProgress.notStartedLessons || 0,
+      totalTimeSpent: unifiedProgress.totalTimeSpent || 0,
+      estimatedTotalTime: unifiedProgress.estimatedTotalTime,
+      firstAccessed: unifiedProgress.firstAccessed,
+      lastAccessed: unifiedProgress.lastAccessed,
+      completedAt: unifiedProgress.completedAt,
+      modules,
+    };
   }
 }
