@@ -1138,19 +1138,47 @@ export class CoursesService {
         break;
     }
 
+    // Calculate actual lesson counts from the modules data
+    let actualCompletedLessons = 0;
+    let actualInProgressLessons = 0;
+    let actualNotStartedLessons = 0;
+    let actualTotalLessons = 0;
+    
+    modules.forEach(module => {
+      actualCompletedLessons += module.completedLessons;
+      actualInProgressLessons += module.inProgressLessons;
+      actualNotStartedLessons += module.notStartedLessons;
+      actualTotalLessons += module.totalLessons;
+    });
+
+    // Use the actual total lessons count from modules instead of manifest
+    const finalTotalLessons = actualTotalLessons > 0 ? actualTotalLessons : totalLessons;
+
+    // Calculate correct overall progress percentage
+    const correctOverallProgressPercentage = finalTotalLessons > 0 
+      ? Math.round((actualCompletedLessons / finalTotalLessons) * 100)
+      : 0;
+
+    // Calculate correct overall completion status based on actual lesson counts
+    let correctOverallCompletionStatus = CompletionStatus.NOT_STARTED;
+    if (actualCompletedLessons === finalTotalLessons && finalTotalLessons > 0) {
+      correctOverallCompletionStatus = CompletionStatus.COMPLETED;
+    } else if (actualInProgressLessons > 0 || actualCompletedLessons > 0) {
+      correctOverallCompletionStatus = CompletionStatus.IN_PROGRESS;
+    }
+
     return {
       courseId: course.courseId,
       userId: unifiedProgress.userId,
       courseTitle: course.title || 'Untitled Course',
-      overallCompletionStatus,
-      overallProgressPercentage:
-        Number(unifiedProgress.overallProgressPercentage) || 0,
+      overallCompletionStatus: correctOverallCompletionStatus,
+      overallProgressPercentage: correctOverallProgressPercentage,
       totalModules: modules.length,
-      totalLessons: unifiedProgress.totalLessons || totalLessons,
+      totalLessons: finalTotalLessons,
       completedModules,
-      completedLessons: unifiedProgress.completedLessons || 0,
-      inProgressLessons: unifiedProgress.inProgressLessons || 0,
-      notStartedLessons: unifiedProgress.notStartedLessons || 0,
+      completedLessons: actualCompletedLessons,
+      inProgressLessons: actualInProgressLessons,
+      notStartedLessons: actualNotStartedLessons,
       totalTimeSpent: unifiedProgress.totalTimeSpent || 0,
       estimatedTotalTime: unifiedProgress.estimatedTotalTime,
       firstAccessed: unifiedProgress.firstAccessed,

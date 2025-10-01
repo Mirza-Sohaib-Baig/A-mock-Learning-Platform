@@ -47,7 +47,14 @@ export interface LessonProgressData {
     bookmark?: string;
     contentProgress?: {
       [contentPath: string]: {
-        type: 'video' | 'quiz' | 'lecture' | 'document' | 'assignment' | 'interactive' | 'other';
+        type:
+          | 'video'
+          | 'quiz'
+          | 'lecture'
+          | 'document'
+          | 'assignment'
+          | 'interactive'
+          | 'other';
         completed: boolean;
         progressPercentage: number;
         timeSpent: number;
@@ -373,7 +380,10 @@ export class UnifiedCourseProgress {
     return this.lessonProgress[lessonSlug] || null;
   }
 
-  updateLessonProgress(lessonSlug: string, progressData: Partial<LessonProgressData[string]>) {
+  updateLessonProgress(
+    lessonSlug: string,
+    progressData: Partial<LessonProgressData[string]>,
+  ) {
     if (!this.lessonProgress[lessonSlug]) {
       this.lessonProgress[lessonSlug] = {
         completionStatus: UnifiedCompletionStatus.NOT_STARTED,
@@ -394,7 +404,10 @@ export class UnifiedCourseProgress {
     return this.contentProgress[contentType] || null;
   }
 
-  updateContentProgress(contentType: keyof ContentTypeProgress, progressData: Partial<ContentTypeProgress[keyof ContentTypeProgress]>) {
+  updateContentProgress(
+    contentType: keyof ContentTypeProgress,
+    progressData: Partial<ContentTypeProgress[keyof ContentTypeProgress]>,
+  ) {
     if (!this.contentProgress[contentType]) {
       this.contentProgress[contentType] = {
         completed: 0,
@@ -410,7 +423,7 @@ export class UnifiedCourseProgress {
 
   getActiveSessions() {
     return Object.values(this.scormSessions).filter(
-      session => session.sessionStatus === 'active'
+      (session) => session.sessionStatus === 'active',
     );
   }
 
@@ -418,7 +431,10 @@ export class UnifiedCourseProgress {
     this.scormSessions[sessionData.sessionId] = sessionData;
   }
 
-  updateScormSession(sessionId: string, updates: Partial<ScormSessionData[string]>) {
+  updateScormSession(
+    sessionId: string,
+    updates: Partial<ScormSessionData[string]>,
+  ) {
     if (this.scormSessions[sessionId]) {
       this.scormSessions[sessionId] = {
         ...this.scormSessions[sessionId],
@@ -434,22 +450,34 @@ export class UnifiedCourseProgress {
   calculateOverallProgress() {
     const lessons = Object.values(this.lessonProgress);
     if (lessons.length === 0) return 0;
-    
-    const totalProgress = lessons.reduce((sum, lesson) => sum + lesson.progressPercentage, 0);
-    return Math.round(totalProgress / lessons.length);
+
+    // Calculate progress based on completed lessons, not average of progress percentages
+    const completedLessons = lessons.filter(
+      (l) => l.completionStatus === UnifiedCompletionStatus.COMPLETED,
+    ).length;
+    return Math.round((completedLessons / lessons.length) * 100);
   }
 
   updateOverallProgress() {
     this.overallProgressPercentage = this.calculateOverallProgress();
-    
+
     const lessons = Object.values(this.lessonProgress);
     this.totalLessons = lessons.length;
-    this.completedLessons = lessons.filter(l => l.completionStatus === UnifiedCompletionStatus.COMPLETED).length;
-    this.inProgressLessons = lessons.filter(l => l.completionStatus === UnifiedCompletionStatus.IN_PROGRESS).length;
-    this.notStartedLessons = lessons.filter(l => l.completionStatus === UnifiedCompletionStatus.NOT_STARTED).length;
-    
-    this.totalTimeSpent = lessons.reduce((sum, lesson) => sum + lesson.timeSpent, 0);
-    
+    this.completedLessons = lessons.filter(
+      (l) => l.completionStatus === UnifiedCompletionStatus.COMPLETED,
+    ).length;
+    this.inProgressLessons = lessons.filter(
+      (l) => l.completionStatus === UnifiedCompletionStatus.IN_PROGRESS,
+    ).length;
+    this.notStartedLessons = lessons.filter(
+      (l) => l.completionStatus === UnifiedCompletionStatus.NOT_STARTED,
+    ).length;
+
+    this.totalTimeSpent = lessons.reduce(
+      (sum, lesson) => sum + lesson.timeSpent,
+      0,
+    );
+
     // Update completion status
     if (this.completedLessons === this.totalLessons && this.totalLessons > 0) {
       this.overallCompletionStatus = UnifiedCompletionStatus.COMPLETED;
@@ -462,7 +490,7 @@ export class UnifiedCourseProgress {
     } else {
       this.overallCompletionStatus = UnifiedCompletionStatus.NOT_STARTED;
     }
-    
+
     this.scormProgressMeasure = this.overallProgressPercentage / 100;
   }
 }

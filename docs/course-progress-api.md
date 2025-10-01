@@ -142,7 +142,7 @@ curl -X GET 'http://localhost:4000/api/courses/05ecbb91-29a1-4121-89ad-45980ccef
 ### Course Level
 
 - **overallCompletionStatus**: Overall completion status of the course
-- **overallProgressPercentage**: Percentage of course completion (0-100)
+- **overallProgressPercentage**: Percentage of course completion (0-100) - Calculated as: (completedLessons / totalLessons) × 100
 - **totalModules/totalLessons**: Total count of modules and lessons in the course
 - **completedModules/completedLessons**: Count of completed modules and lessons
 - **inProgressLessons**: Count of lessons currently in progress
