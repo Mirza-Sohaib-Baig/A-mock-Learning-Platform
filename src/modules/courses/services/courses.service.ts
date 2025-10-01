@@ -1143,8 +1143,8 @@ export class CoursesService {
     let actualInProgressLessons = 0;
     let actualNotStartedLessons = 0;
     let actualTotalLessons = 0;
-    
-    modules.forEach(module => {
+
+    modules.forEach((module) => {
       actualCompletedLessons += module.completedLessons;
       actualInProgressLessons += module.inProgressLessons;
       actualNotStartedLessons += module.notStartedLessons;
@@ -1152,12 +1152,14 @@ export class CoursesService {
     });
 
     // Use the actual total lessons count from modules instead of manifest
-    const finalTotalLessons = actualTotalLessons > 0 ? actualTotalLessons : totalLessons;
+    const finalTotalLessons =
+      actualTotalLessons > 0 ? actualTotalLessons : totalLessons;
 
     // Calculate correct overall progress percentage
-    const correctOverallProgressPercentage = finalTotalLessons > 0 
-      ? Math.round((actualCompletedLessons / finalTotalLessons) * 100)
-      : 0;
+    const correctOverallProgressPercentage =
+      finalTotalLessons > 0
+        ? Math.round((actualCompletedLessons / finalTotalLessons) * 100)
+        : 0;
 
     // Calculate correct overall completion status based on actual lesson counts
     let correctOverallCompletionStatus = CompletionStatus.NOT_STARTED;
