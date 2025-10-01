@@ -63,7 +63,7 @@ import { Response } from 'express';
 @ApiTags('Learner Profile')
 @Controller('profile')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(Role.Learner, Role.Student, Role.StudentUpper)
+@Roles(Role.Learner, Role.Student, Role.StudentUpper, Role.Admin, Role.Editor, Role.Viewer)
 @ApiBearerAuth()
 export class ProfileController {
   constructor(private readonly profileService: ProfileService) {}

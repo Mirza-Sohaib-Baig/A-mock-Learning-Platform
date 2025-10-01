@@ -1,0 +1,292 @@
+import {
+  Controller,
+  Get,
+  Query,
+  UseGuards,
+  Req,
+  HttpStatus,
+  HttpCode,
+  UnauthorizedException,
+} from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiQuery,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
+import { LearnerDashboardService } from '../services/learner-dashboard.service';
+import {
+  LearnerDashboardResponseDto,
+  ResumeCourseDtoResponse,
+  OverviewStatsDto,
+  ActivityHoursResponseDto,
+  EnrolledCourseDto,
+  AssignmentDto,
+  WebinarDto,
+} from '../dto/learner-dashboard-response.dto';
+import {
+  ActivityHoursFilterDto,
+  AssignmentsFilterDto,
+  WebinarsFilterDto,
+} from '../dto/learner-dashboard-filter.dto';
+import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../../common/guards/roles.guard';
+import { Roles } from '../../../common/decorators/roles.decorator';
+import { Role } from '../../../common/enums/role.enum';
+import { Request as ExpressRequest } from 'express';
+
+interface AuthenticatedRequest extends ExpressRequest {
+  user?: {
+    userId: string;
+    [key: string]: any;
+  };
+}
+
+@ApiTags('Learner Dashboard')
+@Controller('learner/dashboard')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(Role.Learner, Role.Student, Role.StudentUpper, Role.Admin)
+@ApiBearerAuth()
+export class LearnerDashboardController {
+  constructor(
+    private readonly learnerDashboardService: LearnerDashboardService,
+  ) {}
+
+  @Get()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get complete learner dashboard data',
+    description:
+      'Retrieve all dashboard data including resume course, overview stats, activity hours, enrolled courses, assignments, and webinars for the authenticated learner.',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Dashboard data retrieved successfully',
+    type: LearnerDashboardResponseDto,
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'User not authenticated',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'User not found',
+  })
+  async getDashboard(
+    @Req() req: AuthenticatedRequest,
+  ): Promise<LearnerDashboardResponseDto> {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('User ID not found in request');
+    }
+    return this.learnerDashboardService.getDashboardData(userId);
+  }
+
+  @Get('resume-course')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get current course being studied',
+    description:
+      'Retrieve the course that the learner is currently studying (most recently accessed enrolled course).',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Resume course data retrieved successfully',
+    type: ResumeCourseDtoResponse,
+  })
+  @ApiResponse({
+    status: HttpStatus.NO_CONTENT,
+    description: 'No current course found',
+  })
+  async getResumeCourse(
+    @Req() req: AuthenticatedRequest,
+  ): Promise<ResumeCourseDtoResponse | undefined> {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('User ID not found in request');
+    }
+    return this.learnerDashboardService.getResumeCourse(userId);
+  }
+
+  @Get('overview')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get overview statistics',
+    description:
+      'Retrieve overview statistics including ongoing courses, certificates earned, completed courses, and total learning hours.',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Overview statistics retrieved successfully',
+    type: OverviewStatsDto,
+  })
+  async getOverview(
+    @Req() req: AuthenticatedRequest,
+  ): Promise<OverviewStatsDto> {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('User ID not found in request');
+    }
+    return this.learnerDashboardService.getOverviewStats(userId);
+  }
+
+  @Get('activity-hours')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get learner activity hours',
+    description:
+      'Retrieve learner activity hours data with filtering options for month, year, or custom date range.',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Activity hours data retrieved successfully',
+    type: ActivityHoursResponseDto,
+  })
+  @ApiQuery({
+    name: 'filterBy',
+    required: false,
+    description: 'Filter by time period',
+    enum: ['month', 'year', 'custom'],
+    example: 'month',
+  })
+  @ApiQuery({
+    name: 'startDate',
+    required: false,
+    description: 'Start date for custom filter (YYYY-MM-DD)',
+    example: '2024-01-01',
+  })
+  @ApiQuery({
+    name: 'endDate',
+    required: false,
+    description: 'End date for custom filter (YYYY-MM-DD)',
+    example: '2024-01-31',
+  })
+  @ApiQuery({
+    name: 'month',
+    required: false,
+    description: 'Month (1-12) for month filter',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'year',
+    required: false,
+    description: 'Year for month/year filter',
+    example: 2024,
+  })
+  async getActivityHours(
+    @Query() filterDto: ActivityHoursFilterDto,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<ActivityHoursResponseDto> {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('User ID not found in request');
+    }
+    return this.learnerDashboardService.getActivityHours(userId, filterDto);
+  }
+
+  @Get('enrolled-courses')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get enrolled courses',
+    description: 'Retrieve list of courses the learner is enrolled in.',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Enrolled courses retrieved successfully',
+    type: [EnrolledCourseDto],
+  })
+  async getEnrolledCourses(
+    @Req() req: AuthenticatedRequest,
+  ): Promise<EnrolledCourseDto[]> {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('User ID not found in request');
+    }
+    return this.learnerDashboardService.getEnrolledCourses(userId);
+  }
+
+  @Get('assignments')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get learner assignments',
+    description:
+      'Retrieve list of assignments with filtering options for pending, completed, or all assignments.',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Assignments retrieved successfully',
+    type: [AssignmentDto],
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    description: 'Filter by assignment status',
+    enum: ['pending', 'completed', 'all'],
+    example: 'all',
+  })
+  @ApiQuery({
+    name: 'courseId',
+    required: false,
+    description: 'Filter by course ID',
+  })
+  @ApiQuery({
+    name: 'sortBy',
+    required: false,
+    description: 'Sort by field',
+    enum: ['dueDate', 'title', 'courseName'],
+    example: 'dueDate',
+  })
+  @ApiQuery({
+    name: 'sortOrder',
+    required: false,
+    description: 'Sort order',
+    enum: ['ASC', 'DESC'],
+    example: 'ASC',
+  })
+  async getAssignments(
+    @Query() filterDto: AssignmentsFilterDto,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<AssignmentDto[]> {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('User ID not found in request');
+    }
+    return this.learnerDashboardService.getAssignments(userId, filterDto);
+  }
+
+  @Get('webinars')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get upcoming webinars',
+    description: 'Retrieve list of upcoming webinars with filtering options.',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Webinars retrieved successfully',
+    type: [WebinarDto],
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    description: 'Filter by webinar status',
+    enum: ['upcoming', 'registered', 'all'],
+    example: 'upcoming',
+  })
+  @ApiQuery({
+    name: 'daysAhead',
+    required: false,
+    description: 'Number of days to look ahead for upcoming webinars',
+    example: 30,
+  })
+  async getWebinars(
+    @Query() filterDto: WebinarsFilterDto,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<WebinarDto[]> {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('User ID not found in request');
+    }
+    return this.learnerDashboardService.getWebinars(userId, filterDto);
+  }
+}

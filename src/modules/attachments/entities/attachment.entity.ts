@@ -13,6 +13,8 @@ export enum AttachmentType {
   VIDEO = 'video',
   AUDIO = 'audio',
   PDF = 'pdf',
+  ASSIGNMENT_SUBMISSION = 'assignment_submission',
+  ASSIGNMENT_ZIP_SUBMISSION = 'assignment_zip_submission',
   OTHER = 'other',
 }
 

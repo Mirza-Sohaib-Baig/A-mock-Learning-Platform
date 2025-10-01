@@ -194,7 +194,14 @@ export class UsersService {
 
     if (role && role !== 'all') {
       this.logger.log(`Filtering by role: ${role}`);
-      queryBuilder.andWhere('LOWER(roles.name) = LOWER(:role)', { role });
+      
+      // Support multiple roles separated by comma
+      if (role.includes(',')) {
+        const roles = role.split(',').map(r => r.trim().toLowerCase());
+        queryBuilder.andWhere('LOWER(roles.name) IN (:...roles)', { roles });
+      } else {
+        queryBuilder.andWhere('LOWER(roles.name) = LOWER(:role)', { role });
+      }
     }
 
     if (domain && domain !== 'all') {

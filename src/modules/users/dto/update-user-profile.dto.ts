@@ -102,4 +102,13 @@ export class UpdateUserProfileDto {
   @IsOptional()
   @IsBoolean()
   employmentHistoryVisible?: boolean;
+
+  @ApiProperty({
+    description: 'User timezone (e.g., "America/New_York", "Europe/London", "UTC")',
+    required: false,
+    example: 'America/New_York',
+  })
+  @IsOptional()
+  @IsString()
+  timezone?: string;
 }

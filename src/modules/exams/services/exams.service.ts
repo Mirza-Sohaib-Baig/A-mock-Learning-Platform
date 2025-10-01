@@ -128,6 +128,7 @@ export class ExamsService {
       examType?: ExamType;
       courseId?: string;
       instructorId?: string;
+      hasValidTimeslots?: boolean;
     },
     user?: User,
   ): Promise<{ items: Exam[]; total: number }> {
@@ -140,6 +141,7 @@ export class ExamsService {
         examType,
         courseId,
         instructorId,
+        hasValidTimeslots,
       } = params;
       const skip = (page - 1) * limit;
 
@@ -179,6 +181,21 @@ export class ExamsService {
         queryBuilder.andWhere('exam.instructorId = :instructorId', {
           instructorId,
         });
+      }
+
+      // Filter exams with valid timeslots
+      if (hasValidTimeslots) {
+        queryBuilder
+          .leftJoin('exam.timeslots', 'timeslot')
+          .andWhere('timeslot.examId IS NOT NULL')
+          .andWhere('timeslot.status = :timeslotStatus', { 
+            timeslotStatus: TimeslotStatus.AVAILABLE 
+          })
+          .andWhere('timeslot.currentBookings < timeslot.maxCapacity')
+          .andWhere('timeslot.date > :currentDate', { 
+            currentDate: new Date().toISOString().split('T')[0] 
+          })
+          .groupBy('exam.examId');
       }
 
       const [items, total] = await queryBuilder
@@ -4493,6 +4510,653 @@ export class ExamsService {
       }
 
       throw new InternalServerErrorException('Failed to retrieve exam review');
+    }
+  }
+
+  // Bulk Exam Assignment Methods
+  /**
+   * Assign multiple exams to multiple students
+   */
+  async bulkAssignExams(
+    bulkAssignDto: any,
+  ): Promise<any> {
+    const { studentIds, exams, courseId, notes } = bulkAssignDto;
+    
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const results = {
+        totalAssignments: 0,
+        successfulAssignments: 0,
+        failedAssignments: 0,
+        successful: [] as Array<{
+          studentId: string;
+          examId: string;
+          timeslotId: string;
+          bookingId: string;
+        }>,
+        failed: [] as Array<{
+          studentId: string;
+          examId: string;
+          error: string;
+        }>
+      };
+
+      // Validate all students exist
+      const students = await queryRunner.manager.find(User, {
+        where: { userId: In(studentIds) }
+      });
+
+      if (students.length !== studentIds.length) {
+        const foundUserIds = students.map(u => u.userId);
+        const missingUserIds = studentIds.filter(id => !foundUserIds.includes(id));
+        throw new BadRequestException(`Students not found: ${missingUserIds.join(', ')}`);
+      }
+
+      // Validate all exams exist
+      const examIds = exams.map(e => e.examId);
+      const examEntities = await queryRunner.manager.find(Exam, {
+        where: { examId: In(examIds) }
+      });
+
+      if (examEntities.length !== examIds.length) {
+        const foundExamIds = examEntities.map(e => e.examId);
+        const missingExamIds = examIds.filter(id => !foundExamIds.includes(id));
+        throw new BadRequestException(`Exams not found: ${missingExamIds.join(', ')}`);
+      }
+
+      // If courseId provided, validate students are enrolled
+      if (courseId) {
+        const enrollments = await queryRunner.manager.find(CourseEnrollment, {
+          where: { 
+            courseId, 
+            userId: In(studentIds),
+            enrollmentStatus: EnrollmentStatus.ENROLLED
+          }
+        });
+
+        if (enrollments.length !== studentIds.length) {
+          const enrolledUserIds = enrollments.map(e => e.userId);
+          const notEnrolledIds = studentIds.filter(id => !enrolledUserIds.includes(id));
+          throw new BadRequestException(`Students not enrolled in course: ${notEnrolledIds.join(', ')}`);
+        }
+      }
+
+      // Process each student-exam combination
+      for (const studentId of studentIds) {
+        for (const examAssignment of exams) {
+          results.totalAssignments++;
+          
+          try {
+            const booking = await this.assignExamToStudentInternal(
+              queryRunner,
+              studentId,
+              examAssignment.examId,
+              examAssignment.timeslotId,
+              courseId,
+              examAssignment.notes || notes
+            );
+
+            results.successfulAssignments++;
+            results.successful.push({
+              studentId,
+              examId: examAssignment.examId,
+              timeslotId: booking.timeslotId,
+              bookingId: booking.bookingId
+            });
+          } catch (error) {
+            results.failedAssignments++;
+            results.failed.push({
+              studentId,
+              examId: examAssignment.examId,
+              error: error.message
+            });
+          }
+        }
+      }
+
+      await queryRunner.commitTransaction();
+      return results;
+
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      this.logger.error(`Failed to bulk assign exams: ${error.message}`, error.stack);
+      throw new InternalServerErrorException('Failed to bulk assign exams');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * Assign multiple students to a single exam
+   */
+  async assignStudentsToExam(
+    assignDto: any,
+  ): Promise<any> {
+    const { examId, studentIds, timeslotId, courseId, notes } = assignDto;
+    
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const results = {
+        totalAssignments: studentIds.length,
+        successfulAssignments: 0,
+        failedAssignments: 0,
+        successful: [] as Array<{
+          studentId: string;
+          examId: string;
+          timeslotId: string;
+          bookingId: string;
+        }>,
+        failed: [] as Array<{
+          studentId: string;
+          examId: string;
+          error: string;
+        }>
+      };
+
+      // Validate exam exists
+      const exam = await queryRunner.manager.findOne(Exam, {
+        where: { examId }
+      });
+
+      if (!exam) {
+        throw new NotFoundException(`Exam with ID ${examId} not found`);
+      }
+
+      // Validate all students exist
+      const students = await queryRunner.manager.find(User, {
+        where: { userId: In(studentIds) }
+      });
+
+      if (students.length !== studentIds.length) {
+        const foundUserIds = students.map(u => u.userId);
+        const missingUserIds = studentIds.filter(id => !foundUserIds.includes(id));
+        throw new BadRequestException(`Students not found: ${missingUserIds.join(', ')}`);
+      }
+
+      // If courseId provided, validate students are enrolled
+      if (courseId) {
+        const enrollments = await queryRunner.manager.find(CourseEnrollment, {
+          where: { 
+            courseId, 
+            userId: In(studentIds),
+            enrollmentStatus: EnrollmentStatus.ENROLLED
+          }
+        });
+
+        if (enrollments.length !== studentIds.length) {
+          const enrolledUserIds = enrollments.map(e => e.userId);
+          const notEnrolledIds = studentIds.filter(id => !enrolledUserIds.includes(id));
+          throw new BadRequestException(`Students not enrolled in course: ${notEnrolledIds.join(', ')}`);
+        }
+      }
+
+      // Process each student
+      for (const studentId of studentIds) {
+        try {
+          const booking = await this.assignExamToStudentInternal(
+            queryRunner,
+            studentId,
+            examId,
+            timeslotId,
+            courseId,
+            notes
+          );
+
+          results.successfulAssignments++;
+          results.successful.push({
+            studentId,
+            examId,
+            timeslotId: booking.timeslotId,
+            bookingId: booking.bookingId
+          });
+        } catch (error) {
+          results.failedAssignments++;
+          results.failed.push({
+            studentId,
+            examId,
+            error: error.message
+          });
+        }
+      }
+
+      await queryRunner.commitTransaction();
+      return results;
+
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      
+      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+        throw error;
+      }
+      
+      this.logger.error(`Failed to assign students to exam: ${error.message}`, error.stack);
+      throw new InternalServerErrorException('Failed to assign students to exam');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * Assign multiple exams to a single student
+   */
+  async assignExamsToStudent(
+    assignDto: any,
+  ): Promise<any> {
+    const { studentId, exams, courseId, notes } = assignDto;
+    
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const results = {
+        totalAssignments: exams.length,
+        successfulAssignments: 0,
+        failedAssignments: 0,
+        successful: [] as Array<{
+          studentId: string;
+          examId: string;
+          timeslotId: string;
+          bookingId: string;
+        }>,
+        failed: [] as Array<{
+          studentId: string;
+          examId: string;
+          error: string;
+        }>
+      };
+
+      // Validate student exists
+      const student = await queryRunner.manager.findOne(User, {
+        where: { userId: studentId }
+      });
+
+      if (!student) {
+        throw new NotFoundException(`Student with ID ${studentId} not found`);
+      }
+
+      // Validate all exams exist
+      const examIds = exams.map(e => e.examId);
+      const examEntities = await queryRunner.manager.find(Exam, {
+        where: { examId: In(examIds) }
+      });
+
+      if (examEntities.length !== examIds.length) {
+        const foundExamIds = examEntities.map(e => e.examId);
+        const missingExamIds = examIds.filter(id => !foundExamIds.includes(id));
+        throw new BadRequestException(`Exams not found: ${missingExamIds.join(', ')}`);
+      }
+
+      // If courseId provided, validate student is enrolled
+      if (courseId) {
+        const enrollment = await queryRunner.manager.findOne(CourseEnrollment, {
+          where: { 
+            courseId, 
+            userId: studentId,
+            enrollmentStatus: EnrollmentStatus.ENROLLED
+          }
+        });
+
+        if (!enrollment) {
+          throw new BadRequestException(`Student not enrolled in course`);
+        }
+      }
+
+      // Process each exam
+      for (const examAssignment of exams) {
+        try {
+          const booking = await this.assignExamToStudentInternal(
+            queryRunner,
+            studentId,
+            examAssignment.examId,
+            examAssignment.timeslotId,
+            courseId,
+            examAssignment.notes || notes
+          );
+
+          results.successfulAssignments++;
+          results.successful.push({
+            studentId,
+            examId: examAssignment.examId,
+            timeslotId: booking.timeslotId,
+            bookingId: booking.bookingId
+          });
+        } catch (error) {
+          results.failedAssignments++;
+          results.failed.push({
+            studentId,
+            examId: examAssignment.examId,
+            error: error.message
+          });
+        }
+      }
+
+      await queryRunner.commitTransaction();
+      return results;
+
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      
+      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+        throw error;
+      }
+      
+      this.logger.error(`Failed to assign exams to student: ${error.message}`, error.stack);
+      throw new InternalServerErrorException('Failed to assign exams to student');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * Internal method to assign an exam to a student
+   */
+  private async assignExamToStudentInternal(
+    queryRunner: any,
+    userId: string,
+    examId: string,
+    timeslotId?: string,
+    courseId?: string,
+    notes?: string
+  ): Promise<ExamBooking> {
+    // Get exam details
+    const exam = await queryRunner.manager.findOne(Exam, {
+      where: { examId }
+    });
+
+    if (!exam) {
+      throw new NotFoundException(`Exam with ID ${examId} not found`);
+    }
+
+    // Determine courseId if not provided
+    const targetCourseId = courseId || exam.courseId;
+
+    // Check if user is enrolled in the course
+    const enrollment = await queryRunner.manager.findOne(CourseEnrollment, {
+      where: { 
+        courseId: targetCourseId, 
+        userId,
+        enrollmentStatus: EnrollmentStatus.ENROLLED
+      }
+    });
+
+    if (!enrollment) {
+      throw new BadRequestException(`User not enrolled in course ${targetCourseId}`);
+    }
+
+    // Find available timeslot
+    let timeslot: ExamTimeslot;
+    
+    if (timeslotId) {
+      // Use specific timeslot
+      timeslot = await queryRunner.manager.findOne(ExamTimeslot, {
+        where: { timeslotId, examId }
+      });
+
+      if (!timeslot) {
+        throw new NotFoundException(`Timeslot ${timeslotId} not found for exam ${examId}`);
+      }
+    } else {
+      // Find first available timeslot
+      timeslot = await queryRunner.manager.findOne(ExamTimeslot, {
+        where: { 
+          examId,
+          status: TimeslotStatus.AVAILABLE
+        },
+        order: { date: 'ASC', startTime: 'ASC' }
+      });
+
+      if (!timeslot) {
+        throw new BadRequestException(`No available timeslots found for exam ${examId}`);
+      }
+    }
+
+    // Check if timeslot is available
+    if (!timeslot.isAvailable) {
+      throw new BadRequestException(`Timeslot ${timeslot.timeslotId} is not available`);
+    }
+
+    // Check for existing booking conflicts
+    const existingBooking = await queryRunner.manager.findOne(ExamBooking, {
+      where: { 
+        userId, 
+        examId,
+        status: Not(BookingStatus.CANCELLED)
+      }
+    });
+
+    if (existingBooking) {
+      throw new ConflictException(`User already has an active booking for exam ${examId}`);
+    }
+
+    // Check for timeslot conflicts
+    const existingTimeslotBooking = await queryRunner.manager.findOne(ExamBooking, {
+      where: { 
+        userId, 
+        timeslotId: timeslot.timeslotId,
+        status: Not(BookingStatus.CANCELLED)
+      }
+    });
+
+    if (existingTimeslotBooking) {
+      throw new ConflictException(`User already has a booking for timeslot ${timeslot.timeslotId}`);
+    }
+
+    // Create the booking
+    const booking = queryRunner.manager.create(ExamBooking, {
+      userId,
+      courseId: targetCourseId,
+      examId,
+      timeslotId: timeslot.timeslotId,
+      status: BookingStatus.BOOKED,
+      bookingDate: new Date(),
+      notes: notes || null
+    });
+
+    const savedBooking = await queryRunner.manager.save(booking);
+
+    // Update timeslot current bookings count
+    await queryRunner.manager.update(ExamTimeslot, 
+      { timeslotId: timeslot.timeslotId },
+      { currentBookings: () => 'currentBookings + 1' }
+    );
+
+    return savedBooking;
+  }
+
+  /**
+   * Get eligible students for selected exams
+   */
+  async getEligibleStudents(
+    examIds: string[],
+    search?: string,
+    page: number = 1,
+    limit: number = 10
+  ): Promise<any> {
+    try {
+      // Validate input
+      if (!examIds || examIds.length === 0) {
+        throw new BadRequestException('Exam IDs are required');
+      }
+
+      if (page < 1) page = 1;
+      if (limit < 1) limit = 10;
+      // First, validate all exams exist
+      const allExams = await this.dataSource.getRepository(Exam).find({
+        where: { examId: In(examIds) },
+        relations: ['course']
+      });
+
+      if (allExams.length !== examIds.length) {
+        const foundExamIds = allExams.map(e => e.examId);
+        const missingExamIds = examIds.filter(id => !foundExamIds.includes(id));
+        throw new BadRequestException(`Exams not found: ${missingExamIds.join(', ')}`);
+      }
+
+      // Then filter exams that have valid timeslots
+      const examsWithValidTimeslots: Exam[] = [];
+      for (const exam of allExams) {
+        const validTimeslots = await this.dataSource
+          .getRepository(ExamTimeslot)
+          .createQueryBuilder('timeslot')
+          .where('timeslot.examId = :examId', { examId: exam.examId })
+          .andWhere('timeslot.status = :status', { status: TimeslotStatus.AVAILABLE })
+          .andWhere('timeslot.currentBookings < timeslot.maxCapacity')
+          .andWhere('timeslot.date > :currentDate', { 
+            currentDate: new Date().toISOString().split('T')[0] 
+          })
+          .getCount();
+
+        if (validTimeslots > 0) {
+          examsWithValidTimeslots.push(exam);
+        }
+      }
+
+      if (examsWithValidTimeslots.length === 0) {
+        throw new BadRequestException('No exams found with valid timeslots');
+      }
+
+      const exams = examsWithValidTimeslots;
+
+      // Get unique course IDs from exams
+      const courseIds = [...new Set(exams.map(exam => exam.courseId))];
+
+      // Find all students enrolled in these courses
+      const queryBuilder = this.dataSource
+        .getRepository(User)
+        .createQueryBuilder('user')
+        .leftJoinAndSelect('user.roles', 'roles')
+        .where('user.userId IN (SELECT enrollment.user_id FROM course_enrollments enrollment WHERE enrollment.course_id IN (:...courseIds) AND enrollment.enrollment_status = :status)', { 
+          courseIds, 
+          status: EnrollmentStatus.ENROLLED 
+        })
+        .andWhere('LOWER(roles.name) IN (:...roles)', { 
+          roles: ['student', 'learner', 'Student'] 
+        });
+
+      // Apply search filter
+      if (search) {
+        queryBuilder.andWhere(
+          '(user.firstName ILIKE :search OR user.lastName ILIKE :search OR user.email ILIKE :search)',
+          { search: `%${search}%` }
+        );
+      }
+
+      // Get total count
+      const totalStudents = await queryBuilder.getCount();
+
+      // Apply pagination
+      const students = await queryBuilder
+        .skip((page - 1) * limit)
+        .take(limit)
+        .getMany();
+
+      // Get enrollment details for each student
+      const enrollments = await this.dataSource
+        .getRepository(CourseEnrollment)
+        .createQueryBuilder('enrollment')
+        .leftJoinAndSelect('enrollment.course', 'course')
+        .where('enrollment.user_id IN (:...userIds)', { 
+          userIds: students.map(s => s.userId) 
+        })
+        .andWhere('enrollment.course_id IN (:...courseIds)', { courseIds })
+        .andWhere('enrollment.enrollment_status = :status', { 
+          status: EnrollmentStatus.ENROLLED 
+        })
+        .getMany();
+
+      // Get timeslot information for each exam
+      const timeslots = await this.dataSource
+        .getRepository(ExamTimeslot)
+        .find({
+          where: { examId: In(examIds) }
+        });
+
+      // Build response
+      const eligibleStudents = students.map(student => {
+        const studentEnrollments = enrollments.filter(e => e.userId === student.userId);
+        
+        const enrolledCourses = studentEnrollments.map(enrollment => {
+          const courseExams = exams.filter(exam => exam.courseId === enrollment.courseId);
+          
+          const eligibleExams = courseExams.map(exam => {
+            const examTimeslots = timeslots.filter(ts => ts.examId === exam.examId);
+            const availableTimeslots = examTimeslots.filter(ts => ts.isAvailable).length;
+            
+            return {
+              examId: exam.examId,
+              examTitle: exam.title,
+              examType: exam.examType,
+              availableTimeslots,
+              totalTimeslots: examTimeslots.length
+            };
+          });
+
+          return {
+            courseId: enrollment.courseId,
+            courseTitle: enrollment.course.title,
+            enrollmentStatus: enrollment.enrollmentStatus,
+            enrollmentDate: enrollment.enrollmentDate,
+            eligibleExams
+          };
+        });
+
+        const totalEligibleExams = enrolledCourses.reduce(
+          (total, course) => total + course.eligibleExams.length, 
+          0
+        );
+
+        return {
+          userId: student.userId,
+          firstName: student.firstName,
+          lastName: student.lastName,
+          email: student.email,
+          username: student.username,
+          enrolledCourses,
+          totalEligibleExams
+        };
+      });
+
+      // Calculate summary
+      const summary = {
+        totalEligibleStudents: totalStudents,
+        coursesInvolved: courseIds.length,
+        examsInvolved: examIds.length,
+        totalPossibleAssignments: totalStudents * examIds.length
+      };
+
+      const pagination = {
+        page,
+        limit,
+        total: totalStudents,
+        totalPages: Math.ceil(totalStudents / limit)
+      };
+
+      return {
+        eligibleStudents,
+        summary,
+        pagination
+      };
+
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+      
+      this.logger.error(`Failed to get eligible students: ${error.message}`, error.stack);
+      this.logger.error(`Exam IDs: ${examIds.join(', ')}`);
+      throw new InternalServerErrorException('Failed to get eligible students');
     }
   }
 }

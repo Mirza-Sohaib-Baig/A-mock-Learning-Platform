@@ -53,6 +53,16 @@ import { ExamSessionResponseDto } from '../dto/exam-question-response.dto';
 import { ExamSummaryDto } from '../dto/exam-summary.dto';
 import { ExamReviewResponseDto } from '../dto/exam-review-response.dto';
 import {
+  BulkAssignExamsDto,
+  AssignStudentsToExamDto,
+  AssignExamsToStudentDto,
+  BulkAssignmentResponseDto,
+} from '../dto/bulk-assign-exams.dto';
+import {
+  EligibleStudentsRequestDto,
+  EligibleStudentsResponseDto,
+} from '../dto/eligible-students.dto';
+import {
   QuestionType,
   DifficultyLevel,
   QuestionCategory,
@@ -582,6 +592,12 @@ export class ExamsController {
     enum: ['practicum', 'proctored', 'practice_assignment'],
   })
   @ApiQuery({ name: 'courseId', required: false, type: String })
+  @ApiQuery({ 
+    name: 'hasValidTimeslots', 
+    required: false, 
+    type: Boolean,
+    description: 'Filter exams that have available timeslots (not expired or full)'
+  })
   async findAll(
     @Request() req,
     @Query('page') page = 1,
@@ -590,6 +606,7 @@ export class ExamsController {
     @Query('status') status?: string,
     @Query('examType') examType?: string,
     @Query('courseId') courseId?: string,
+    @Query('hasValidTimeslots') hasValidTimeslots?: boolean,
   ): Promise<{ items: Exam[]; total: number }> {
     return this.examsService.findAll({
       page,
@@ -598,6 +615,7 @@ export class ExamsController {
       status: status as any,
       examType: examType as ExamType,
       courseId,
+      hasValidTimeslots,
       instructorId: req.user.role === 'editor' ? req.user.userId : undefined,
     }, req.user);
   }
@@ -1820,5 +1838,115 @@ export class ExamsController {
     @Body() body: { examId?: string },
   ): Promise<{ regraded: number; results: any[] }> {
     return this.examsService.regradeAffectedInstances(body.examId);
+  }
+
+  // Bulk Exam Assignment Endpoints
+  @Post('bulk-assign')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Admin, Role.Editor)
+  @ApiOperation({
+    summary: 'Assign multiple exams to multiple students',
+    description: 'Bulk assign multiple exams to multiple students. Admin/Editor only.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Exams assigned successfully',
+    type: BulkAssignmentResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - invalid data or validation errors',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Students or exams not found',
+  })
+  async bulkAssignExams(
+    @Body() bulkAssignDto: BulkAssignExamsDto,
+  ): Promise<BulkAssignmentResponseDto> {
+    return this.examsService.bulkAssignExams(bulkAssignDto);
+  }
+
+  @Post('assign-students')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Admin, Role.Editor)
+  @ApiOperation({
+    summary: 'Assign multiple students to a single exam',
+    description: 'Assign multiple students to a specific exam. Admin/Editor only.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Students assigned to exam successfully',
+    type: BulkAssignmentResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - invalid data or validation errors',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Exam or students not found',
+  })
+  async assignStudentsToExam(
+    @Body() assignDto: AssignStudentsToExamDto,
+  ): Promise<BulkAssignmentResponseDto> {
+    return this.examsService.assignStudentsToExam(assignDto);
+  }
+
+  @Post('assign-exams-to-student')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Admin, Role.Editor)
+  @ApiOperation({
+    summary: 'Assign multiple exams to a single student',
+    description: 'Assign multiple exams to a specific student. Admin/Editor only.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Exams assigned to student successfully',
+    type: BulkAssignmentResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - invalid data or validation errors',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Student or exams not found',
+  })
+  async assignExamsToStudent(
+    @Body() assignDto: AssignExamsToStudentDto,
+  ): Promise<BulkAssignmentResponseDto> {
+    return this.examsService.assignExamsToStudent(assignDto);
+  }
+
+  @Post('eligible-students')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Admin, Role.Editor)
+  @ApiOperation({
+    summary: 'Get eligible students for selected exams',
+    description: 'Get students who are enrolled in courses containing the selected exams. Admin/Editor only.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Eligible students retrieved successfully',
+    type: EligibleStudentsResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - invalid exam IDs or validation errors',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Exams not found',
+  })
+  async getEligibleStudents(
+    @Body() requestDto: EligibleStudentsRequestDto,
+  ): Promise<EligibleStudentsResponseDto> {
+    return this.examsService.getEligibleStudents(
+      requestDto.examIds,
+      requestDto.search,
+      requestDto.page,
+      requestDto.limit
+    );
   }
 }

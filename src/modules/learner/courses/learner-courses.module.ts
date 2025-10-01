@@ -10,11 +10,16 @@ import { CoursesModule } from '../../courses/courses.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Course, User, UserCourseInteraction, CourseEnrollment]),
+    TypeOrmModule.forFeature([
+      Course,
+      User,
+      UserCourseInteraction,
+      CourseEnrollment,
+    ]),
     CoursesModule,
   ],
   controllers: [LearnerCoursesController],
   providers: [LearnerCoursesService],
   exports: [LearnerCoursesService],
 })
-export class LearnerCoursesModule {} 
+export class LearnerCoursesModule {}

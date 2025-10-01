@@ -102,4 +102,13 @@ export class UserProfile {
     name: 'employment_history_visible',
   })
   employmentHistoryVisible: boolean;
+
+  // User Timezone
+  @Column({
+    type: 'varchar',
+    nullable: true,
+    name: 'timezone',
+    default: 'UTC',
+  })
+  timezone: string | null;
 }

@@ -222,6 +222,51 @@ export class LearnerCoursesController {
     return this.learnerCoursesService.getUserFavoriteCourses(userId, filterDto);
   }
 
+  @Get('recommendations')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get personalized course recommendations',
+    description:
+      'Get "You may also like" course recommendations based on user enrollment history and course similarity',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Course recommendations retrieved successfully',
+    type: [LearnerCourseResponseDto],
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'User not authenticated',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Number of recommendations to return',
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'excludeCourseId',
+    required: false,
+    description: 'Course ID to exclude from recommendations',
+  })
+  async getRecommendations(
+    @Req() req: AuthenticatedRequest,
+    @Query('limit') limit?: number,
+    @Query('excludeCourseId') excludeCourseId?: string,
+  ): Promise<LearnerCourseResponseDto[]> {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('User not authenticated');
+    }
+
+    const recommendationLimit = limit && limit > 0 && limit <= 50 ? limit : 10;
+    return this.learnerCoursesService.getRecommendedCourses(
+      userId,
+      recommendationLimit,
+      excludeCourseId,
+    );
+  }
+
   @Get(':courseId')
   @Public()
   @HttpCode(HttpStatus.OK)
