@@ -455,7 +455,10 @@ export class UnifiedCourseProgress {
     const completedLessons = lessons.filter(
       (l) => l.completionStatus === UnifiedCompletionStatus.COMPLETED,
     ).length;
-    return Math.round((completedLessons / lessons.length) * 100);
+
+    const progress = Math.round((completedLessons / lessons.length) * 100);
+    // Ensure we never return NaN
+    return isNaN(progress) ? 0 : progress;
   }
 
   updateOverallProgress() {
@@ -474,7 +477,7 @@ export class UnifiedCourseProgress {
     ).length;
 
     this.totalTimeSpent = lessons.reduce(
-      (sum, lesson) => sum + lesson.timeSpent,
+      (sum, lesson) => sum + (lesson.timeSpent || 0),
       0,
     );
 
@@ -491,6 +494,11 @@ export class UnifiedCourseProgress {
       this.overallCompletionStatus = UnifiedCompletionStatus.NOT_STARTED;
     }
 
-    this.scormProgressMeasure = this.overallProgressPercentage / 100;
+    // Ensure scormProgressMeasure is never NaN
+    const progressPercentage = this.overallProgressPercentage || 0;
+    this.scormProgressMeasure = Math.max(
+      0,
+      Math.min(1, progressPercentage / 100),
+    );
   }
 }

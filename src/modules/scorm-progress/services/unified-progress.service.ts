@@ -134,11 +134,11 @@ export class UnifiedProgressService {
       updateData.courseId,
     );
 
-    // Update lesson progress
+    // Update lesson progress with safe values
     progress.updateLessonProgress(updateData.lessonSlug, {
       completionStatus: updateData.completionStatus,
-      progressPercentage: updateData.progressPercentage,
-      timeSpent: updateData.timeSpent,
+      progressPercentage: updateData.progressPercentage || 0,
+      timeSpent: updateData.timeSpent || 0,
       score: updateData.score,
       passed: updateData.passed,
       bookmark: updateData.bookmark,
