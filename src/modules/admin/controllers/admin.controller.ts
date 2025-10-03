@@ -1,5 +1,18 @@
-import { Controller, Get, Query, UseGuards, HttpCode, HttpStatus } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  Controller,
+  Get,
+  Query,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { SuperadminGuard } from '../../../common/guards/superadmin.guard';
@@ -7,9 +20,10 @@ import { Roles } from '../../../common/decorators/roles.decorator';
 import { Role } from '../../../common/enums/role.enum';
 import { Superadmin } from '../../../common/decorators/superadmin.decorator';
 import { AdminService } from '../services/admin.service';
-import { 
-  AdminDashboardResponseDto, 
-  AdminAnalyticsQueryDto 
+import {
+  AdminAnalyticsQueryDto,
+  AdminDashboardV2ResponseDto,
+  CoursePopularityFilterDto,
 } from '../dto/admin-dashboard.dto';
 
 @ApiTags('Admin')
@@ -24,12 +38,13 @@ export class AdminController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get admin dashboard data',
-    description: 'Retrieve comprehensive statistics and data for the admin dashboard including user stats, course stats, exam stats, resource stats, system stats, and recent activity.',
+    description:
+      'Retrieve comprehensive statistics and data for the admin dashboard including key metrics, recent courses, popular courses, and top completed course.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Dashboard data retrieved successfully',
-    type: AdminDashboardResponseDto,
+    type: AdminDashboardV2ResponseDto,
   })
   @ApiResponse({
     status: HttpStatus.FORBIDDEN,
@@ -39,8 +54,8 @@ export class AdminController {
     status: HttpStatus.UNAUTHORIZED,
     description: 'Authentication required',
   })
-  async getDashboard(): Promise<AdminDashboardResponseDto> {
-    return this.adminService.getDashboardData();
+  async getDashboard(): Promise<AdminDashboardV2ResponseDto> {
+    return this.adminService.getDashboardDataV2();
   }
 
   @Get('analytics/users')
@@ -48,7 +63,8 @@ export class AdminController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get detailed user analytics',
-    description: 'Retrieve detailed user analytics including growth trends, engagement metrics, and retention rates.',
+    description:
+      'Retrieve detailed user analytics including growth trends, engagement metrics, and retention rates.',
   })
   @ApiQuery({
     name: 'startDate',
@@ -96,7 +112,8 @@ export class AdminController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get detailed course analytics',
-    description: 'Retrieve detailed course analytics including enrollment trends, completion rates, and popular courses.',
+    description:
+      'Retrieve detailed course analytics including enrollment trends, completion rates, and popular courses.',
   })
   @ApiQuery({
     name: 'startDate',
@@ -144,7 +161,8 @@ export class AdminController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get detailed exam analytics',
-    description: 'Retrieve detailed exam analytics including performance trends, question analysis, and difficulty metrics.',
+    description:
+      'Retrieve detailed exam analytics including performance trends, question analysis, and difficulty metrics.',
   })
   @ApiQuery({
     name: 'startDate',
@@ -192,7 +210,8 @@ export class AdminController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get user statistics only',
-    description: 'Retrieve only user statistics for quick access without full dashboard data.',
+    description:
+      'Retrieve only user statistics for quick access without full dashboard data.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -207,7 +226,8 @@ export class AdminController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get course statistics only',
-    description: 'Retrieve only course statistics for quick access without full dashboard data.',
+    description:
+      'Retrieve only course statistics for quick access without full dashboard data.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -222,7 +242,8 @@ export class AdminController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get exam statistics only',
-    description: 'Retrieve only exam statistics for quick access without full dashboard data.',
+    description:
+      'Retrieve only exam statistics for quick access without full dashboard data.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -237,7 +258,8 @@ export class AdminController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get resource statistics only',
-    description: 'Retrieve only resource statistics for quick access without full dashboard data.',
+    description:
+      'Retrieve only resource statistics for quick access without full dashboard data.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -252,7 +274,8 @@ export class AdminController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get recent activity only',
-    description: 'Retrieve only recent activity data for quick access without full dashboard data.',
+    description:
+      'Retrieve only recent activity data for quick access without full dashboard data.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -260,5 +283,37 @@ export class AdminController {
   })
   async getRecentActivity() {
     return this.adminService.getRecentActivity();
+  }
+
+  @Get('dashboard/course-popularity')
+  @Roles(Role.Admin)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Get course popularity data with filtering' })
+  @ApiResponse({
+    status: 200,
+    description: 'Course popularity data retrieved successfully',
+  })
+  @ApiQuery({
+    name: 'month',
+    required: false,
+    description: 'Filter by month (YYYY-MM)',
+  })
+  @ApiQuery({
+    name: 'year',
+    required: false,
+    description: 'Filter by year (YYYY)',
+  })
+  @ApiQuery({
+    name: 'startDate',
+    required: false,
+    description: 'Custom start date (YYYY-MM-DD)',
+  })
+  @ApiQuery({
+    name: 'endDate',
+    required: false,
+    description: 'Custom end date (YYYY-MM-DD)',
+  })
+  async getCoursePopularity(@Query() filter: CoursePopularityFilterDto) {
+    return this.adminService.getCoursePopularity(filter);
   }
 }
