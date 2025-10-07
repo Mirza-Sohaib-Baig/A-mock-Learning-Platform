@@ -9,6 +9,7 @@ import { Resource } from '../resources/entities/resource.entity';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
 import { ExamInstance } from '../exams/entities/exam-instance.entity';
 import { CourseQuizAttempt } from '../course-quizzes/entities/course-quiz-attempt.entity';
+import { UnifiedCourseProgress } from '../scorm-progress/entities/unified-course-progress.entity';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { CourseQuizAttempt } from '../course-quizzes/entities/course-quiz-attemp
       CourseEnrollment,
       ExamInstance,
       CourseQuizAttempt,
+      UnifiedCourseProgress,
     ]),
   ],
   controllers: [AdminController],
