@@ -2,11 +2,13 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { UsersModule } from '../users/users.module';
 import { AuthService } from './services/auth.service';
 import { AuthController } from './controllers/auth.controller';
 import { JwtStrategy } from '../../common/strategies/jwt.strategy';
 import { RolesModule } from '../roles/roles.module';
+import { User } from '../users/entities/user.entity';
 
 @Module({
   imports: [
@@ -14,6 +16,7 @@ import { RolesModule } from '../roles/roles.module';
     PassportModule,
     ConfigModule,
     RolesModule,
+    TypeOrmModule.forFeature([User]),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({

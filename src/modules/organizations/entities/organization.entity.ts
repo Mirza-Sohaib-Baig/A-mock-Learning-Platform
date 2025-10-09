@@ -10,6 +10,7 @@ import {
 } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 import { UserOrganization } from './user-organization.entity';
+import { Course } from '../../courses/entities/course.entity';
 
 @Entity('organization')
 export class Organization {
@@ -56,6 +57,9 @@ export class Organization {
   // Relationships
   @OneToMany(() => UserOrganization, (userOrg) => userOrg.organization)
   userOrganizations: UserOrganization[];
+
+  @OneToMany(() => Course, (course) => course.organization)
+  courses: Course[];
 
   @BeforeInsert()
   generateId() {

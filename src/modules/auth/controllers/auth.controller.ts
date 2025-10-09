@@ -70,8 +70,11 @@ export class AuthController {
                 throw new UnauthorizedException('No user data found in request');
             }
             
+            // Load user with organization information
+            const userWithOrgs = await this.authService.getUserWithOrganizations(req.user.userId);
+            
             return {
-                ...req.user,
+                ...userWithOrgs,
                 timestamp: new Date().toISOString()
             };
         } catch (error) {

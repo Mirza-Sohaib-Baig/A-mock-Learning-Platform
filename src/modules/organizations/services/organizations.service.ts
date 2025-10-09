@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { Organization } from '../entities/organization.entity';
 import { UserOrganization } from '../entities/user-organization.entity';
 import { User } from '../../users/entities/user.entity';
+import { Role } from '../../roles/entities/role.entity';
 import { CreateOrganizationDto } from '../dto/create-organization.dto';
 import { UpdateOrganizationDto } from '../dto/update-organization.dto';
 import { CreateOrganizationAdminDto } from '../dto/create-organization-admin.dto';
@@ -19,6 +20,8 @@ export class OrganizationsService {
     private userOrganizationRepository: Repository<UserOrganization>,
     @InjectRepository(User)
     private userRepository: Repository<User>,
+    @InjectRepository(Role)
+    private roleRepository: Repository<Role>,
   ) {}
 
   async create(createOrganizationDto: CreateOrganizationDto): Promise<Organization> {
@@ -124,6 +127,28 @@ export class OrganizationsService {
 
     const savedUser = await this.userRepository.save(user);
 
+    // Assign roles to the user based on the role specified
+    const roleName = createAdminDto.role ?? 'admin';
+    const role = await this.roleRepository.findOne({
+      where: { name: roleName }
+    });
+
+    if (role) {
+      // Load user with roles to update the relationship
+      const userWithRoles = await this.userRepository.findOne({
+        where: { userId: savedUser.userId },
+        relations: ['roles']
+      });
+
+      if (userWithRoles) {
+        userWithRoles.roles = [...(userWithRoles.roles || []), role];
+        await this.userRepository.save(userWithRoles);
+        console.log(`✅ Assigned ${roleName} role to user ${savedUser.email}`);
+      }
+    } else {
+      console.warn(`⚠️  Role '${roleName}' not found, user created without role assignment`);
+    }
+
     // Create user-organization relationship
     const userOrganization = this.userOrganizationRepository.create({
       userId: savedUser.userId,
@@ -207,8 +232,12 @@ export class OrganizationsService {
   async updateOrganizationAdmin(
     userId: string,
     organizationId: string,
-    updateData: Partial<UserOrganization>
-  ): Promise<UserOrganization> {
+    updateData: any
+  ): Promise<{ user: any; userOrganization: any }> {
+    console.log(`🔄 Updating organization admin: ${userId} for org: ${organizationId}`);
+    console.log('📝 Update data received:', updateData);
+
+    // Find the user-organization relationship
     const userOrganization = await this.userOrganizationRepository.findOne({
       where: { userId, organizationId },
       relations: ['user', 'organization'],
@@ -218,8 +247,100 @@ export class OrganizationsService {
       throw new NotFoundException('Organization admin not found');
     }
 
-    Object.assign(userOrganization, updateData);
-    return await this.userOrganizationRepository.save(userOrganization);
+    console.log('👤 Current user data:', {
+      firstName: userOrganization.user.firstName,
+      lastName: userOrganization.user.lastName,
+      email: userOrganization.user.email,
+      username: userOrganization.user.username
+    });
+
+    // Update user information if provided
+    const userUpdateData: any = {};
+    if (updateData.firstName !== undefined) userUpdateData.firstName = updateData.firstName;
+    if (updateData.lastName !== undefined) userUpdateData.lastName = updateData.lastName;
+    if (updateData.email !== undefined) userUpdateData.email = updateData.email;
+    if (updateData.username !== undefined) userUpdateData.username = updateData.username;
+    if (updateData.password !== undefined) userUpdateData.password = updateData.password;
+
+    // Update user if there are user fields to update
+    if (Object.keys(userUpdateData).length > 0) {
+      console.log('🔧 User update data:', userUpdateData);
+      
+      // Get the user first
+      const userToUpdate = await this.userRepository.findOne({
+        where: { userId }
+      });
+      
+      if (userToUpdate) {
+        // Update the user object
+        Object.assign(userToUpdate, userUpdateData);
+        await this.userRepository.save(userToUpdate);
+        console.log(`✅ Updated user information for ${userId}`);
+      } else {
+        console.error(`❌ User not found: ${userId}`);
+      }
+    } else {
+      console.log('ℹ️  No user fields to update');
+    }
+
+    // Update user-organization relationship
+    const userOrgUpdateData: any = {};
+    if (updateData.role !== undefined) userOrgUpdateData.role = updateData.role;
+    if (updateData.isAdmin !== undefined) userOrgUpdateData.isAdmin = updateData.isAdmin;
+    if (updateData.status !== undefined) userOrgUpdateData.status = updateData.status;
+
+    // Update user-organization if there are relationship fields to update
+    if (Object.keys(userOrgUpdateData).length > 0) {
+      Object.assign(userOrganization, userOrgUpdateData);
+      await this.userOrganizationRepository.save(userOrganization);
+      console.log(`✅ Updated user-organization relationship for ${userId}`);
+    }
+
+    // If role is being updated, also update the user's roles
+    if (updateData.role !== undefined) {
+      const role = await this.roleRepository.findOne({
+        where: { name: updateData.role }
+      });
+
+      if (role) {
+        // Get current user with roles
+        const userWithRoles = await this.userRepository.findOne({
+          where: { userId },
+          relations: ['roles']
+        });
+
+        if (userWithRoles) {
+          // Remove old roles and add new role
+          userWithRoles.roles = [role];
+          await this.userRepository.save(userWithRoles);
+          console.log(`✅ Updated user role to ${updateData.role} for ${userId}`);
+        }
+      } else {
+        console.warn(`⚠️  Role '${updateData.role}' not found, user role not updated`);
+      }
+    }
+
+    // Return updated data
+    const updatedUserOrganization = await this.userOrganizationRepository.findOne({
+      where: { userId, organizationId },
+      relations: ['user', 'organization'],
+    });
+
+    if (!updatedUserOrganization) {
+      throw new NotFoundException('Updated organization admin not found');
+    }
+
+    console.log('✅ Final updated user data:', {
+      firstName: updatedUserOrganization.user.firstName,
+      lastName: updatedUserOrganization.user.lastName,
+      email: updatedUserOrganization.user.email,
+      username: updatedUserOrganization.user.username
+    });
+
+    return {
+      user: updatedUserOrganization.user,
+      userOrganization: updatedUserOrganization
+    };
   }
 
   async removeOrganizationAdmin(userId: string, organizationId: string): Promise<void> {

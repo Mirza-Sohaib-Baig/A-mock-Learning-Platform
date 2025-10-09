@@ -22,7 +22,13 @@ export class TenantFilterUtils {
    * Get user's organization IDs
    */
   static getUserOrganizationIds(user: any): string[] {
-    if (!user || !user.userOrganizations) return [];
+    if (!user) return [];
+    
+    // If userOrganizations is not loaded, we need to load it
+    if (!user.userOrganizations) {
+      // This will be handled by the service layer
+      return [];
+    }
     
     return user.userOrganizations.map((userOrg: UserOrganization) => userOrg.organizationId);
   }

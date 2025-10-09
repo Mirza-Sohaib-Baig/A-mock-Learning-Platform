@@ -21,6 +21,7 @@ import { CourseComment } from './entities/course-comment.entity';
 import { CommentReply } from './entities/comment-reply.entity';
 import { CommentLike } from './entities/comment-like.entity';
 import { User } from '../users/entities/user.entity';
+import { UserOrganization } from '../organizations/entities/user-organization.entity';
 import { CourseRepository } from './repositories/course.repository';
 import { UploadChunkDto } from './dto/upload-chunk.dto';
 import { UnifiedCourseProgress } from '../scorm-progress/entities/unified-course-progress.entity';
@@ -37,6 +38,7 @@ import { UnifiedCourseProgress } from '../scorm-progress/entities/unified-course
       CommentReply,
       CommentLike,
       User,
+      UserOrganization,
       UnifiedCourseProgress,
     ]),
     ConfigModule,
