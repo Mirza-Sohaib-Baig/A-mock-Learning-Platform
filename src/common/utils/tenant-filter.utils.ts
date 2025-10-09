@@ -1,0 +1,135 @@
+import { User } from '../../modules/users/entities/user.entity';
+import { UserOrganization } from '../../modules/organizations/entities/user-organization.entity';
+
+export class TenantFilterUtils {
+  /**
+   * Check if user is a superadmin
+   */
+  static isSuperadmin(user: any): boolean {
+    if (!user || !user.roles) return false;
+    
+    return user.roles.some((role: any) => {
+      if (typeof role === 'string') {
+        return role === 'superadmin';
+      } else if (role && typeof role === 'object' && 'name' in role) {
+        return role.name === 'superadmin';
+      }
+      return false;
+    });
+  }
+
+  /**
+   * Get user's organization IDs
+   */
+  static getUserOrganizationIds(user: any): string[] {
+    if (!user || !user.userOrganizations) return [];
+    
+    return user.userOrganizations.map((userOrg: UserOrganization) => userOrg.organizationId);
+  }
+
+  /**
+   * Check if user is admin of any organization
+   */
+  static isOrganizationAdmin(user: any): boolean {
+    if (!user || !user.userOrganizations) return false;
+    
+    return user.userOrganizations.some((userOrg: UserOrganization) => userOrg.isAdmin);
+  }
+
+  /**
+   * Get organization filter conditions for queries
+   */
+  static getOrganizationFilterConditions(user: any, alias: string = 'entity'): any {
+    if (this.isSuperadmin(user)) {
+      return {}; // Superadmin sees everything
+    }
+
+    const organizationIds = this.getUserOrganizationIds(user);
+    if (organizationIds.length === 0) {
+      return { [`${alias}.organizationId`]: null }; // No access to any organization data
+    }
+
+    return { [`${alias}.organizationId`]: { $in: organizationIds } };
+  }
+
+  /**
+   * Get organization filter conditions for TypeORM QueryBuilder
+   */
+  static getOrganizationQueryBuilderConditions(
+    queryBuilder: any,
+    user: any,
+    organizationField: string = 'organizationId'
+  ): any {
+    if (this.isSuperadmin(user)) {
+      return queryBuilder; // Superadmin sees everything
+    }
+
+    const organizationIds = this.getUserOrganizationIds(user);
+    if (organizationIds.length === 0) {
+      return queryBuilder.andWhere(`${organizationField} IS NULL`); // No access
+    }
+
+    return queryBuilder.andWhere(`${organizationField} IN (:...organizationIds)`, {
+      organizationIds,
+    });
+  }
+
+  /**
+   * Check if user can access specific organization data
+   */
+  static canAccessOrganizationData(user: any, organizationId: string): boolean {
+    if (this.isSuperadmin(user)) {
+      return true; // Superadmin can access everything
+    }
+
+    const userOrganizationIds = this.getUserOrganizationIds(user);
+    return userOrganizationIds.includes(organizationId);
+  }
+
+  /**
+   * Get user's role within a specific organization
+   */
+  static getUserOrganizationRole(user: any, organizationId: string): string | null {
+    if (!user || !user.userOrganizations) return null;
+
+    const userOrg = user.userOrganizations.find(
+      (userOrg: UserOrganization) => userOrg.organizationId === organizationId
+    );
+
+    return userOrg ? userOrg.role : null;
+  }
+
+  /**
+   * Check if user is admin of a specific organization
+   */
+  static isAdminOfOrganization(user: any, organizationId: string): boolean {
+    if (!user || !user.userOrganizations) return false;
+
+    const userOrg = user.userOrganizations.find(
+      (userOrg: UserOrganization) => userOrg.organizationId === organizationId
+    );
+
+    return userOrg ? userOrg.isAdmin : false;
+  }
+
+  /**
+   * Get data access level for user
+   */
+  static getDataAccessLevel(user: any): 'superadmin' | 'organization_admin' | 'organization_user' | 'no_access' {
+    if (this.isSuperadmin(user)) {
+      return 'superadmin';
+    }
+
+    if (this.isOrganizationAdmin(user)) {
+      return 'organization_admin';
+    }
+
+    const organizationIds = this.getUserOrganizationIds(user);
+    if (organizationIds.length > 0) {
+      return 'organization_user';
+    }
+
+    return 'no_access';
+  }
+}
+

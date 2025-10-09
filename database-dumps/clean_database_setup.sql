@@ -1,0 +1,365 @@
+-- Clean Database Setup for Nebula LMS with B2B Organizations
+-- This script will create a fresh database schema
+-- Date: 2025-01-08
+
+-- Drop existing schema and recreate (WARNING: This will delete all data!)
+DROP SCHEMA IF EXISTS public CASCADE;
+CREATE SCHEMA public;
+
+-- Enable UUID extension
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- =============================================
+-- ORGANIZATION TABLES (NEW B2B FEATURES)
+-- =============================================
+
+-- Table: organization
+CREATE TABLE "organization" (
+  "organization_id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "name" character varying(255) NOT NULL,
+  "address" character varying(255),
+  "email" character varying(255),
+  "logo_url" text,
+  "config" jsonb,
+  "status" character varying(50) DEFAULT 'active',
+  "description" text,
+  "phone_number" character varying(20),
+  "website" character varying(100),
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now(),
+  CONSTRAINT "organization_pkey" PRIMARY KEY ("organization_id"),
+  CONSTRAINT "organization_name_key" UNIQUE ("name")
+);
+
+-- Table: user_org
+CREATE TABLE "user_org" (
+  "user_org_id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "user_id" uuid NOT NULL,
+  "organization_id" uuid NOT NULL,
+  "is_admin" boolean DEFAULT false,
+  "role" character varying(50),
+  "status" character varying(50) DEFAULT 'active',
+  "joined_at" timestamp without time zone,
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now(),
+  CONSTRAINT "user_org_pkey" PRIMARY KEY ("user_org_id"),
+  CONSTRAINT "user_org_user_id_organization_id_key" UNIQUE ("user_id", "organization_id")
+);
+
+-- =============================================
+-- EXISTING DATABASE STRUCTURE
+-- =============================================
+
+-- Table: lms_user
+CREATE TABLE "lms_user" (
+  "user_id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "first_name" character varying(100),
+  "last_name" character varying(100),
+  "image_url" text,
+  "banner_url" text,
+  "username" character varying(50) NOT NULL,
+  "password" character varying(100),
+  "email" character varying(100) NOT NULL,
+  "phone_number" character varying(20),
+  "department" character varying(100),
+  "join_date" timestamp without time zone,
+  "status" integer DEFAULT 1,
+  "custom_fields" jsonb DEFAULT '{}',
+  "config" jsonb DEFAULT '{}',
+  "auth0_user_id" character varying(100),
+  "last_active" timestamp without time zone,
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now(),
+  CONSTRAINT "lms_user_pkey" PRIMARY KEY ("user_id"),
+  CONSTRAINT "lms_user_username_key" UNIQUE ("username"),
+  CONSTRAINT "lms_user_email_key" UNIQUE ("email")
+);
+
+-- Table: role
+CREATE TABLE "role" (
+  "role_id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "name" character varying NOT NULL,
+  "description" text,
+  "is_active" boolean DEFAULT true,
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now(),
+  CONSTRAINT "role_pkey" PRIMARY KEY ("role_id"),
+  CONSTRAINT "role_name_key" UNIQUE ("name")
+);
+
+-- Table: user_role
+CREATE TABLE "user_role" (
+  "user_role_id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "user_id" uuid NOT NULL,
+  "role_id" uuid NOT NULL,
+  "created_at" timestamp without time zone DEFAULT now(),
+  CONSTRAINT "user_role_pkey" PRIMARY KEY ("user_role_id"),
+  CONSTRAINT "user_role_user_id_role_id_key" UNIQUE ("user_id", "role_id")
+);
+
+-- Table: permission
+CREATE TABLE "permission" (
+  "permission_id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "name" character varying NOT NULL,
+  "description" text,
+  "resource" character varying,
+  "action" character varying,
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now(),
+  CONSTRAINT "permission_pkey" PRIMARY KEY ("permission_id"),
+  CONSTRAINT "permission_name_key" UNIQUE ("name")
+);
+
+-- Table: role_permission
+CREATE TABLE "role_permission" (
+  "role_permission_id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "role_id" uuid NOT NULL,
+  "permission_id" uuid NOT NULL,
+  "created_at" timestamp without time zone DEFAULT now(),
+  CONSTRAINT "role_permission_pkey" PRIMARY KEY ("role_permission_id"),
+  CONSTRAINT "role_permission_role_id_permission_id_key" UNIQUE ("role_id", "permission_id")
+);
+
+-- Table: category
+CREATE TABLE "category" (
+  "category_id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "name" character varying NOT NULL,
+  "description" text,
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now(),
+  CONSTRAINT "category_pkey" PRIMARY KEY ("category_id"),
+  CONSTRAINT "category_name_key" UNIQUE ("name")
+);
+
+-- Table: course
+CREATE TABLE "course" (
+  "course_id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "title" character varying NOT NULL,
+  "description" text,
+  "instructor_id" uuid,
+  "category_id" uuid,
+  "created_by" uuid,
+  "organization_id" uuid,
+  "status" character varying DEFAULT 'draft',
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now(),
+  CONSTRAINT "course_pkey" PRIMARY KEY ("course_id")
+);
+
+-- Table: exam
+CREATE TABLE "exam" (
+  "exam_id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "title" character varying NOT NULL,
+  "description" text,
+  "instructor_id" uuid,
+  "created_by" uuid,
+  "organization_id" uuid,
+  "duration_minutes" integer,
+  "max_attempts" integer DEFAULT 1,
+  "passing_score" numeric DEFAULT 70,
+  "is_proctored" boolean DEFAULT false,
+  "is_practicum" boolean DEFAULT false,
+  "status" character varying DEFAULT 'draft',
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now(),
+  CONSTRAINT "exam_pkey" PRIMARY KEY ("exam_id")
+);
+
+-- Table: resource
+CREATE TABLE "resource" (
+  "resource_id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "title" character varying NOT NULL,
+  "description" text,
+  "file_path" character varying,
+  "file_size" bigint,
+  "mime_type" character varying,
+  "uploaded_by_id" uuid,
+  "organization_id" uuid,
+  "access_level_id" uuid,
+  "is_public" boolean DEFAULT false,
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now(),
+  CONSTRAINT "resource_pkey" PRIMARY KEY ("resource_id")
+);
+
+-- Table: access_level
+CREATE TABLE "access_level" (
+  "access_level_id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "name" character varying NOT NULL,
+  "description" text,
+  "rank" integer NOT NULL,
+  "organization_id" uuid,
+  "monthly_price" numeric,
+  "yearly_price" numeric,
+  "monthly_stripe_link" text,
+  "yearly_stripe_link" text,
+  "test_monthly_stripe_link" text,
+  "test_yearly_stripe_link" text,
+  "monthly_price_id" text,
+  "yearly_price_id" text,
+  "test_monthly_price_id" text,
+  "test_yearly_price_id" text,
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now(),
+  CONSTRAINT "access_level_pkey" PRIMARY KEY ("access_level_id"),
+  CONSTRAINT "access_level_name_organization_id_key" UNIQUE ("name", "organization_id"),
+  CONSTRAINT "access_level_rank_key" UNIQUE ("rank")
+);
+
+-- Table: subscription
+CREATE TABLE "subscription" (
+  "subscription_id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "organization_id" uuid NOT NULL,
+  "access_level_id" uuid,
+  "name" character varying(100) NOT NULL,
+  "description" text,
+  "rank" integer NOT NULL,
+  "price" numeric(10,2),
+  "currency" character(3) DEFAULT 'USD',
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now(),
+  CONSTRAINT "subscription_pkey" PRIMARY KEY ("subscription_id"),
+  CONSTRAINT "subscription_organization_id_name_key" UNIQUE ("organization_id", "name")
+);
+
+-- Table: topic
+CREATE TABLE "topic" (
+  "topic_id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "name" character varying(255) NOT NULL,
+  "description" text,
+  "organization_id" uuid,
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now(),
+  CONSTRAINT "topic_pkey" PRIMARY KEY ("topic_id"),
+  CONSTRAINT "topic_name_key" UNIQUE ("name")
+);
+
+-- =============================================
+-- FOREIGN KEY CONSTRAINTS
+-- =============================================
+
+-- User-Organization relationships
+ALTER TABLE "user_org" ADD CONSTRAINT "user_org_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "lms_user" ("user_id") ON DELETE CASCADE;
+ALTER TABLE "user_org" ADD CONSTRAINT "user_org_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization" ("organization_id") ON DELETE CASCADE;
+
+-- User-Role relationships
+ALTER TABLE "user_role" ADD CONSTRAINT "user_role_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "lms_user" ("user_id") ON DELETE CASCADE;
+ALTER TABLE "user_role" ADD CONSTRAINT "user_role_role_id_fkey" FOREIGN KEY ("role_id") REFERENCES "role" ("role_id") ON DELETE CASCADE;
+
+-- Role-Permission relationships
+ALTER TABLE "role_permission" ADD CONSTRAINT "role_permission_role_id_fkey" FOREIGN KEY ("role_id") REFERENCES "role" ("role_id") ON DELETE CASCADE;
+ALTER TABLE "role_permission" ADD CONSTRAINT "role_permission_permission_id_fkey" FOREIGN KEY ("permission_id") REFERENCES "permission" ("permission_id") ON DELETE CASCADE;
+
+-- Course relationships
+ALTER TABLE "course" ADD CONSTRAINT "course_instructor_id_fkey" FOREIGN KEY ("instructor_id") REFERENCES "lms_user" ("user_id") ON DELETE SET NULL;
+ALTER TABLE "course" ADD CONSTRAINT "course_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "lms_user" ("user_id") ON DELETE SET NULL;
+ALTER TABLE "course" ADD CONSTRAINT "course_category_id_fkey" FOREIGN KEY ("category_id") REFERENCES "category" ("category_id") ON DELETE SET NULL;
+ALTER TABLE "course" ADD CONSTRAINT "course_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization" ("organization_id") ON DELETE CASCADE;
+
+-- Exam relationships
+ALTER TABLE "exam" ADD CONSTRAINT "exam_instructor_id_fkey" FOREIGN KEY ("instructor_id") REFERENCES "lms_user" ("user_id") ON DELETE SET NULL;
+ALTER TABLE "exam" ADD CONSTRAINT "exam_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "lms_user" ("user_id") ON DELETE SET NULL;
+ALTER TABLE "exam" ADD CONSTRAINT "exam_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization" ("organization_id") ON DELETE CASCADE;
+
+-- Resource relationships
+ALTER TABLE "resource" ADD CONSTRAINT "resource_uploaded_by_id_fkey" FOREIGN KEY ("uploaded_by_id") REFERENCES "lms_user" ("user_id") ON DELETE SET NULL;
+ALTER TABLE "resource" ADD CONSTRAINT "resource_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization" ("organization_id") ON DELETE CASCADE;
+ALTER TABLE "resource" ADD CONSTRAINT "resource_access_level_id_fkey" FOREIGN KEY ("access_level_id") REFERENCES "access_level" ("access_level_id") ON DELETE SET NULL;
+
+-- Access Level relationships
+ALTER TABLE "access_level" ADD CONSTRAINT "access_level_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization" ("organization_id") ON DELETE CASCADE;
+
+-- Subscription relationships
+ALTER TABLE "subscription" ADD CONSTRAINT "subscription_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization" ("organization_id") ON DELETE CASCADE;
+ALTER TABLE "subscription" ADD CONSTRAINT "subscription_access_level_id_fkey" FOREIGN KEY ("access_level_id") REFERENCES "access_level" ("access_level_id") ON DELETE CASCADE;
+
+-- Topic relationships
+ALTER TABLE "topic" ADD CONSTRAINT "topic_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization" ("organization_id") ON DELETE CASCADE;
+
+-- =============================================
+-- INDEXES FOR PERFORMANCE
+-- =============================================
+
+-- User indexes
+CREATE INDEX "lms_user_email_idx" ON "lms_user" ("email");
+CREATE INDEX "lms_user_username_idx" ON "lms_user" ("username");
+CREATE INDEX "lms_user_status_idx" ON "lms_user" ("status");
+CREATE INDEX "lms_user_created_at_idx" ON "lms_user" ("created_at");
+
+-- Organization indexes
+CREATE INDEX "organization_name_idx" ON "organization" ("name");
+CREATE INDEX "organization_status_idx" ON "organization" ("status");
+CREATE INDEX "organization_created_at_idx" ON "organization" ("created_at");
+
+-- User-Organization indexes
+CREATE INDEX "user_org_user_id_idx" ON "user_org" ("user_id");
+CREATE INDEX "user_org_organization_id_idx" ON "user_org" ("organization_id");
+CREATE INDEX "user_org_is_admin_idx" ON "user_org" ("is_admin");
+CREATE INDEX "user_org_status_idx" ON "user_org" ("status");
+
+-- Course indexes
+CREATE INDEX "course_instructor_id_idx" ON "course" ("instructor_id");
+CREATE INDEX "course_category_id_idx" ON "course" ("category_id");
+CREATE INDEX "course_organization_id_idx" ON "course" ("organization_id");
+CREATE INDEX "course_status_idx" ON "course" ("status");
+CREATE INDEX "course_created_at_idx" ON "course" ("created_at");
+
+-- Exam indexes
+CREATE INDEX "exam_instructor_id_idx" ON "exam" ("instructor_id");
+CREATE INDEX "exam_organization_id_idx" ON "exam" ("organization_id");
+CREATE INDEX "exam_status_idx" ON "exam" ("status");
+CREATE INDEX "exam_created_at_idx" ON "exam" ("created_at");
+
+-- Resource indexes
+CREATE INDEX "resource_uploaded_by_id_idx" ON "resource" ("uploaded_by_id");
+CREATE INDEX "resource_organization_id_idx" ON "resource" ("organization_id");
+CREATE INDEX "resource_is_public_idx" ON "resource" ("is_public");
+CREATE INDEX "resource_created_at_idx" ON "resource" ("created_at");
+
+-- =============================================
+-- SAMPLE DATA FOR B2B SYSTEM
+-- =============================================
+
+-- Insert SuperAdmin role
+INSERT INTO "role" ("role_id", "name", "description", "is_active", "created_at", "updated_at") 
+VALUES ('123e4567-e89b-12d3-a456-426614174999', 'superadmin', 'Super Administrator with full system access', true, now(), now());
+
+-- Insert SuperAdmin user
+INSERT INTO "lms_user" ("user_id", "first_name", "last_name", "username", "email", "password", "status", "created_at", "updated_at") 
+VALUES ('123e4567-e89b-12d3-a456-426614174998', 'Super', 'Admin', 'superadmin', 'superadmin@nebula.com', '$2b$10$example.hash.here', 1, now(), now());
+
+-- Assign SuperAdmin role to user
+INSERT INTO "user_role" ("user_role_id", "user_id", "role_id", "created_at") 
+VALUES ('123e4567-e89b-12d3-a456-426614174997', '123e4567-e89b-12d3-a456-426614174998', '123e4567-e89b-12d3-a456-426614174999', now());
+
+-- Sample Organization
+INSERT INTO "organization" ("organization_id", "name", "email", "description", "status", "created_at", "updated_at") 
+VALUES ('123e4567-e89b-12d3-a456-426614174000', 'Nebula LMS', 'contact@nebula.com', 'Main organization for Nebula LMS', 'active', now(), now());
+
+-- Sample Organization Admin
+INSERT INTO "lms_user" ("user_id", "first_name", "last_name", "username", "email", "password", "status", "created_at", "updated_at") 
+VALUES ('123e4567-e89b-12d3-a456-426614174001', 'John', 'Doe', 'johndoe', 'admin@nebula.com', '$2b$10$example.hash.here', 1, now(), now());
+
+-- Sample User-Organization relationship
+INSERT INTO "user_org" ("user_org_id", "user_id", "organization_id", "is_admin", "role", "status", "joined_at", "created_at", "updated_at") 
+VALUES ('123e4567-e89b-12d3-a456-426614174002', '123e4567-e89b-12d3-a456-426614174001', '123e4567-e89b-12d3-a456-426614174000', true, 'admin', 'active', now(), now(), now());
+
+-- =============================================
+-- COMMENTS
+-- =============================================
+
+COMMENT ON TABLE "organization" IS 'Organizations in the B2B multi-tenant system';
+COMMENT ON TABLE "user_org" IS 'Many-to-many relationship between users and organizations with admin roles';
+COMMENT ON COLUMN "user_org"."is_admin" IS 'Whether the user is an admin of the organization';
+COMMENT ON COLUMN "user_org"."role" IS 'Role within the organization (admin, editor, viewer, learner)';
+COMMENT ON COLUMN "organization"."config" IS 'JSON configuration for organization-specific settings';
+COMMENT ON COLUMN "organization"."status" IS 'Organization status (active, inactive, suspended)';
+
+-- =============================================
+-- END OF SCRIPT
+-- =============================================
+
+-- This script creates a clean database schema for Nebula LMS with B2B multi-tenant organization support
+-- WARNING: This script will delete all existing data!
+-- Run this script in pgAdmin4 or any PostgreSQL client to create the entire database structure
+

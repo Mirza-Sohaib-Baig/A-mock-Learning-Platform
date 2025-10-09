@@ -23,7 +23,14 @@ export class SuperadminGuard implements CanActivate {
     }
     
     // Check if user has superadmin role
-    const hasSuperadminRole = user.roles?.some((role: any) => role.name === 'superadmin');
+    const hasSuperadminRole = user.roles?.some((role: any) => {
+      if (typeof role === 'string') {
+        return role === 'superadmin';
+      } else if (role && typeof role === 'object' && 'name' in role) {
+        return role.name === 'superadmin';
+      }
+      return false;
+    });
     
     return hasSuperadminRole;
   }

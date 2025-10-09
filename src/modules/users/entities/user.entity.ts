@@ -19,6 +19,7 @@ import { CareerObjective } from './career-objective.entity';
 import { LearningGoal } from './learning-goal.entity';
 import { EmploymentHistory } from './employment-history.entity';
 import { ProfileQuestionAnswer } from './profile-question-answer.entity';
+import { UserOrganization } from '../../organizations/entities/user-organization.entity';
 
 @Entity('lms_user')
 export class User {
@@ -158,6 +159,9 @@ export class User {
 
     @OneToMany(() => ProfileQuestionAnswer, (answer) => answer.user)
     profileQuestionAnswers: ProfileQuestionAnswer[];
+
+    @OneToMany(() => UserOrganization, (userOrg) => userOrg.user)
+    userOrganizations: UserOrganization[];
 
     /**
      * Lifecycle Events
