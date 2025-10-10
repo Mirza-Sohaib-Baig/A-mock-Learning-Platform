@@ -97,10 +97,11 @@ export class CoursesController {
     description: 'Sort order (ASC or DESC)',
     example: 'DESC',
   })
-  findAll(
+  async findAll(
     @Query() query: FindCoursesDto,
     @Request() req,
   ): Promise<PaginatedCoursesResponseDto> {
+    // Get full user data with organizations from whoami endpoint
     const user: User = req.user;
     return this.coursesService.findAll(query, user);
   }

@@ -23,6 +23,8 @@ import {
   EnrollmentStatus,
 } from '../entities/course-enrollment.entity';
 import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
+import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
+import { UserOrganization } from '../../organizations/entities/user-organization.entity';
 import {
   CourseOutlineResponseDto,
   CourseOutlineDataDto,
@@ -49,6 +51,8 @@ export class CoursesService {
     private readonly courseEnrollmentRepository: Repository<CourseEnrollment>,
     @InjectRepository(UnifiedCourseProgress)
     private readonly unifiedProgressRepository: Repository<UnifiedCourseProgress>,
+    @InjectRepository(UserOrganization)
+    private readonly userOrganizationRepository: Repository<UserOrganization>,
     private readonly courseRepo: CourseRepository,
     private readonly spacesService: SpacesService,
     private readonly muxService: MuxService, // Add this line
@@ -68,6 +72,18 @@ export class CoursesService {
     // Set the creator of the course
     if (createdByUserId) {
       course.createdBy = createdByUserId;
+      
+      // Auto-assign organization ID if creator is an organization admin
+      const userOrg = await this.userOrganizationRepository.findOne({
+        where: { 
+          userId: createdByUserId, 
+          isAdmin: true 
+        }
+      });
+      
+      if (userOrg) {
+        course.organizationId = userOrg.organizationId;
+      }
     }
 
     // If instructorId is provided, find and set the instructor
@@ -117,14 +133,15 @@ export class CoursesService {
   ): Promise<PaginatedCoursesResponseDto> {
     const { page = 1, limit = 10 } = params;
 
-    // Apply user-based filtering
-    const isSuperadmin = user ? UserFilterUtils.isSuperadmin(user) : false;
+    // Apply tenant-based filtering (organization isolation)
+    const isSuperadmin = user ? TenantFilterUtils.isSuperadmin(user) : false;
     const userId = user?.userId;
 
     const { items, total } = await this.courseRepo.findAll(
       params,
       userId,
       isSuperadmin,
+      user, // Pass full user object for tenant filtering
     );
 
     return {

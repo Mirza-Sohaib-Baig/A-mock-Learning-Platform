@@ -1,6 +1,7 @@
 export enum Role {
   User = 'user',
   Admin = 'admin',
+  SuperAdmin = 'superadmin',
   Editor = 'editor',
   Viewer = 'viewer',
   Learner = 'learner',

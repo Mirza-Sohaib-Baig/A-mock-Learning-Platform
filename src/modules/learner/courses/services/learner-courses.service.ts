@@ -21,6 +21,7 @@ import {
 } from '../dto/learner-courses-response.dto';
 import { CourseFavoriteResponseDto } from '../dto/course-favorite-response.dto';
 import { SpacesService } from '../../../courses/services/spaces.service';
+import { TenantFilterUtils } from '../../../../common/utils/tenant-filter.utils';
 
 @Injectable()
 export class LearnerCoursesService {
@@ -39,6 +40,7 @@ export class LearnerCoursesService {
   async findAllCourses(
     filterDto: LearnerCoursesFilterDto,
     userId?: string,
+    user?: any,
   ): Promise<PaginatedLearnerCoursesResponseDto> {
     const {
       tab = CourseTab.ALL_AVAILABLE,
@@ -78,7 +80,7 @@ export class LearnerCoursesService {
 
         case CourseTab.ALL_AVAILABLE:
         default:
-          queryBuilder = this.buildBaseQuery();
+          queryBuilder = this.buildBaseQuery(user);
           break;
       }
 
@@ -1201,10 +1203,21 @@ export class LearnerCoursesService {
     }
   }
 
-  private buildBaseQuery(): SelectQueryBuilder<Course> {
-    return this.courseRepository
+  private buildBaseQuery(user?: any): SelectQueryBuilder<Course> {
+    const queryBuilder = this.courseRepository
       .createQueryBuilder('course')
-      .leftJoinAndSelect('course.instructor', 'instructor')
+      .leftJoinAndSelect('course.instructor', 'instructor');
+
+    // Apply tenant filtering (organization isolation)
+    if (user) {
+      TenantFilterUtils.getOrganizationQueryBuilderConditions(
+        queryBuilder,
+        user,
+        'course.organizationId'
+      );
+    }
+
+    return queryBuilder
       .select([
         'course.courseId',
         'course.title',

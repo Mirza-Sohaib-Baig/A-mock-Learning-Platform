@@ -137,4 +137,20 @@ export class AuthService {
       ]
     };
   }
+
+  async getUserWithOrganizations(userId: string) {
+    const user = await this.userService.findOne(userId);
+
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    return {
+      userId: user.userId,
+      email: user.email,
+      username: user.username,
+      roles: user.roles?.map((role) => role.name) ?? [],
+      userOrganizations: [] // Will be loaded by JWT strategy
+    };
+  }
 }

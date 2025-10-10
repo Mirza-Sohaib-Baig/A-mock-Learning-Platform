@@ -8,6 +8,7 @@ import {
 } from "typeorm";
 import { User } from "../../users/entities/user.entity";
 import { CourseEnrollment } from "./course-enrollment.entity";
+import { Organization } from "../../organizations/entities/organization.entity";
 // import { Assignment } from "./Assignment";
 // import { Certification } from "./Certification";
 // import { AccessLevel } from "./AccessLevel";
@@ -79,6 +80,9 @@ export class Course {
   @Column("uuid", { name: "created_by", nullable: true })
   createdBy: string;
 
+  @Column("uuid", { name: "organization_id", nullable: true })
+  organizationId: string | null;
+
   // @OneToMany(() => Assignment, (assignment) => assignment.course)
   // assignments: Assignment[];
 
@@ -108,13 +112,13 @@ export class Course {
   @OneToMany(() => CourseEnrollment, (enrollment) => enrollment.course)
   enrollments: CourseEnrollment[];
 
-  // @ManyToOne(() => Organization, (organization) => organization.courses, {
-  //   onDelete: "CASCADE",
-  // })
-  // @JoinColumn([
-  //   { name: "organization_id", referencedColumnName: "organizationId" },
-  // ])
-  // organization: Organization;
+  @ManyToOne(() => Organization, (organization) => organization.courses, {
+    onDelete: "CASCADE",
+  })
+  @JoinColumn([
+    { name: "organization_id", referencedColumnName: "organizationId" },
+  ])
+  organization: Organization;
 
   // @OneToMany(() => CourseComments, (courseComments) => courseComments.course)
   // courseComments: CourseComments[];

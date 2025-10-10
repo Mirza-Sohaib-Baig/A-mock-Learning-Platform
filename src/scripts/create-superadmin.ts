@@ -11,6 +11,8 @@ import { LearningGoal } from '../modules/users/entities/learning-goal.entity';
 import { EmploymentHistory } from '../modules/users/entities/employment-history.entity';
 import { ProfileQuestion } from '../modules/users/entities/profile-question.entity';
 import { ProfileQuestionAnswer } from '../modules/users/entities/profile-question-answer.entity';
+import { UserOrganization } from '../modules/organizations/entities/user-organization.entity';
+import { Organization } from '../modules/organizations/entities/organization.entity';
 
 const AppDataSource = new DataSource({
   type: 'postgres',
@@ -28,7 +30,9 @@ const AppDataSource = new DataSource({
     LearningGoal,
     EmploymentHistory,
     ProfileQuestion,
-    ProfileQuestionAnswer
+    ProfileQuestionAnswer,
+    UserOrganization,
+    Organization
   ],
   synchronize: false,
   logging: true,
