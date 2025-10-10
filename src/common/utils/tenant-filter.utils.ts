@@ -50,12 +50,33 @@ export class TenantFilterUtils {
       return {}; // Superadmin sees everything
     }
 
+    // Learners/students can see all courses regardless of organization
+    if (this.isLearner(user)) {
+      return {}; // Learners see everything
+    }
+
     const organizationIds = this.getUserOrganizationIds(user);
     if (organizationIds.length === 0) {
-      return { [`${alias}.organizationId`]: null }; // No access to any organization data
+      return { [`${alias}.organizationId`]: null }; // No access to any organization data for non-learner users
     }
 
     return { [`${alias}.organizationId`]: { $in: organizationIds } };
+  }
+
+  /**
+   * Check if user is a learner (student)
+   */
+  static isLearner(user: any): boolean {
+    if (!user || !user.roles) return false;
+    
+    return user.roles.some((role: any) => {
+      if (typeof role === 'string') {
+        return role === 'learner' || role === 'student';
+      } else if (role && typeof role === 'object' && 'name' in role) {
+        return role.name === 'learner' || role.name === 'student';
+      }
+      return false;
+    });
   }
 
   /**
@@ -70,9 +91,14 @@ export class TenantFilterUtils {
       return queryBuilder; // Superadmin sees everything
     }
 
+    // Learners/students can see all courses regardless of organization
+    if (this.isLearner(user)) {
+      return queryBuilder; // Learners see everything
+    }
+
     const organizationIds = this.getUserOrganizationIds(user);
     if (organizationIds.length === 0) {
-      return queryBuilder.andWhere(`${organizationField} IS NULL`); // No access
+      return queryBuilder.andWhere(`${organizationField} IS NULL`); // No access for non-learner users without org
     }
 
     return queryBuilder.andWhere(`${organizationField} IN (:...organizationIds)`, {
