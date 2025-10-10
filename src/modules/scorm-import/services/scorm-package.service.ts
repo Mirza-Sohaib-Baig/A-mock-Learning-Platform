@@ -488,6 +488,12 @@ export class ScormPackageService {
         modules: [],
         scorm_version: '1.2',
         source: 'scorm_import',
+        metadata: {
+          course_type: 'Imported (SCORM)',
+          import_source: 'scorm_package',
+          scorm_version: '1.2',
+          imported_at: new Date().toISOString(),
+        },
       };
     }
 
@@ -504,6 +510,12 @@ export class ScormPackageService {
         modules: [],
         scorm_version: '1.2',
         source: 'scorm_import',
+        metadata: {
+          course_type: 'Imported (SCORM)',
+          import_source: 'scorm_package',
+          scorm_version: '1.2',
+          imported_at: new Date().toISOString(),
+        },
       };
     }
 
@@ -527,6 +539,12 @@ export class ScormPackageService {
         0,
       ),
       total_quizzes: this.countQuizzesFromModules(modules),
+      metadata: {
+        course_type: 'Imported (SCORM)',
+        import_source: 'scorm_package',
+        scorm_version: manifestElement.version || '1.2',
+        imported_at: new Date().toISOString(),
+      },
     };
   }
 

@@ -7,6 +7,7 @@ This API provides comprehensive SCORM course import functionality for the Stella
 ## Features
 
 ### Core Functionality
+
 - **SCORM Package Upload**: Upload .zip SCORM packages with validation
 - **Package Validation**: Validate SCORM manifest and structure
 - **Course Creation**: Create courses from validated SCORM packages
@@ -15,10 +16,12 @@ This API provides comprehensive SCORM course import functionality for the Stella
 - **Error Handling**: Comprehensive error reporting and logging
 
 ### Supported SCORM Versions
+
 - SCORM 1.2
 - SCORM 2004 (1st, 2nd, 3rd, and 4th editions)
 
 ### File Requirements
+
 - **Format**: ZIP archive (.zip)
 - **Maximum Size**: 120 MB
 - **Required Files**: Must contain `imsmanifest.xml` in root directory
@@ -26,12 +29,15 @@ This API provides comprehensive SCORM course import functionality for the Stella
 ## API Endpoints
 
 ### Base URL
+
 ```
 /api/scorm-import
 ```
 
 ### Authentication
+
 All endpoints require JWT authentication. Include the token in the Authorization header:
+
 ```
 Authorization: Bearer <your-jwt-token>
 ```
@@ -45,6 +51,7 @@ Authorization: Bearer <your-jwt-token>
 **Description**: Upload a SCORM package and validate its structure.
 
 **Request**:
+
 - **Content-Type**: `multipart/form-data`
 - **Body**:
   - `file` (required): SCORM package ZIP file
@@ -53,6 +60,7 @@ Authorization: Bearer <your-jwt-token>
   - `publishImmediately` (optional): `true` or `false` (default: `false`)
 
 **Example Request**:
+
 ```bash
 curl -X POST http://localhost:3000/api/scorm-import/upload \
   -H "Authorization: Bearer YOUR_JWT_TOKEN" \
@@ -62,6 +70,7 @@ curl -X POST http://localhost:3000/api/scorm-import/upload \
 ```
 
 **Response** (201 Created):
+
 ```json
 {
   "importId": "123e4567-e89b-12d3-a456-426614174000",
@@ -85,6 +94,7 @@ curl -X POST http://localhost:3000/api/scorm-import/upload \
 ```
 
 **Error Response** (400 Bad Request):
+
 ```json
 {
   "statusCode": 400,
@@ -102,15 +112,18 @@ curl -X POST http://localhost:3000/api/scorm-import/upload \
 **Description**: Complete the import process and create course from validated SCORM package.
 
 **Parameters**:
+
 - `importId` (path): Import ID returned from upload endpoint
 
 **Example Request**:
+
 ```bash
 curl -X POST http://localhost:3000/api/scorm-import/123e4567-e89b-12d3-a456-426614174000/complete \
   -H "Authorization: Bearer YOUR_JWT_TOKEN"
 ```
 
 **Response** (200 OK):
+
 ```json
 {
   "courseId": "course-123e4567-e89b-12d3-a456-426614174000",
@@ -119,6 +132,7 @@ curl -X POST http://localhost:3000/api/scorm-import/123e4567-e89b-12d3-a456-4266
 ```
 
 **Error Response** (404 Not Found):
+
 ```json
 {
   "statusCode": 404,
@@ -136,15 +150,18 @@ curl -X POST http://localhost:3000/api/scorm-import/123e4567-e89b-12d3-a456-4266
 **Description**: Get the current status and progress of a SCORM import.
 
 **Parameters**:
+
 - `importId` (path): Import ID
 
 **Example Request**:
+
 ```bash
 curl -X GET http://localhost:3000/api/scorm-import/123e4567-e89b-12d3-a456-426614174000/status \
   -H "Authorization: Bearer YOUR_JWT_TOKEN"
 ```
 
 **Response** (200 OK):
+
 ```json
 {
   "importId": "123e4567-e89b-12d3-a456-426614174000",
@@ -176,15 +193,18 @@ curl -X GET http://localhost:3000/api/scorm-import/123e4567-e89b-12d3-a456-42661
 **Description**: Get list of recent SCORM imports for the current user.
 
 **Query Parameters**:
+
 - `limit` (optional): Number of imports to return (default: 10)
 
 **Example Request**:
+
 ```bash
 curl -X GET "http://localhost:3000/api/scorm-import/recent?limit=5" \
   -H "Authorization: Bearer YOUR_JWT_TOKEN"
 ```
 
 **Response** (200 OK):
+
 ```json
 [
   {
@@ -215,15 +235,18 @@ curl -X GET "http://localhost:3000/api/scorm-import/recent?limit=5" \
 **Description**: Get detailed information about a specific SCORM import.
 
 **Parameters**:
+
 - `importId` (path): Import ID
 
 **Example Request**:
+
 ```bash
 curl -X GET http://localhost:3000/api/scorm-import/123e4567-e89b-12d3-a456-426614174000 \
   -H "Authorization: Bearer YOUR_JWT_TOKEN"
 ```
 
 **Response** (200 OK):
+
 ```json
 {
   "importId": "123e4567-e89b-12d3-a456-426614174000",
@@ -264,9 +287,11 @@ curl -X GET http://localhost:3000/api/scorm-import/123e4567-e89b-12d3-a456-42661
 **Description**: Cancel a pending or in-progress SCORM import.
 
 **Parameters**:
+
 - `importId` (path): Import ID
 
 **Example Request**:
+
 ```bash
 curl -X DELETE http://localhost:3000/api/scorm-import/123e4567-e89b-12d3-a456-426614174000 \
   -H "Authorization: Bearer YOUR_JWT_TOKEN"
@@ -276,6 +301,7 @@ curl -X DELETE http://localhost:3000/api/scorm-import/123e4567-e89b-12d3-a456-42
 No response body
 
 **Error Response** (400 Bad Request):
+
 ```json
 {
   "statusCode": 400,
@@ -293,16 +319,19 @@ No response body
 **Description**: Get all SCORM imports across all users (admin only).
 
 **Query Parameters**:
+
 - `limit` (optional): Number of imports to return (default: 50)
 - `offset` (optional): Number of imports to skip (default: 0)
 
 **Example Request**:
+
 ```bash
 curl -X GET "http://localhost:3000/api/scorm-import/admin/all?limit=20&offset=0" \
   -H "Authorization: Bearer YOUR_JWT_TOKEN"
 ```
 
 **Response** (200 OK):
+
 ```json
 {
   "imports": [
@@ -332,21 +361,22 @@ curl -X GET "http://localhost:3000/api/scorm-import/admin/all?limit=20&offset=0"
 
 ## Import Status Values
 
-| Status | Description |
-|--------|-------------|
-| `pending` | Import created, waiting to start |
-| `validating` | Validating SCORM package structure |
+| Status       | Description                               |
+| ------------ | ----------------------------------------- |
+| `pending`    | Import created, waiting to start          |
+| `validating` | Validating SCORM package structure        |
 | `extracting` | Extracting and analyzing package contents |
-| `processing` | Creating course and uploading files |
-| `completed` | Import completed successfully |
-| `failed` | Import failed with errors |
-| `cancelled` | Import was cancelled by user |
+| `processing` | Creating course and uploading files       |
+| `completed`  | Import completed successfully             |
+| `failed`     | Import failed with errors                 |
+| `cancelled`  | Import was cancelled by user              |
 
 ## Error Handling
 
 ### Common Error Responses
 
 **400 Bad Request**:
+
 ```json
 {
   "statusCode": 400,
@@ -356,6 +386,7 @@ curl -X GET "http://localhost:3000/api/scorm-import/admin/all?limit=20&offset=0"
 ```
 
 **401 Unauthorized**:
+
 ```json
 {
   "statusCode": 401,
@@ -365,6 +396,7 @@ curl -X GET "http://localhost:3000/api/scorm-import/admin/all?limit=20&offset=0"
 ```
 
 **404 Not Found**:
+
 ```json
 {
   "statusCode": 404,
@@ -374,6 +406,7 @@ curl -X GET "http://localhost:3000/api/scorm-import/admin/all?limit=20&offset=0"
 ```
 
 **413 Payload Too Large**:
+
 ```json
 {
   "statusCode": 413,
@@ -385,6 +418,7 @@ curl -X GET "http://localhost:3000/api/scorm-import/admin/all?limit=20&offset=0"
 ### Validation Errors
 
 Common validation errors include:
+
 - `File must be a ZIP archive`
 - `SCORM manifest (imsmanifest.xml) not found`
 - `Unable to determine SCORM version`
@@ -394,16 +428,20 @@ Common validation errors include:
 ## Integration with Existing System
 
 ### Course Creation
+
 - Imported SCORM courses are tagged as "Imported (SCORM)" in metadata
 - Courses integrate with existing SCORM progress tracking system
 - SCORM-defined completion, score, and progress events are tracked
+- Course manifest includes metadata indicating SCORM import source and version
 
 ### File Storage
+
 - SCORM packages are stored on DigitalOcean Spaces
 - Files are organized in course-specific buckets
 - Original ZIP files are preserved as attachments
 
 ### Progress Tracking
+
 - Integrates with existing `scorm_sessions` table
 - Tracks SCORM-defined completion and success status
 - Maintains suspend data and lesson locations
@@ -411,6 +449,7 @@ Common validation errors include:
 ## Frontend Integration
 
 ### Upload Flow
+
 1. User selects SCORM package file
 2. Frontend validates file size and format
 3. Upload file to `/api/scorm-import/upload`
@@ -418,11 +457,13 @@ Common validation errors include:
 5. Allow user to complete import or cancel
 
 ### Status Monitoring
+
 1. Poll `/api/scorm-import/{importId}/status` for updates
 2. Display progress and logs to user
 3. Handle completion or failure states
 
 ### Recent Imports
+
 1. Fetch recent imports from `/api/scorm-import/recent`
 2. Display import history with status indicators
 3. Allow users to view details or retry failed imports
@@ -441,6 +482,3 @@ Common validation errors include:
 - Import status is cached for quick retrieval
 - File uploads use streaming for large files
 - Database queries are optimized with proper indexing
-
-
-
