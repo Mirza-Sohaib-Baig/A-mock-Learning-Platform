@@ -5,6 +5,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  Request,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -54,8 +55,9 @@ export class AdminController {
     status: HttpStatus.UNAUTHORIZED,
     description: 'Authentication required',
   })
-  async getDashboard(): Promise<AdminDashboardV2ResponseDto> {
-    return this.adminService.getDashboardDataV2();
+  async getDashboard(@Request() req): Promise<AdminDashboardV2ResponseDto> {
+    const user = req.user;
+    return this.adminService.getDashboardDataV2(user);
   }
 
   @Get('analytics/users')
@@ -313,7 +315,8 @@ export class AdminController {
     required: false,
     description: 'Custom end date (YYYY-MM-DD)',
   })
-  async getCoursePopularity(@Query() filter: CoursePopularityFilterDto) {
-    return this.adminService.getCoursePopularity(filter);
+  async getCoursePopularity(@Query() filter: CoursePopularityFilterDto, @Request() req) {
+    const user = req.user;
+    return this.adminService.getCoursePopularity(filter, user);
   }
 }

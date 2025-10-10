@@ -43,24 +43,34 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       return null;
     }
 
+    const mappedOrgs = user.userOrganizations?.map((userOrg) => ({
+      organizationId: userOrg.organizationId,
+      organizationName: userOrg.organization?.name,
+      isAdmin: userOrg.isAdmin,
+      role: userOrg.role,
+      status: userOrg.status
+    })) || [];
+
     console.log('✅ JWT Strategy - User loaded:', {
       userId: user.userId,
       email: user.email,
-      userOrganizations: user.userOrganizations?.length || 0
+      userOrganizations: user.userOrganizations?.length || 0,
+      mappedOrgs: mappedOrgs.length
     });
 
-    return {
+    const result = {
       userId: user.userId,
       email: user.email,
       username: user.username,
       roles: user.roles?.map((role) => role.name) || [],
-      userOrganizations: user.userOrganizations?.map((userOrg) => ({
-        organizationId: userOrg.organizationId,
-        organizationName: userOrg.organization?.name,
-        isAdmin: userOrg.isAdmin,
-        role: userOrg.role,
-        status: userOrg.status
-      })) || []
+      userOrganizations: mappedOrgs
     };
+
+    console.log('📤 JWT Strategy - Returning:', {
+      ...result,
+      userOrganizations: result.userOrganizations.length + ' organizations'
+    });
+
+    return result;
   }
 }

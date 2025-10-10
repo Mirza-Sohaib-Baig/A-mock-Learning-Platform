@@ -9,6 +9,7 @@ import { CourseEnrollment } from '../../courses/entities/course-enrollment.entit
 import { ExamInstance } from '../../exams/entities/exam-instance.entity';
 import { CourseQuizAttempt } from '../../course-quizzes/entities/course-quiz-attempt.entity';
 import { UnifiedCourseProgress } from '../../scorm-progress/entities/unified-course-progress.entity';
+import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 import {
   UserStatsDto,
   CourseStatsDto,
@@ -529,12 +530,12 @@ export class AdminService {
   }
 
   // New methods for User Story 1365 - Admin Dashboard V2
-  async getDashboardDataV2(): Promise<AdminDashboardV2ResponseDto> {
+  async getDashboardDataV2(user?: any): Promise<AdminDashboardV2ResponseDto> {
     try {
       const [keyMetrics, recentCourses, popularCourses] = await Promise.all([
-        this.getKeyMetrics(),
-        this.getRecentCourses(),
-        this.getPopularCourses(),
+        this.getKeyMetrics(user),
+        this.getRecentCourses(user),
+        this.getPopularCourses(user),
       ]);
 
       return {
@@ -548,19 +549,35 @@ export class AdminService {
     }
   }
 
-  async getKeyMetrics(): Promise<KeyMetricsDto> {
+  async getKeyMetrics(user?: any): Promise<KeyMetricsDto> {
     try {
-      // Total users
-      const totalUsers = await this.userRepository.count();
+      // Total users - filtered by organization for non-superadmin users
+      let totalUsers = 0;
+      if (user && !TenantFilterUtils.isSuperadmin(user)) {
+        // Organization admin - count users in their organization(s)
+        const organizationIds = TenantFilterUtils.getUserOrganizationIds(user);
+        
+        if (organizationIds.length > 0) {
+          const userCount = await this.userRepository
+            .createQueryBuilder('user')
+            .innerJoin('user.userOrganizations', 'userOrg')
+            .where('userOrg.organizationId IN (:...organizationIds)', { organizationIds })
+            .getCount();
+          totalUsers = userCount;
+        }
+      } else {
+        // Superadmin or no user - count all users
+        totalUsers = await this.userRepository.count();
+      }
 
       // Top completion category (course with highest completion rate)
-      const topCompletionCategory = await this.getTopCompletionCategory();
+      const topCompletionCategory = await this.getTopCompletionCategory(user);
 
       // Most enrolled course
-      const mostEnrolledCourse = await this.getMostEnrolledCourse();
+      const mostEnrolledCourse = await this.getMostEnrolledCourse(user);
 
       // Top completed course
-      const topCompletedCourse = await this.getTopCompletedCourse();
+      const topCompletedCourse = await this.getTopCompletedCourse(user);
 
       return {
         totalUsers,
@@ -590,13 +607,13 @@ export class AdminService {
     }
   }
 
-  private async getTopCompletionCategory(): Promise<{
+  private async getTopCompletionCategory(user?: any): Promise<{
     courseName: string;
     completionPercentage: number;
   }> {
     try {
       // Get course completion data from unified progress
-      const completionData = await this.unifiedProgressRepository
+      let query = this.unifiedProgressRepository
         .createQueryBuilder('progress')
         .leftJoin('progress.course', 'course')
         .select('course.title', 'courseName')
@@ -604,7 +621,18 @@ export class AdminService {
         .addSelect('COUNT(*)', 'totalEnrollments')
         .where('progress.overallCompletionStatus = :status', {
           status: 'completed',
-        })
+        });
+
+      // Apply tenant filtering
+      if (user) {
+        TenantFilterUtils.getOrganizationQueryBuilderConditions(
+          query,
+          user,
+          'course.organizationId'
+        );
+      }
+
+      const completionData = await query
         .groupBy('course.courseId, course.title')
         .having('COUNT(*) > 0')
         .orderBy('AVG(progress.overallProgressPercentage)', 'DESC')
@@ -653,16 +681,27 @@ export class AdminService {
     }
   }
 
-  private async getMostEnrolledCourse(): Promise<{
+  private async getMostEnrolledCourse(user?: any): Promise<{
     courseName: string;
     enrollmentCount: number;
   }> {
     try {
-      const enrollmentData = await this.enrollmentRepository
+      let query = this.enrollmentRepository
         .createQueryBuilder('enrollment')
         .leftJoin('enrollment.course', 'course')
         .select('course.title', 'courseName')
-        .addSelect('COUNT(*)', 'enrollmentCount')
+        .addSelect('COUNT(*)', 'enrollmentCount');
+
+      // Apply tenant filtering
+      if (user) {
+        TenantFilterUtils.getOrganizationQueryBuilderConditions(
+          query,
+          user,
+          'course.organizationId'
+        );
+      }
+
+      const enrollmentData = await query
         .groupBy('course.courseId, course.title')
         .orderBy('COUNT(*)', 'DESC')
         .limit(1)
@@ -688,7 +727,7 @@ export class AdminService {
     }
   }
 
-  private async getTopCompletedCourse(): Promise<{
+  private async getTopCompletedCourse(user?: any): Promise<{
     courseName: string;
     completedUsers: number;
     totalEnrolledUsers: number;
@@ -696,7 +735,7 @@ export class AdminService {
   }> {
     try {
       // Get course completion data by joining enrollments with progress
-      const completionData = await this.enrollmentRepository
+      let query = this.enrollmentRepository
         .createQueryBuilder('enrollment')
         .leftJoin('enrollment.course', 'course')
         .leftJoin(
@@ -712,7 +751,18 @@ export class AdminService {
         )
         .where('enrollment.enrollment_status != :suspendedStatus', {
           suspendedStatus: 'suspended',
-        })
+        });
+
+      // Apply tenant filtering
+      if (user) {
+        TenantFilterUtils.getOrganizationQueryBuilderConditions(
+          query,
+          user,
+          'course.organizationId'
+        );
+      }
+
+      const completionData = await query
         .groupBy('course.courseId, course.title')
         .having('COUNT(enrollment.enrollment_id) > 0')
         .orderBy(
@@ -756,6 +806,7 @@ export class AdminService {
 
   async getCoursePopularity(
     filter?: CoursePopularityFilterDto,
+    user?: any,
   ): Promise<CoursePopularityResponseDto> {
     try {
       let query = this.enrollmentRepository
@@ -795,6 +846,15 @@ export class AdminService {
         }
       }
 
+      // Apply tenant filtering
+      if (user) {
+        TenantFilterUtils.getOrganizationQueryBuilderConditions(
+          query,
+          user,
+          'course.organizationId'
+        );
+      }
+
       const results = await query.getRawMany();
 
       const courses = results.map((result) => ({
@@ -826,14 +886,25 @@ export class AdminService {
     }
   }
 
-  async getRecentCourses(): Promise<RecentCoursesResponseDto> {
+  async getRecentCourses(user?: any): Promise<RecentCoursesResponseDto> {
     try {
-      const recentCourses = await this.courseRepository
+      let query = this.courseRepository
         .createQueryBuilder('course')
         .leftJoin('course.enrollments', 'enrollments')
         .leftJoin('course.instructor', 'instructor')
         .select(['course.courseId', 'course.title', 'course.dateCreated'])
-        .addSelect('COUNT(enrollments.enrollmentId)', 'enrolledLearners')
+        .addSelect('COUNT(enrollments.enrollmentId)', 'enrolledLearners');
+
+      // Apply tenant filtering
+      if (user) {
+        TenantFilterUtils.getOrganizationQueryBuilderConditions(
+          query,
+          user,
+          'course.organizationId'
+        );
+      }
+
+      const recentCourses = await query
         .groupBy('course.courseId, course.title, course.dateCreated')
         .orderBy('course.dateCreated', 'DESC')
         .limit(10)
@@ -853,13 +924,24 @@ export class AdminService {
     }
   }
 
-  async getPopularCourses(): Promise<PopularCoursesResponseDto> {
+  async getPopularCourses(user?: any): Promise<PopularCoursesResponseDto> {
     try {
-      const popularCourses = await this.enrollmentRepository
+      let query = this.enrollmentRepository
         .createQueryBuilder('enrollment')
         .leftJoin('enrollment.course', 'course')
         .select(['course.courseId', 'course.title'])
-        .addSelect('COUNT(*)', 'learnersEnrolled')
+        .addSelect('COUNT(*)', 'learnersEnrolled');
+
+      // Apply tenant filtering
+      if (user) {
+        TenantFilterUtils.getOrganizationQueryBuilderConditions(
+          query,
+          user,
+          'course.organizationId'
+        );
+      }
+
+      const popularCourses = await query
         .groupBy('course.courseId, course.title')
         .orderBy('COUNT(*)', 'DESC')
         .limit(10)
