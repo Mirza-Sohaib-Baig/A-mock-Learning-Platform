@@ -29,6 +29,8 @@ export enum ExamCategory {
   PRACTICAL = 'practical',
   PROJECT = 'project',
   HOMEWORK = 'homework',
+  PRE_ASSESSMENT = 'pre_assessment',
+  POST_ASSESSMENT = 'post_assessment',
 }
 
 export enum ExamStatus {

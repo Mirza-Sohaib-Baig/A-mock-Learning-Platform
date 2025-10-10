@@ -1,0 +1,115 @@
+# Pre/Post Assessment API Testing
+# Use this file with REST Client extension in VS Code or import to Postman
+
+### Variables
+@baseUrl = http://localhost:3000/api
+@authToken = YOUR_JWT_TOKEN_HERE
+@courseId = YOUR_COURSE_ID_HERE
+
+### 1. Create Pre-Assessment
+POST {{baseUrl}}/exams
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "title": "JavaScript Pre-Assessment",
+  "description": "Evaluate your JavaScript knowledge before starting the course",
+  "examType": "proctored",
+  "examCategory": "pre_assessment",
+  "courseId": "{{courseId}}",
+  "duration": 30,
+  "instructions": "Take your time and answer honestly. This assessment helps us understand your current knowledge level.",
+  "passingScore": 60.0,
+  "maxAttempts": 1,
+  "examScore": 100,
+  "examDate": "2025-02-15T10:00:00Z"
+}
+
+### 2. Create Post-Assessment
+POST {{baseUrl}}/exams
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "title": "JavaScript Post-Assessment",
+  "description": "Measure your learning progress after completing the course",
+  "examType": "proctored",
+  "examCategory": "post_assessment",
+  "courseId": "{{courseId}}",
+  "duration": 45,
+  "instructions": "Apply what you learned throughout the course. This assessment measures your learning progress.",
+  "passingScore": 70.0,
+  "maxAttempts": 2,
+  "examScore": 100,
+  "examDate": "2025-03-15T10:00:00Z"
+}
+
+### 3. Test Duplicate Pre-Assessment (Should fail with 409)
+POST {{baseUrl}}/exams
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "title": "Another JavaScript Pre-Assessment",
+  "description": "This should fail",
+  "examType": "proctored",
+  "examCategory": "pre_assessment",
+  "courseId": "{{courseId}}",
+  "duration": 30,
+  "instructions": "This will be rejected",
+  "passingScore": 60.0,
+  "maxAttempts": 1,
+  "examScore": 100,
+  "examDate": "2025-02-15T10:00:00Z"
+}
+
+### 4. Get All Exams for Course
+GET {{baseUrl}}/exams?courseId={{courseId}}
+Authorization: Bearer {{authToken}}
+
+### 5. Get Question Library with Filters
+GET {{baseUrl}}/question-library?category=programming&difficultyLevel=easy&limit=20
+Authorization: Bearer {{authToken}}
+
+### 6. Add Questions to Assessment (replace :examId with actual ID from step 1)
+@examId = EXAM_ID_FROM_STEP_1
+POST {{baseUrl}}/question-library/exams/{{examId}}/add-questions
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "questionIds": [
+    "QUESTION_ID_1",
+    "QUESTION_ID_2",
+    "QUESTION_ID_3"
+  ],
+  "points": 10
+}
+
+### 7. Get Assessment with Questions
+GET {{baseUrl}}/exams/{{examId}}
+Authorization: Bearer {{authToken}}
+
+### 8. Publish Assessment
+POST {{baseUrl}}/exams/{{examId}}/publish
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "publishNow": true
+}
+
+### 9. Update Assessment
+PATCH {{baseUrl}}/exams/{{examId}}
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "title": "Updated JavaScript Pre-Assessment",
+  "duration": 35
+}
+
+### 10. Delete Assessment
+DELETE {{baseUrl}}/exams/{{examId}}
+Authorization: Bearer {{authToken}}
+

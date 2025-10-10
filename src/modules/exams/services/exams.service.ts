@@ -73,7 +73,7 @@ export class ExamsService {
     private readonly courseEnrollmentRepository: Repository<CourseEnrollment>,
     private readonly dataSource: DataSource,
     private readonly questionLibraryService: QuestionLibraryService,
-  ) {}
+  ) { }
 
   // Helper method to safely convert date to string format
   private formatDateForResponse(date: any): string {
@@ -102,6 +102,9 @@ export class ExamsService {
       // Validate exam type specific requirements
       this.validateExamTypeRequirements(createExamDto);
 
+      // Validate pre/post assessment constraints
+      await this.validateAssessmentConstraints(createExamDto);
+
       const exam = this.examRepository.create({
         ...createExamDto,
         createdBy: createdByUserId,
@@ -112,7 +115,7 @@ export class ExamsService {
       return await this.examRepository.save(exam);
     } catch (error) {
       this.logger.error(`Failed to create exam: ${error.message}`, error.stack);
-      if (error instanceof BadRequestException) {
+      if (error instanceof BadRequestException || error instanceof ConflictException) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to create exam');
@@ -188,12 +191,12 @@ export class ExamsService {
         queryBuilder
           .leftJoin('exam.timeslots', 'timeslot')
           .andWhere('timeslot.examId IS NOT NULL')
-          .andWhere('timeslot.status = :timeslotStatus', { 
-            timeslotStatus: TimeslotStatus.AVAILABLE 
+          .andWhere('timeslot.status = :timeslotStatus', {
+            timeslotStatus: TimeslotStatus.AVAILABLE
           })
           .andWhere('timeslot.currentBookings < timeslot.maxCapacity')
-          .andWhere('timeslot.date > :currentDate', { 
-            currentDate: new Date().toISOString().split('T')[0] 
+          .andWhere('timeslot.date > :currentDate', {
+            currentDate: new Date().toISOString().split('T')[0]
           })
           .groupBy('exam.examId');
       }
@@ -315,6 +318,11 @@ export class ExamsService {
       // Validate exam type specific requirements if exam type is being updated
       if (updateExamDto.examType) {
         this.validateExamTypeRequirements({ ...exam, ...updateExamDto });
+      }
+
+      // Validate pre/post assessment constraints if exam category is being updated
+      if (updateExamDto.examCategory || updateExamDto.courseId) {
+        await this.validateAssessmentConstraints({ ...exam, ...updateExamDto }, examId);
       }
 
       Object.assign(exam, updateExamDto);
@@ -741,6 +749,29 @@ export class ExamsService {
     // For now, all exam types have the same basic requirements
   }
 
+  private async validateAssessmentConstraints(examData: any, examId?: string): Promise<void> {
+    const { examCategory, courseId } = examData;
+
+    // Check if this is a pre or post assessment
+    if (examCategory === 'pre_assessment' || examCategory === 'post_assessment') {
+      // Check if one already exists for this course
+      const existingAssessment = await this.examRepository.findOne({
+        where: {
+          courseId: courseId,
+          examCategory: examCategory,
+          ...(examId && { examId: Not(examId) }), // Exclude current exam when updating
+        },
+      });
+
+      if (existingAssessment) {
+        const assessmentType = examCategory === 'pre_assessment' ? 'Pre-assessment' : 'Post-assessment';
+        throw new ConflictException(
+          `A ${assessmentType} already exists for this course. Only one ${assessmentType.toLowerCase()} is allowed per course.`
+        );
+      }
+    }
+  }
+
   private validateQuestionForExamType(
     examType: ExamType,
     questionData: any,
@@ -898,9 +929,9 @@ export class ExamsService {
 
       const problemDetails = exam.problem
         ? {
-            title: exam.problem.title,
-            description: exam.problem.description,
-          }
+          title: exam.problem.title,
+          description: exam.problem.description,
+        }
         : null;
 
       const missingFields: string[] = [];
@@ -1094,11 +1125,11 @@ export class ExamsService {
         status: exam.status,
         rubricBreakdown: exam.rubric
           ? {
-              functionality: { averageScore: 32.5, maxPoints: 40 },
-              codeQuality: { averageScore: 24.2, maxPoints: 30 },
-              documentation: { averageScore: 15.8, maxPoints: 20 },
-              efficiency: { averageScore: 8.0, maxPoints: 10 },
-            }
+            functionality: { averageScore: 32.5, maxPoints: 40 },
+            codeQuality: { averageScore: 24.2, maxPoints: 30 },
+            documentation: { averageScore: 15.8, maxPoints: 20 },
+            efficiency: { averageScore: 8.0, maxPoints: 10 },
+          }
           : null,
       };
     } catch (error) {
@@ -2530,7 +2561,7 @@ export class ExamsService {
           ) {
             throw new ConflictException(
               `You already have a booking at ${existingStart}-${existingEnd} on ${existingTimeslotDate.toDateString()}. ` +
-                `Cannot book overlapping timeslot ${newStart}-${newEnd}.`,
+              `Cannot book overlapping timeslot ${newStart}-${newEnd}.`,
             );
           }
         }
@@ -2711,7 +2742,7 @@ export class ExamsService {
           ) {
             throw new ConflictException(
               `You already have a booking at ${otherStart}-${otherEnd} on ${otherDate.toDateString()}. ` +
-                `Cannot reschedule to overlapping timeslot ${newStart}-${newEnd}.`,
+              `Cannot reschedule to overlapping timeslot ${newStart}-${newEnd}.`,
             );
           }
         }
@@ -3099,8 +3130,8 @@ export class ExamsService {
         .where('exam.courseId = :courseId', { courseId })
         .andWhere('exam.status = :status', { status: ExamStatus.PUBLISHED })
         .andWhere('exam.isActive = :isActive', { isActive: true })
-        .andWhere('exam.examDate >= :today', { 
-          today: new Date().toISOString().split('T')[0] 
+        .andWhere('exam.examDate >= :today', {
+          today: new Date().toISOString().split('T')[0]
         });
 
       // Exclude exams with active bookings (allow cancelled bookings to be rebooked)
@@ -4129,7 +4160,7 @@ export class ExamsService {
 
       const timeSpent = Math.floor(
         (instance.submittedAt.getTime() - instance.startedAt.getTime()) /
-          (1000 * 60),
+        (1000 * 60),
       );
       instance.timeSpent = timeSpent;
 
@@ -4521,7 +4552,7 @@ export class ExamsService {
     bulkAssignDto: any,
   ): Promise<any> {
     const { studentIds, exams, courseId, notes } = bulkAssignDto;
-    
+
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -4570,8 +4601,8 @@ export class ExamsService {
       // If courseId provided, validate students are enrolled
       if (courseId) {
         const enrollments = await queryRunner.manager.find(CourseEnrollment, {
-          where: { 
-            courseId, 
+          where: {
+            courseId,
             userId: In(studentIds),
             enrollmentStatus: EnrollmentStatus.ENROLLED
           }
@@ -4588,7 +4619,7 @@ export class ExamsService {
       for (const studentId of studentIds) {
         for (const examAssignment of exams) {
           results.totalAssignments++;
-          
+
           try {
             const booking = await this.assignExamToStudentInternal(
               queryRunner,
@@ -4622,11 +4653,11 @@ export class ExamsService {
 
     } catch (error) {
       await queryRunner.rollbackTransaction();
-      
+
       if (error instanceof BadRequestException) {
         throw error;
       }
-      
+
       this.logger.error(`Failed to bulk assign exams: ${error.message}`, error.stack);
       throw new InternalServerErrorException('Failed to bulk assign exams');
     } finally {
@@ -4641,7 +4672,7 @@ export class ExamsService {
     assignDto: any,
   ): Promise<any> {
     const { examId, studentIds, timeslotId, courseId, notes } = assignDto;
-    
+
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -4687,8 +4718,8 @@ export class ExamsService {
       // If courseId provided, validate students are enrolled
       if (courseId) {
         const enrollments = await queryRunner.manager.find(CourseEnrollment, {
-          where: { 
-            courseId, 
+          where: {
+            courseId,
             userId: In(studentIds),
             enrollmentStatus: EnrollmentStatus.ENROLLED
           }
@@ -4735,11 +4766,11 @@ export class ExamsService {
 
     } catch (error) {
       await queryRunner.rollbackTransaction();
-      
+
       if (error instanceof BadRequestException || error instanceof NotFoundException) {
         throw error;
       }
-      
+
       this.logger.error(`Failed to assign students to exam: ${error.message}`, error.stack);
       throw new InternalServerErrorException('Failed to assign students to exam');
     } finally {
@@ -4754,7 +4785,7 @@ export class ExamsService {
     assignDto: any,
   ): Promise<any> {
     const { studentId, exams, courseId, notes } = assignDto;
-    
+
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -4801,8 +4832,8 @@ export class ExamsService {
       // If courseId provided, validate student is enrolled
       if (courseId) {
         const enrollment = await queryRunner.manager.findOne(CourseEnrollment, {
-          where: { 
-            courseId, 
+          where: {
+            courseId,
             userId: studentId,
             enrollmentStatus: EnrollmentStatus.ENROLLED
           }
@@ -4847,11 +4878,11 @@ export class ExamsService {
 
     } catch (error) {
       await queryRunner.rollbackTransaction();
-      
+
       if (error instanceof BadRequestException || error instanceof NotFoundException) {
         throw error;
       }
-      
+
       this.logger.error(`Failed to assign exams to student: ${error.message}`, error.stack);
       throw new InternalServerErrorException('Failed to assign exams to student');
     } finally {
@@ -4884,8 +4915,8 @@ export class ExamsService {
 
     // Check if user is enrolled in the course
     const enrollment = await queryRunner.manager.findOne(CourseEnrollment, {
-      where: { 
-        courseId: targetCourseId, 
+      where: {
+        courseId: targetCourseId,
         userId,
         enrollmentStatus: EnrollmentStatus.ENROLLED
       }
@@ -4897,7 +4928,7 @@ export class ExamsService {
 
     // Find available timeslot
     let timeslot: ExamTimeslot;
-    
+
     if (timeslotId) {
       // Use specific timeslot
       timeslot = await queryRunner.manager.findOne(ExamTimeslot, {
@@ -4910,7 +4941,7 @@ export class ExamsService {
     } else {
       // Find first available timeslot
       timeslot = await queryRunner.manager.findOne(ExamTimeslot, {
-        where: { 
+        where: {
           examId,
           status: TimeslotStatus.AVAILABLE
         },
@@ -4929,8 +4960,8 @@ export class ExamsService {
 
     // Check for existing booking conflicts
     const existingBooking = await queryRunner.manager.findOne(ExamBooking, {
-      where: { 
-        userId, 
+      where: {
+        userId,
         examId,
         status: Not(BookingStatus.CANCELLED)
       }
@@ -4942,8 +4973,8 @@ export class ExamsService {
 
     // Check for timeslot conflicts
     const existingTimeslotBooking = await queryRunner.manager.findOne(ExamBooking, {
-      where: { 
-        userId, 
+      where: {
+        userId,
         timeslotId: timeslot.timeslotId,
         status: Not(BookingStatus.CANCELLED)
       }
@@ -4967,7 +4998,7 @@ export class ExamsService {
     const savedBooking = await queryRunner.manager.save(booking);
 
     // Update timeslot current bookings count
-    await queryRunner.manager.update(ExamTimeslot, 
+    await queryRunner.manager.update(ExamTimeslot,
       { timeslotId: timeslot.timeslotId },
       { currentBookings: () => 'currentBookings + 1' }
     );
@@ -5013,8 +5044,8 @@ export class ExamsService {
           .where('timeslot.examId = :examId', { examId: exam.examId })
           .andWhere('timeslot.status = :status', { status: TimeslotStatus.AVAILABLE })
           .andWhere('timeslot.currentBookings < timeslot.maxCapacity')
-          .andWhere('timeslot.date > :currentDate', { 
-            currentDate: new Date().toISOString().split('T')[0] 
+          .andWhere('timeslot.date > :currentDate', {
+            currentDate: new Date().toISOString().split('T')[0]
           })
           .getCount();
 
@@ -5037,12 +5068,12 @@ export class ExamsService {
         .getRepository(User)
         .createQueryBuilder('user')
         .leftJoinAndSelect('user.roles', 'roles')
-        .where('user.userId IN (SELECT enrollment.user_id FROM course_enrollments enrollment WHERE enrollment.course_id IN (:...courseIds) AND enrollment.enrollment_status = :status)', { 
-          courseIds, 
-          status: EnrollmentStatus.ENROLLED 
+        .where('user.userId IN (SELECT enrollment.user_id FROM course_enrollments enrollment WHERE enrollment.course_id IN (:...courseIds) AND enrollment.enrollment_status = :status)', {
+          courseIds,
+          status: EnrollmentStatus.ENROLLED
         })
-        .andWhere('LOWER(roles.name) IN (:...roles)', { 
-          roles: ['student', 'learner', 'Student'] 
+        .andWhere('LOWER(roles.name) IN (:...roles)', {
+          roles: ['student', 'learner', 'Student']
         });
 
       // Apply search filter
@@ -5067,12 +5098,12 @@ export class ExamsService {
         .getRepository(CourseEnrollment)
         .createQueryBuilder('enrollment')
         .leftJoinAndSelect('enrollment.course', 'course')
-        .where('enrollment.user_id IN (:...userIds)', { 
-          userIds: students.map(s => s.userId) 
+        .where('enrollment.user_id IN (:...userIds)', {
+          userIds: students.map(s => s.userId)
         })
         .andWhere('enrollment.course_id IN (:...courseIds)', { courseIds })
-        .andWhere('enrollment.enrollment_status = :status', { 
-          status: EnrollmentStatus.ENROLLED 
+        .andWhere('enrollment.enrollment_status = :status', {
+          status: EnrollmentStatus.ENROLLED
         })
         .getMany();
 
@@ -5086,14 +5117,14 @@ export class ExamsService {
       // Build response
       const eligibleStudents = students.map(student => {
         const studentEnrollments = enrollments.filter(e => e.userId === student.userId);
-        
+
         const enrolledCourses = studentEnrollments.map(enrollment => {
           const courseExams = exams.filter(exam => exam.courseId === enrollment.courseId);
-          
+
           const eligibleExams = courseExams.map(exam => {
             const examTimeslots = timeslots.filter(ts => ts.examId === exam.examId);
             const availableTimeslots = examTimeslots.filter(ts => ts.isAvailable).length;
-            
+
             return {
               examId: exam.examId,
               examTitle: exam.title,
@@ -5113,7 +5144,7 @@ export class ExamsService {
         });
 
         const totalEligibleExams = enrolledCourses.reduce(
-          (total, course) => total + course.eligibleExams.length, 
+          (total, course) => total + course.eligibleExams.length,
           0
         );
 
@@ -5153,7 +5184,7 @@ export class ExamsService {
       if (error instanceof BadRequestException) {
         throw error;
       }
-      
+
       this.logger.error(`Failed to get eligible students: ${error.message}`, error.stack);
       this.logger.error(`Exam IDs: ${examIds.join(', ')}`);
       throw new InternalServerErrorException('Failed to get eligible students');
