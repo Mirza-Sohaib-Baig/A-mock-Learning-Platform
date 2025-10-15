@@ -1,13 +1,13 @@
 import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  Index,
-  Unique,
-  ManyToOne,
-  JoinColumn,
-  CreateDateColumn,
-  UpdateDateColumn,
+    Column,
+    CreateDateColumn,
+    Entity,
+    Index,
+    JoinColumn,
+    ManyToOne,
+    PrimaryGeneratedColumn,
+    Unique,
+    UpdateDateColumn,
 } from 'typeorm';
 import { Course } from '../../courses/entities/course.entity';
 import { User } from '../../users/entities/user.entity';
@@ -376,16 +376,22 @@ export class UnifiedCourseProgress {
   user: User;
 
   // Helper methods
-  getLessonProgress(lessonSlug: string) {
-    return this.lessonProgress[lessonSlug] || null;
+  getLessonProgress(lessonSlug: string, moduleSlug?: string) {
+    // Use moduleSlug + lessonSlug as key if moduleSlug is provided
+    const key = moduleSlug ? `${moduleSlug}:${lessonSlug}` : lessonSlug;
+    return this.lessonProgress[key] || null;
   }
 
   updateLessonProgress(
     lessonSlug: string,
     progressData: Partial<LessonProgressData[string]>,
+    moduleSlug?: string,
   ) {
-    if (!this.lessonProgress[lessonSlug]) {
-      this.lessonProgress[lessonSlug] = {
+    // Use moduleSlug + lessonSlug as key if moduleSlug is provided
+    const key = moduleSlug ? `${moduleSlug}:${lessonSlug}` : lessonSlug;
+    
+    if (!this.lessonProgress[key]) {
+      this.lessonProgress[key] = {
         completionStatus: UnifiedCompletionStatus.NOT_STARTED,
         progressPercentage: 0,
         timeSpent: 0,
@@ -394,8 +400,8 @@ export class UnifiedCourseProgress {
         metadata: {},
       };
     }
-    this.lessonProgress[lessonSlug] = {
-      ...this.lessonProgress[lessonSlug],
+    this.lessonProgress[key] = {
+      ...this.lessonProgress[key],
       ...progressData,
     };
   }
@@ -451,12 +457,15 @@ export class UnifiedCourseProgress {
     const lessons = Object.values(this.lessonProgress);
     if (lessons.length === 0) return 0;
 
-    // Calculate progress based on completed lessons, not average of progress percentages
+    // Calculate progress based on completed lessons vs total lessons in course
     const completedLessons = lessons.filter(
       (l) => l.completionStatus === UnifiedCompletionStatus.COMPLETED,
     ).length;
 
-    const progress = Math.round((completedLessons / lessons.length) * 100);
+    // Use totalLessons from course manifest, not just started lessons
+    const totalLessons = this.totalLessons || lessons.length;
+    
+    const progress = Math.round((completedLessons / totalLessons) * 100);
     // Ensure we never return NaN
     return isNaN(progress) ? 0 : progress;
   }
@@ -465,16 +474,20 @@ export class UnifiedCourseProgress {
     this.overallProgressPercentage = this.calculateOverallProgress();
 
     const lessons = Object.values(this.lessonProgress);
-    this.totalLessons = lessons.length;
+    
+    // Don't update totalLessons here - it should come from course manifest
+    // this.totalLessons = lessons.length; // REMOVED - this was the bug!
+    
     this.completedLessons = lessons.filter(
       (l) => l.completionStatus === UnifiedCompletionStatus.COMPLETED,
     ).length;
     this.inProgressLessons = lessons.filter(
       (l) => l.completionStatus === UnifiedCompletionStatus.IN_PROGRESS,
     ).length;
-    this.notStartedLessons = lessons.filter(
-      (l) => l.completionStatus === UnifiedCompletionStatus.NOT_STARTED,
-    ).length;
+    
+    // Calculate not started lessons as total - completed - in progress
+    // Ensure notStartedLessons never goes negative (database constraint)
+    this.notStartedLessons = Math.max(0, this.totalLessons - this.completedLessons - this.inProgressLessons);
 
     this.totalTimeSpent = lessons.reduce(
       (sum, lesson) => sum + (lesson.timeSpent || 0),

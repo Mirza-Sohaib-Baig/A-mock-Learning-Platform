@@ -17,6 +17,73 @@ export enum CompletionStatus {
   FAILED = 'failed',
 }
 
+export class FileProgressDto {
+  @ApiProperty({ description: 'File path within the lesson' })
+  @IsString()
+  filePath: string;
+
+  @ApiProperty({ description: 'File title' })
+  @IsString()
+  fileTitle: string;
+
+  @ApiProperty({ description: 'File type (video, lecture, quiz, etc.)' })
+  @IsString()
+  fileType: string;
+
+  @ApiProperty({
+    description: 'File completion status',
+    enum: CompletionStatus,
+  })
+  @IsEnum(CompletionStatus)
+  completionStatus: CompletionStatus;
+
+  @ApiProperty({
+    description: 'File progress percentage (0-100)',
+    minimum: 0,
+    maximum: 100,
+  })
+  @IsNumber()
+  progressPercentage: number;
+
+  @ApiProperty({
+    description: 'Time spent on file in seconds',
+    minimum: 0,
+  })
+  @IsNumber()
+  timeSpent: number;
+
+  @ApiProperty({
+    description: 'When file was last accessed',
+    required: false,
+  })
+  @IsOptional()
+  @IsDate()
+  @Type(() => Date)
+  lastAccessed?: Date | null;
+
+  @ApiProperty({
+    description: 'Whether the file is completed',
+    required: false,
+  })
+  @IsOptional()
+  completed?: boolean;
+
+  @ApiProperty({
+    description: 'Score achieved on file (if applicable)',
+    required: false,
+  })
+  @IsOptional()
+  @IsNumber()
+  score?: number;
+
+  @ApiProperty({
+    description: 'Whether the file was passed (if applicable)',
+    required: false,
+  })
+  @IsOptional()
+  passed?: boolean;
+}
+
 export class LessonProgressDto {
   @ApiProperty({ description: 'Lesson slug identifier' })
   @IsString()
@@ -93,6 +160,17 @@ export class LessonProgressDto {
   })
   @IsOptional()
   passed?: boolean;
+
+  @ApiProperty({
+    description: 'Files within this lesson and their progress',
+    type: [FileProgressDto],
+    required: false,
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => FileProgressDto)
+  files?: FileProgressDto[];
 }
 
 export class ModuleProgressDto {
