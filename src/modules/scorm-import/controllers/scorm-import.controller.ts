@@ -114,7 +114,18 @@ export class ScormImportController {
     },
   })
   @ApiResponse({ status: 404, description: 'Import not found' })
-  @ApiResponse({ status: 400, description: 'Import cannot be completed' })
+  @ApiResponse({
+    status: 400,
+    description: 'Import cannot be completed or file upload failed',
+    schema: {
+      type: 'object',
+      properties: {
+        message: { type: 'string', description: 'Error message' },
+        error: { type: 'string', description: 'Error details' },
+        statusCode: { type: 'number', description: 'HTTP status code' },
+      },
+    },
+  })
   async completeImport(
     @Param('importId') importId: string,
     @Request() req: any,

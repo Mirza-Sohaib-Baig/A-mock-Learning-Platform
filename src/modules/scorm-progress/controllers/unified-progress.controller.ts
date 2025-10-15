@@ -72,9 +72,8 @@ export class UpdateLessonProgressDto {
   @IsString()
   lessonSlug: string;
 
-  @IsOptional()
   @IsString()
-  moduleSlug?: string;
+  moduleSlug: string;
 
   @IsOptional()
   @IsString()
@@ -99,6 +98,9 @@ export class UpdateLessonProgressDto {
   @IsOptional()
   @IsString()
   bookmark?: string;
+
+  @IsOptional()
+  completedAt?: Date;
 
   @IsOptional()
   contentProgress?: any;
@@ -282,11 +284,12 @@ export class UnifiedProgressController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Update lesson progress',
-    description: 'Update progress for a specific lesson',
+    description: 'Update progress for a specific lesson within a module',
   })
   @ApiBody({
     type: UpdateLessonProgressDto,
-    description: 'Lesson progress update data',
+    description:
+      'Lesson progress update data (requires moduleSlug and lessonSlug)',
   })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -301,9 +304,9 @@ export class UnifiedProgressController {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    if (!dto.courseId || !dto.lessonSlug) {
+    if (!dto.courseId || !dto.lessonSlug || !dto.moduleSlug) {
       throw new BadRequestException(
-        'Missing required fields: courseId, lessonSlug',
+        'Missing required fields: courseId, moduleSlug, lessonSlug',
       );
     }
 
@@ -317,6 +320,7 @@ export class UnifiedProgressController {
       score: dto.score,
       passed: dto.passed,
       bookmark: dto.bookmark,
+      completedAt: dto.completedAt,
       contentProgress: dto.contentProgress,
       scormData: dto.scormData,
       metadata: dto.metadata,

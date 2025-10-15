@@ -1,13 +1,18 @@
-import { Module } from '@nestjs/common';
+import { Module, MiddlewareConsumer, RequestMethod } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScormProgressController } from './controllers/scorm-progress.controller';
 import { ScormReportingController } from './controllers/scorm-reporting.controller';
 import { VideoProgressController } from './controllers/video-progress.controller';
 import { UnifiedProgressController } from './controllers/unified-progress.controller';
+import { ScormApiController } from './controllers/scorm-api.controller';
+import { ScormLauncherController } from './controllers/scorm-launcher.controller';
 import { ScormProgressService } from './services/scorm-progress.service';
 import { ScormReportingService } from './services/scorm-reporting.service';
 import { VideoAnalyticsService } from './services/video-analytics.service';
 import { UnifiedProgressService } from './services/unified-progress.service';
+import { ScormApiService } from './services/scorm-api.service';
+import { ScormContentLauncherService } from './services/scorm-content-launcher.service';
+import { ScormCorsMiddleware } from './middleware/scorm-cors.middleware';
 import { ScormSession } from './entities/scorm-session.entity';
 import { LessonProgress } from './entities/lesson-progress.entity';
 import { CourseProgressSummary } from './entities/course-progress-summary.entity';
@@ -32,22 +37,38 @@ import { User } from '../users/entities/user.entity';
     ]),
   ],
   controllers: [
-    ScormProgressController, 
-    ScormReportingController, 
+    ScormProgressController,
+    ScormReportingController,
     VideoProgressController,
     UnifiedProgressController,
+    ScormApiController,
+    ScormLauncherController,
   ],
   providers: [
-    ScormProgressService, 
-    ScormReportingService, 
+    ScormProgressService,
+    ScormReportingService,
     VideoAnalyticsService,
     UnifiedProgressService,
+    ScormApiService,
+    ScormContentLauncherService,
   ],
   exports: [
-    ScormProgressService, 
-    ScormReportingService, 
+    ScormProgressService,
+    ScormReportingService,
     VideoAnalyticsService,
     UnifiedProgressService,
+    ScormApiService,
+    ScormContentLauncherService,
   ],
 })
-export class ScormProgressModule {}
+export class ScormProgressModule {
+  configure(consumer: MiddlewareConsumer) {
+    // Apply SCORM CORS middleware to all SCORM-related routes
+    consumer.apply(ScormCorsMiddleware).forRoutes(
+      // Use controller-based route matching instead of wildcards
+      ScormApiController,
+      ScormLauncherController,
+      ScormProgressController,
+    );
+  }
+}

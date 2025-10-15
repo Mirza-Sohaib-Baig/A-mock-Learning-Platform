@@ -44,97 +44,132 @@ export class ScormImportService {
     private scormPackageService: ScormPackageService,
   ) {}
 
+  // Temporary storage for validated files (in-memory cache)
+  // In production, consider using Redis or filesystem with TTL
+  private tempFileCache = new Map<
+    string,
+    {
+      file: Express.Multer.File;
+      validationResult: any;
+      userId: string;
+      importSettings: ImportCourseDto;
+      timestamp: number;
+    }
+  >();
+
   /**
-   * Start SCORM import process
+   * Generate a collision-free unique importId
+   * Checks against both DB and temp cache to ensure uniqueness
+   */
+  private async generateUniqueImportId(): Promise<string> {
+    let attempts = 0;
+    const maxAttempts = 5;
+
+    while (attempts < maxAttempts) {
+      const importId = uuidv4();
+
+      // Check if exists in temp cache
+      if (this.tempFileCache.has(importId)) {
+        attempts++;
+        this.logger.warn(
+          `ImportId collision in cache (attempt ${attempts}): ${importId}`,
+        );
+        continue;
+      }
+
+      // Check if exists in database
+      const existingImport = await this.scormImportRepository.findOne({
+        where: { importId },
+      });
+
+      if (!existingImport) {
+        // Unique ID found!
+        this.logger.log(`Generated unique importId: ${importId}`);
+        return importId;
+      }
+
+      attempts++;
+      this.logger.warn(
+        `ImportId collision in DB (attempt ${attempts}): ${importId}`,
+      );
+    }
+
+    // Fallback: add timestamp suffix for extra uniqueness
+    const fallbackId = `${uuidv4()}-${Date.now()}`;
+    this.logger.warn(
+      `Using fallback importId after ${maxAttempts} attempts: ${fallbackId}`,
+    );
+    return fallbackId;
+  }
+
+  /**
+   * Start SCORM import process (Validation only - NO DB records created)
+   * This validates the SCORM package and caches it temporarily with a unique importId
+   * DB records are created later when completeImport is called WITH THE SAME importId
    */
   async startImport(
     file: Express.Multer.File,
     userId: string,
     importSettings: ImportCourseDto,
   ): Promise<{ importId: string; validationResult: any }> {
-    this.logger.log(`Starting SCORM import for user ${userId}`);
+    this.logger.log(
+      `Starting SCORM validation (no DB records) for user ${userId}`,
+    );
 
     try {
-      // Create import record
-      const scormImport = this.scormImportRepository.create({
-        originalFilename: file.originalname,
-        fileSize: file.size,
-        importStatus: ScormImportStatus.PENDING,
-        importSettings: importSettings,
-        importedBy: userId,
-      });
+      // Generate a collision-free unique importId
+      // This same ID will be used when creating the DB record in completeImport
+      const uniqueImportId = await this.generateUniqueImportId();
 
-      const savedImport = await this.scormImportRepository.save(scormImport);
-
-      // Upload file as attachment
-      const attachment = await this.attachmentsService.uploadAttachment({
-        file,
-        attachableType: 'scorm_import',
-        attachableId: savedImport.importId,
-        field: 'scorm_package',
-        uploadedById: userId,
-        type: AttachmentType.OTHER,
-      });
-
-      // Link attachment to import
-      savedImport.attachmentId = attachment.attachmentId;
-      await this.scormImportRepository.save(savedImport);
-
-      // Validate SCORM package
-      await this.scormPackageService.updateImportStatus(
-        savedImport,
-        ScormImportStatus.VALIDATING,
-        0, // 0% progress during validation
-      );
+      // Validate SCORM package IN-MEMORY (no DB records)
       const validationResult =
-        await this.scormPackageService.validateScormPackage(file, savedImport);
+        await this.scormPackageService.validateScormPackageInMemory(file);
 
-      // Update import with validation results
-      savedImport.validationErrors = validationResult.errors;
-      savedImport.importPreview = validationResult.preview;
-      savedImport.scormVersion = validationResult.scormVersion as any;
+      // Cache the file and validation result temporarily
+      // This will be used when user clicks "Complete Import"
+      this.tempFileCache.set(uniqueImportId, {
+        file,
+        validationResult,
+        userId,
+        importSettings,
+        timestamp: Date.now(),
+      });
 
-      if (validationResult.isValid) {
-        // Update status to VALIDATING after successful validation
-        savedImport.importStatus = ScormImportStatus.VALIDATING;
-        savedImport.progressPercentage = 10; // 10% progress after validation
-        await this.scormPackageService.updateImportStatus(
-          savedImport,
-          ScormImportStatus.VALIDATING,
-          10, // 10% progress after validation
-        );
-        this.logger.log(
-          `SCORM package validation successful for import ${savedImport.importId}`,
-        );
-      } else {
-        savedImport.importStatus = ScormImportStatus.FAILED;
-        savedImport.progressPercentage = 0; // 0% progress when failed
-        await this.scormPackageService.updateImportStatus(
-          savedImport,
-          ScormImportStatus.FAILED,
-          0, // 0% progress when failed
-        );
-      }
+      // Schedule cleanup after 1 hour to prevent memory leaks
+      setTimeout(
+        () => {
+          if (this.tempFileCache.has(uniqueImportId)) {
+            this.logger.log(
+              `Cleaning up expired temp file for import ${uniqueImportId}`,
+            );
+            this.tempFileCache.delete(uniqueImportId);
+          }
+        },
+        60 * 60 * 1000,
+      ); // 1 hour TTL
 
-      await this.scormImportRepository.save(savedImport);
+      this.logger.log(
+        `SCORM validation completed for temp import ${uniqueImportId}. Valid: ${validationResult.isValid}`,
+      );
 
       return {
-        importId: savedImport.importId,
+        importId: uniqueImportId, // This ID will be used in DB when user completes import
         validationResult,
       };
     } catch (error) {
       this.logger.error(
-        `Failed to start SCORM import: ${error.message}`,
+        `Failed to validate SCORM package: ${error.message}`,
         error.stack,
       );
       throw new BadRequestException(
-        `Failed to start SCORM import: ${error.message}`,
+        `Failed to validate SCORM package: ${error.message}`,
       );
     }
   }
 
   /**
    * Complete SCORM import process
+   * This is where DB records are actually created and the import is processed
    */
   async completeImport(
     importId: string,
@@ -142,15 +177,122 @@ export class ScormImportService {
   ): Promise<{ courseId: string | null; bucketUrl: string }> {
     this.logger.log(`Completing SCORM import ${importId} for user ${userId}`);
 
+    // Check if this is a temporary import (from validation) or existing DB record
+    const tempData = this.tempFileCache.get(importId);
+
+    if (tempData) {
+      // This is a NEW import from temp cache - create DB records now
+      this.logger.log(
+        `Found temp cached import ${importId}, creating DB records...`,
+      );
+
+      // Verify user matches
+      if (tempData.userId !== userId) {
+        throw new BadRequestException('Unauthorized to complete this import');
+      }
+
+      // Check if validation was successful
+      if (!tempData.validationResult.isValid) {
+        throw new BadRequestException(
+          'Cannot complete import - validation failed',
+        );
+      }
+
+      try {
+        // NOW create the DB records (only when user confirms import)
+        // IMPORTANT: Use the SAME importId that was generated during validation
+        const scormImport = this.scormImportRepository.create({
+          importId: importId, // Use the pre-generated importId from validation
+          originalFilename: tempData.file.originalname,
+          fileSize: tempData.file.size,
+          importStatus: ScormImportStatus.PENDING,
+          importSettings: tempData.importSettings,
+          importedBy: userId,
+          validationErrors: tempData.validationResult.errors || [],
+          importPreview: tempData.validationResult.preview,
+          scormVersion: tempData.validationResult.scormVersion,
+          progressPercentage: 0,
+        });
+
+        const savedImport = await this.scormImportRepository.save(scormImport);
+        this.logger.log(
+          `Created ScormImport DB record with importId: ${savedImport.importId}`,
+        );
+
+        // Upload file as attachment
+        const attachment = await this.attachmentsService.uploadAttachment({
+          file: tempData.file,
+          attachableType: 'scorm_import',
+          attachableId: savedImport.importId,
+          field: 'scorm_package',
+          uploadedById: userId,
+          type: AttachmentType.OTHER,
+        });
+
+        // Link attachment to import
+        savedImport.attachmentId = attachment.attachmentId;
+        await this.scormImportRepository.save(savedImport);
+
+        // Update status to processing
+        await this.scormPackageService.updateImportStatus(
+          savedImport,
+          ScormImportStatus.PROCESSING,
+          10,
+        );
+
+        // Process SCORM package
+        const result = await this.scormPackageService.processScormPackage(
+          savedImport,
+          tempData.file,
+        );
+
+        // Update import with course information
+        await this.scormImportRepository.update(
+          { importId: savedImport.importId },
+          {
+            courseId: result.courseId,
+            bucketUrl: result.bucketUrl,
+          },
+        );
+
+        await this.scormPackageService.updateImportStatus(
+          savedImport,
+          ScormImportStatus.COMPLETED,
+          100,
+        );
+
+        // Clean up temp cache
+        this.tempFileCache.delete(importId);
+        this.logger.log(`Cleaned up temp cache for import ${importId}`);
+
+        return result;
+      } catch (error) {
+        // Clean up temp cache on error
+        this.tempFileCache.delete(importId);
+
+        this.logger.error(
+          `Failed to complete SCORM import from temp cache: ${error.message}`,
+          error.stack,
+        );
+        throw new BadRequestException(
+          `Failed to complete SCORM import: ${error.message}`,
+        );
+      }
+    }
+
+    // FALLBACK: Check if this is an existing DB record (for backwards compatibility)
     const scormImport = await this.scormImportRepository.findOne({
       where: { importId, importedBy: userId },
       relations: ['attachment'],
     });
 
     if (!scormImport) {
-      throw new NotFoundException('SCORM import not found');
+      throw new NotFoundException(
+        'SCORM import not found. The import may have expired (1 hour timeout) or the import ID is invalid.',
+      );
     }
 
+    // Handle existing DB record (old flow - for backwards compatibility)
     if (
       scormImport.importStatus !== ScormImportStatus.PENDING &&
       scormImport.importStatus !== ScormImportStatus.VALIDATING &&
@@ -163,39 +305,6 @@ export class ScormImportService {
     }
 
     try {
-      // If already processing, just complete the import
-      if (scormImport.importStatus === ScormImportStatus.PROCESSING) {
-        this.logger.log(`Import ${importId} already processed, completing...`);
-
-        // Set courseId to null for now (will be set when actual course is created)
-        const bucketUrl = `https://scorm-course-${scormImport.importId.replace(/-/g, '')}.nyc3.digitaloceanspaces.com`;
-
-        // Update courseId and bucketUrl separately to avoid foreign key constraint issues
-        await this.scormImportRepository.update(
-          { importId: scormImport.importId },
-          {
-            courseId: null, // Don't set courseId until actual course is created
-            bucketUrl: bucketUrl,
-          },
-        );
-
-        await this.scormPackageService.updateImportStatus(
-          scormImport,
-          ScormImportStatus.COMPLETED,
-          100, // 100% complete
-        );
-
-        return { courseId: null, bucketUrl };
-      }
-
-      // If in pending or validating status, process the SCORM package
-      if (
-        scormImport.importStatus === ScormImportStatus.PENDING ||
-        scormImport.importStatus === ScormImportStatus.VALIDATING
-      ) {
-        this.logger.log(`Processing SCORM package for import ${importId}...`);
-      }
-
       // Get the uploaded file
       const attachment = await this.attachmentRepository.findOne({
         where: { attachmentId: scormImport.attachmentId },
@@ -227,8 +336,8 @@ export class ScormImportService {
         encoding: '7bit',
         mimetype: attachment.mimeType,
         size: attachment.fileSize,
-        buffer: fileBuffer, // Actual file content
-        stream: null as any, // Required by Multer.File interface
+        buffer: fileBuffer,
+        stream: null as any,
         destination: '',
         filename: attachment.fileName,
         path: attachment.filePath,
@@ -240,7 +349,7 @@ export class ScormImportService {
         file,
       );
 
-      // Update import with course information separately to avoid foreign key constraint issues
+      // Update import with course information
       await this.scormImportRepository.update(
         { importId: scormImport.importId },
         {
@@ -252,7 +361,7 @@ export class ScormImportService {
       await this.scormPackageService.updateImportStatus(
         scormImport,
         ScormImportStatus.COMPLETED,
-        100, // 100% complete
+        100,
       );
 
       return result;
@@ -264,7 +373,7 @@ export class ScormImportService {
       await this.scormPackageService.updateImportStatus(
         scormImport,
         ScormImportStatus.FAILED,
-        0, // 0% progress when failed
+        0,
         error.message,
       );
       throw new BadRequestException(
@@ -275,17 +384,51 @@ export class ScormImportService {
 
   /**
    * Get import status
+   * Checks temp cache first (for validation-only imports), then DB
    */
   async getImportStatus(
     importId: string,
     userId: string,
   ): Promise<ImportStatusDto> {
+    // Check if this is a temp cached import (validation only, not yet completed)
+    const tempData = this.tempFileCache.get(importId);
+
+    if (tempData) {
+      // Verify user matches
+      if (tempData.userId !== userId) {
+        throw new NotFoundException('SCORM import not found');
+      }
+
+      // Return validation status (no DB record yet)
+      return {
+        importId: importId,
+        status: tempData.validationResult.isValid
+          ? ScormImportStatus.VALIDATING
+          : ScormImportStatus.FAILED,
+        progress: tempData.validationResult.isValid ? 10 : 0, // 10% after validation
+        errorMessage: tempData.validationResult.isValid
+          ? null
+          : tempData.validationResult.errors?.join(', '),
+        courseId: null,
+        logs: [
+          {
+            level: ScormLogLevel.INFO,
+            message: 'SCORM package validation completed',
+            timestamp: new Date(tempData.timestamp),
+          },
+        ],
+      };
+    }
+
+    // Fallback to DB for completed/processing imports
     const scormImport = await this.scormImportRepository.findOne({
       where: { importId, importedBy: userId },
     });
 
     if (!scormImport) {
-      throw new NotFoundException('SCORM import not found');
+      throw new NotFoundException(
+        'SCORM import not found. The import may have expired (1 hour timeout) or the import ID is invalid.',
+      );
     }
 
     // Get recent logs
@@ -311,26 +454,171 @@ export class ScormImportService {
 
   /**
    * Get recent imports for user
+   * Includes both DB-persisted imports AND validation-only imports from temp cache
    */
   async getRecentImports(
     userId: string,
     limit: number = 10,
   ): Promise<RecentImportDto[]> {
-    const imports = await this.scormImportRepository.find({
+    // 1. Get imports from database
+    const dbImports = await this.scormImportRepository.find({
       where: { importedBy: userId },
       order: { importedAt: 'DESC' },
       take: limit,
       relations: ['course'],
     });
 
-    return imports.map((importItem) => ({
-      importId: importItem.importId,
-      courseTitle: importItem.importPreview?.title || 'Untitled Course',
-      importedAt: importItem.importedAt,
-      importedBy: importItem.importedBy,
-      status: importItem.importStatus,
-      courseId: importItem.courseId,
-    }));
+    // 2. Get validation-only imports from temp cache
+    const tempImports: RecentImportDto[] = [];
+    this.tempFileCache.forEach((tempData, importId) => {
+      if (tempData.userId === userId) {
+        // Extract module highlights
+        const moduleHighlights: string[] = [];
+        if (tempData.validationResult?.preview?.scormMetadata) {
+          const modules = this.extractModuleTitles(
+            tempData.validationResult.preview.scormMetadata,
+          );
+          moduleHighlights.push(...modules.slice(0, 3));
+        }
+
+        tempImports.push({
+          importId: importId,
+          courseTitle:
+            tempData.validationResult?.preview?.title || 'Untitled Course',
+          description: tempData.validationResult?.preview?.description || '',
+          importedAt: new Date(tempData.timestamp),
+          importedBy: tempData.userId,
+          status: tempData.validationResult?.isValid
+            ? ScormImportStatus.VALIDATING
+            : ScormImportStatus.FAILED,
+          courseId: null,
+          totalModules: tempData.validationResult?.preview?.totalModules || 0,
+          totalLessons: tempData.validationResult?.preview?.totalLessons || 0,
+          estimatedDuration:
+            tempData.validationResult?.preview?.estimatedDuration,
+          scormVersion: tempData.validationResult?.scormVersion,
+          moduleHighlights:
+            moduleHighlights.length > 0
+              ? moduleHighlights
+              : this.generateDefaultHighlights(
+                  tempData.validationResult?.preview?.totalModules || 0,
+                  tempData.validationResult?.preview?.totalLessons || 0,
+                ),
+        });
+      }
+    });
+
+    // 3. Map DB imports to DTO format
+    const dbImportDtos = dbImports.map((importItem) => {
+      // Extract module highlights (first 3 module titles) for preview
+      const moduleHighlights: string[] = [];
+      if (importItem.importPreview?.scormMetadata) {
+        const modules = this.extractModuleTitles(
+          importItem.importPreview.scormMetadata,
+        );
+        moduleHighlights.push(...modules.slice(0, 3)); // First 3 modules as bullet points
+      }
+
+      return {
+        importId: importItem.importId,
+        courseTitle: importItem.importPreview?.title || 'Untitled Course',
+        description: importItem.importPreview?.description || '',
+        importedAt: importItem.importedAt,
+        importedBy: importItem.importedBy,
+        status: importItem.importStatus,
+        courseId: importItem.courseId,
+        totalModules: importItem.importPreview?.totalModules || 0,
+        totalLessons: importItem.importPreview?.totalLessons || 0,
+        estimatedDuration: importItem.importPreview?.estimatedDuration,
+        scormVersion: importItem.scormVersion,
+        moduleHighlights:
+          moduleHighlights.length > 0
+            ? moduleHighlights
+            : this.generateDefaultHighlights(
+                importItem.importPreview?.totalModules || 0,
+                importItem.importPreview?.totalLessons || 0,
+              ),
+      };
+    });
+
+    // 4. Combine temp cache imports and DB imports
+    const allImports = [...tempImports, ...dbImportDtos];
+
+    // 5. Sort by date (most recent first) and limit
+    return allImports
+      .sort((a, b) => b.importedAt.getTime() - a.importedAt.getTime())
+      .slice(0, limit);
+  }
+
+  /**
+   * Extract module titles from SCORM metadata for preview
+   */
+  private extractModuleTitles(scormMetadata: any): string[] {
+    const titles: string[] = [];
+
+    try {
+      const manifestElement =
+        scormMetadata.manifest ||
+        scormMetadata['imsmanifest:manifest'] ||
+        scormMetadata;
+
+      if (!manifestElement) return titles;
+
+      const organizations =
+        manifestElement.organizations ||
+        manifestElement['imsmanifest:organizations'];
+
+      if (!organizations) return titles;
+
+      const organization =
+        organizations.organization || organizations['imsmanifest:organization'];
+
+      if (!organization) return titles;
+
+      const items = organization.item || organization['imsmanifest:item'];
+
+      if (!items) return titles;
+
+      const itemsArray = Array.isArray(items) ? items : [items];
+
+      itemsArray.forEach((item) => {
+        const title = item.title || `Module ${titles.length + 1}`;
+        titles.push(title);
+      });
+    } catch (error) {
+      this.logger.warn(`Failed to extract module titles: ${error.message}`);
+    }
+
+    return titles;
+  }
+
+  /**
+   * Generate default highlights when module titles not available
+   */
+  private generateDefaultHighlights(
+    totalModules: number,
+    totalLessons: number,
+  ): string[] {
+    const highlights: string[] = [];
+
+    if (totalModules > 0) {
+      highlights.push(
+        `${totalModules} ${totalModules === 1 ? 'module' : 'modules'}`,
+      );
+    }
+
+    if (totalLessons > 0) {
+      highlights.push(
+        `${totalLessons} ${totalLessons === 1 ? 'lesson' : 'lessons'}`,
+      );
+    }
+
+    if (highlights.length === 0) {
+      highlights.push('Interactive content');
+      highlights.push('Self-paced learning');
+    }
+
+    return highlights;
   }
 
   /**

@@ -89,6 +89,9 @@ export class RecentImportDto {
   @ApiProperty({ description: 'Course title' })
   courseTitle: string;
 
+  @ApiPropertyOptional({ description: 'Course description' })
+  description?: string;
+
   @ApiProperty({ description: 'Date imported' })
   importedAt: Date;
 
@@ -100,6 +103,26 @@ export class RecentImportDto {
 
   @ApiPropertyOptional({ description: 'Course ID if successfully imported' })
   courseId?: string | null;
+
+  @ApiPropertyOptional({ description: 'Total number of modules' })
+  totalModules?: number;
+
+  @ApiPropertyOptional({ description: 'Total number of lessons' })
+  totalLessons?: number;
+
+  @ApiPropertyOptional({ description: 'Estimated duration in minutes' })
+  estimatedDuration?: number;
+
+  @ApiPropertyOptional({
+    description: 'SCORM version (1.2 or 2004)',
+  })
+  scormVersion?: string;
+
+  @ApiPropertyOptional({
+    description: 'Preview of course modules (first 3 module titles)',
+    type: [String],
+  })
+  moduleHighlights?: string[];
 }
 
 export class ImportStatusDto {

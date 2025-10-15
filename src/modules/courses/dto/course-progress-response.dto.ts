@@ -59,7 +59,7 @@ export class LessonProgressDto {
   @IsOptional()
   @IsDate()
   @Type(() => Date)
-  firstAccessed?: Date;
+  firstAccessed?: Date | null;
 
   @ApiProperty({
     description: 'When lesson was last accessed',
@@ -68,7 +68,7 @@ export class LessonProgressDto {
   @IsOptional()
   @IsDate()
   @Type(() => Date)
-  lastAccessed?: Date;
+  lastAccessed?: Date | null;
 
   @ApiProperty({
     description: 'When lesson was completed',
@@ -77,7 +77,7 @@ export class LessonProgressDto {
   @IsOptional()
   @IsDate()
   @Type(() => Date)
-  completedAt?: Date;
+  completedAt?: Date | null;
 
   @ApiProperty({
     description: 'Score achieved (if applicable)',
@@ -226,7 +226,7 @@ export class CourseProgressSummaryDto {
   @IsOptional()
   @IsDate()
   @Type(() => Date)
-  firstAccessed?: Date;
+  firstAccessed?: Date | null;
 
   @ApiProperty({
     description: 'When course was last accessed',
@@ -235,7 +235,7 @@ export class CourseProgressSummaryDto {
   @IsOptional()
   @IsDate()
   @Type(() => Date)
-  lastAccessed?: Date;
+  lastAccessed?: Date | null;
 
   @ApiProperty({
     description: 'When course was completed',
@@ -244,7 +244,7 @@ export class CourseProgressSummaryDto {
   @IsOptional()
   @IsDate()
   @Type(() => Date)
-  completedAt?: Date;
+  completedAt?: Date | null;
 
   @ApiProperty({
     description: 'Modules with their progress details',
@@ -271,4 +271,3 @@ export class CourseProgressResponseDto {
   @Type(() => CourseProgressSummaryDto)
   data: CourseProgressSummaryDto;
 }
-

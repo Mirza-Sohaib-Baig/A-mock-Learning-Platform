@@ -30,13 +30,14 @@ export interface VideoProgressEvent {
 export interface LessonProgressUpdate {
   courseId: string;
   lessonSlug: string;
-  moduleSlug?: string;
+  moduleSlug: string;
   completionStatus?: UnifiedCompletionStatus;
   progressPercentage?: number;
   timeSpent?: number;
   score?: number;
   passed?: boolean;
   bookmark?: string;
+  completedAt?: Date;
   contentProgress?: any;
   scormData?: any;
   metadata?: any;
@@ -134,6 +135,41 @@ export class UnifiedProgressService {
       updateData.courseId,
     );
 
+    // Validate that the lesson belongs to the specified module
+    const course = await this.courseRepository.findOne({
+      where: { courseId: updateData.courseId },
+    });
+
+    if (!course) {
+      throw new NotFoundException('Course not found');
+    }
+
+    const manifest = course.manifest;
+    if (!manifest || !manifest.modules) {
+      throw new NotFoundException('Course manifest is missing or invalid');
+    }
+
+    // Find the module and verify the lesson exists in it
+    const targetModule = manifest.modules.find(
+      (m: any) => m.slug === updateData.moduleSlug,
+    );
+
+    if (!targetModule) {
+      throw new NotFoundException(
+        `Module '${updateData.moduleSlug}' not found in course`,
+      );
+    }
+
+    const targetLesson = targetModule.lessons?.find(
+      (l: any) => l.slug === updateData.lessonSlug,
+    );
+
+    if (!targetLesson) {
+      throw new NotFoundException(
+        `Lesson '${updateData.lessonSlug}' not found in module '${updateData.moduleSlug}'`,
+      );
+    }
+
     // Update lesson progress with safe values
     progress.updateLessonProgress(updateData.lessonSlug, {
       completionStatus: updateData.completionStatus,
@@ -142,6 +178,7 @@ export class UnifiedProgressService {
       score: updateData.score,
       passed: updateData.passed,
       bookmark: updateData.bookmark,
+      completedAt: updateData.completedAt,
       contentProgress: updateData.contentProgress,
       scormData: updateData.scormData,
       metadata: updateData.metadata,
@@ -149,12 +186,8 @@ export class UnifiedProgressService {
     });
 
     // Update current lesson
-    if (updateData.lessonSlug) {
-      progress.currentLessonSlug = updateData.lessonSlug;
-    }
-    if (updateData.moduleSlug) {
-      progress.currentModuleSlug = updateData.moduleSlug;
-    }
+    progress.currentLessonSlug = updateData.lessonSlug;
+    progress.currentModuleSlug = updateData.moduleSlug;
 
     // Update timestamps
     if (!progress.firstAccessed) {
@@ -167,7 +200,7 @@ export class UnifiedProgressService {
 
     const savedProgress = await this.unifiedProgressRepository.save(progress);
     this.logger.log(
-      `Updated lesson progress for user ${userId}, lesson ${updateData.lessonSlug}`,
+      `Updated lesson progress for user ${userId}, module ${updateData.moduleSlug}, lesson ${updateData.lessonSlug}`,
     );
 
     return savedProgress;

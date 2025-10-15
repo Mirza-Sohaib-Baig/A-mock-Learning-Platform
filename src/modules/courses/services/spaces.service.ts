@@ -490,9 +490,19 @@ export class SpacesService {
       'audio/wav',
       'application/zip',
       'application/x-rar-compressed',
+      'application/x-7z-compressed',
+      'application/x-tar',
+      'application/gzip',
       'application/octet-stream',
+      'application/vnd.ms-fontobject',
+      'application/x-shockwave-flash',
       'text/csv',
-      'application/csv'
+      'application/csv',
+      // Font types
+      'font/woff',
+      'font/woff2',
+      'font/ttf',
+      'font/otf',
     ];
     
     const isBinary = binaryTypes.includes(contentType);

@@ -336,21 +336,21 @@ export class UnifiedCourseProgress {
     nullable: true,
     name: 'first_accessed',
   })
-  firstAccessed: Date;
+  firstAccessed: Date | null;
 
   @Column({
     type: 'timestamp',
     nullable: true,
     name: 'last_accessed',
   })
-  lastAccessed: Date;
+  lastAccessed: Date | null;
 
   @Column({
     type: 'timestamp',
     nullable: true,
     name: 'completed_at',
   })
-  completedAt: Date;
+  completedAt: Date | null;
 
   // Metadata
   @Column({
@@ -485,6 +485,7 @@ export class UnifiedCourseProgress {
     if (this.completedLessons === this.totalLessons && this.totalLessons > 0) {
       this.overallCompletionStatus = UnifiedCompletionStatus.COMPLETED;
       this.overallSuccessStatus = UnifiedSuccessStatus.PASSED;
+      // Set course completedAt only when ALL lessons are completed
       if (!this.completedAt) {
         this.completedAt = new Date();
       }
