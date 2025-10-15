@@ -31,6 +31,7 @@ import {
   ActivityHoursFilterDto,
   AssignmentsFilterDto,
   WebinarsFilterDto,
+  TrackCourseTimeDto,
 } from '../dto/learner-dashboard-filter.dto';
 
 @Injectable()
@@ -50,7 +51,7 @@ export class LearnerDashboardService {
     private readonly webinarRepository: Repository<Webinar>,
     @InjectRepository(WebinarRegistration)
     private readonly webinarRegistrationRepository: Repository<WebinarRegistration>,
-  ) {}
+  ) { }
 
   async getDashboardData(userId: string): Promise<LearnerDashboardResponseDto> {
     // Verify user exists
@@ -168,20 +169,20 @@ export class LearnerDashboardService {
       updatedAt: course.updatedAt || undefined,
       instructor: course.instructor
         ? {
-            userId: course.instructor.userId,
-            firstName: course.instructor.firstName || undefined,
-            lastName: course.instructor.lastName || undefined,
-            email: course.instructor.email,
-            profileImageUrl: course.instructor.imageUrl || undefined,
-          }
+          userId: course.instructor.userId,
+          firstName: course.instructor.firstName || undefined,
+          lastName: course.instructor.lastName || undefined,
+          email: course.instructor.email,
+          profileImageUrl: course.instructor.imageUrl || undefined,
+        }
         : undefined,
       enrollment: enrollment
         ? {
-            enrollmentId: enrollment.enrollmentId,
-            enrollmentDate: enrollment.enrollmentDate,
-            enrollmentStatus: enrollment.enrollmentStatus,
-            completionDate: enrollment.completionDate || undefined,
-          }
+          enrollmentId: enrollment.enrollmentId,
+          enrollmentDate: enrollment.enrollmentDate,
+          enrollmentStatus: enrollment.enrollmentStatus,
+          completionDate: enrollment.completionDate || undefined,
+        }
         : undefined,
       progressDetails,
       recentActivity: recentActivity.map((activity) => ({
@@ -266,6 +267,16 @@ export class LearnerDashboardService {
         break;
     }
 
+    // Debug: Log the date range being used
+    console.log('🔍 Activity Hours Debug:', {
+      userId,
+      dateRange: {
+        start: dateRange.start.toISOString(),
+        end: dateRange.end.toISOString(),
+      },
+      filterBy,
+    });
+
     // Get activity data for the date range
     const activities = await this.learnerActivityRepository
       .createQueryBuilder('la')
@@ -282,23 +293,42 @@ export class LearnerDashboardService {
       .orderBy('date', 'ASC')
       .getRawMany();
 
+    // Debug: Log the raw query results
+    console.log('🔍 Raw activities query result:', activities);
+
     // Transform to response format
-    const data: ActivityDataPointDto[] = activities.map((activity) => ({
-      date: activity.date,
-      hours: Math.round((activity.totalMinutes / 60) * 100) / 100, // Round to 2 decimal places
-    }));
+    const data: ActivityDataPointDto[] = activities.map((activity) => {
+      // Handle both camelCase and lowercase field names from SQL
+      const totalMinutesStr = activity.totalMinutes || activity.totalminutes || '0';
+      const totalMinutes = parseInt(totalMinutesStr);
+      const hours = Math.round((totalMinutes / 60) * 1000) / 1000; // Round to 3 decimal places
+
+      console.log('🔍 Activity calculation:', {
+        date: activity.date,
+        totalMinutes: activity.totalMinutes,
+        totalminutes: activity.totalminutes,
+        totalMinutesStr,
+        parsedTotalMinutes: totalMinutes,
+        calculatedHours: hours,
+      });
+
+      return {
+        date: activity.date,
+        hours,
+      };
+    });
 
     const totalHours = data.reduce((sum, point) => sum + point.hours, 0);
     const dayCount = Math.ceil(
       (dateRange.end.getTime() - dateRange.start.getTime()) /
-        (1000 * 60 * 60 * 24),
+      (1000 * 60 * 60 * 24),
     );
     const averageDailyHours =
       dayCount > 0 ? Math.round((totalHours / dayCount) * 100) / 100 : 0;
 
     return {
       data,
-      totalHours: Math.round(totalHours * 100) / 100,
+      totalHours: Math.round(totalHours * 1000) / 1000, // Round to 3 decimal places for consistency
       averageDailyHours,
     };
   }
@@ -324,7 +354,7 @@ export class LearnerDashboardService {
       status: enrollment.enrollmentStatus,
       instructorName:
         enrollment.course.instructor?.firstName &&
-        enrollment.course.instructor?.lastName
+          enrollment.course.instructor?.lastName
           ? `${enrollment.course.instructor.firstName} ${enrollment.course.instructor.lastName}`
           : enrollment.course.instructor?.email,
       level: enrollment.course.level || undefined,
@@ -420,7 +450,7 @@ export class LearnerDashboardService {
       .getRawOne();
 
     const totalMinutes = parseInt(result?.totalMinutes || '0');
-    return Math.round((totalMinutes / 60) * 100) / 100; // Convert to hours and round to 2 decimal places
+    return Math.round((totalMinutes / 60) * 1000) / 1000; // Convert to hours and round to 3 decimal places
   }
 
   private calculateProgressPercentage(progressDetails: any): number {
@@ -484,6 +514,101 @@ export class LearnerDashboardService {
       lastCompletedLesson: progressDetails.lastCompletedLesson || undefined,
       currentModule: progressDetails.currentModule || undefined,
       nextLesson: progressDetails.nextLesson || undefined,
+    };
+  }
+
+  /**
+   * Track course time spent for activity hours calculation
+   */
+  async trackCourseTime(
+    userId: string,
+    dto: TrackCourseTimeDto,
+  ): Promise<{
+    courseId: string;
+    timeSpent: number;
+    totalTimeSpent: number;
+  }> {
+    // Verify user exists
+    const user = await this.userRepository.findOne({
+      where: { userId },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    // Verify course exists
+    const course = await this.courseRepository.findOne({
+      where: { courseId: dto.courseId },
+    });
+
+    if (!course) {
+      throw new NotFoundException('Course not found');
+    }
+
+    // Create learner activity record
+    const activity = this.learnerActivityRepository.create({
+      userId,
+      courseId: dto.courseId,
+      activityType: ActivityType.COURSE_ACCESS,
+      activityDescription: 'Course content viewing',
+      durationMinutes: Math.max(1, Math.round(dto.timeSpent / 60)), // Convert seconds to minutes, minimum 1 minute
+      metadata: {
+        trackingMethod: 'interval',
+        timestamp: dto.timestamp,
+        timeSpentSeconds: dto.timeSpent,
+        durationMinutesExact: dto.timeSpent / 60, // Store exact minutes in metadata
+      },
+      activityDate: new Date(dto.timestamp),
+    });
+
+    const savedActivity = await this.learnerActivityRepository.save(activity);
+    console.log('🔍 Saved activity record:', {
+      activityId: savedActivity.activityId,
+      userId: savedActivity.userId,
+      courseId: savedActivity.courseId,
+      activityType: savedActivity.activityType,
+      durationMinutes: savedActivity.durationMinutes,
+      activityDate: savedActivity.activityDate.toISOString(),
+    });
+
+    // Update course progress with total time spent
+    let courseProgress = await this.courseProgressRepository.findOne({
+      where: {
+        userId,
+        courseId: dto.courseId,
+      },
+    });
+
+    if (!courseProgress) {
+      // Create new course progress record if it doesn't exist
+      courseProgress = this.courseProgressRepository.create({
+        userId,
+        courseId: dto.courseId,
+        progressDetails: {
+          totalTimeSpent: dto.timeSpent,
+          progressPercentage: 0,
+        },
+        lastAccessed: new Date(dto.timestamp),
+      });
+    } else {
+      // Update existing course progress
+      const currentTimeSpent = courseProgress.progressDetails?.totalTimeSpent || 0;
+      courseProgress.progressDetails = {
+        ...courseProgress.progressDetails,
+        totalTimeSpent: currentTimeSpent + dto.timeSpent,
+      };
+      courseProgress.lastAccessed = new Date(dto.timestamp);
+    }
+
+    await this.courseProgressRepository.save(courseProgress);
+
+    const totalTimeSpent = courseProgress.progressDetails?.totalTimeSpent || dto.timeSpent;
+
+    return {
+      courseId: dto.courseId,
+      timeSpent: dto.timeSpent,
+      totalTimeSpent,
     };
   }
 }

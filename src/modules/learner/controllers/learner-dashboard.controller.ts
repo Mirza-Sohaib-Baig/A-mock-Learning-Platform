@@ -1,6 +1,8 @@
 import {
   Controller,
   Get,
+  Post,
+  Body,
   Query,
   UseGuards,
   Req,
@@ -13,6 +15,7 @@ import {
   ApiOperation,
   ApiResponse,
   ApiQuery,
+  ApiBody,
   ApiBearerAuth,
 } from '@nestjs/swagger';
 import { LearnerDashboardService } from '../services/learner-dashboard.service';
@@ -29,6 +32,7 @@ import {
   ActivityHoursFilterDto,
   AssignmentsFilterDto,
   WebinarsFilterDto,
+  TrackCourseTimeDto,
 } from '../dto/learner-dashboard-filter.dto';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
@@ -51,7 +55,7 @@ interface AuthenticatedRequest extends ExpressRequest {
 export class LearnerDashboardController {
   constructor(
     private readonly learnerDashboardService: LearnerDashboardService,
-  ) {}
+  ) { }
 
   @Get()
   @HttpCode(HttpStatus.OK)
@@ -288,5 +292,74 @@ export class LearnerDashboardController {
       throw new UnauthorizedException('User ID not found in request');
     }
     return this.learnerDashboardService.getWebinars(userId, filterDto);
+  }
+
+  @Post('track-time')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Track course time spent',
+    description:
+      'Track time spent on course content for activity hours calculation. This endpoint is called by the frontend every 30 seconds to record learning time.',
+  })
+  @ApiBody({
+    type: TrackCourseTimeDto,
+    description: 'Course time tracking data',
+    examples: {
+      interval: {
+        summary: '30-second interval tracking',
+        value: {
+          courseId: '550e8400-e29b-41d4-a716-446655440000',
+          timeSpent: 30,
+          timestamp: '2024-01-15T10:30:00Z',
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Time tracked successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        message: { type: 'string' },
+        data: {
+          type: 'object',
+          properties: {
+            courseId: { type: 'string' },
+            timeSpent: { type: 'number' },
+            totalTimeSpent: { type: 'number' },
+          },
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'Invalid request data',
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'User not authenticated',
+  })
+  async trackCourseTime(
+    @Body() dto: TrackCourseTimeDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('User ID not found in request');
+    }
+
+    const result = await this.learnerDashboardService.trackCourseTime(
+      userId,
+      dto,
+    );
+
+    return {
+      success: true,
+      message: 'Time tracked successfully',
+      data: result,
+    };
   }
 }

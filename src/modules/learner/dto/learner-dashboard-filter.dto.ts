@@ -124,3 +124,29 @@ export class WebinarsFilterDto {
   daysAhead?: number = 30;
 }
 
+export class TrackCourseTimeDto {
+  @ApiProperty({
+    description: 'Course ID to track time for',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @IsString()
+  courseId: string;
+
+  @ApiProperty({
+    description: 'Time spent in seconds',
+    example: 30,
+    minimum: 1,
+  })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  timeSpent: number;
+
+  @ApiProperty({
+    description: 'Timestamp when the time was tracked',
+    example: '2024-01-15T10:30:00Z',
+  })
+  @IsDateString()
+  timestamp: string;
+}
+
