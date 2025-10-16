@@ -21,7 +21,7 @@ import { RQAssessmentStatus } from '../enums/assessment-status.enum';
 @Index(['organizationId'])
 @Index(['status'])
 export class RQResilienceAssessment {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', { name: 'assessment_id' })
   assessmentId: string;
 
   @Column({ type: 'varchar', length: 255 })
@@ -33,10 +33,10 @@ export class RQResilienceAssessment {
   @Column({ type: 'text', nullable: true })
   instructions: string;
 
-  @Column({ type: 'uuid', nullable: true })
+  @Column({ type: 'uuid', nullable: true, name: 'course_id' })
   courseId: string;
 
-  @Column({ type: 'uuid', nullable: true })
+  @Column({ type: 'uuid', nullable: true, name: 'organization_id' })
   organizationId: string | null;
 
   @Column({ type: 'uuid', nullable: true, name: 'created_by' })
@@ -49,25 +49,25 @@ export class RQResilienceAssessment {
   })
   status: string;
 
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamp', nullable: true, name: 'published_at' })
   publishedAt: Date;
 
-  @Column({ type: 'boolean', default: true })
+  @Column({ type: 'boolean', default: true, name: 'is_active' })
   isActive: boolean;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
 
   // Relations
   @ManyToOne(() => Course, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'courseId' })
+  @JoinColumn({ name: 'course_id' })
   course: Course;
 
   @ManyToOne(() => Organization, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'organizationId' })
+  @JoinColumn({ name: 'organization_id' })
   organization: Organization;
 
   @ManyToOne(() => User)

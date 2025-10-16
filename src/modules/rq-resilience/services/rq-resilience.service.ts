@@ -16,6 +16,7 @@ import { CreateAssessmentDto } from '../dto/create-assessment.dto';
 import { UpdateAssessmentDto } from '../dto/update-assessment.dto';
 import { CreateSectionDto } from '../dto/create-section.dto';
 import { UpdateSectionDto } from '../dto/update-section.dto';
+import { ReorderSectionsDto } from '../dto/reorder-sections.dto';
 import { CreateQuestionDto } from '../dto/create-question.dto';
 import { UpdateQuestionDto } from '../dto/update-question.dto';
 import { ReorderQuestionsDto } from '../dto/reorder-questions.dto';
@@ -653,6 +654,54 @@ export class RQResilienceService {
       }
       this.logger.error(`Failed to fetch response: ${error.message}`, error.stack);
       throw new InternalServerErrorException('Failed to fetch response');
+    }
+  }
+
+  // ==================== Section Reordering ====================
+
+  async reorderSections(
+    assessmentId: string,
+    reorderSectionsDto: ReorderSectionsDto,
+    user?: any,
+  ): Promise<RQAssessmentSection[]> {
+    try {
+      // Verify assessment exists and user has access
+      await this.findAssessmentById(assessmentId, user);
+
+      const { sections } = reorderSectionsDto;
+      
+      // Update each section's order
+      const updatedSections: RQAssessmentSection[] = [];
+      
+      for (const sectionOrder of sections) {
+        const section = await this.sectionRepository.findOne({
+          where: { 
+            sectionId: sectionOrder.sectionId,
+            assessmentId 
+          },
+        });
+
+        if (!section) {
+          throw new NotFoundException(`Section with ID ${sectionOrder.sectionId} not found`);
+        }
+
+        section.order = sectionOrder.order;
+        const updatedSection = await this.sectionRepository.save(section);
+        updatedSections.push(updatedSection);
+      }
+
+      // Return all sections for the assessment in their new order
+      return await this.sectionRepository.find({
+        where: { assessmentId },
+        order: { order: 'ASC' },
+        relations: ['questions'],
+      });
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      this.logger.error(`Failed to reorder sections: ${error.message}`, error.stack);
+      throw new InternalServerErrorException('Failed to reorder sections');
     }
   }
 }

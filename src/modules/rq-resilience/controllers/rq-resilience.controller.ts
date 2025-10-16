@@ -22,6 +22,7 @@ import { CreateAssessmentDto } from '../dto/create-assessment.dto';
 import { UpdateAssessmentDto } from '../dto/update-assessment.dto';
 import { CreateSectionDto } from '../dto/create-section.dto';
 import { UpdateSectionDto } from '../dto/update-section.dto';
+import { ReorderSectionsDto } from '../dto/reorder-sections.dto';
 import { CreateQuestionDto } from '../dto/create-question.dto';
 import { UpdateQuestionDto } from '../dto/update-question.dto';
 import { ReorderQuestionsDto } from '../dto/reorder-questions.dto';
@@ -172,6 +173,20 @@ export class RQResilienceController {
   @ApiResponse({ status: 404, description: 'Section not found' })
   async deleteSection(@Param('sectionId') sectionId: string, @Request() req: any) {
     await this.rqResilienceService.deleteSection(sectionId, req.user);
+  }
+
+  @Patch('assessments/:assessmentId/sections/reorder')
+  @Roles(Role.Admin)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reorder sections within an assessment' })
+  @ApiResponse({ status: 200, description: 'Sections reordered successfully' })
+  @ApiResponse({ status: 404, description: 'Assessment not found' })
+  async reorderSections(
+    @Param('assessmentId') assessmentId: string,
+    @Body() reorderSectionsDto: ReorderSectionsDto,
+    @Request() req: any,
+  ) {
+    return this.rqResilienceService.reorderSections(assessmentId, reorderSectionsDto, req.user);
   }
 
   // ==================== Question Endpoints ====================

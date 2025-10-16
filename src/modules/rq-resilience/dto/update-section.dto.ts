@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsOptional, IsNumber } from 'class-validator';
+import { IsString, IsOptional, IsNumber, IsBoolean } from 'class-validator';
 
 export class UpdateSectionDto {
   @ApiProperty({
@@ -28,5 +28,14 @@ export class UpdateSectionDto {
   @IsNumber()
   @IsOptional()
   order?: number;
+
+  @ApiProperty({
+    description: 'Whether the section is required',
+    example: true,
+    required: false,
+  })
+  @IsBoolean()
+  @IsOptional()
+  isRequired?: boolean;
 }
 

@@ -15,35 +15,35 @@ import { RQAssessmentQuestion } from './rq-assessment-question.entity';
 @Index(['responseId'])
 @Index(['questionId'])
 export class RQAssessmentAnswer {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', { name: 'answer_id' })
   answerId: string;
 
-  @Column({ type: 'uuid' })
+  @Column({ type: 'uuid', name: 'response_id' })
   responseId: string;
 
-  @Column({ type: 'uuid' })
+  @Column({ type: 'uuid', name: 'question_id' })
   questionId: string;
 
-  @Column({ type: 'jsonb' })
+  @Column({ type: 'jsonb', name: 'answer_value' })
   answerValue: any; // Flexible to store any answer type
 
-  @CreateDateColumn()
+  @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
 
   // Relations
   @ManyToOne(() => RQAssessmentResponse, (response) => response.answers, {
     onDelete: 'CASCADE',
   })
-  @JoinColumn({ name: 'responseId' })
+  @JoinColumn({ name: 'response_id' })
   response: RQAssessmentResponse;
 
   @ManyToOne(() => RQAssessmentQuestion, (question) => question.answers, {
     onDelete: 'CASCADE',
   })
-  @JoinColumn({ name: 'questionId' })
+  @JoinColumn({ name: 'question_id' })
   question: RQAssessmentQuestion;
 }
 

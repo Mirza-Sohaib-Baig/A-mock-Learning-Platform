@@ -19,19 +19,19 @@ import { RQResponseStatus } from '../enums/response-status.enum';
 @Index(['userId'])
 @Index(['status'])
 export class RQAssessmentResponse {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', { name: 'response_id' })
   responseId: string;
 
-  @Column({ type: 'uuid' })
+  @Column({ type: 'uuid', name: 'assessment_id' })
   assessmentId: string;
 
-  @Column({ type: 'uuid' })
+  @Column({ type: 'uuid', name: 'user_id' })
   userId: string;
 
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP', name: 'started_at' })
   startedAt: Date;
 
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamp', nullable: true, name: 'submitted_at' })
   submittedAt: Date;
 
   @Column({
@@ -41,21 +41,21 @@ export class RQAssessmentResponse {
   })
   status: string;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
 
   // Relations
   @ManyToOne(() => RQResilienceAssessment, (assessment) => assessment.responses, {
     onDelete: 'CASCADE',
   })
-  @JoinColumn({ name: 'assessmentId' })
+  @JoinColumn({ name: 'assessment_id' })
   assessment: RQResilienceAssessment;
 
   @ManyToOne(() => User)
-  @JoinColumn({ name: 'userId', referencedColumnName: 'userId' })
+  @JoinColumn({ name: 'user_id', referencedColumnName: 'userId' })
   user: User;
 
   @OneToMany(() => RQAssessmentAnswer, (answer) => answer.response, {
