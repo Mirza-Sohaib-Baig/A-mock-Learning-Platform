@@ -84,42 +84,42 @@ export class MigrateDataToUnifiedTable1757300000002 implements MigrationInterfac
     await queryRunner.query(`
       WITH lesson_progress_aggregated AS (
         SELECT 
-          lp."userId",
-          lp."courseId",
+          lp.user_id,
+          lp.course_id,
           jsonb_object_agg(
-            lp."lessonSlug",
+            lp.lesson_slug,
             jsonb_build_object(
               'completionStatus', 
               CASE 
-                WHEN lp."completionStatus" = 'not_attempted' THEN 'not_started'
-                WHEN lp."completionStatus" = 'incomplete' THEN 'in_progress'
-                WHEN lp."completionStatus" = 'completed' THEN 'completed'
-                WHEN lp."completionStatus" = 'unknown' THEN 'failed'
+                WHEN lp.completion_status = 'not_attempted' THEN 'not_started'
+                WHEN lp.completion_status = 'incomplete' THEN 'in_progress'
+                WHEN lp.completion_status = 'completed' THEN 'completed'
+                WHEN lp.completion_status = 'unknown' THEN 'failed'
                 ELSE 'not_started'
               END,
-              'progressPercentage', lp."progressMeasure",
-              'timeSpent', lp."timeSpent",
-              'firstAccessed', lp."lastAccessed",
-              'lastAccessed', lp."lastAccessed",
-              'completedAt', lp."completedAt",
-              'score', NULL,
-              'passingScore', NULL,
-              'passed', NULL,
-              'attemptsCount', 0,
-              'bookmark', NULL,
-              'contentProgress', COALESCE(lp."scormData", '{}'::jsonb),
-              'scormData', COALESCE(lp."scormData", '{}'::jsonb),
-              'metadata', COALESCE(lp."metadata", '{}'::jsonb)
+              'progressPercentage', lp.progress_percentage,
+              'timeSpent', lp.time_spent,
+              'firstAccessed', lp.first_accessed,
+              'lastAccessed', lp.last_accessed,
+              'completedAt', lp.completed_at,
+              'score', lp.score,
+              'passingScore', lp.passing_score,
+              'passed', lp.passed,
+              'attemptsCount', lp.attempts_count,
+              'bookmark', lp.bookmark,
+              'contentProgress', COALESCE(lp.content_progress, '{}'::jsonb),
+              'scormData', COALESCE(lp.scorm_data, '{}'::jsonb),
+              'metadata', COALESCE(lp.metadata, '{}'::jsonb)
             )
           ) as aggregated_lesson_progress
         FROM lesson_progress lp
-        GROUP BY lp."userId", lp."courseId"
+        GROUP BY lp.user_id, lp.course_id
       )
       UPDATE course_progress_unified 
       SET lesson_progress = lpa.aggregated_lesson_progress
       FROM lesson_progress_aggregated lpa
-      WHERE course_progress_unified.user_id = lpa."userId" 
-      AND course_progress_unified.course_id = lpa."courseId"
+      WHERE course_progress_unified.user_id = lpa.user_id 
+      AND course_progress_unified.course_id = lpa.course_id
     `);
 
     console.log('Migrated lesson_progress data');
@@ -128,40 +128,42 @@ export class MigrateDataToUnifiedTable1757300000002 implements MigrationInterfac
     await queryRunner.query(`
       WITH scorm_sessions_aggregated AS (
         SELECT 
-          ss."userId",
-          ss."courseId",
+          ss.user_id,
+          ss.course_id,
           jsonb_object_agg(
-            ss."sessionId",
+            ss.session_id,
             jsonb_build_object(
-              'sessionId', ss."sessionId",
-              'scoId', ss."scoId",
-              'lessonSlug', ss."lessonSlug",
-              'moduleSlug', ss."moduleSlug",
-              'sessionStatus', ss."status",
-              'completionStatus', COALESCE(ss."scormData"->>'completionStatus', 'unknown'),
-              'successStatus', COALESCE(ss."scormData"->>'successStatus', 'unknown'),
-              'progressMeasure', COALESCE((ss."scormData"->>'progressMeasure')::decimal, 0),
-              'scoreScaled', COALESCE((ss."scormData"->>'scoreScaled')::decimal, 0),
-              'scoreRaw', COALESCE((ss."scormData"->>'scoreRaw')::decimal, 0),
-              'sessionTime', ss."totalTime",
-              'totalTime', ss."totalTime",
-              'lessonLocation', COALESCE(ss."scormData"->>'lessonLocation', ''),
-              'suspendData', COALESCE(ss."scormData"->>'suspendData', ''),
-              'interactions', COALESCE(ss."scormData"->'interactions', '{}'::jsonb),
-              'objectives', COALESCE(ss."scormData"->'objectives', '{}'::jsonb),
-              'metadata', COALESCE(ss."metadata", '{}'::jsonb),
-              'createdAt', ss."createdAt",
-              'lastAccessed', ss."updatedAt"
+              'sessionId', ss.session_id,
+              'scoId', ss.sco_id,
+              'lessonSlug', ss.lesson_slug,
+              'moduleSlug', ss.module_slug,
+              'sessionStatus', ss.session_status,
+              'completionStatus', ss.completion_status,
+              'successStatus', ss.success_status,
+              'progressMeasure', ss.progress_measure,
+              'scoreScaled', ss.score_scaled,
+              'scoreRaw', ss.score_raw,
+              'scoreMin', ss.score_min,
+              'scoreMax', ss.score_max,
+              'sessionTime', ss.session_time,
+              'totalTime', ss.total_time,
+              'lessonLocation', ss.lesson_location,
+              'suspendData', ss.suspend_data,
+              'interactions', COALESCE(ss.interactions, '{}'::jsonb),
+              'objectives', COALESCE(ss.objectives, '{}'::jsonb),
+              'metadata', COALESCE(ss.metadata, '{}'::jsonb),
+              'createdAt', ss.created_at,
+              'lastAccessed', ss.last_accessed
             )
           ) as aggregated_sessions
         FROM scorm_sessions ss
-        GROUP BY ss."userId", ss."courseId"
+        GROUP BY ss.user_id, ss.course_id
       )
       UPDATE course_progress_unified 
       SET scorm_sessions = ssa.aggregated_sessions
       FROM scorm_sessions_aggregated ssa
-      WHERE course_progress_unified.user_id = ssa."userId" 
-      AND course_progress_unified.course_id = ssa."courseId"
+      WHERE course_progress_unified.user_id = ssa.user_id 
+      AND course_progress_unified.course_id = ssa.course_id
     `);
 
     console.log('Migrated scorm_sessions data');
@@ -259,39 +261,41 @@ export class MigrateDataToUnifiedTable1757300000002 implements MigrationInterfac
     await queryRunner.query(`
       WITH scorm_sessions_aggregated AS (
         SELECT 
-          ss."userId",
-          ss."courseId",
+          ss.user_id,
+          ss.course_id,
           jsonb_object_agg(
-            ss."sessionId",
+            ss.session_id,
             jsonb_build_object(
-              'sessionId', ss."sessionId",
-              'scoId', ss."scoId",
-              'lessonSlug', ss."lessonSlug",
-              'moduleSlug', ss."moduleSlug",
-              'sessionStatus', ss."status",
-              'completionStatus', COALESCE(ss."scormData"->>'completionStatus', 'unknown'),
-              'successStatus', COALESCE(ss."scormData"->>'successStatus', 'unknown'),
-              'progressMeasure', COALESCE((ss."scormData"->>'progressMeasure')::decimal, 0),
-              'scoreScaled', COALESCE((ss."scormData"->>'scoreScaled')::decimal, 0),
-              'scoreRaw', COALESCE((ss."scormData"->>'scoreRaw')::decimal, 0),
-              'sessionTime', ss."totalTime",
-              'totalTime', ss."totalTime",
-              'lessonLocation', COALESCE(ss."scormData"->>'lessonLocation', ''),
-              'suspendData', COALESCE(ss."scormData"->>'suspendData', ''),
-              'interactions', COALESCE(ss."scormData"->'interactions', '{}'::jsonb),
-              'objectives', COALESCE(ss."scormData"->'objectives', '{}'::jsonb),
-              'metadata', COALESCE(ss."metadata", '{}'::jsonb),
-              'createdAt', ss."createdAt",
-              'lastAccessed', ss."updatedAt"
+              'sessionId', ss.session_id,
+              'scoId', ss.sco_id,
+              'lessonSlug', ss.lesson_slug,
+              'moduleSlug', ss.module_slug,
+              'sessionStatus', ss.session_status,
+              'completionStatus', ss.completion_status,
+              'successStatus', ss.success_status,
+              'progressMeasure', ss.progress_measure,
+              'scoreScaled', ss.score_scaled,
+              'scoreRaw', ss.score_raw,
+              'scoreMin', ss.score_min,
+              'scoreMax', ss.score_max,
+              'sessionTime', ss.session_time,
+              'totalTime', ss.total_time,
+              'lessonLocation', ss.lesson_location,
+              'suspendData', ss.suspend_data,
+              'interactions', COALESCE(ss.interactions, '{}'::jsonb),
+              'objectives', COALESCE(ss.objectives, '{}'::jsonb),
+              'metadata', COALESCE(ss.metadata, '{}'::jsonb),
+              'createdAt', ss.created_at,
+              'lastAccessed', ss.last_accessed
             )
           ) as aggregated_sessions
         FROM scorm_sessions ss
         WHERE NOT EXISTS (
           SELECT 1 FROM course_progress_unified 
-          WHERE course_progress_unified.user_id = ss."userId" 
-          AND course_progress_unified.course_id = ss."courseId"
+          WHERE course_progress_unified.user_id = ss.user_id 
+          AND course_progress_unified.course_id = ss.course_id
         )
-        GROUP BY ss."userId", ss."courseId"
+        GROUP BY ss.user_id, ss.course_id
       )
       INSERT INTO course_progress_unified (
         user_id,
@@ -304,8 +308,8 @@ export class MigrateDataToUnifiedTable1757300000002 implements MigrationInterfac
         updated_at
       )
       SELECT 
-        ssa."userId",
-        ssa."courseId",
+        ssa.user_id,
+        ssa.course_id,
         0 as overall_progress_percentage,
         'not_started' as overall_completion_status,
         0 as total_lessons,
