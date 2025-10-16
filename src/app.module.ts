@@ -22,6 +22,7 @@ import { ScormProgressModule } from './modules/scorm-progress/scorm-progress.mod
 import { AssignmentsModule } from './modules/assignments/assignments.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
+import { RQResilienceModule } from './modules/rq-resilience/rq-resilience.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 
 @Module({
@@ -58,6 +59,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
     AssignmentsModule, // Added AssignmentsModule
     AdminModule, // Added AdminModule
     OrganizationsModule, // Added OrganizationsModule
+    RQResilienceModule, // Added RQResilienceModule
   ],
   controllers: [AppController],
   providers: [AppService],
