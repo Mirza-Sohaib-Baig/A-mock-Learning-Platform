@@ -31,8 +31,10 @@ export class CreateAssessmentDto {
   @ApiProperty({
     description: 'Course ID this assessment belongs to',
     example: '550e8400-e29b-41d4-a716-446655440000',
+    required: false,
   })
   @IsUUID()
-  courseId: string;
+  @IsOptional()
+  courseId?: string;
 }
 
