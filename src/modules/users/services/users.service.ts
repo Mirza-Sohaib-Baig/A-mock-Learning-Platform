@@ -308,6 +308,7 @@ export class UsersService {
   /**
    * Get users by role for dropdown purposes
    * Returns only userId and full name (firstName + lastName)
+   * Special case: When requesting "Student" role, also includes "Learner" role
    */
   async getUsersByRole(role: string): Promise<{
     items: Array<{
@@ -318,10 +319,15 @@ export class UsersService {
   }> {
     this.logger.log(`Getting users by role: ${role}`);
 
+    // Special case: When requesting Student role, also include Learner role
+    const rolesToSearch = role.toLowerCase() === 'student' 
+      ? ['student', 'learner'] 
+      : [role.toLowerCase()];
+
     const queryBuilder = this.userRepository
       .createQueryBuilder('user')
       .leftJoinAndSelect('user.roles', 'roles')
-      .where('LOWER(roles.name) = LOWER(:role)', { role })
+      .where('LOWER(roles.name) IN (:...roles)', { roles: rolesToSearch })
       .andWhere('user.status = :status', { status: 1 }) // Only active users
       .orderBy('user.firstName', 'ASC')
       .addOrderBy('user.lastName', 'ASC');
@@ -333,7 +339,7 @@ export class UsersService {
       fullName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email || 'Unknown User'
     }));
 
-    this.logger.log(`Found ${users.length} users with role: ${role}`);
+    this.logger.log(`Found ${users.length} users with role(s): ${rolesToSearch.join(', ')}`);
 
     return {
       items,

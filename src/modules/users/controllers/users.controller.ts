@@ -92,10 +92,10 @@ export class UsersController {
     @ApiBearerAuth()
     @ApiOperation({ 
       summary: 'Get users by role for dropdown',
-      description: 'Returns users with specified role, returning only userId and full name for dropdown purposes'
+      description: 'Returns users with specified role, returning only userId and full name for dropdown purposes. Special case: When requesting "Student" role, also includes "Learner" role users.'
     })
     @ApiResponse({ status: 200, description: 'Users retrieved successfully', type: UsersByRoleResponseDto })
-    @ApiParam({ name: 'role', description: 'Role name (e.g., Instructor, Admin, Learner)', example: 'Instructor' })
+    @ApiParam({ name: 'role', description: 'Role name (e.g., Instructor, Admin, Learner, Student). Note: Student role will also return Learner role users.', example: 'Student' })
     async getUsersByRole(@Param('role') role: string): Promise<UsersByRoleResponseDto> {
       return this.usersService.getUsersByRole(role);
     }
