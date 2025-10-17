@@ -194,9 +194,40 @@ export class RQResilienceController {
   @Post('sections/:sectionId/questions')
   @Roles(Role.Admin)
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Add a question to a section' })
-  @ApiResponse({ status: 201, description: 'Question created successfully' })
+  @ApiOperation({ 
+    summary: 'Add a question to a section',
+    description: 'Creates a new question in the specified section. Supports various question types including rating questions with customizable scales.'
+  })
+  @ApiResponse({ 
+    status: 201, 
+    description: 'Question created successfully',
+    schema: {
+      example: {
+        questionId: '550e8400-e29b-41d4-a716-446655440000',
+        sectionId: '550e8400-e29b-41d4-a716-446655440001',
+        questionText: 'How satisfied are you with this service?',
+        questionType: 'rating',
+        order: 1,
+        isRequired: true,
+        settings: {
+          min: 0,
+          max: 10,
+          step: 1,
+          labels: {
+            min: 'Not at all',
+            middle: 'Somewhat',
+            max: 'Completely'
+          },
+          showNumbers: true,
+          allowDecimals: false
+        },
+        createdAt: '2024-01-15T10:30:00Z',
+        updatedAt: '2024-01-15T10:30:00Z'
+      }
+    }
+  })
   @ApiResponse({ status: 404, description: 'Section not found' })
+  @ApiResponse({ status: 400, description: 'Invalid question settings for rating type' })
   async createQuestion(
     @Param('sectionId') sectionId: string,
     @Body() createQuestionDto: CreateQuestionDto,
@@ -259,10 +290,31 @@ export class RQResilienceController {
   @Post('responses/:responseId/answers')
   @Roles(Role.User, Role.Admin)
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Save answers to an assessment' })
-  @ApiResponse({ status: 200, description: 'Answers saved successfully' })
+  @ApiOperation({ 
+    summary: 'Save answers to an assessment',
+    description: 'Saves user answers to assessment questions. Supports various answer types including rating answers with validation.'
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Answers saved successfully',
+    schema: {
+      example: [
+        {
+          answerId: '550e8400-e29b-41d4-a716-446655440000',
+          responseId: '550e8400-e29b-41d4-a716-446655440001',
+          questionId: '550e8400-e29b-41d4-a716-446655440002',
+          answerValue: {
+            value: 8,
+            comment: 'I feel this way because the service exceeded my expectations'
+          },
+          createdAt: '2024-01-15T10:30:00Z',
+          updatedAt: '2024-01-15T10:30:00Z'
+        }
+      ]
+    }
+  })
   @ApiResponse({ status: 404, description: 'Response not found' })
-  @ApiResponse({ status: 400, description: 'Assessment already submitted' })
+  @ApiResponse({ status: 400, description: 'Assessment already submitted or invalid answer format' })
   async saveAnswers(
     @Param('responseId') responseId: string,
     @Body() answers: SubmitAnswerDto[],

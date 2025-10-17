@@ -62,7 +62,15 @@ export class CreateQuestionDto {
 
   @ApiProperty({
     description: 'Additional settings (for rating, scale, etc.)',
-    example: { min: 1, max: 10, step: 1 },
+    example: { 
+      min: 0, 
+      max: 10, 
+      step: 1,
+      labels: {
+        min: 'Not at all',
+        max: 'Completely'
+      }
+    },
     required: false,
   })
   @IsObject()

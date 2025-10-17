@@ -23,7 +23,9 @@ import { ReorderQuestionsDto } from '../dto/reorder-questions.dto';
 import { SubmitAnswerDto } from '../dto/submit-answer.dto';
 import { RQAssessmentStatus } from '../enums/assessment-status.enum';
 import { RQResponseStatus } from '../enums/response-status.enum';
+import { RQQuestionType } from '../enums/question-type.enum';
 import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
+import { RatingAnswerDto } from '../dto/rating-answer.dto';
 
 @Injectable()
 export class RQResilienceService {
@@ -260,6 +262,61 @@ export class RQResilienceService {
     }
   }
 
+  private validateRatingQuestionSettings(settings: any): void {
+    if (!settings) {
+      throw new BadRequestException('Rating question requires settings');
+    }
+
+    const { min, max, step } = settings;
+
+    if (typeof min !== 'number' || typeof max !== 'number') {
+      throw new BadRequestException('Rating settings must include min and max values');
+    }
+
+    if (min >= max) {
+      throw new BadRequestException('Rating min value must be less than max value');
+    }
+
+    if (step && (typeof step !== 'number' || step <= 0)) {
+      throw new BadRequestException('Rating step must be a positive number');
+    }
+
+    if (max - min > 100) {
+      throw new BadRequestException('Rating scale range cannot exceed 100 points');
+    }
+  }
+
+  private validateRatingAnswer(answerValue: any, question: RQAssessmentQuestion): void {
+    if (question.questionType !== RQQuestionType.RATING) {
+      return;
+    }
+
+    if (!answerValue || typeof answerValue !== 'object') {
+      throw new BadRequestException('Rating answer must be an object with a value property');
+    }
+
+    const { value, comment } = answerValue;
+
+    if (typeof value !== 'number') {
+      throw new BadRequestException('Rating value must be a number');
+    }
+
+    const settings = question.settings || { min: 0, max: 10 };
+    const { min = 0, max = 10, allowDecimals = false } = settings;
+
+    if (value < min || value > max) {
+      throw new BadRequestException(`Rating value must be between ${min} and ${max}`);
+    }
+
+    if (!allowDecimals && !Number.isInteger(value)) {
+      throw new BadRequestException('Rating value must be an integer');
+    }
+
+    if (comment && typeof comment !== 'string') {
+      throw new BadRequestException('Rating comment must be a string');
+    }
+  }
+
   // ==================== Section CRUD ====================
 
   async createSection(
@@ -379,6 +436,11 @@ export class RQResilienceService {
           .getRawOne();
 
         createQuestionDto.order = (maxOrder?.maxOrder || 0) + 1;
+      }
+
+      // Validate rating question settings if applicable
+      if (createQuestionDto.questionType === RQQuestionType.RATING) {
+        this.validateRatingQuestionSettings(createQuestionDto.settings);
       }
 
       const question = this.questionRepository.create({
@@ -550,6 +612,18 @@ export class RQResilienceService {
       const savedAnswers: RQAssessmentAnswer[] = [];
 
       for (const answerDto of answers) {
+        // Get the question to validate the answer
+        const question = await this.questionRepository.findOne({
+          where: { questionId: answerDto.questionId },
+        });
+
+        if (!question) {
+          throw new NotFoundException(`Question with ID ${answerDto.questionId} not found`);
+        }
+
+        // Validate rating answer if applicable
+        this.validateRatingAnswer(answerDto.answerValue, question);
+
         // Check if answer already exists
         let answer = await this.answerRepository.findOne({
           where: {
