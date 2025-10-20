@@ -1,4 +1,5 @@
 export enum RQQuestionType {
+  TEXT = 'text',
   SHORT_TEXT = 'short_text',
   LONG_TEXT = 'long_text',
   SINGLE_CHOICE = 'single_choice',
