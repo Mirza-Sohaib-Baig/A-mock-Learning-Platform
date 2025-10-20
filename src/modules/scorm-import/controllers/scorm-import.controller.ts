@@ -93,22 +93,23 @@ export class ScormImportController {
   }
 
   @Post(':importId/complete')
-  @HttpCode(HttpStatus.OK)
+  @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({
     summary: 'Complete SCORM import process',
     description:
-      'Complete the import process and create course from validated SCORM package',
+      'Start the import process and create course from validated SCORM package. This operation runs asynchronously - use the status endpoint to check progress.',
   })
   @ApiResponse({
-    status: 200,
-    description: 'SCORM import completed successfully',
+    status: 202,
+    description: 'SCORM import accepted and processing started',
     schema: {
       type: 'object',
       properties: {
-        courseId: { type: 'string', description: 'Created course ID' },
-        bucketUrl: {
-          type: 'string',
-          description: 'DigitalOcean Spaces bucket URL',
+        importId: { type: 'string', description: 'Import ID' },
+        status: { type: 'string', description: 'Current status (processing)' },
+        message: { 
+          type: 'string', 
+          description: 'Information message about polling the status endpoint' 
         },
       },
     },

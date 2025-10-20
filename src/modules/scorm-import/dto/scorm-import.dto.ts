@@ -135,16 +135,21 @@ export class ImportStatusDto {
   @ApiPropertyOptional({ description: 'Progress percentage (0-100)' })
   progress?: number;
 
+  @ApiPropertyOptional({ description: 'Total number of files to upload' })
+  totalFiles?: number | null;
+
+  @ApiPropertyOptional({ description: 'Current file number being uploaded' })
+  currentFileNumber?: number | null;
+
+  @ApiPropertyOptional({ description: 'Current file name being uploaded' })
+  currentFileName?: string | null;
+
   @ApiPropertyOptional({ description: 'Error message if failed' })
-  errorMessage?: string;
+  errorMessage?: string | null;
 
   @ApiPropertyOptional({ description: 'Course ID if completed' })
   courseId?: string | null;
 
-  @ApiPropertyOptional({ description: 'Import logs' })
-  logs?: Array<{
-    level: string;
-    message: string;
-    timestamp: Date;
-  }>;
+  @ApiPropertyOptional({ description: 'Bucket URL if completed' })
+  bucketUrl?: string | null;
 }

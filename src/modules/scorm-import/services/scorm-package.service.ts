@@ -456,11 +456,16 @@ export class ScormPackageService {
     );
 
     try {
-      // Update import status to processing (25% progress)
+      // Update import status to processing (15% progress)
       await this.updateImportStatus(
         scormImport,
         ScormImportStatus.PROCESSING,
-        25,
+        15,
+      );
+      await this.logImport(
+        scormImport,
+        ScormLogLevel.INFO,
+        'Extracting SCORM package...',
       );
 
       // Extract ZIP contents
@@ -473,11 +478,16 @@ export class ScormPackageService {
         `Extracted ${zipEntries.length} files from SCORM package`,
       );
 
-      // Update progress to 50% after extraction
+      // Update progress to 30% after extraction
       await this.updateImportStatus(
         scormImport,
         ScormImportStatus.PROCESSING,
-        50,
+        30,
+      );
+      await this.logImport(
+        scormImport,
+        ScormLogLevel.INFO,
+        'Creating course structure...',
       );
 
       // Generate bucket name for course
@@ -491,6 +501,13 @@ export class ScormPackageService {
         throw new Error('Failed to create course from SCORM package');
       }
 
+      // Update progress to 50% after course creation
+      await this.updateImportStatus(
+        scormImport,
+        ScormImportStatus.PROCESSING,
+        50,
+      );
+
       // Wait a moment for course bucket to be fully created
       await new Promise((resolve) => setTimeout(resolve, 1000));
 
@@ -501,13 +518,14 @@ export class ScormPackageService {
         `Uploading SCORM files to course bucket: ${bucketName}`,
       );
 
+      // This will update progress from 50% to 90% as files are uploaded
       await this.uploadScormFilesToCourse(courseId, zipEntries, scormImport);
 
-      // Update progress to 75% after file upload
+      // Update progress to 95% - finalizing
       await this.updateImportStatus(
         scormImport,
         ScormImportStatus.PROCESSING,
-        75,
+        95,
       );
 
       await this.logImport(
@@ -1537,7 +1555,39 @@ export class ScormPackageService {
       }
 
       let uploadedCount = 0;
+      let processableFiles = 0;
+
+      // Count processable files (exclude directories and manifest)
+      for (const entry of zipEntries) {
+        if (
+          !entry.isDirectory &&
+          !entry.entryName.toLowerCase().includes('imsmanifest.xml')
+        ) {
+          processableFiles++;
+        }
+      }
+
       const totalFiles = zipEntries.length;
+      this.logger.log(
+        `Starting upload of ${processableFiles} files (${totalFiles} total entries)`,
+      );
+
+      // Set total files count in database for frontend progress tracking
+      this.logger.log(
+        `Setting totalFiles=${processableFiles} in DB for importId=${scormImport.importId}`,
+      );
+
+      const initResult = await this.scormImportRepository.update(
+        { importId: scormImport.importId },
+        {
+          totalFiles: processableFiles,
+          currentFileNumber: 0,
+        },
+      );
+
+      this.logger.log(
+        `Initial DB Update result: affected=${initResult.affected}`,
+      );
 
       for (const entry of zipEntries) {
         // Skip directories
@@ -1591,7 +1641,9 @@ export class ScormPackageService {
           };
 
           // Upload file directly to Spaces (bypass manifest validation for SCORM files)
-          this.logger.log(`Uploading file: ${fileName} to course: ${courseId}`);
+          this.logger.log(
+            `Uploading file ${uploadedCount + 1}/${processableFiles}: ${fileName} to course: ${courseId}`,
+          );
           const uploadResult = await this.uploadScormFileDirectly(
             courseId,
             filePath,
@@ -1603,10 +1655,34 @@ export class ScormPackageService {
 
           uploadedCount++;
 
+          // Calculate progress: 50% base + (40% * upload progress)
+          // This gives us 50-90% range for file uploads
+          const uploadProgress = (uploadedCount / processableFiles) * 40;
+          const currentProgress = Math.round(50 + uploadProgress);
+
+          // Update progress and current file info in real-time for every file
+          this.logger.debug(
+            `Updating DB: importId=${scormImport.importId}, progress=${currentProgress}, file=${uploadedCount}/${processableFiles}, name=${fileName}`,
+          );
+
+          const updateResult = await this.scormImportRepository.update(
+            { importId: scormImport.importId },
+            {
+              importStatus: ScormImportStatus.PROCESSING,
+              progressPercentage: currentProgress,
+              currentFileNumber: uploadedCount,
+              currentFileName: fileName,
+            },
+          );
+
+          this.logger.debug(
+            `DB Update result: affected=${updateResult.affected}, raw=${JSON.stringify(updateResult.raw)}`,
+          );
+
           await this.logImport(
             scormImport,
             ScormLogLevel.INFO,
-            `Uploaded file: ${fileName}`,
+            `Uploaded file ${uploadedCount}/${processableFiles}: ${fileName}`,
             {
               fileName,
               filePath,
@@ -1614,6 +1690,9 @@ export class ScormPackageService {
               fileType,
               size: fileContent.length,
               url: uploadResult.url,
+              progress: currentProgress,
+              uploadedCount,
+              totalFiles: processableFiles,
             },
           );
         } catch (fileError) {

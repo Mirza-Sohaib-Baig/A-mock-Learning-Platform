@@ -98,6 +98,20 @@ export class ScormImport {
   @Column({ type: 'integer', default: 0, name: 'progress_percentage' })
   progressPercentage: number;
 
+  @Column({ type: 'integer', nullable: true, name: 'total_files' })
+  totalFiles: number | null;
+
+  @Column({ type: 'integer', nullable: true, name: 'current_file_number' })
+  currentFileNumber: number | null;
+
+  @Column({
+    type: 'varchar',
+    length: 500,
+    nullable: true,
+    name: 'current_file_name',
+  })
+  currentFileName: string | null;
+
   @Column({ type: 'uuid', name: 'imported_by' })
   importedBy: string;
 

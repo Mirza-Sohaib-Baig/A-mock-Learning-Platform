@@ -170,11 +170,12 @@ export class ScormImportService {
   /**
    * Complete SCORM import process
    * This is where DB records are actually created and the import is processed
+   * ASYNC: Returns immediately and processes in the background to avoid gateway timeouts
    */
   async completeImport(
     importId: string,
     userId: string,
-  ): Promise<{ courseId: string | null; bucketUrl: string }> {
+  ): Promise<{ importId: string; status: string; message: string }> {
     this.logger.log(`Completing SCORM import ${importId} for user ${userId}`);
 
     // Check if this is a temporary import (from validation) or existing DB record
@@ -240,32 +241,16 @@ export class ScormImportService {
           10,
         );
 
-        // Process SCORM package
-        const result = await this.scormPackageService.processScormPackage(
-          savedImport,
-          tempData.file,
-        );
+        // Start processing in the background (non-blocking)
+        this.processImportInBackground(savedImport, tempData.file, importId);
 
-        // Update import with course information
-        await this.scormImportRepository.update(
-          { importId: savedImport.importId },
-          {
-            courseId: result.courseId,
-            bucketUrl: result.bucketUrl,
-          },
-        );
-
-        await this.scormPackageService.updateImportStatus(
-          savedImport,
-          ScormImportStatus.COMPLETED,
-          100,
-        );
-
-        // Clean up temp cache
-        this.tempFileCache.delete(importId);
-        this.logger.log(`Cleaned up temp cache for import ${importId}`);
-
-        return result;
+        // Return immediately with processing status
+        return {
+          importId: savedImport.importId,
+          status: 'processing',
+          message:
+            'SCORM import is being processed. Use the status endpoint to check progress.',
+        };
       } catch (error) {
         // Clean up temp cache on error
         this.tempFileCache.delete(importId);
@@ -343,6 +328,47 @@ export class ScormImportService {
         path: attachment.filePath,
       };
 
+      // Start processing in the background (non-blocking)
+      this.processImportInBackground(scormImport, file, null);
+
+      // Return immediately with processing status
+      return {
+        importId: scormImport.importId,
+        status: 'processing',
+        message:
+          'SCORM import is being processed. Use the status endpoint to check progress.',
+      };
+    } catch (error) {
+      this.logger.error(
+        `Failed to complete SCORM import: ${error.message}`,
+        error.stack,
+      );
+      await this.scormPackageService.updateImportStatus(
+        scormImport,
+        ScormImportStatus.FAILED,
+        0,
+        error.message,
+      );
+      throw new BadRequestException(
+        `Failed to complete SCORM import: ${error.message}`,
+      );
+    }
+  }
+
+  /**
+   * Process import in the background (non-blocking)
+   * This prevents gateway timeouts in production
+   */
+  private async processImportInBackground(
+    scormImport: ScormImport,
+    file: Express.Multer.File,
+    tempImportId: string | null,
+  ): Promise<void> {
+    try {
+      this.logger.log(
+        `Starting background processing for import ${scormImport.importId}`,
+      );
+
       // Process SCORM package
       const result = await this.scormPackageService.processScormPackage(
         scormImport,
@@ -364,33 +390,65 @@ export class ScormImportService {
         100,
       );
 
-      return result;
+      // Clean up temp cache if this was from temp
+      if (tempImportId) {
+        this.tempFileCache.delete(tempImportId);
+        this.logger.log(`Cleaned up temp cache for import ${tempImportId}`);
+      }
+
+      this.logger.log(
+        `Successfully completed background processing for import ${scormImport.importId}`,
+      );
     } catch (error) {
       this.logger.error(
-        `Failed to complete SCORM import: ${error.message}`,
+        `Background processing failed for import ${scormImport.importId}: ${error.message}`,
         error.stack,
       );
+
+      // Clean up temp cache on error
+      if (tempImportId) {
+        this.tempFileCache.delete(tempImportId);
+      }
+
+      // Update status to failed
       await this.scormPackageService.updateImportStatus(
         scormImport,
         ScormImportStatus.FAILED,
         0,
         error.message,
       );
-      throw new BadRequestException(
-        `Failed to complete SCORM import: ${error.message}`,
-      );
     }
   }
 
   /**
    * Get import status
-   * Checks temp cache first (for validation-only imports), then DB
+   * Checks DB first (for processing imports), then temp cache (for validation-only)
    */
   async getImportStatus(
     importId: string,
     userId: string,
   ): Promise<ImportStatusDto> {
-    // Check if this is a temp cached import (validation only, not yet completed)
+    // PRIORITY 1: Check DB first for processing/completed imports
+    const scormImport = await this.scormImportRepository.findOne({
+      where: { importId, importedBy: userId },
+    });
+
+    if (scormImport) {
+      // Found in DB - return actual processing status
+      return {
+        importId: scormImport.importId,
+        status: scormImport.importStatus,
+        progress: scormImport.progressPercentage,
+        totalFiles: scormImport.totalFiles,
+        currentFileNumber: scormImport.currentFileNumber,
+        currentFileName: scormImport.currentFileName,
+        errorMessage: scormImport.errorMessage,
+        courseId: scormImport.courseId,
+        bucketUrl: scormImport.bucketUrl,
+      };
+    }
+
+    // PRIORITY 2: Check temp cache for validation-only imports (not yet started)
     const tempData = this.tempFileCache.get(importId);
 
     if (tempData) {
@@ -406,50 +464,21 @@ export class ScormImportService {
           ? ScormImportStatus.VALIDATING
           : ScormImportStatus.FAILED,
         progress: tempData.validationResult.isValid ? 10 : 0, // 10% after validation
+        totalFiles: null,
+        currentFileNumber: null,
+        currentFileName: null,
         errorMessage: tempData.validationResult.isValid
           ? null
           : tempData.validationResult.errors?.join(', '),
         courseId: null,
-        logs: [
-          {
-            level: ScormLogLevel.INFO,
-            message: 'SCORM package validation completed',
-            timestamp: new Date(tempData.timestamp),
-          },
-        ],
+        bucketUrl: null,
       };
     }
 
-    // Fallback to DB for completed/processing imports
-    const scormImport = await this.scormImportRepository.findOne({
-      where: { importId, importedBy: userId },
-    });
-
-    if (!scormImport) {
-      throw new NotFoundException(
-        'SCORM import not found. The import may have expired (1 hour timeout) or the import ID is invalid.',
-      );
-    }
-
-    // Get recent logs
-    const logs = await this.scormImportLogRepository.find({
-      where: { importId },
-      order: { createdAt: 'DESC' },
-      take: 10,
-    });
-
-    return {
-      importId: scormImport.importId,
-      status: scormImport.importStatus,
-      progress: scormImport.progressPercentage,
-      errorMessage: scormImport.errorMessage,
-      courseId: scormImport.courseId,
-      logs: logs.map((log) => ({
-        level: log.logLevel,
-        message: log.logMessage,
-        timestamp: log.createdAt,
-      })),
-    };
+    // Not found in DB or cache
+    throw new NotFoundException(
+      'SCORM import not found. The import may have expired (1 hour timeout) or the import ID is invalid.',
+    );
   }
 
   /**
