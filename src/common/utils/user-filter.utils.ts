@@ -5,7 +5,8 @@ import { User } from '../../modules/users/entities/user.entity';
  */
 export class UserFilterUtils {
   /**
-   * Check if a user is a superadmin or admin (both have full access)
+   * Check if a user is a superadmin (full system access)
+   * Note: Regular 'admin' role is now organization-scoped, not system-wide
    */
   static isSuperadmin(user: User): boolean {
     if (!user.roles) return false;
@@ -13,9 +14,9 @@ export class UserFilterUtils {
     // Handle both cases: role objects with .name property and role strings
     return user.roles.some(role => {
       if (typeof role === 'string') {
-        return role === 'superadmin' || role === 'admin';
+        return role === 'superadmin';
       } else if (role && typeof role === 'object' && 'name' in role) {
-        return role.name === 'superadmin' || role.name === 'admin';
+        return role.name === 'superadmin';
       }
       return false;
     });

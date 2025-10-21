@@ -4,6 +4,7 @@ import {
   NotFoundException,
   InternalServerErrorException,
   BadRequestException,
+  ForbiddenException,
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -23,6 +24,7 @@ import { UserCourseInteraction, CourseInteractionType } from '../../learner/cour
 import { DeleteAccountDto } from '../dto/delete-account.dto';
 import { ToggleThemeDto, ThemeResponseDto } from '../dto/toggle-theme.dto';
 import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
+import { UserOrganization } from '../../organizations/entities/user-organization.entity';
 
 @Injectable()
 export class UsersService {
@@ -37,6 +39,8 @@ export class UsersService {
     private readonly userProfileRepository: Repository<UserProfile>,
     @InjectRepository(UserCourseInteraction)
     private readonly userCourseInteractionRepository: Repository<UserCourseInteraction>,
+    @InjectRepository(UserOrganization)
+    private readonly userOrganizationRepository: Repository<UserOrganization>,
     private readonly emailService: EmailService,
     private readonly userUtilsService: UserUtilsService,
   ) { }
@@ -66,12 +70,20 @@ export class UsersService {
     }
   }
 
-  async createAdminUser(createUserAdminDto: CreateUserAdminDto): Promise<{ user: User; password: string }> {
+  async createAdminUser(createUserAdminDto: CreateUserAdminDto, currentUser?: any): Promise<{ user: User; password: string }> {
     try {
       // Check if email already exists
       const existingUser = await this.findByEmail(createUserAdminDto.email);
       if (existingUser) {
         throw new ConflictException('Email already exists');
+      }
+
+      // Check if current user is superadmin or organization admin
+      const isSuperadmin = currentUser ? UserFilterUtils.isSuperadmin(currentUser) : false;
+      
+      // Organization admins must have at least one organization
+      if (!isSuperadmin && (!currentUser?.userOrganizations || currentUser.userOrganizations.length === 0)) {
+        throw new ForbiddenException('You must be assigned to an organization to create users');
       }
 
       // Split full name into first and last name
@@ -120,6 +132,23 @@ export class UsersService {
 
       // Automatically create a user profile for the new admin user
       await this.createDefaultUserProfile(savedUser.userId);
+
+      // Auto-assign user to organization(s) if current user is an organization admin
+      if (currentUser && !isSuperadmin) {
+        const organizationIds = currentUser.userOrganizations.map((uo: any) => uo.organizationId);
+        
+        for (const organizationId of organizationIds) {
+          const userOrg = this.userOrganizationRepository.create({
+            userId: savedUser.userId,
+            organizationId,
+            isAdmin: false,
+            role: role.name,
+            status: 'active',
+          });
+          await this.userOrganizationRepository.save(userOrg);
+          this.logger.log(`✅ Assigned user ${savedUser.email} to organization ${organizationId}`);
+        }
+      }
 
       // Send email with credentials
       try {
@@ -172,17 +201,42 @@ export class UsersService {
     const { page, limit, search, role, domain } = params;
 
     this.logger.log(`Finding users with params:`, { page, limit, search, role, domain });
-
-    const isSuperadmin = currentUser ? UserFilterUtils.isSuperadmin(currentUser) : false;
-    const userId = currentUser?.userId;
+    this.logger.log(`Current user:`, {
+      userId: currentUser?.userId,
+      email: currentUser?.email,
+      organizationIds: currentUser?.userOrganizations?.map(uo => uo.organizationId) || [],
+      isSuperadmin: currentUser ? UserFilterUtils.isSuperadmin(currentUser) : false
+    });
 
     const queryBuilder = this.userRepository
       .createQueryBuilder('user')
       .leftJoinAndSelect('user.roles', 'roles');
 
-    // Apply user-based filtering
-    if (userId && !isSuperadmin) {
-      queryBuilder.andWhere('user.user_id = :userId', { userId });
+    // Apply organization-based filtering for non-superadmin users
+    if (currentUser) {
+      const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
+      
+      if (!isSuperadmin) {
+        // Organization admins can only see users in their organization(s)
+        const organizationIds = currentUser.userOrganizations?.map(uo => uo.organizationId) || [];
+        
+        if (organizationIds.length > 0) {
+          // Use INNER JOIN to filter users by organization
+          queryBuilder
+            .innerJoin('user.userOrganizations', 'userOrg', 'userOrg.organizationId IN (:...organizationIds)', { organizationIds })
+            .leftJoinAndSelect('user.userOrganizations', 'userOrgAll'); // Load all organizations for display
+        } else {
+          // If admin has no organization, they can only see themselves
+          queryBuilder
+            .leftJoinAndSelect('user.userOrganizations', 'userOrg')
+            .andWhere('user.user_id = :userId', { userId: currentUser.userId });
+        }
+      } else {
+        // Superadmins see all users (no filter applied)
+        queryBuilder.leftJoinAndSelect('user.userOrganizations', 'userOrg');
+      }
+    } else {
+      queryBuilder.leftJoinAndSelect('user.userOrganizations', 'userOrg');
     }
 
     if (search) {
@@ -254,6 +308,7 @@ export class UsersService {
   /**
    * Get users by role for dropdown purposes
    * Returns only userId and full name (firstName + lastName)
+   * Special case: When requesting "Student" role, also includes "Learner" role
    */
   async getUsersByRole(role: string): Promise<{
     items: Array<{
@@ -264,10 +319,15 @@ export class UsersService {
   }> {
     this.logger.log(`Getting users by role: ${role}`);
 
+    // Special case: When requesting Student role, also include Learner role
+    const rolesToSearch = role.toLowerCase() === 'student' 
+      ? ['student', 'learner'] 
+      : [role.toLowerCase()];
+
     const queryBuilder = this.userRepository
       .createQueryBuilder('user')
       .leftJoinAndSelect('user.roles', 'roles')
-      .where('LOWER(roles.name) = LOWER(:role)', { role })
+      .where('LOWER(roles.name) IN (:...roles)', { roles: rolesToSearch })
       .andWhere('user.status = :status', { status: 1 }) // Only active users
       .orderBy('user.firstName', 'ASC')
       .addOrderBy('user.lastName', 'ASC');
@@ -279,7 +339,7 @@ export class UsersService {
       fullName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email || 'Unknown User'
     }));
 
-    this.logger.log(`Found ${users.length} users with role: ${role}`);
+    this.logger.log(`Found ${users.length} users with role(s): ${rolesToSearch.join(', ')}`);
 
     return {
       items,
@@ -319,7 +379,7 @@ export class UsersService {
     return this.userRepository.findOne({ where: { auth0UserId } });
   }
 
-  async update(userId: string, updateUserDto: UpdateUserDto): Promise<User> {
+  async update(userId: string, updateUserDto: UpdateUserDto, currentUser?: any): Promise<User> {
     try {
       this.logger.log(`Updating user ${userId} with data:`, updateUserDto);
       
@@ -361,7 +421,7 @@ export class UsersService {
         user.status = processedStatus;
       }
 
-      // Handle role assignment
+      // Handle role assignment with security check
       if (roleId) {
         this.logger.log(`Looking for role with ID: ${roleId}`);
         const role = await this.roleRepo.findOne({ where: { id: roleId } });
@@ -369,11 +429,39 @@ export class UsersService {
           throw new NotFoundException(`Role with ID ${roleId} not found`);
         }
         this.logger.log(`Found role:`, { id: role.id, name: role.name });
+        
+        // Security check: Only superadmins can assign superadmin role
+        if (role.name === 'superadmin' && currentUser) {
+          const isSuperadmin = currentUser.roles?.some((r: any) => 
+            (typeof r === 'string' && r === 'superadmin') || 
+            (typeof r === 'object' && r.name === 'superadmin')
+          );
+          
+          if (!isSuperadmin) {
+            throw new ForbiddenException('Only superadmins can assign the superadmin role');
+          }
+        }
+        
         user.roles = [role];
       } else if (roleIds?.length) {
         this.logger.log(`Looking for roles with IDs: ${roleIds}`);
-        user.roles = await this.roleRepo.findBy({ id: In(roleIds) });
-        this.logger.log(`Found roles:`, user.roles.map(r => ({ id: r.id, name: r.name })));
+        const roles = await this.roleRepo.findBy({ id: In(roleIds) });
+        this.logger.log(`Found roles:`, roles.map(r => ({ id: r.id, name: r.name })));
+        
+        // Security check: Only superadmins can assign superadmin role
+        const hasSuperadminRole = roles.some(r => r.name === 'superadmin');
+        if (hasSuperadminRole && currentUser) {
+          const isSuperadmin = currentUser.roles?.some((r: any) => 
+            (typeof r === 'string' && r === 'superadmin') || 
+            (typeof r === 'object' && r.name === 'superadmin')
+          );
+          
+          if (!isSuperadmin) {
+            throw new ForbiddenException('Only superadmins can assign the superadmin role');
+          }
+        }
+        
+        user.roles = roles;
       }
 
       this.logger.log(`Saving user with final data:`, {

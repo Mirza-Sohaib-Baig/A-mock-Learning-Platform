@@ -58,8 +58,11 @@ export class UsersController {
     @ApiResponse({ status: 201, description: 'Admin user created successfully', type: User })
     @ApiResponse({ status: 400, description: 'Bad request' })
     @ApiResponse({ status: 409, description: 'Conflict - unique constraint violation' })
-    async createAdmin(@Body() createUserAdminDto: CreateUserAdminDto): Promise<{ user: User; password: string }> {
-        return this.usersService.createAdminUser(createUserAdminDto);
+    async createAdmin(
+        @Body() createUserAdminDto: CreateUserAdminDto,
+        @Request() req: any
+    ): Promise<{ user: User; password: string }> {
+        return this.usersService.createAdminUser(createUserAdminDto, req.user);
     }
 
     @Get()
@@ -89,10 +92,10 @@ export class UsersController {
     @ApiBearerAuth()
     @ApiOperation({ 
       summary: 'Get users by role for dropdown',
-      description: 'Returns users with specified role, returning only userId and full name for dropdown purposes'
+      description: 'Returns users with specified role, returning only userId and full name for dropdown purposes. Special case: When requesting "Student" role, also includes "Learner" role users.'
     })
     @ApiResponse({ status: 200, description: 'Users retrieved successfully', type: UsersByRoleResponseDto })
-    @ApiParam({ name: 'role', description: 'Role name (e.g., Instructor, Admin, Learner)', example: 'Instructor' })
+    @ApiParam({ name: 'role', description: 'Role name (e.g., Instructor, Admin, Learner, Student). Note: Student role will also return Learner role users.', example: 'Student' })
     async getUsersByRole(@Param('role') role: string): Promise<UsersByRoleResponseDto> {
       return this.usersService.getUsersByRole(role);
     }
@@ -187,11 +190,13 @@ export class UsersController {
     @ApiResponse({ status: 200, description: 'User updated successfully', type: User })
     @ApiResponse({ status: 404, description: 'User not found' })
     @ApiResponse({ status: 409, description: 'Conflict - unique constraint violation' })
+    @ApiResponse({ status: 403, description: 'Forbidden - Cannot assign superadmin role' })
     async update(
         @Param('id') userId: string,
         @Body() updateUserDto: UpdateUserDto,
+        @Request() req: any,
     ): Promise<User> {
-        return this.usersService.update(userId, updateUserDto);
+        return this.usersService.update(userId, updateUserDto, req.user);
     }
 
     @Delete('me')

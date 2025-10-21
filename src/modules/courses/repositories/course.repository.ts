@@ -6,6 +6,7 @@ import { FindCoursesDto, SortOrder } from '../dto/find-courses.dto';
 import { CourseWithEnrollmentCount } from '../dto/paginated-courses-response.dto';
 import { EnrollmentStatus } from '../entities/course-enrollment.entity';
 import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
+import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 
 @Injectable()
 export class CourseRepository {
@@ -18,6 +19,7 @@ export class CourseRepository {
     params: FindCoursesDto,
     userId?: string,
     isSuperadmin?: boolean,
+    user?: any,
   ): Promise<{ items: CourseWithEnrollmentCount[]; total: number }> {
     const { search, page = 1, limit = 10, sortOrder = SortOrder.DESC } = params;
 
@@ -27,8 +29,16 @@ export class CourseRepository {
       .leftJoinAndSelect('course.instructor', 'instructor')
       .leftJoinAndSelect('course.creator', 'creator');
 
-    // Apply user-based filtering
-    if (userId && !isSuperadmin) {
+    // Apply tenant-based filtering (organization isolation)
+    if (user) {
+      // Use TenantFilterUtils for proper organization-based filtering
+      TenantFilterUtils.getOrganizationQueryBuilderConditions(
+        baseQuery,
+        user,
+        'course.organizationId'
+      );
+    } else if (userId && !isSuperadmin) {
+      // Fallback to old user-based filtering if no user object
       baseQuery.andWhere(
         '(course.created_by = :userId OR course.instructor_id = :userId)',
         { userId }

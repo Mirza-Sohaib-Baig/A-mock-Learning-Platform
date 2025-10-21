@@ -59,17 +59,13 @@ export class AuthController {
     @Get('/whoami')
     async whoami(@Req() req: any) {
         try {
-            console.log('Whoami endpoint called - User data:', {
-                userId: req.user?.userId,
-                email: req.user?.email,
-                roles: req.user?.roles,
-                timestamp: new Date().toISOString()
-            });
+            console.log('📥 Whoami endpoint called - FULL req.user:', JSON.stringify(req.user, null, 2));
             
             if (!req.user) {
                 throw new UnauthorizedException('No user data found in request');
             }
             
+            // User already has organization info from JWT strategy
             return {
                 ...req.user,
                 timestamp: new Date().toISOString()

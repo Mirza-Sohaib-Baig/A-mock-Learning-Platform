@@ -1,40 +1,40 @@
 import {
-  Injectable,
-  NotFoundException,
-  ConflictException,
-  Logger,
+    Injectable,
+    Logger,
+    NotFoundException
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Course } from '../entities/course.entity';
-import { User } from '../../users/entities/user.entity';
-import { CreateCourseDto } from '../dto/create-course.dto';
-import { UpdateCourseDto } from '../dto/update-course.dto';
-import { UploadFileDto, FileType } from '../dto/upload-file.dto'; // Add FileType import
-import { CourseRepository } from '../repositories/course.repository';
-import { SpacesService } from './spaces.service';
-import { FileResponseDto } from '../dto/file-response.dto';
-import { MuxService } from './mux.service';
-import { FindCoursesDto } from '../dto/find-courses.dto';
-import { PaginatedCoursesResponseDto } from '../dto/paginated-courses-response.dto';
-import { CourseEnrollmentService } from './course-enrollment.service';
-import {
-  CourseEnrollment,
-  EnrollmentStatus,
-} from '../entities/course-enrollment.entity';
+import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
+import { UserOrganization } from '../../organizations/entities/user-organization.entity';
+import { UnifiedCourseProgress } from '../../scorm-progress/entities/unified-course-progress.entity';
+import { User } from '../../users/entities/user.entity';
 import {
-  CourseOutlineResponseDto,
-  CourseOutlineDataDto,
+    CourseOutlineDataDto,
+    CourseOutlineResponseDto,
 } from '../dto/course-outline-response.dto';
 import {
-  CourseProgressResponseDto,
-  CourseProgressSummaryDto,
-  ModuleProgressDto,
-  LessonProgressDto,
-  CompletionStatus,
+    CompletionStatus,
+    CourseProgressSummaryDto,
+    LessonProgressDto,
+    ModuleProgressDto
 } from '../dto/course-progress-response.dto';
-import { UnifiedCourseProgress } from '../../scorm-progress/entities/unified-course-progress.entity';
+import { CreateCourseDto } from '../dto/create-course.dto';
+import { FileResponseDto } from '../dto/file-response.dto';
+import { FindCoursesDto } from '../dto/find-courses.dto';
+import { PaginatedCoursesResponseDto } from '../dto/paginated-courses-response.dto';
+import { UpdateCourseDto } from '../dto/update-course.dto';
+import { UploadFileDto } from '../dto/upload-file.dto'; // Add FileType import
+import {
+    CourseEnrollment,
+    EnrollmentStatus,
+} from '../entities/course-enrollment.entity';
+import { Course } from '../entities/course.entity';
+import { CourseRepository } from '../repositories/course.repository';
+import { CourseEnrollmentService } from './course-enrollment.service';
+import { MuxService } from './mux.service';
+import { SpacesService } from './spaces.service';
 
 @Injectable()
 export class CoursesService {
@@ -49,6 +49,8 @@ export class CoursesService {
     private readonly courseEnrollmentRepository: Repository<CourseEnrollment>,
     @InjectRepository(UnifiedCourseProgress)
     private readonly unifiedProgressRepository: Repository<UnifiedCourseProgress>,
+    @InjectRepository(UserOrganization)
+    private readonly userOrganizationRepository: Repository<UserOrganization>,
     private readonly courseRepo: CourseRepository,
     private readonly spacesService: SpacesService,
     private readonly muxService: MuxService, // Add this line
@@ -68,6 +70,18 @@ export class CoursesService {
     // Set the creator of the course
     if (createdByUserId) {
       course.createdBy = createdByUserId;
+      
+      // Auto-assign organization ID if creator is an organization admin
+      const userOrg = await this.userOrganizationRepository.findOne({
+        where: { 
+          userId: createdByUserId, 
+          isAdmin: true 
+        }
+      });
+      
+      if (userOrg) {
+        course.organizationId = userOrg.organizationId;
+      }
     }
 
     // If instructorId is provided, find and set the instructor
@@ -117,14 +131,15 @@ export class CoursesService {
   ): Promise<PaginatedCoursesResponseDto> {
     const { page = 1, limit = 10 } = params;
 
-    // Apply user-based filtering
-    const isSuperadmin = user ? UserFilterUtils.isSuperadmin(user) : false;
+    // Apply tenant-based filtering (organization isolation)
+    const isSuperadmin = user ? TenantFilterUtils.isSuperadmin(user) : false;
     const userId = user?.userId;
 
     const { items, total } = await this.courseRepo.findAll(
       params,
       userId,
       isSuperadmin,
+      user, // Pass full user object for tenant filtering
     );
 
     return {
@@ -958,6 +973,25 @@ export class CoursesService {
       // Process each lesson in the module
       if (module.lessons) {
         for (const lesson of module.lessons) {
+          // Build initial file progress data
+          const files: any[] = [];
+          if (lesson.files && lesson.files.length > 0) {
+            for (const file of lesson.files) {
+              files.push({
+                filePath: file.path,
+                fileTitle: file.title || 'Untitled File',
+                fileType: file.type || 'lecture',
+                completionStatus: CompletionStatus.NOT_STARTED,
+                progressPercentage: 0,
+                timeSpent: 0,
+                lastAccessed: null,
+                completed: false,
+                score: undefined,
+                passed: undefined,
+              });
+            }
+          }
+
           lessons.push({
             lessonSlug: lesson.slug,
             lessonTitle: lesson.title || 'Untitled Lesson',
@@ -965,6 +999,7 @@ export class CoursesService {
             completionStatus: CompletionStatus.NOT_STARTED,
             progressPercentage: 0,
             timeSpent: 0,
+            files,
           });
           totalLessons++;
         }
@@ -1028,7 +1063,7 @@ export class CoursesService {
       // Process each lesson in the module
       if (module.lessons) {
         for (const lesson of module.lessons) {
-          const lessonProgress = unifiedProgress.getLessonProgress(lesson.slug);
+          const lessonProgress = unifiedProgress.getLessonProgress(lesson.slug, module.slug);
 
           let completionStatus = CompletionStatus.NOT_STARTED;
           let progressPercentage = 0;
@@ -1074,6 +1109,103 @@ export class CoursesService {
             moduleNotStartedLessons++;
           }
 
+          // Build file progress data
+          const files: any[] = [];
+          
+          
+          // First, try to get files from the lesson manifest
+          if (lesson.files && lesson.files.length > 0) {
+            for (const file of lesson.files) {
+              // The fileKey should match the format used in content progress
+              const fileKey = file.path; // Use the full path as stored in content progress
+              const fileProgress = lessonProgress?.contentProgress?.[fileKey];
+              
+              let fileCompletionStatus = CompletionStatus.NOT_STARTED;
+              let fileProgressPercentage = 0;
+              let fileTimeSpent = 0;
+              let fileLastAccessed: Date | undefined;
+              let fileCompleted: boolean | undefined;
+              let fileScore: number | undefined;
+              let filePassed: boolean | undefined;
+
+              if (fileProgress) {
+                // Map file progress to completion status
+                if (fileProgress.completed === true) {
+                  fileCompletionStatus = CompletionStatus.COMPLETED;
+                } else if (fileProgress.progressPercentage > 0) {
+                  fileCompletionStatus = CompletionStatus.IN_PROGRESS;
+                }
+
+                fileProgressPercentage = fileProgress.progressPercentage || 0;
+                fileTimeSpent = fileProgress.timeSpent || 0;
+                fileLastAccessed = fileProgress.lastAccessed ? new Date(fileProgress.lastAccessed) : undefined;
+                fileCompleted = fileProgress.completed;
+                fileScore = (fileProgress as any).score;
+                filePassed = (fileProgress as any).passed;
+              }
+
+              files.push({
+                filePath: file.path,
+                fileTitle: file.title || 'Untitled File',
+                fileType: file.type || 'lecture',
+                completionStatus: fileCompletionStatus,
+                progressPercentage: fileProgressPercentage,
+                timeSpent: fileTimeSpent,
+                lastAccessed: fileLastAccessed,
+                completed: fileCompleted,
+                score: fileScore,
+                passed: filePassed,
+              });
+            }
+          } else if (lessonProgress?.contentProgress) {
+            // If no files in manifest but we have content progress, create files from progress data
+            for (const [fileKey, fileProgress] of Object.entries(lessonProgress.contentProgress)) {
+              // Extract file path from the key (format: module-slug/lesson-slug/file-path)
+              const keyParts = fileKey.split('/');
+              if (keyParts.length >= 3) {
+                const filePath = keyParts.slice(2).join('/'); // Get everything after module/lesson
+                
+                let fileCompletionStatus = CompletionStatus.NOT_STARTED;
+                let fileProgressPercentage = 0;
+                let fileTimeSpent = 0;
+                let fileLastAccessed: Date | undefined;
+                let fileCompleted: boolean | undefined;
+                let fileScore: number | undefined;
+                let filePassed: boolean | undefined;
+
+                if (fileProgress) {
+                  // Map file progress to completion status
+                  if (fileProgress.completed === true) {
+                    fileCompletionStatus = CompletionStatus.COMPLETED;
+                  } else if (fileProgress.progressPercentage > 0) {
+                    fileCompletionStatus = CompletionStatus.IN_PROGRESS;
+                  }
+
+                  fileProgressPercentage = fileProgress.progressPercentage || 0;
+                  fileTimeSpent = fileProgress.timeSpent || 0;
+                  fileLastAccessed = fileProgress.lastAccessed ? new Date(fileProgress.lastAccessed) : undefined;
+                  fileCompleted = fileProgress.completed;
+                  fileScore = (fileProgress as any).score;
+                  filePassed = (fileProgress as any).passed;
+                }
+
+                files.push({
+                  filePath: filePath,
+                  fileTitle: filePath.split('/').pop() || 'Untitled File', // Use filename as title
+                  fileType: fileProgress?.type || 'lecture',
+                  completionStatus: fileCompletionStatus,
+                  progressPercentage: fileProgressPercentage,
+                  timeSpent: fileTimeSpent,
+                  lastAccessed: fileLastAccessed,
+                  completed: fileCompleted,
+                  score: fileScore,
+                  passed: filePassed,
+                });
+              }
+            }
+          }
+
+
           lessons.push({
             lessonSlug: lesson.slug,
             lessonTitle: lesson.title || 'Untitled Lesson',
@@ -1086,6 +1218,7 @@ export class CoursesService {
             completedAt,
             score,
             passed,
+            files,
           });
           totalLessons++;
         }

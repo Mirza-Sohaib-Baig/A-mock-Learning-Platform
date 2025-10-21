@@ -16,6 +16,7 @@ export enum ScormCompletionStatus {
   NOT_ATTEMPTED = 'not attempted',
   INCOMPLETE = 'incomplete',
   COMPLETED = 'completed',
+  BROWSED = 'browsed',
   UNKNOWN = 'unknown',
 }
 

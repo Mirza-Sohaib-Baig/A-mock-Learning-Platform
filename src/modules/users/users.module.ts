@@ -31,6 +31,7 @@ import { Course } from '../courses/entities/course.entity';
 import { CourseProgress } from '../learner/resources/entities/course-progress.entity';
 import { UserCourseInteraction } from '../learner/courses/entities/user-course-interaction.entity';
 import { ExamInstance } from '../exams/entities/exam-instance.entity';
+import { UserOrganization } from '../organizations/entities/user-organization.entity';
 
 @Module({
   imports: [
@@ -49,7 +50,8 @@ import { ExamInstance } from '../exams/entities/exam-instance.entity';
       Course,
       CourseProgress,
       UserCourseInteraction,
-      ExamInstance
+      ExamInstance,
+      UserOrganization
     ]),
     AttachmentsModule
   ],

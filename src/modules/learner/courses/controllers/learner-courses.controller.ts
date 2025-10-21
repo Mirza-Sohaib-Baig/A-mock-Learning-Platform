@@ -122,7 +122,8 @@ export class LearnerCoursesController {
     @Req() req: AuthenticatedRequest,
   ): Promise<PaginatedLearnerCoursesResponseDto> {
     const userId = req.user?.userId;
-    return this.learnerCoursesService.findAllCourses(filterDto, userId);
+    const user = req.user;
+    return this.learnerCoursesService.findAllCourses(filterDto, userId, user);
   }
 
   @Get('stats')
