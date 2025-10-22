@@ -35,26 +35,32 @@ export class CreateExamDto {
     description: 'Type of exam (practicum, proctored, practice_assignment)',
     enum: ExamType,
     example: ExamType.PRACTICUM,
+    required: false,
   })
   @IsEnum(ExamType)
-  examType: ExamType;
+  @IsOptional()
+  examType?: ExamType;
 
   @ApiProperty({
     description: 'Category of exam (final, midterm, quiz, etc.)',
     enum: ExamCategory,
     example: ExamCategory.FINAL,
+    required: false,
   })
   @IsEnum(ExamCategory)
-  examCategory: ExamCategory;
+  @IsOptional()
+  examCategory?: ExamCategory;
 
   @ApiProperty({
     description: 'Maximum number of attempts allowed',
     example: 3,
     minimum: 1,
+    required: false,
   })
   @IsNumber()
   @Min(1)
-  maxAttempts: number;
+  @IsOptional()
+  maxAttempts?: number;
 
   @ApiProperty({
     description: 'Course ID this exam belongs to',
@@ -68,11 +74,13 @@ export class CreateExamDto {
     example: 70.0,
     minimum: 0,
     maximum: 100,
+    required: false,
   })
   @IsNumber()
   @Min(0)
   @Max(100)
-  passingScore: number;
+  @IsOptional()
+  passingScore?: number;
 
   @ApiProperty({
     description: 'Exam duration in minutes',
@@ -87,18 +95,21 @@ export class CreateExamDto {
     description: 'Total exam score (for practicum exams)',
     example: 100,
     minimum: 1,
-    required: true,
+    required: false,
   })
   @IsNumber()
   @Min(1)
-  examScore: number;
+  @IsOptional()
+  examScore?: number;
 
   @ApiProperty({
     description: 'Exam date and time',
     example: '2024-02-15T10:00:00Z',
+    required: false,
   })
   @IsDateString()
-  examDate: string;
+  @IsOptional()
+  examDate?: string;
 
   @ApiProperty({
     description: 'Exam instructions for students',

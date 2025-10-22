@@ -70,43 +70,64 @@ All existing exam endpoints now support assessments:
 
 ## 💡 Key Implementation Details
 
-### Creating a Pre-Assessment
+### Creating a Pre-Assessment (Minimal Fields)
 
 ```json
 POST /exams
 {
   "title": "JavaScript Pre-Assessment",
   "description": "Evaluate your JavaScript knowledge before starting",
-  "examType": "proctored",
-  "examCategory": "pre_assessment",  // ← Key field
   "courseId": "550e8400-e29b-41d4-a716-446655440000",
   "duration": 30,
-  "passingScore": 60.0,
-  "maxAttempts": 1,
-  "examScore": 100,
-  "examDate": "2025-02-15T10:00:00Z",
-  "instructions": "Take your time and answer honestly."
+  "instructions": "Take your time and answer honestly.",
+  "examCategory": "pre_assessment"  // ← Key field
 }
 ```
 
-### Creating a Post-Assessment
+**Safe Defaults Applied Automatically:**
+
+- `examType`: "proctored"
+- `maxAttempts`: 1
+- `passingScore`: 0 (no passing required)
+- `examScore`: 100
+- `examDate`: 1 year from creation
+
+### Creating a Post-Assessment (Minimal Fields)
 
 ```json
 POST /exams
 {
   "title": "JavaScript Post-Assessment",
   "description": "Measure your learning progress",
-  "examType": "proctored",
-  "examCategory": "post_assessment",  // ← Key field
   "courseId": "550e8400-e29b-41d4-a716-446655440000",
   "duration": 45,
-  "passingScore": 70.0,
-  "maxAttempts": 2,
-  "examScore": 100,
-  "examDate": "2025-03-15T10:00:00Z",
-  "instructions": "Apply what you learned throughout the course."
+  "instructions": "Apply what you learned throughout the course.",
+  "examCategory": "post_assessment"  // ← Key field
 }
 ```
+
+**Same safe defaults applied automatically.**
+
+## 🚀 Safe Defaults Feature
+
+### What Changed
+
+The backend now automatically applies safe defaults for pre/post assessments, allowing the frontend to send only essential fields:
+
+| Field          | Default Value          | Rationale                                               |
+| -------------- | ---------------------- | ------------------------------------------------------- |
+| `examType`     | `"proctored"`          | Assessments should be taken seriously                   |
+| `maxAttempts`  | `1`                    | Single attempt maintains assessment integrity           |
+| `passingScore` | `0`                    | No passing score required (measurement, not evaluation) |
+| `examScore`    | `100`                  | Standard total for reporting and analytics              |
+| `examDate`     | `1 year from creation` | No specific deadline, always available                  |
+
+### Benefits
+
+1. **Frontend Simplicity**: Only requires fields shown in the UI screenshot
+2. **Backward Compatibility**: Existing exam creation unchanged
+3. **Assessment Integrity**: Single attempt ensures honest measurements
+4. **No Breaking Changes**: All existing functionality preserved
 
 ### Validation Behavior
 

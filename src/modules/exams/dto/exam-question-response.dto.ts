@@ -16,7 +16,7 @@ export class ExamQuestionResponseDto {
   @ApiProperty({
     description: 'Type of question',
     example: 'multiple_choice',
-    enum: ['multiple_choice', 'true_false', 'essay', 'short_answer', 'matching', 'fill_in_the_blank', 'numerical'],
+    enum: ['multiple_choice', 'true_false', 'essay', 'short_answer', 'matching', 'fill_in_the_blank', 'numerical', 'likert_scale', 'ranking', 'rating', 'single_choice', 'text', 'long_text'],
   })
   questionType: string;
 

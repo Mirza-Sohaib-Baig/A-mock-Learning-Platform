@@ -92,6 +92,31 @@ export class ExamsService {
     }
   }
 
+  // Apply safe defaults for pre/post assessments
+  private applyAssessmentDefaults(createExamDto: CreateExamDto): CreateExamDto {
+    const isAssessment = createExamDto.examCategory === 'pre_assessment' ||
+      createExamDto.examCategory === 'post_assessment';
+
+    if (!isAssessment) {
+      return createExamDto;
+    }
+
+    // Safe defaults for assessments
+    const assessmentDefaults = {
+      examType: ExamType.PROCTORED,
+      maxAttempts: 1,
+      passingScore: 0, // 0% means no passing score required
+      examScore: 100, // Standard total score
+      examDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(), // 1 year from now
+    };
+
+    // Apply defaults only for fields that are not provided
+    return {
+      ...assessmentDefaults,
+      ...createExamDto,
+    };
+  }
+
   // Exam CRUD Operations
   async create(
     createExamDto: CreateExamDto,
@@ -99,17 +124,20 @@ export class ExamsService {
     instructorId?: string,
   ): Promise<Exam> {
     try {
+      // Apply safe defaults for assessments
+      const processedDto = this.applyAssessmentDefaults(createExamDto);
+
       // Validate exam type specific requirements
-      this.validateExamTypeRequirements(createExamDto);
+      this.validateExamTypeRequirements(processedDto);
 
       // Validate pre/post assessment constraints
-      await this.validateAssessmentConstraints(createExamDto);
+      await this.validateAssessmentConstraints(processedDto);
 
       const exam = this.examRepository.create({
-        ...createExamDto,
+        ...processedDto,
         createdBy: createdByUserId,
         instructorId: instructorId || createdByUserId, // Use provided instructorId or default to creator
-        examDate: new Date(createExamDto.examDate),
+        examDate: processedDto.examDate ? new Date(processedDto.examDate) : new Date(),
       });
 
       return await this.examRepository.save(exam);
@@ -428,7 +456,7 @@ export class ExamsService {
       }
 
       // Validate question based on exam type
-      this.validateQuestionForExamType(exam.examType, createQuestionDto);
+      this.validateQuestionForExamType(exam.examType, createQuestionDto, exam.examCategory);
 
       // For the new structure, we need to create the question in the library first
       // Then link it to the exam
@@ -482,7 +510,7 @@ export class ExamsService {
         this.validateQuestionForExamType(question.exam.examType, {
           ...question,
           ...updateQuestionDto,
-        });
+        }, question.exam.examCategory);
       }
 
       Object.assign(question, updateQuestionDto);
@@ -775,6 +803,7 @@ export class ExamsService {
   private validateQuestionForExamType(
     examType: ExamType,
     questionData: any,
+    examCategory?: string,
   ): void {
     // For Proctored and Practice Assignment exams, ensure difficulty level is set
     if (
@@ -792,8 +821,8 @@ export class ExamsService {
       examType === ExamType.PROCTORED ||
       examType === ExamType.PRACTICE_ASSIGNMENT
     ) {
-      // Proctored and Practice Assignment exams typically use MCQ, True/False, etc.
-      const allowedTypes = [
+      // Base allowed types for regular exams
+      const baseAllowedTypes = [
         'multiple_choice',
         'true_false',
         'short_answer',
@@ -801,9 +830,26 @@ export class ExamsService {
         'numerical',
       ];
 
+      // Additional allowed types for assessments
+      const assessmentAllowedTypes = [
+        'likert_scale',
+        'ranking',
+        'rating',
+        'single_choice',
+        'text',
+        'long_text',
+      ];
+
+      // Determine allowed types based on exam category
+      const isAssessment = examCategory === 'pre_assessment' || examCategory === 'post_assessment';
+      const allowedTypes = isAssessment
+        ? [...baseAllowedTypes, ...assessmentAllowedTypes]
+        : baseAllowedTypes;
+
       if (!allowedTypes.includes(questionData.questionType)) {
+        const categoryInfo = isAssessment ? ' (assessments support advanced question types)' : '';
         throw new BadRequestException(
-          `Question type ${questionData.questionType} is not allowed for ${examType} exams`,
+          `Question type ${questionData.questionType} is not allowed for ${examType} exams${categoryInfo}`,
         );
       }
     }

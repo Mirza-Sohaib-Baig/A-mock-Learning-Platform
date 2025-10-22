@@ -9,6 +9,7 @@ This guide provides comprehensive information for implementing the Pre-Assessmen
 ✅ **What's Built:**
 
 - Backend support for `pre_assessment` and `post_assessment` exam categories
+- **Advanced question types** for assessments (Likert scales, ranking, rating, etc.)
 - Validation to ensure only one of each per course
 - Full CRUD API endpoints (same as existing exams)
 - Question library integration with filtering
@@ -20,6 +21,29 @@ This guide provides comprehensive information for implementing the Pre-Assessmen
 - Question library browser with filters
 - Preview and publish interface
 - Assessment list view in courses
+
+## Advanced Question Types for Assessments
+
+Assessments support both traditional and advanced question types:
+
+### Traditional Question Types
+
+- `multiple_choice` - Multiple choice questions
+- `true_false` - True/False questions
+- `short_answer` - Short text answers
+- `fill_in_the_blank` - Fill in the blank questions
+- `numerical` - Numerical input questions
+
+### Advanced Question Types (Assessment-Specific)
+
+- `likert_scale` - Likert scale questions (e.g., "Strongly Disagree" to "Strongly Agree")
+- `ranking` - Ranking/ordering questions
+- `rating` - Rating scale questions (e.g., 1-5 stars, 1-10 scale)
+- `single_choice` - Single choice from multiple options
+- `text` - Long text responses
+- `long_text` - Extended text responses
+
+**Important**: Advanced question types are only available for assessments (`pre_assessment` and `post_assessment`). Regular exams continue to use only traditional question types.
 
 ## User Story Implementation
 
@@ -534,6 +558,12 @@ function QuestionsTab({ assessmentId, onNext, onBack }: QuestionsTabProps) {
               <option value="multiple_choice">Multiple Choice</option>
               <option value="true_false">True/False</option>
               <option value="short_answer">Short Answer</option>
+              <option value="likert_scale">Likert Scale</option>
+              <option value="ranking">Ranking</option>
+              <option value="rating">Rating</option>
+              <option value="single_choice">Single Choice</option>
+              <option value="text">Text</option>
+              <option value="long_text">Long Text</option>
               <option value="fill_in_the_blank">Fill in the Blank</option>
             </select>
 
@@ -794,6 +824,44 @@ function PreviewPublishTab({ assessmentId, onBack }: PreviewPublishTabProps) {
   );
 }
 ```
+
+## Simplified API Usage
+
+### Minimal Request Format
+
+With the new safe defaults implementation, the frontend only needs to send essential fields:
+
+```typescript
+// Pre-Assessment Request
+const preAssessmentData = {
+  title: 'JavaScript Pre-Assessment',
+  courseId: 'course-uuid',
+  duration: 30,
+  description: 'Test your knowledge',
+  instructions: 'Take your time',
+  examCategory: 'pre_assessment',
+};
+
+// Post-Assessment Request
+const postAssessmentData = {
+  title: 'JavaScript Post-Assessment',
+  courseId: 'course-uuid',
+  duration: 45,
+  description: 'Measure your progress',
+  instructions: 'Apply what you learned',
+  examCategory: 'post_assessment',
+};
+```
+
+### Automatic Defaults Applied
+
+The backend automatically applies these safe defaults:
+
+- `examType`: "proctored"
+- `maxAttempts`: 1
+- `passingScore`: 0 (no passing required)
+- `examScore`: 100
+- `examDate`: 1 year from creation
 
 ## API Endpoints Reference
 

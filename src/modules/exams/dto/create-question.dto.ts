@@ -11,6 +11,7 @@ import {
   ValidateIf,
   IsArray,
   ArrayMinSize,
+  IsIn,
 } from 'class-validator';
 import { QuestionType, DifficultyLevel, QuestionCategory } from '../../question-library/entities/question-library.entity';
 
@@ -25,31 +26,31 @@ export class CreateQuestionDto {
 
   @ApiProperty({
     description: 'Type of question',
-    enum: QuestionType,
-    example: QuestionType.MULTIPLE_CHOICE,
+    example: 'multiple_choice',
   })
-  @IsEnum(QuestionType)
-  questionType: QuestionType;
+  @IsString()
+  @IsIn(['multiple_choice', 'true_false', 'essay', 'short_answer', 'matching', 'fill_in_the_blank', 'numerical', 'likert_scale', 'ranking', 'rating', 'single_choice', 'text', 'long_text'])
+  questionType: string;
 
   @ApiProperty({
     description: 'Difficulty level of the question',
-    enum: DifficultyLevel,
-    example: DifficultyLevel.MEDIUM,
-    default: DifficultyLevel.MEDIUM,
+    example: 'medium',
+    default: 'medium',
   })
-  @IsEnum(DifficultyLevel)
+  @IsString()
+  @IsIn(['easy', 'medium', 'hard'])
   @IsOptional()
-  difficultyLevel?: DifficultyLevel;
+  difficultyLevel?: string;
 
   @ApiProperty({
     description: 'Category of the question',
-    enum: QuestionCategory,
-    example: QuestionCategory.SCIENCE,
-    default: QuestionCategory.GENERAL,
+    example: 'science',
+    default: 'general',
   })
-  @IsEnum(QuestionCategory)
+  @IsString()
+  @IsIn(['general', 'science', 'mathematics', 'programming', 'literature', 'history', 'geography', 'physics', 'chemistry', 'biology', 'computer_science', 'business', 'economics', 'psychology', 'sociology', 'other'])
   @IsOptional()
-  category?: QuestionCategory;
+  category?: string;
 
   @ApiProperty({
     description: 'Order of the question in the exam',

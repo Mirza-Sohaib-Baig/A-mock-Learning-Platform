@@ -12,6 +12,7 @@ Pre-assessments and post-assessments are special types of exams that evaluate le
 
 - **One per course**: Only one pre-assessment and one post-assessment are allowed per course
 - **Question Library Integration**: Select from existing questions with filtering by type, difficulty, and category
+- **Advanced Question Types**: Assessments support advanced question types like Likert scales, ranking, and rating questions
 - **Same workflow as exams**: Uses the same endpoints and structure as the existing exam module
 - **Validation**: Backend automatically prevents duplicate assessments for the same course
 
@@ -29,6 +30,29 @@ The system now supports the following exam categories:
 - **`pre_assessment`** - Pre-course assessment (NEW)
 - **`post_assessment`** - Post-course assessment (NEW)
 
+## Supported Question Types for Assessments
+
+Assessments support both traditional and advanced question types:
+
+### Traditional Question Types
+
+- `multiple_choice` - Multiple choice questions
+- `true_false` - True/False questions
+- `short_answer` - Short text answers
+- `fill_in_the_blank` - Fill in the blank questions
+- `numerical` - Numerical input questions
+
+### Advanced Question Types (Assessment-Specific)
+
+- `likert_scale` - Likert scale questions (e.g., "Strongly Disagree" to "Strongly Agree")
+- `ranking` - Ranking/ordering questions
+- `rating` - Rating scale questions (e.g., 1-5 stars, 1-10 scale)
+- `single_choice` - Single choice from multiple options
+- `text` - Long text responses
+- `long_text` - Extended text responses
+
+**Note**: Advanced question types are only available for assessments (`pre_assessment` and `post_assessment`). Regular exams continue to use only traditional question types.
+
 ## Creating Assessments
 
 ### Create Pre-Assessment
@@ -37,39 +61,42 @@ The system now supports the following exam categories:
 
 **Authorization**: Admin, Editor
 
-**Request Body:**
+**Request Body (Minimal Fields):**
 
 ```json
 {
   "title": "JavaScript Pre-Assessment",
   "description": "Evaluate your JavaScript knowledge before starting the course",
-  "examType": "proctored",
-  "examCategory": "pre_assessment",
-  "maxAttempts": 1,
   "courseId": "550e8400-e29b-41d4-a716-446655440000",
-  "passingScore": 60.0,
   "duration": 30,
-  "examScore": 100,
-  "examDate": "2025-02-15T10:00:00Z",
-  "instructions": "This pre-assessment will help us understand your current knowledge level. Take your time and answer honestly."
+  "instructions": "This pre-assessment will help us understand your current knowledge level. Take your time and answer honestly.",
+  "examCategory": "pre_assessment"
 }
 ```
 
-**Response:**
+**Note:** The following fields are automatically applied by the backend:
+
+- `examType`: "proctored" (default for assessments)
+- `maxAttempts`: 1 (single attempt for assessment integrity)
+- `passingScore`: 0 (no passing score required)
+- `examScore`: 100 (standard total score)
+- `examDate`: 1 year from creation date (no specific deadline)
+
+**Response (With Applied Defaults):**
 
 ```json
 {
   "examId": "550e8400-e29b-41d4-a716-446655440001",
   "title": "JavaScript Pre-Assessment",
   "description": "Evaluate your JavaScript knowledge before starting the course",
-  "examType": "proctored",
+  "examType": "proctored", // ← Applied automatically
   "examCategory": "pre_assessment",
-  "maxAttempts": 1,
+  "maxAttempts": 1, // ← Applied automatically
   "courseId": "550e8400-e29b-41d4-a716-446655440000",
-  "passingScore": 60.0,
+  "passingScore": 0, // ← Applied automatically (0% = no passing required)
   "duration": 30,
-  "examScore": 100,
-  "examDate": "2025-02-15T10:00:00.000Z",
+  "examScore": 100, // ← Applied automatically
+  "examDate": "2026-01-10T10:00:00.000Z", // ← Applied automatically (1 year from now)
   "instructions": "This pre-assessment will help us understand your current knowledge level. Take your time and answer honestly.",
   "status": "draft",
   "publishedAt": null,
@@ -88,39 +115,36 @@ The system now supports the following exam categories:
 
 **Authorization**: Admin, Editor
 
-**Request Body:**
+**Request Body (Minimal Fields):**
 
 ```json
 {
   "title": "JavaScript Post-Assessment",
   "description": "Evaluate what you learned after completing the course",
-  "examType": "proctored",
-  "examCategory": "post_assessment",
-  "maxAttempts": 2,
   "courseId": "550e8400-e29b-41d4-a716-446655440000",
-  "passingScore": 70.0,
   "duration": 45,
-  "examScore": 100,
-  "examDate": "2025-03-15T10:00:00Z",
-  "instructions": "This post-assessment will measure your learning progress. Apply what you've learned throughout the course."
+  "instructions": "This post-assessment will measure your learning progress. Apply what you've learned throughout the course.",
+  "examCategory": "post_assessment"
 }
 ```
 
-**Response:**
+**Note:** The same safe defaults are automatically applied as for pre-assessments.
+
+**Response (With Applied Defaults):**
 
 ```json
 {
   "examId": "550e8400-e29b-41d4-a716-446655440002",
   "title": "JavaScript Post-Assessment",
   "description": "Evaluate what you learned after completing the course",
-  "examType": "proctored",
+  "examType": "proctored", // ← Applied automatically
   "examCategory": "post_assessment",
-  "maxAttempts": 2,
+  "maxAttempts": 1, // ← Applied automatically (not 2)
   "courseId": "550e8400-e29b-41d4-a716-446655440000",
-  "passingScore": 70.0,
+  "passingScore": 0, // ← Applied automatically (not 70%)
   "duration": 45,
-  "examScore": 100,
-  "examDate": "2025-03-15T10:00:00.000Z",
+  "examScore": 100, // ← Applied automatically
+  "examDate": "2026-01-10T10:00:00.000Z", // ← Applied automatically (1 year from now)
   "instructions": "This post-assessment will measure your learning progress. Apply what you've learned throughout the course.",
   "status": "draft",
   "publishedAt": null,
@@ -132,6 +156,25 @@ The system now supports the following exam categories:
   "updatedAt": "2025-01-10T10:00:00.000Z"
 }
 ```
+
+## Safe Defaults for Assessments
+
+The backend automatically applies safe defaults for pre/post assessments to simplify frontend implementation:
+
+| Field          | Default Value          | Rationale                                               |
+| -------------- | ---------------------- | ------------------------------------------------------- |
+| `examType`     | `"proctored"`          | Assessments should be taken seriously                   |
+| `maxAttempts`  | `1`                    | Single attempt maintains assessment integrity           |
+| `passingScore` | `0`                    | No passing score required (measurement, not evaluation) |
+| `examScore`    | `100`                  | Standard total for reporting and analytics              |
+| `examDate`     | `1 year from creation` | No specific deadline, always available                  |
+
+### Benefits
+
+1. **Frontend Simplicity**: Only requires essential fields from the UI form
+2. **Backward Compatibility**: Existing exam creation unchanged
+3. **Assessment Integrity**: Single attempt ensures honest measurements
+4. **No Breaking Changes**: All existing functionality preserved
 
 ### Validation Rules
 
@@ -162,7 +205,7 @@ Once an assessment is created, use the Question Library endpoints to add questio
 - `page` (optional): Page number (default: 1)
 - `limit` (optional): Items per page (default: 10)
 - `search` (optional): Search term for question text
-- `questionType` (optional): Filter by type (`multiple_choice`, `true_false`, `short_answer`, etc.)
+- `questionType` (optional): Filter by type (`multiple_choice`, `true_false`, `short_answer`, `likert_scale`, `ranking`, `rating`, `single_choice`, `text`, `long_text`, etc.)
 - `difficultyLevel` (optional): Filter by difficulty (`easy`, `medium`, `hard`)
 - `category` (optional): Filter by category (`programming`, `mathematics`, `science`, etc.)
 - `isActive` (optional): Filter by active status (default: true)

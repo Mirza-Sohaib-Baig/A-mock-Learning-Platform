@@ -1,4 +1,4 @@
-import { IsString, IsEnum, IsOptional, IsNumber, IsBoolean, IsObject, IsUUID } from 'class-validator';
+import { IsString, IsEnum, IsOptional, IsNumber, IsBoolean, IsObject, IsUUID, IsIn } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { QuestionType, DifficultyLevel, QuestionCategory } from '../entities/question-library.entity';
 
@@ -7,19 +7,22 @@ export class CreateQuestionLibraryDto {
   @IsString()
   questionText: string;
 
-  @ApiProperty({ enum: QuestionType, description: 'Type of question' })
-  @IsEnum(QuestionType)
-  questionType: QuestionType;
+  @ApiProperty({ description: 'Type of question' })
+  @IsString()
+  @IsIn(['multiple_choice', 'true_false', 'essay', 'short_answer', 'matching', 'fill_in_the_blank', 'numerical', 'likert_scale', 'ranking', 'rating', 'single_choice', 'text', 'long_text'])
+  questionType: string;
 
-  @ApiPropertyOptional({ enum: DifficultyLevel, description: 'Difficulty level of the question' })
+  @ApiPropertyOptional({ description: 'Difficulty level of the question' })
   @IsOptional()
-  @IsEnum(DifficultyLevel)
-  difficultyLevel?: DifficultyLevel;
+  @IsString()
+  @IsIn(['easy', 'medium', 'hard'])
+  difficultyLevel?: string;
 
-  @ApiPropertyOptional({ enum: QuestionCategory, description: 'Category of the question' })
+  @ApiPropertyOptional({ description: 'Category of the question' })
   @IsOptional()
-  @IsEnum(QuestionCategory)
-  category?: QuestionCategory;
+  @IsString()
+  @IsIn(['general', 'science', 'mathematics', 'programming', 'literature', 'history', 'geography', 'physics', 'chemistry', 'biology', 'computer_science', 'business', 'economics', 'psychology', 'sociology', 'other'])
+  category?: string;
 
   @ApiPropertyOptional({ description: 'Points for this question' })
   @IsOptional()
@@ -31,7 +34,7 @@ export class CreateQuestionLibraryDto {
   @IsObject()
   options?: any;
 
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Correct answer data - can be single answer or array for multiple choice',
     example: { answer: 'B', explanation: 'let is the modern way to declare variables' }
   })

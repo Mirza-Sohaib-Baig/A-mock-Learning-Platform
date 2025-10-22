@@ -162,7 +162,7 @@ class MockExamsService {
     private readonly examRepository: any,
     private readonly questionRepository: any,
     private readonly rubricRepository: any,
-  ) {}
+  ) { }
 
   async create(createExamDto: any, instructorId: string) {
     try {
@@ -175,13 +175,16 @@ class MockExamsService {
         throw new ConflictException('Exam with this title already exists');
       }
 
+      // Apply safe defaults for assessments
+      const processedDto = this.applyAssessmentDefaults(createExamDto);
+
       // Validate exam type specific requirements
-      this.validateExamTypeRequirements(createExamDto);
+      this.validateExamTypeRequirements(processedDto);
 
       const exam = this.examRepository.create({
-        ...createExamDto,
+        ...processedDto,
         instructorId,
-        examDate: new Date(createExamDto.examDate),
+        examDate: new Date(processedDto.examDate),
       });
 
       return await this.examRepository.save(exam);
@@ -281,7 +284,7 @@ class MockExamsService {
       }
 
       Object.assign(exam, updateExamDto);
-      
+
       if (updateExamDto.examDate) {
         exam.examDate = new Date(updateExamDto.examDate);
       }
@@ -517,8 +520,8 @@ class MockExamsService {
 
   private validateQuestionForExamType(examType: string, questionData: any): void {
     // For Proctored and Practice Assignment exams, ensure difficulty level is set
-    if ((examType === 'proctored' || examType === 'practice_assignment') && 
-        !questionData.difficultyLevel) {
+    if ((examType === 'proctored' || examType === 'practice_assignment') &&
+      !questionData.difficultyLevel) {
       throw new BadRequestException('Difficulty level is required for Proctored and Practice Assignment exams');
     }
 
@@ -532,7 +535,7 @@ class MockExamsService {
         'fill_in_the_blank',
         'numerical',
       ];
-      
+
       if (!allowedTypes.includes(questionData.questionType)) {
         throw new BadRequestException(`Question type ${questionData.questionType} is not allowed for ${examType} exams`);
       }
@@ -556,6 +559,31 @@ class MockExamsService {
       }
     }
   }
+
+  // Apply safe defaults for pre/post assessments
+  private applyAssessmentDefaults(createExamDto: any): any {
+    const isAssessment = createExamDto.examCategory === 'pre_assessment' ||
+      createExamDto.examCategory === 'post_assessment';
+
+    if (!isAssessment) {
+      return createExamDto;
+    }
+
+    // Safe defaults for assessments
+    const assessmentDefaults = {
+      examType: 'proctored',
+      maxAttempts: 1,
+      passingScore: 0, // 0% means no passing score required
+      examScore: 100, // Standard total score
+      examDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(), // 1 year from now
+    };
+
+    // Apply defaults only for fields that are not provided
+    return {
+      ...assessmentDefaults,
+      ...createExamDto,
+    };
+  }
 }
 
 describe('ExamsService', () => {
@@ -577,7 +605,7 @@ describe('ExamsService', () => {
       mockQuestionRepository,
       mockRubricRepository
     );
-    
+
     examRepository = mockExamRepository;
     questionRepository = mockQuestionRepository;
     rubricRepository = mockRubricRepository;
@@ -857,6 +885,220 @@ describe('ExamsService', () => {
         questionRepository.count.mockResolvedValue(1);
 
         await expect(service.publishExam('exam-2', mockPublishExamDto)).rejects.toThrow(BadRequestException);
+      });
+    });
+  });
+
+  describe('Assessment Defaults', () => {
+    describe('create', () => {
+      it('should apply safe defaults for pre-assessment', async () => {
+        const preAssessmentDto = {
+          title: 'JavaScript Pre-Assessment',
+          courseId: 'course-1',
+          duration: 30,
+          description: 'Test your knowledge',
+          instructions: 'Take your time',
+          examCategory: 'pre_assessment',
+        };
+
+        const expectedExam = {
+          ...preAssessmentDto,
+          examType: 'proctored',
+          maxAttempts: 1,
+          passingScore: 0,
+          examScore: 100,
+          examDate: expect.any(Date),
+        };
+
+        examRepository.create.mockReturnValue(expectedExam);
+        examRepository.save.mockResolvedValue(expectedExam);
+        examRepository.findOne.mockResolvedValue(null); // No existing assessment
+
+        const result = await service.create(preAssessmentDto, 'user-1');
+
+        expect(examRepository.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: 'JavaScript Pre-Assessment',
+            courseId: 'course-1',
+            duration: 30,
+            description: 'Test your knowledge',
+            instructions: 'Take your time',
+            examCategory: 'pre_assessment',
+            examType: 'proctored',
+            maxAttempts: 1,
+            passingScore: 0,
+            examScore: 100,
+            examDate: expect.any(Date),
+          })
+        );
+        expect(result).toEqual(expectedExam);
+      });
+
+      it('should apply safe defaults for post-assessment', async () => {
+        const postAssessmentDto = {
+          title: 'JavaScript Post-Assessment',
+          courseId: 'course-1',
+          duration: 45,
+          description: 'Measure your progress',
+          instructions: 'Apply what you learned',
+          examCategory: 'post_assessment',
+        };
+
+        const expectedExam = {
+          ...postAssessmentDto,
+          examType: 'proctored',
+          maxAttempts: 1,
+          passingScore: 0,
+          examScore: 100,
+          examDate: expect.any(Date),
+        };
+
+        examRepository.create.mockReturnValue(expectedExam);
+        examRepository.save.mockResolvedValue(expectedExam);
+        examRepository.findOne.mockResolvedValue(null); // No existing assessment
+
+        const result = await service.create(postAssessmentDto, 'user-1');
+
+        expect(examRepository.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: 'JavaScript Post-Assessment',
+            courseId: 'course-1',
+            duration: 45,
+            description: 'Measure your progress',
+            instructions: 'Apply what you learned',
+            examCategory: 'post_assessment',
+            examType: 'proctored',
+            maxAttempts: 1,
+            passingScore: 0,
+            examScore: 100,
+            examDate: expect.any(Date),
+          })
+        );
+        expect(result).toEqual(expectedExam);
+      });
+
+      it('should not apply defaults for regular exams', async () => {
+        const regularExamDto = {
+          title: 'JavaScript Quiz',
+          courseId: 'course-1',
+          duration: 30,
+          examType: 'proctored',
+          examCategory: 'quiz',
+          maxAttempts: 3,
+          passingScore: 70,
+          examScore: 100,
+          examDate: '2024-02-15T10:00:00Z',
+        };
+
+        const expectedExam = { ...regularExamDto };
+        examRepository.create.mockReturnValue(expectedExam);
+        examRepository.save.mockResolvedValue(expectedExam);
+        examRepository.findOne.mockResolvedValue(null);
+
+        const result = await service.create(regularExamDto, 'user-1');
+
+        expect(examRepository.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: 'JavaScript Quiz',
+            courseId: 'course-1',
+            duration: 30,
+            examType: 'proctored',
+            examCategory: 'quiz',
+            maxAttempts: 3,
+            passingScore: 70,
+            examScore: 100,
+            examDate: expect.any(Date),
+          })
+        );
+        expect(result).toEqual(expectedExam);
+      });
+    });
+  });
+
+  describe('Advanced Question Types for Assessments', () => {
+    describe('validateQuestionForExamType', () => {
+      it('should allow advanced question types for pre-assessment', () => {
+        const questionData = {
+          questionType: 'likert_scale',
+          difficultyLevel: 'medium',
+        };
+
+        // Should not throw an error
+        expect(() => {
+          service['validateQuestionForExamType']('proctored', questionData, 'pre_assessment');
+        }).not.toThrow();
+      });
+
+      it('should allow advanced question types for post-assessment', () => {
+        const questionData = {
+          questionType: 'ranking',
+          difficultyLevel: 'medium',
+        };
+
+        // Should not throw an error
+        expect(() => {
+          service['validateQuestionForExamType']('proctored', questionData, 'post_assessment');
+        }).not.toThrow();
+      });
+
+      it('should allow all advanced question types for assessments', () => {
+        const advancedTypes = ['likert_scale', 'ranking', 'rating', 'single_choice', 'text', 'long_text'];
+
+        advancedTypes.forEach(questionType => {
+          const questionData = {
+            questionType,
+            difficultyLevel: 'medium',
+          };
+
+          expect(() => {
+            service['validateQuestionForExamType']('proctored', questionData, 'pre_assessment');
+          }).not.toThrow();
+
+          expect(() => {
+            service['validateQuestionForExamType']('proctored', questionData, 'post_assessment');
+          }).not.toThrow();
+        });
+      });
+
+      it('should still allow regular question types for assessments', () => {
+        const regularTypes = ['multiple_choice', 'true_false', 'short_answer', 'fill_in_the_blank', 'numerical'];
+
+        regularTypes.forEach(questionType => {
+          const questionData = {
+            questionType,
+            difficultyLevel: 'medium',
+          };
+
+          expect(() => {
+            service['validateQuestionForExamType']('proctored', questionData, 'pre_assessment');
+          }).not.toThrow();
+
+          expect(() => {
+            service['validateQuestionForExamType']('proctored', questionData, 'post_assessment');
+          }).not.toThrow();
+        });
+      });
+
+      it('should not allow advanced question types for regular exams', () => {
+        const questionData = {
+          questionType: 'likert_scale',
+          difficultyLevel: 'medium',
+        };
+
+        expect(() => {
+          service['validateQuestionForExamType']('proctored', questionData, 'quiz');
+        }).toThrow('Question type likert_scale is not allowed for proctored exams');
+      });
+
+      it('should provide helpful error message for assessments', () => {
+        const questionData = {
+          questionType: 'invalid_type',
+          difficultyLevel: 'medium',
+        };
+
+        expect(() => {
+          service['validateQuestionForExamType']('proctored', questionData, 'pre_assessment');
+        }).toThrow('Question type invalid_type is not allowed for proctored exams (assessments support advanced question types)');
       });
     });
   });

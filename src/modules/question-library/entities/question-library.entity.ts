@@ -17,6 +17,13 @@ export enum QuestionType {
   MATCHING = 'matching',
   FILL_IN_THE_BLANK = 'fill_in_the_blank',
   NUMERICAL = 'numerical',
+  // Advanced question types for assessments
+  LIKERT_SCALE = 'likert_scale',
+  RANKING = 'ranking',
+  RATING = 'rating',
+  SINGLE_CHOICE = 'single_choice',
+  TEXT = 'text',
+  LONG_TEXT = 'long_text',
 }
 
 export enum DifficultyLevel {
@@ -56,24 +63,24 @@ export class QuestionLibrary {
   questionText: string;
 
   @Column({
-    type: 'enum',
-    enum: QuestionType,
+    type: 'varchar',
+    length: 50,
   })
-  questionType: QuestionType;
+  questionType: string;
 
   @Column({
-    type: 'enum',
-    enum: DifficultyLevel,
-    default: DifficultyLevel.MEDIUM,
+    type: 'varchar',
+    length: 20,
+    default: 'medium',
   })
-  difficultyLevel: DifficultyLevel;
+  difficultyLevel: string;
 
   @Column({
-    type: 'enum',
-    enum: QuestionCategory,
-    default: QuestionCategory.GENERAL,
+    type: 'varchar',
+    length: 30,
+    default: 'general',
   })
-  category: QuestionCategory;
+  category: string;
 
   @Column({ type: 'int', default: 1 })
   points: number;

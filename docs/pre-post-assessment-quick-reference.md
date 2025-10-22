@@ -15,24 +15,27 @@
 
 ## 📡 Essential API Calls
 
-### 1. Create Assessment (same as exam)
+### 1. Create Assessment (Minimal Fields)
 
 ```javascript
 POST /api/exams
 {
   "title": "Course Pre-Assessment",
-  "examType": "proctored",
-  "examCategory": "pre_assessment", // or "post_assessment"
   "courseId": "course-uuid",
   "duration": 30,
   "instructions": "...",
   "description": "...",
-  "passingScore": 60,
-  "maxAttempts": 1,
-  "examScore": 100,
-  "examDate": "2025-02-15T10:00:00Z"
+  "examCategory": "pre_assessment" // or "post_assessment"
 }
 ```
+
+**Note:** The following fields are automatically applied by the backend:
+
+- `examType`: "proctored"
+- `maxAttempts`: 1
+- `passingScore`: 0 (no passing required)
+- `examScore`: 100
+- `examDate`: 1 year from creation
 
 ### 2. Browse Questions
 
