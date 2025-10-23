@@ -83,6 +83,9 @@ export class Course {
   @Column("uuid", { name: "organization_id", nullable: true })
   organizationId: string | null;
 
+  @Column("boolean", { name: "is_instructor_led", nullable: true, default: () => "false" })
+  isInstructorLed: boolean | null;
+
   // @OneToMany(() => Assignment, (assignment) => assignment.course)
   // assignments: Assignment[];
 

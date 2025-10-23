@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, IsOptional, IsUUID, IsNumber, IsObject } from 'class-validator';
+import { IsNotEmpty, IsString, IsOptional, IsUUID, IsNumber, IsObject, IsBoolean } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateCourseDto {
@@ -46,6 +46,11 @@ export class CreateCourseDto {
   @IsOptional()
   @IsUUID()
   organizationId?: string;
+
+  @ApiProperty({ example: false, description: 'Whether this is an instructor-led course', required: false })
+  @IsOptional()
+  @IsBoolean()
+  isInstructorLed?: boolean;
 
   @ApiProperty({ example: 'https://bucket.example.com/course-materials', description: 'Course bucket URL', required: false })
   @IsOptional()

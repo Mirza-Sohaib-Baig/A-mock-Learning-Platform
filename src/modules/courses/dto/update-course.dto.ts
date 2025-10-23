@@ -1,5 +1,6 @@
-import { IsOptional, IsString, IsUUID, IsNumber, IsObject, IsArray } from 'class-validator';
+import { IsOptional, IsString, IsUUID, IsNumber, IsObject, IsArray, IsBoolean } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { CreateScheduledCourseDto } from './create-scheduled-course.dto';
 
 export class UpdateCourseDto {
   @ApiProperty({ example: 'Introduction to Programming', description: 'Course title', required: false })
@@ -112,4 +113,18 @@ export class UpdateCourseDto {
   @IsOptional()
   @IsObject()
   manifest?: any;
+
+  @ApiProperty({ example: false, description: 'Whether this is an instructor-led course', required: false })
+  @IsOptional()
+  @IsBoolean()
+  isInstructorLed?: boolean;
+
+  @ApiProperty({ 
+    description: 'Scheduled course data for instructor-led courses', 
+    required: false,
+    type: CreateScheduledCourseDto
+  })
+  @IsOptional()
+  @IsObject()
+  scheduledCourseData?: CreateScheduledCourseDto;
 }

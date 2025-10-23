@@ -4,7 +4,7 @@ import {
     NotFoundException
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
 import { UserOrganization } from '../../organizations/entities/user-organization.entity';
@@ -55,6 +55,7 @@ export class CoursesService {
     private readonly spacesService: SpacesService,
     private readonly muxService: MuxService, // Add this line
     private readonly enrollmentService: CourseEnrollmentService,
+    private readonly dataSource: DataSource,
   ) {}
 
   async create(
@@ -234,14 +235,14 @@ export class CoursesService {
   ): Promise<Course> {
     const course = await this.findOne(courseId);
 
-    // Extract instructorId and studentIds from DTO (support both field names)
-    const { instructorId, studentIds, students, ...updateData } =
+    // Extract instructorId, studentIds, and scheduledCourseData from DTO
+    const { instructorId, studentIds, students, scheduledCourseData, ...updateData } =
       updateCourseDto;
 
     // Use either studentIds or students field, prioritizing studentIds
     const finalStudentIds = studentIds || students;
 
-    // Create the update object with proper typing
+    // Create the update object with proper typing (exclude scheduledCourseData)
     const updateObject: Partial<Course> = { ...updateData };
 
     // If instructorId is provided, find and set the instructor
@@ -338,6 +339,31 @@ export class CoursesService {
         );
         // Don't fail the entire update if enrollment fails
         // You might want to handle this differently based on your requirements
+      }
+    }
+
+    // Handle scheduled course creation if provided
+    if (scheduledCourseData) {
+      try {
+        // Import ScheduledCourseService dynamically to avoid circular dependency
+        const { ScheduledCourseService } = await import('./scheduled-course.service');
+        const scheduledCourseService = new ScheduledCourseService(
+          this.dataSource.getRepository('ScheduledCourse'),
+          this.dataSource.getRepository('CourseSession'),
+          this.userRepository,
+        );
+
+        // Create the scheduled course with the courseId
+        const scheduledCourseDto = {
+          ...scheduledCourseData,
+          courseId: courseId,
+        };
+
+        await scheduledCourseService.createScheduledCourse(scheduledCourseDto, course.createdBy);
+        this.logger.log(`Created scheduled course for course ${courseId}`);
+      } catch (error) {
+        this.logger.error(`Failed to create scheduled course for course ${courseId}:`, error);
+        // Don't throw error here to avoid breaking the course update
       }
     }
 

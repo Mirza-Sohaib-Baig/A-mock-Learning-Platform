@@ -6,12 +6,14 @@ import { UploadController } from './controllers/upload.controller';
 import { CourseEnrollmentController } from './controllers/course-enrollment.controller';
 import { AiCourseGenerationController } from './controllers/ai-course-generation.controller';
 import { CourseCommentsController } from './controllers/course-comments.controller';
+import { ScheduledCourseController } from './controllers/scheduled-course.controller';
 import { CoursesService } from './services/courses.service';
 import { SpacesService } from './services/spaces.service';
 import { MuxService } from './services/mux.service';
 import { CourseEnrollmentService } from './services/course-enrollment.service';
 import { AiCourseGenerationService } from './services/ai-course-generation.service';
 import { CourseCommentsService } from './services/course-comments.service';
+import { ScheduledCourseService } from './services/scheduled-course.service';
 import { Course } from './entities/course.entity';
 import { CourseEnrollment } from './entities/course-enrollment.entity';
 import { CourseConversation } from './entities/course-conversation.entity';
@@ -20,6 +22,8 @@ import { CourseContentSnapshot } from './entities/course-content-snapshot.entity
 import { CourseComment } from './entities/course-comment.entity';
 import { CommentReply } from './entities/comment-reply.entity';
 import { CommentLike } from './entities/comment-like.entity';
+import { ScheduledCourse } from './entities/scheduled-course.entity';
+import { CourseSession } from './entities/course-session.entity';
 import { User } from '../users/entities/user.entity';
 import { UserOrganization } from '../organizations/entities/user-organization.entity';
 import { CourseRepository } from './repositories/course.repository';
@@ -37,6 +41,8 @@ import { UnifiedCourseProgress } from '../scorm-progress/entities/unified-course
       CourseComment,
       CommentReply,
       CommentLike,
+      ScheduledCourse,
+      CourseSession,
       User,
       UserOrganization,
       UnifiedCourseProgress,
@@ -49,6 +55,7 @@ import { UnifiedCourseProgress } from '../scorm-progress/entities/unified-course
     CourseEnrollmentController,
     AiCourseGenerationController,
     CourseCommentsController,
+    ScheduledCourseController,
   ],
   providers: [
     CoursesService,
@@ -58,6 +65,7 @@ import { UnifiedCourseProgress } from '../scorm-progress/entities/unified-course
     CourseRepository,
     AiCourseGenerationService,
     CourseCommentsService,
+    ScheduledCourseService,
   ],
   exports: [
     CoursesService,
@@ -66,6 +74,7 @@ import { UnifiedCourseProgress } from '../scorm-progress/entities/unified-course
     TypeOrmModule,
     AiCourseGenerationService,
     CourseCommentsService,
+    ScheduledCourseService,
   ],
 })
 export class CoursesModule {}
