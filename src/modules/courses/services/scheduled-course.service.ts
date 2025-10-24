@@ -97,6 +97,16 @@ export class ScheduledCourseService {
     return scheduledCourses.map(course => this.mapToResponseDto(course));
   }
 
+  async getScheduledCoursesByCourseId(courseId: string): Promise<ScheduledCourseResponseDto[]> {
+    const scheduledCourses = await this.scheduledCourseRepository.find({
+      where: { courseId },
+      relations: ['instructor', 'sessions'],
+      order: { createdAt: 'DESC' },
+    });
+
+    return scheduledCourses.map(course => this.mapToResponseDto(course));
+  }
+
   async updateScheduledCourse(
     scheduledCourseId: string,
     updateData: Partial<CreateScheduledCourseDto>,
@@ -260,19 +270,29 @@ export class ScheduledCourseService {
       instructorName: scheduledCourse.instructor?.firstName && scheduledCourse.instructor?.lastName 
         ? `${scheduledCourse.instructor.firstName} ${scheduledCourse.instructor.lastName}`
         : scheduledCourse.instructor?.email,
-      startDate: scheduledCourse.startDate.toISOString().split('T')[0],
-      endDate: scheduledCourse.endDate.toISOString().split('T')[0],
+      startDate: scheduledCourse.startDate instanceof Date 
+        ? scheduledCourse.startDate.toISOString().split('T')[0]
+        : scheduledCourse.startDate,
+      endDate: scheduledCourse.endDate instanceof Date 
+        ? scheduledCourse.endDate.toISOString().split('T')[0]
+        : scheduledCourse.endDate,
       recurrence: scheduledCourse.recurrence,
       daySchedules: scheduledCourse.daySchedules,
-      registrationStartDate: scheduledCourse.registrationStartDate?.toISOString(),
-      registrationEndDate: scheduledCourse.registrationEndDate?.toISOString(),
+      registrationStartDate: scheduledCourse.registrationStartDate instanceof Date 
+        ? scheduledCourse.registrationStartDate.toISOString()
+        : scheduledCourse.registrationStartDate || undefined,
+      registrationEndDate: scheduledCourse.registrationEndDate instanceof Date 
+        ? scheduledCourse.registrationEndDate.toISOString()
+        : scheduledCourse.registrationEndDate || undefined,
       totalCourseDurationWeeks: scheduledCourse.totalCourseDurationWeeks ?? undefined,
       isActive: scheduledCourse.isActive,
       createdAt: scheduledCourse.createdAt.toISOString(),
       updatedAt: scheduledCourse.updatedAt.toISOString(),
       sessions: scheduledCourse.sessions?.map(session => ({
         sessionId: session.sessionId,
-        sessionDate: session.sessionDate.toISOString().split('T')[0],
+        sessionDate: session.sessionDate instanceof Date 
+          ? session.sessionDate.toISOString().split('T')[0]
+          : session.sessionDate,
         startTime: session.startTime,
         endTime: session.endTime,
         status: session.status,

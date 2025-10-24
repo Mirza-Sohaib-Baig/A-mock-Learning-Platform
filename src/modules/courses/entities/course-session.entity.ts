@@ -24,22 +24,22 @@ export enum SessionStatus {
 @Index(['status'])
 @Index(['instructorId'])
 export class CourseSession {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryGeneratedColumn('uuid', { name: 'session_id' })
   sessionId: string;
 
-  @Column({ type: 'uuid' })
+  @Column({ type: 'uuid', name: 'scheduled_course_id' })
   scheduledCourseId: string;
 
-  @Column({ type: 'date' })
+  @Column({ type: 'date', name: 'session_date' })
   sessionDate: Date;
 
-  @Column({ type: 'time' })
+  @Column({ type: 'time', name: 'start_time' })
   startTime: string; // Format: "HH:MM"
 
-  @Column({ type: 'time' })
+  @Column({ type: 'time', name: 'end_time' })
   endTime: string; // Format: "HH:MM"
 
-  @Column({ type: 'uuid' })
+  @Column({ type: 'uuid', name: 'instructor_id' })
   instructorId: string;
 
   @Column({
@@ -49,10 +49,10 @@ export class CourseSession {
   })
   status: SessionStatus;
 
-  @Column({ type: 'varchar', length: 255, nullable: true })
+  @Column({ type: 'varchar', length: 255, nullable: true, name: 'meeting_link' })
   meetingLink: string;
 
-  @Column({ type: 'varchar', length: 255, nullable: true })
+  @Column({ type: 'varchar', length: 255, nullable: true, name: 'meeting_id' })
   meetingId: string;
 
   @Column({ type: 'varchar', length: 255, nullable: true })
@@ -64,19 +64,19 @@ export class CourseSession {
   @Column({ type: 'jsonb', nullable: true })
   metadata: any; // Additional session data
 
-  @CreateDateColumn()
+  @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
 
   // Relations
   @ManyToOne(() => ScheduledCourse, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'scheduledCourseId' })
+  @JoinColumn({ name: 'scheduled_course_id' })
   scheduledCourse: ScheduledCourse;
 
   @ManyToOne(() => User)
-  @JoinColumn({ name: 'instructorId' })
+  @JoinColumn({ name: 'instructor_id' })
   instructor: User;
 
   // Computed properties
