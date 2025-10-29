@@ -37,7 +37,7 @@ interface AuthenticatedRequest extends Request {
 }
 
 @ApiTags('Assignments')
-@Controller('courses')
+@Controller('assignments')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @ApiBearerAuth()
 export class AssignmentsController {
@@ -86,9 +86,9 @@ export class AssignmentsController {
     @Param('courseId') courseId: string,
     @Param('assignmentPath') assignmentPath: string,
     @Body() submitDto: SubmitAssignmentFormDataDto,
-    @UploadedFiles() files: { 
-      files?: Express.Multer.File[], 
-      zipFiles?: Express.Multer.File[] 
+    @UploadedFiles() files: {
+      files?: Express.Multer.File[],
+      zipFiles?: Express.Multer.File[]
     },
     @Request() req: AuthenticatedRequest,
   ): Promise<AssignmentSubmissionResponseDto> {

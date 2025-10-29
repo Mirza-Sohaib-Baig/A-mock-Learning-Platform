@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Repository } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Course } from '../entities/course.entity';
 import { FindCoursesDto, SortOrder } from '../dto/find-courses.dto';
@@ -13,6 +13,7 @@ export class CourseRepository {
   constructor(
     @InjectRepository(Course)
     private readonly repository: Repository<Course>,
+    private readonly dataSource: DataSource,
   ) {}
 
   async findAll(
@@ -35,13 +36,13 @@ export class CourseRepository {
       TenantFilterUtils.getOrganizationQueryBuilderConditions(
         baseQuery,
         user,
-        'course.organizationId'
+        'course.organizationId',
       );
     } else if (userId && !isSuperadmin) {
       // Fallback to old user-based filtering if no user object
       baseQuery.andWhere(
         '(course.created_by = :userId OR course.instructor_id = :userId)',
-        { userId }
+        { userId },
       );
     }
 
@@ -97,6 +98,92 @@ export class CourseRepository {
     const items: CourseWithEnrollmentCount[] = courses.map((course) => ({
       ...course,
       enrolledStudentsCount: enrollmentCountMap[course.courseId] || 0,
+    }));
+
+    return { items, total };
+  }
+
+  async findByInstructor(
+    instructorId: string,
+    params: FindCoursesDto,
+    userId?: string,
+    isSuperadmin?: boolean,
+    user?: any,
+  ): Promise<{ items: CourseWithEnrollmentCount[]; total: number }> {
+    const { search, page = 1, limit = 10, sortOrder = SortOrder.DESC } = params;
+
+    // First, get the courses with instructor information
+    const baseQuery = this.repository
+      .createQueryBuilder('course')
+      .leftJoinAndSelect('course.instructor', 'instructor')
+      .leftJoinAndSelect('course.creator', 'creator')
+      .where('course.instructor_id = :instructorId', { instructorId });
+
+    // Apply tenant-based filtering (organization isolation)
+    if (user) {
+      // Use TenantFilterUtils for proper organization-based filtering
+      TenantFilterUtils.getOrganizationQueryBuilderConditions(
+        baseQuery,
+        user,
+        'course.organizationId',
+      );
+    } else if (userId && !isSuperadmin) {
+      // Fallback to old user-based filtering if no user object
+      baseQuery.andWhere(
+        '(course.created_by = :userId OR course.instructor_id = :userId)',
+        { userId },
+      );
+    }
+
+    if (search) {
+      baseQuery.andWhere(
+        'course.title ILIKE :search OR course.description ILIKE :search',
+        { search: `%${search}%` },
+      );
+    }
+
+    // Order by creation date in descending order (newest first)
+    baseQuery.orderBy('course.dateCreated', sortOrder);
+
+    // Get total count for pagination
+    const total = await baseQuery.getCount();
+
+    // Apply pagination
+    const offset = (page - 1) * limit;
+    baseQuery.skip(offset).take(limit);
+
+    const courses = await baseQuery.getMany();
+
+    // Get enrollment counts for these courses in a separate query
+    const courseIds = courses.map((course) => course.courseId);
+    let enrollmentCounts: any[] = [];
+
+    if (courseIds.length > 0) {
+      enrollmentCounts = await this.dataSource
+        .createQueryBuilder()
+        .select('enrollment.courseId', 'courseId')
+        .addSelect('COUNT(enrollment.userId)', 'enrollmentCount')
+        .from('course_enrollments', 'enrollment')
+        .where('enrollment.courseId IN (:...courseIds)', { courseIds })
+        .andWhere('enrollment.enrollmentStatus = :status', {
+          status: 'enrolled',
+        })
+        .groupBy('enrollment.courseId')
+        .getRawMany();
+    }
+
+    // Create a map for quick lookup
+    const enrollmentMap = new Map(
+      enrollmentCounts.map((item) => [
+        item.courseId,
+        parseInt(item.enrollmentCount),
+      ]),
+    );
+
+    // Combine courses with enrollment counts
+    const items = courses.map((course) => ({
+      ...course,
+      enrolledStudentsCount: enrollmentMap.get(course.courseId) || 0,
     }));
 
     return { items, total };

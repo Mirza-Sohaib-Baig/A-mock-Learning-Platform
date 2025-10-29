@@ -119,6 +119,99 @@ export class CoursesController {
     return this.coursesService.getCoursesForDropdown(user);
   }
 
+  @Get('instructor/:instructorId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Get courses by instructor ID',
+    description:
+      'Get all courses assigned to a specific instructor with filtering and pagination',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Instructor courses retrieved successfully',
+    type: PaginatedCoursesResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Instructor not found',
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Search term for course title or description',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number for pagination',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Number of items per page',
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'sortOrder',
+    required: false,
+    description: 'Sort order (ASC or DESC)',
+    example: 'DESC',
+  })
+  async getCoursesByInstructor(
+    @Param('instructorId') instructorId: string,
+    @Query() query: FindCoursesDto,
+    @Request() req,
+  ): Promise<PaginatedCoursesResponseDto> {
+    const user: User = req.user;
+    return this.coursesService.findByInstructor(instructorId, query, user);
+  }
+
+  @Get('my')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Get my courses',
+    description:
+      'Get all courses assigned to the authenticated instructor with filtering and pagination',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'My courses retrieved successfully',
+    type: PaginatedCoursesResponseDto,
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Search term for course title or description',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number for pagination',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Number of items per page',
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'sortOrder',
+    required: false,
+    description: 'Sort order (ASC or DESC)',
+    example: 'DESC',
+  })
+  async getMyCourses(
+    @Query() query: FindCoursesDto,
+    @Request() req,
+  ): Promise<PaginatedCoursesResponseDto> {
+    const user: User = req.user;
+    return this.coursesService.findByInstructor(user.userId, query, user);
+  }
+
   @Get(':id')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

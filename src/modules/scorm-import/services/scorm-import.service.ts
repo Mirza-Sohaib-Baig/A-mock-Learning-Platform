@@ -175,6 +175,7 @@ export class ScormImportService {
   async completeImport(
     importId: string,
     userId: string,
+    instructorId?: string,
   ): Promise<{ importId: string; status: string; message: string }> {
     this.logger.log(`Completing SCORM import ${importId} for user ${userId}`);
 
@@ -242,7 +243,12 @@ export class ScormImportService {
         );
 
         // Start processing in the background (non-blocking)
-        this.processImportInBackground(savedImport, tempData.file, importId);
+        this.processImportInBackground(
+          savedImport,
+          tempData.file,
+          importId,
+          instructorId,
+        );
 
         // Return immediately with processing status
         return {
@@ -329,7 +335,7 @@ export class ScormImportService {
       };
 
       // Start processing in the background (non-blocking)
-      this.processImportInBackground(scormImport, file, null);
+      this.processImportInBackground(scormImport, file, null, instructorId);
 
       // Return immediately with processing status
       return {
@@ -363,6 +369,7 @@ export class ScormImportService {
     scormImport: ScormImport,
     file: Express.Multer.File,
     tempImportId: string | null,
+    instructorId?: string,
   ): Promise<void> {
     try {
       this.logger.log(
@@ -373,6 +380,7 @@ export class ScormImportService {
       const result = await this.scormPackageService.processScormPackage(
         scormImport,
         file,
+        instructorId,
       );
 
       // Update import with course information

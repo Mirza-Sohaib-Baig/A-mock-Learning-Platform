@@ -12,13 +12,21 @@ export class RolesGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    
+
     if (!requiredRoles) {
       return true;
     }
-    
+
     const { user } = context.switchToHttp().getRequest();
-    
+
+    // Log user info for debugging
+    console.log('🔐 RolesGuard - Checking access:', {
+      requiredRoles,
+      userRoles: user?.roles,
+      userId: user?.userId,
+      email: user?.email,
+    });
+
     // Check if user has superadmin role - superadmin bypasses all role restrictions
     const hasSuperadminRole = user.roles?.some((role: any) => {
       if (typeof role === 'string') {
@@ -28,11 +36,26 @@ export class RolesGuard implements CanActivate {
       }
       return false;
     });
-    
+
     if (hasSuperadminRole) {
+      console.log('✅ RolesGuard - Superadmin access granted');
       return true; // Superadmin has access to everything
     }
-    
-    return requiredRoles.some(role => user.roles?.includes(role));
+
+    // Check if user has any of the required roles
+    const hasRequiredRole = requiredRoles.some((role) =>
+      user.roles?.includes(role),
+    );
+
+    console.log(
+      hasRequiredRole
+        ? '✅ RolesGuard - Access granted'
+        : '❌ RolesGuard - Access denied. User roles:',
+      user?.roles,
+      'does not include required roles:',
+      requiredRoles,
+    );
+
+    return hasRequiredRole;
   }
 }

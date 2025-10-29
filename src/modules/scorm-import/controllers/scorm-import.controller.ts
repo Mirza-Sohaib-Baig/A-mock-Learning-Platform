@@ -30,11 +30,15 @@ import {
   ImportStatusDto,
 } from '../dto/scorm-import.dto';
 
+import { Logger } from '@nestjs/common';
+
 @ApiTags('SCORM Import')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
 @Controller('scorm-import')
 export class ScormImportController {
+  private readonly logger = new Logger(ScormImportController.name);
+
   constructor(private readonly scormImportService: ScormImportService) {}
 
   @Post('upload')
@@ -107,9 +111,9 @@ export class ScormImportController {
       properties: {
         importId: { type: 'string', description: 'Import ID' },
         status: { type: 'string', description: 'Current status (processing)' },
-        message: { 
-          type: 'string', 
-          description: 'Information message about polling the status endpoint' 
+        message: {
+          type: 'string',
+          description: 'Information message about polling the status endpoint',
         },
       },
     },
@@ -131,9 +135,20 @@ export class ScormImportController {
     @Param('importId') importId: string,
     @Request() req: any,
   ) {
+    // Check if user is an instructor
+    const isInstructor = req.user.roles?.includes('instructor');
+    const instructorId = isInstructor ? req.user.userId : undefined;
+
+    if (isInstructor && instructorId) {
+      this.logger.log(
+        `Instructor ${instructorId} is importing SCORM course ${importId} - will assign course to instructor`,
+      );
+    }
+
     return await this.scormImportService.completeImport(
       importId,
       req.user.userId,
+      instructorId,
     );
   }
 

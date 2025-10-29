@@ -8,6 +8,7 @@ import { AuthService } from './services/auth.service';
 import { AuthController } from './controllers/auth.controller';
 import { JwtStrategy } from '../../common/strategies/jwt.strategy';
 import { RolesModule } from '../roles/roles.module';
+import { RbacModule } from '../rbac/rbac.module';
 import { User } from '../users/entities/user.entity';
 
 @Module({
@@ -16,6 +17,7 @@ import { User } from '../users/entities/user.entity';
     PassportModule,
     ConfigModule,
     RolesModule,
+    RbacModule,
     TypeOrmModule.forFeature([User]),
     JwtModule.registerAsync({
       imports: [ConfigModule],

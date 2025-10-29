@@ -42,7 +42,7 @@ interface AuthenticatedRequest extends Request {
 }
 
 @ApiTags('Course Comments')
-@Controller('courses')
+@Controller('courses/comments')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class CourseCommentsController {

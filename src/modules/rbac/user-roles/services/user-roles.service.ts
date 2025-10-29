@@ -5,11 +5,11 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { User } from '../../users/entities/user.entity';
-import { Role } from '../roles/entities/role.entity';
-import { PermissionCacheService } from '../../../common/services/permission-cache.service';
-import { AuditLogService } from '../audit-log/services/audit-log.service';
+import { Repository, In } from 'typeorm';
+import { User } from '../../../users/entities/user.entity';
+import { Role } from '../../../roles/entities/role.entity';
+import { PermissionCacheService } from '../../../../common/services/permission-cache.service';
+import { AuditLogService } from '../../audit-log/services/audit-log.service';
 
 export interface AssignRoleDto {
   userId: string;

@@ -34,7 +34,7 @@ interface AuthenticatedRequest extends Request {
   };
 }
 
-@Controller('courses')
+@Controller('courses/ai')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class AiCourseGenerationController {
   constructor(
@@ -42,7 +42,7 @@ export class AiCourseGenerationController {
   ) {}
 
   @Post('generate-content')
-  @Roles(Role.Admin, Role.Editor)
+  @Roles(Role.Admin, Role.Editor, Role.Instructor)
   @HttpCode(HttpStatus.OK)
   async generateCourseContent(
     @Body(ValidationPipe) dto: GenerateCourseContentDto,
@@ -61,7 +61,7 @@ export class AiCourseGenerationController {
   }
 
   @Post('modify-content')
-  @Roles(Role.Admin, Role.Editor)
+  @Roles(Role.Admin, Role.Editor, Role.Instructor)
   @HttpCode(HttpStatus.OK)
   async modifyCourseContent(
     @Body(ValidationPipe) dto: ModifyCourseContentDto,
@@ -79,7 +79,7 @@ export class AiCourseGenerationController {
   }
 
   @Get(':courseId/conversations')
-  @Roles(Role.Admin, Role.Editor)
+  @Roles(Role.Admin, Role.Editor, Role.Instructor)
   @HttpCode(HttpStatus.OK)
   async getUserCourseConversations(
     @Param('courseId') courseId: string,
@@ -99,7 +99,7 @@ export class AiCourseGenerationController {
   }
 
   @Get('conversation/:conversationId')
-  @Roles(Role.Admin, Role.Editor)
+  @Roles(Role.Admin, Role.Editor, Role.Instructor)
   @HttpCode(HttpStatus.OK)
   async getConversation(
     @Param('conversationId') conversationId: string,
@@ -117,7 +117,7 @@ export class AiCourseGenerationController {
   }
 
   @Post(':courseId/save-content')
-  @Roles(Role.Admin, Role.Editor)
+  @Roles(Role.Admin, Role.Editor, Role.Instructor)
   @HttpCode(HttpStatus.OK)
   async saveCourseContent(
     @Param('courseId') courseId: string,

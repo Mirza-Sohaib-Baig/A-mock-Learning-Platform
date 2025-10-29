@@ -448,6 +448,7 @@ export class ScormPackageService {
   async processScormPackage(
     scormImport: ScormImport,
     file: Express.Multer.File,
+    instructorId?: string,
   ): Promise<{ courseId: string | null; bucketUrl: string }> {
     await this.logImport(
       scormImport,
@@ -495,7 +496,11 @@ export class ScormPackageService {
       const bucketUrl = `https://${bucketName}.nyc3.digitaloceanspaces.com`;
 
       // Create course record first to get courseId
-      const courseId = await this.createCourseFromScorm(scormImport, bucketUrl);
+      const courseId = await this.createCourseFromScorm(
+        scormImport,
+        bucketUrl,
+        instructorId,
+      );
 
       if (!courseId) {
         throw new Error('Failed to create course from SCORM package');
@@ -561,6 +566,7 @@ export class ScormPackageService {
   private async createCourseFromScorm(
     scormImport: ScormImport,
     bucketUrl: string,
+    instructorId?: string,
   ): Promise<string | null> {
     try {
       await this.logImport(
@@ -597,6 +603,8 @@ export class ScormPackageService {
         language: this.extractLanguage(
           scormImport.importPreview?.scormMetadata,
         ),
+        // Add instructorId if provided (when user is an instructor)
+        ...(instructorId && { instructorId }),
       };
 
       // Create the course

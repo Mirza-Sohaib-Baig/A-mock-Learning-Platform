@@ -1,8 +1,4 @@
-import {
-    Injectable,
-    Logger,
-    NotFoundException
-} from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
@@ -11,14 +7,14 @@ import { UserOrganization } from '../../organizations/entities/user-organization
 import { UnifiedCourseProgress } from '../../scorm-progress/entities/unified-course-progress.entity';
 import { User } from '../../users/entities/user.entity';
 import {
-    CourseOutlineDataDto,
-    CourseOutlineResponseDto,
+  CourseOutlineDataDto,
+  CourseOutlineResponseDto,
 } from '../dto/course-outline-response.dto';
 import {
-    CompletionStatus,
-    CourseProgressSummaryDto,
-    LessonProgressDto,
-    ModuleProgressDto
+  CompletionStatus,
+  CourseProgressSummaryDto,
+  LessonProgressDto,
+  ModuleProgressDto,
 } from '../dto/course-progress-response.dto';
 import { CreateCourseDto } from '../dto/create-course.dto';
 import { FileResponseDto } from '../dto/file-response.dto';
@@ -27,8 +23,8 @@ import { PaginatedCoursesResponseDto } from '../dto/paginated-courses-response.d
 import { UpdateCourseDto } from '../dto/update-course.dto';
 import { UploadFileDto } from '../dto/upload-file.dto'; // Add FileType import
 import {
-    CourseEnrollment,
-    EnrollmentStatus,
+  CourseEnrollment,
+  EnrollmentStatus,
 } from '../entities/course-enrollment.entity';
 import { Course } from '../entities/course.entity';
 import { CourseRepository } from '../repositories/course.repository';
@@ -62,8 +58,8 @@ export class CoursesService {
     createCourseDto: CreateCourseDto,
     createdByUserId?: string,
   ): Promise<Course> {
-    // Extract instructorId from DTO
-    const { instructorId, ...courseData } = createCourseDto;
+    // Extract instructorId and organizationId from DTO
+    const { instructorId, organizationId, ...courseData } = createCourseDto;
 
     // Create course object
     const course = this.courseRepository.create(courseData);
@@ -71,15 +67,21 @@ export class CoursesService {
     // Set the creator of the course
     if (createdByUserId) {
       course.createdBy = createdByUserId;
-      
+    }
+
+    // Set organization ID - prioritize the one from payload, fallback to auto-assignment
+    if (organizationId) {
+      // Use organizationId from payload
+      course.organizationId = organizationId;
+    } else if (createdByUserId) {
       // Auto-assign organization ID if creator is an organization admin
       const userOrg = await this.userOrganizationRepository.findOne({
-        where: { 
-          userId: createdByUserId, 
-          isAdmin: true 
-        }
+        where: {
+          userId: createdByUserId,
+          isAdmin: true,
+        },
       });
-      
+
       if (userOrg) {
         course.organizationId = userOrg.organizationId;
       }
@@ -152,6 +154,34 @@ export class CoursesService {
     };
   }
 
+  async findByInstructor(
+    instructorId: string,
+    params: FindCoursesDto,
+    user?: User,
+  ): Promise<PaginatedCoursesResponseDto> {
+    const { page = 1, limit = 10 } = params;
+
+    // Apply tenant-based filtering (organization isolation)
+    const isSuperadmin = user ? TenantFilterUtils.isSuperadmin(user) : false;
+    const userId = user?.userId;
+
+    const { items, total } = await this.courseRepo.findByInstructor(
+      instructorId,
+      params,
+      userId,
+      isSuperadmin,
+      user, // Pass full user object for tenant filtering
+    );
+
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
   async getCoursesForDropdown(
     user?: User,
   ): Promise<Array<{ courseId: string; title: string }>> {
@@ -189,15 +219,45 @@ export class CoursesService {
 
     // Check if user has access to this course
     if (user) {
-      const isSuperadmin = UserFilterUtils.isSuperadmin(user);
+      const isSuperadmin = TenantFilterUtils.isSuperadmin(user);
       const userId = user.userId;
 
       if (!isSuperadmin) {
-        // Check if user is either the creator or instructor of the course
-        const hasAccess =
-          course.createdBy === userId || course.instructor?.userId === userId;
-        if (!hasAccess) {
-          throw new NotFoundException('Course not found');
+        // Check if user is a learner - learners can view all courses
+        const isLearner = TenantFilterUtils.isLearner(user);
+        if (isLearner) {
+          // Learners can access any course
+          // Continue to return the course with enrolled students
+        } else {
+          // For non-learners (admins, instructors, etc.), check organization access
+          let hasAccess = false;
+
+          // Check if user is the creator or instructor of the course
+          if (
+            course.createdBy === userId ||
+            course.instructor?.userId === userId
+          ) {
+            hasAccess = true;
+          }
+
+          // Check organization-based access if course has an organization
+          if (!hasAccess && course.organizationId) {
+            hasAccess = TenantFilterUtils.canAccessOrganizationData(
+              user,
+              course.organizationId,
+            );
+          }
+
+          // If user has no organization access and course has no organization, 
+          // check if user is creator/instructor
+          if (!hasAccess && !course.organizationId) {
+            hasAccess =
+              course.createdBy === userId || course.instructor?.userId === userId;
+          }
+
+          if (!hasAccess) {
+            throw new NotFoundException('Course not found');
+          }
         }
       }
     }
@@ -236,8 +296,13 @@ export class CoursesService {
     const course = await this.findOne(courseId);
 
     // Extract instructorId, studentIds, and scheduledCourseData from DTO
-    const { instructorId, studentIds, students, scheduledCourseData, ...updateData } =
-      updateCourseDto;
+    const {
+      instructorId,
+      studentIds,
+      students,
+      scheduledCourseData,
+      ...updateData
+    } = updateCourseDto;
 
     // Use either studentIds or students field, prioritizing studentIds
     const finalStudentIds = studentIds || students;
@@ -346,7 +411,9 @@ export class CoursesService {
     if (scheduledCourseData) {
       try {
         // Import ScheduledCourseService dynamically to avoid circular dependency
-        const { ScheduledCourseService } = await import('./scheduled-course.service');
+        const { ScheduledCourseService } = await import(
+          './scheduled-course.service'
+        );
         const scheduledCourseService = new ScheduledCourseService(
           this.dataSource.getRepository('ScheduledCourse'),
           this.dataSource.getRepository('CourseSession'),
@@ -359,10 +426,16 @@ export class CoursesService {
           courseId: courseId,
         };
 
-        await scheduledCourseService.createScheduledCourse(scheduledCourseDto, course.createdBy);
+        await scheduledCourseService.createScheduledCourse(
+          scheduledCourseDto,
+          course.createdBy,
+        );
         this.logger.log(`Created scheduled course for course ${courseId}`);
       } catch (error) {
-        this.logger.error(`Failed to create scheduled course for course ${courseId}:`, error);
+        this.logger.error(
+          `Failed to create scheduled course for course ${courseId}:`,
+          error,
+        );
         // Don't throw error here to avoid breaking the course update
       }
     }
@@ -1089,7 +1162,10 @@ export class CoursesService {
       // Process each lesson in the module
       if (module.lessons) {
         for (const lesson of module.lessons) {
-          const lessonProgress = unifiedProgress.getLessonProgress(lesson.slug, module.slug);
+          const lessonProgress = unifiedProgress.getLessonProgress(
+            lesson.slug,
+            module.slug,
+          );
 
           let completionStatus = CompletionStatus.NOT_STARTED;
           let progressPercentage = 0;
@@ -1137,15 +1213,14 @@ export class CoursesService {
 
           // Build file progress data
           const files: any[] = [];
-          
-          
+
           // First, try to get files from the lesson manifest
           if (lesson.files && lesson.files.length > 0) {
             for (const file of lesson.files) {
               // The fileKey should match the format used in content progress
               const fileKey = file.path; // Use the full path as stored in content progress
               const fileProgress = lessonProgress?.contentProgress?.[fileKey];
-              
+
               let fileCompletionStatus = CompletionStatus.NOT_STARTED;
               let fileProgressPercentage = 0;
               let fileTimeSpent = 0;
@@ -1164,7 +1239,9 @@ export class CoursesService {
 
                 fileProgressPercentage = fileProgress.progressPercentage || 0;
                 fileTimeSpent = fileProgress.timeSpent || 0;
-                fileLastAccessed = fileProgress.lastAccessed ? new Date(fileProgress.lastAccessed) : undefined;
+                fileLastAccessed = fileProgress.lastAccessed
+                  ? new Date(fileProgress.lastAccessed)
+                  : undefined;
                 fileCompleted = fileProgress.completed;
                 fileScore = (fileProgress as any).score;
                 filePassed = (fileProgress as any).passed;
@@ -1185,12 +1262,14 @@ export class CoursesService {
             }
           } else if (lessonProgress?.contentProgress) {
             // If no files in manifest but we have content progress, create files from progress data
-            for (const [fileKey, fileProgress] of Object.entries(lessonProgress.contentProgress)) {
+            for (const [fileKey, fileProgress] of Object.entries(
+              lessonProgress.contentProgress,
+            )) {
               // Extract file path from the key (format: module-slug/lesson-slug/file-path)
               const keyParts = fileKey.split('/');
               if (keyParts.length >= 3) {
                 const filePath = keyParts.slice(2).join('/'); // Get everything after module/lesson
-                
+
                 let fileCompletionStatus = CompletionStatus.NOT_STARTED;
                 let fileProgressPercentage = 0;
                 let fileTimeSpent = 0;
@@ -1209,7 +1288,9 @@ export class CoursesService {
 
                   fileProgressPercentage = fileProgress.progressPercentage || 0;
                   fileTimeSpent = fileProgress.timeSpent || 0;
-                  fileLastAccessed = fileProgress.lastAccessed ? new Date(fileProgress.lastAccessed) : undefined;
+                  fileLastAccessed = fileProgress.lastAccessed
+                    ? new Date(fileProgress.lastAccessed)
+                    : undefined;
                   fileCompleted = fileProgress.completed;
                   fileScore = (fileProgress as any).score;
                   filePassed = (fileProgress as any).passed;
@@ -1230,7 +1311,6 @@ export class CoursesService {
               }
             }
           }
-
 
           lessons.push({
             lessonSlug: lesson.slug,

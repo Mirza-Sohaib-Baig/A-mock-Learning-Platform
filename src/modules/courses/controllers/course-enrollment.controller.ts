@@ -24,7 +24,7 @@ import {
 } from '../entities/course-enrollment.entity';
 
 @ApiTags('Course Enrollments')
-@Controller('courses')
+@Controller('courses/enrollments')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class CourseEnrollmentController {

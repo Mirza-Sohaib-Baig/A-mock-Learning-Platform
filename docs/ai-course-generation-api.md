@@ -260,7 +260,7 @@ Authorization: Bearer <your-jwt-token>
 
 ### 4. Get User Course Conversations
 
-**Endpoint**: `GET /api/courses/{courseId}/conversations`
+**Endpoint**: `GET /api/courses/ai/{courseId}/conversations`
 
 **Description**: Retrieve all chat conversations between a user and AI for a specific course. This endpoint returns all conversation history for the authenticated user in the specified course.
 
@@ -394,7 +394,7 @@ Authorization: Bearer <your-jwt-token>
 **Example Usage**:
 
 ```bash
-curl -X GET "https://your-api.com/api/courses/97c23885-731c-4357-8324-7c6070f77c9b/conversations" \
+curl -X GET "https://your-api.com/api/courses/ai/97c23885-731c-4357-8324-7c6070f77c9b/conversations" \
   -H "Authorization: Bearer YOUR_JWT_TOKEN" \
   -H "Content-Type: application/json"
 ```
@@ -406,7 +406,7 @@ curl -X GET "https://your-api.com/api/courses/97c23885-731c-4357-8324-7c6070f77c
 - Shows conversation metadata (creation date, update date, message count)
 - Provides last message preview for quick overview
 - Orders conversations by most recently updated first
-- Requires Admin or Editor role
+- Requires Admin, Editor, or Instructor role
 
 ### 5. Save Course Content
 

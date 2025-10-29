@@ -3,6 +3,7 @@ export enum Role {
   Admin = 'admin',
   SuperAdmin = 'superadmin',
   Editor = 'editor',
+  Instructor = 'instructor',
   Viewer = 'viewer',
   Learner = 'learner',
   Student = 'student', // Alias for learner
