@@ -70,6 +70,20 @@ export class ScheduledCourseController {
     return this.scheduledCourseService.getScheduledCoursesByInstructor(instructorId);
   }
 
+  @Get('course/:courseId')
+  @ApiOperation({ summary: 'Get scheduled courses by course ID' })
+  @ApiParam({ name: 'courseId', description: 'Course ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Scheduled courses retrieved successfully',
+    type: [ScheduledCourseResponseDto],
+  })
+  async getScheduledCoursesByCourseId(
+    @Param('courseId') courseId: string,
+  ): Promise<ScheduledCourseResponseDto[]> {
+    return this.scheduledCourseService.getScheduledCoursesByCourseId(courseId);
+  }
+
   @Put(':scheduledCourseId')
   @ApiOperation({ summary: 'Update a scheduled course' })
   @ApiParam({ name: 'scheduledCourseId', description: 'Scheduled course ID' })

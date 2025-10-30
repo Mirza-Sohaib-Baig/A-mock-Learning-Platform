@@ -27,6 +27,8 @@ import {
   EnrollmentStatus,
 } from '../entities/course-enrollment.entity';
 import { Course } from '../entities/course.entity';
+import { ScheduledCourse } from '../entities/scheduled-course.entity';
+import { CourseSession } from '../entities/course-session.entity';
 import { CourseRepository } from '../repositories/course.repository';
 import { CourseEnrollmentService } from './course-enrollment.service';
 import { MuxService } from './mux.service';
@@ -47,6 +49,10 @@ export class CoursesService {
     private readonly unifiedProgressRepository: Repository<UnifiedCourseProgress>,
     @InjectRepository(UserOrganization)
     private readonly userOrganizationRepository: Repository<UserOrganization>,
+    @InjectRepository(ScheduledCourse)
+    private readonly scheduledCourseRepository: Repository<ScheduledCourse>,
+    @InjectRepository(CourseSession)
+    private readonly courseSessionRepository: Repository<CourseSession>,
     private readonly courseRepo: CourseRepository,
     private readonly spacesService: SpacesService,
     private readonly muxService: MuxService, // Add this line
@@ -272,7 +278,24 @@ export class CoursesService {
       order: { enrollmentDate: 'ASC' },
     });
 
-    // Add enrolled students array to the course response
+    // Get scheduled course data if this is an instructor-led course
+    let scheduledCourses: any[] = [];
+    if (course.isInstructorLed) {
+      try {
+        const { ScheduledCourseService } = await import('./scheduled-course.service');
+        const scheduledCourseService = new ScheduledCourseService(
+          this.scheduledCourseRepository,
+          this.courseSessionRepository,
+          this.userRepository,
+        );
+        scheduledCourses = await scheduledCourseService.getScheduledCoursesByCourseId(courseId);
+      } catch (error) {
+        this.logger.error(`Failed to fetch scheduled courses for course ${courseId}:`, error);
+        // Don't fail the entire request if scheduled course fetch fails
+      }
+    }
+
+    // Add enrolled students array and scheduled courses to the course response
     const courseWithEnrolledStudents = {
       ...course,
       enrolledStudents: enrollments.map((enrollment) => ({
@@ -284,6 +307,7 @@ export class CoursesService {
         enrollmentDate: enrollment.enrollmentDate,
         progressPercentage: enrollment.progressPercentage,
       })),
+      scheduledCourses: scheduledCourses,
     };
 
     return courseWithEnrolledStudents;
@@ -415,8 +439,8 @@ export class CoursesService {
           './scheduled-course.service'
         );
         const scheduledCourseService = new ScheduledCourseService(
-          this.dataSource.getRepository('ScheduledCourse'),
-          this.dataSource.getRepository('CourseSession'),
+          this.scheduledCourseRepository,
+          this.courseSessionRepository,
           this.userRepository,
         );
 
