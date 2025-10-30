@@ -55,7 +55,7 @@ export class RQResilienceController {
   }
 
   @Get('assessments')
-  @Roles(Role.Admin)
+  @Roles(Role.Admin, Role.Editor, Role.Instructor)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get all RQ resilience assessments' })
   @ApiQuery({ name: 'page', required: false, description: 'Page number', example: 1 })

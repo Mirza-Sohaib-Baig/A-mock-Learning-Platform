@@ -151,7 +151,11 @@ export class ExamsController {
     @Body() createExamDto: CreateExamDto,
     @Request() req,
   ): Promise<Exam> {
-    return this.examsService.create(createExamDto, req.user.userId, req.user.userId);
+    return this.examsService.create(
+      createExamDto,
+      req.user.userId,
+      req.user.userId,
+    );
   }
 
   // Debug endpoint to check database structure
@@ -173,7 +177,7 @@ export class ExamsController {
   // Proctored or Practice Assignment - specific endpoints
   @Post('proctored')
   @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @Roles(Role.Admin, Role.Editor, Role.Instructor)
   @ApiOperation({
     summary: 'Create a new proctored exam',
     description: 'Create a proctored exam with basic details (Tab 1)',
@@ -210,7 +214,7 @@ export class ExamsController {
 
   @Patch('proctored/:examId/details')
   @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Update proctored exam details (Tab 1)',
     description: 'Update basic exam configuration for proctored exams',
@@ -230,7 +234,7 @@ export class ExamsController {
 
   @Get('proctored/:examId/preview')
   @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Get proctored exam preview (Tab 3)',
     description: 'Get exam summary for preview and validation',
@@ -243,7 +247,7 @@ export class ExamsController {
 
   @Post('proctored/:examId/publish')
   @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Publish proctored exam (Tab 3)',
     description: 'Publish the proctored exam',
@@ -273,13 +277,16 @@ export class ExamsController {
     @Query('courseId') courseId?: string,
     @Request() req?: any,
   ): Promise<{ items: Exam[]; total: number }> {
-    return this.examsService.findAll({
-      page,
-      limit,
-      examType: ExamType.PROCTORED,
-      status: ExamStatus.PUBLISHED,
-      courseId,
-    }, req?.user);
+    return this.examsService.findAll(
+      {
+        page,
+        limit,
+        examType: ExamType.PROCTORED,
+        status: ExamStatus.PUBLISHED,
+        courseId,
+      },
+      req?.user,
+    );
   }
 
   @Post('proctored/:examId/start')
@@ -328,7 +335,7 @@ export class ExamsController {
   // Practicum-specific endpoints
   @Post('practicum')
   @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Create a new practicum exam',
     description: 'Create a practicum exam with basic details (Tab 1)',
@@ -349,7 +356,11 @@ export class ExamsController {
   ): Promise<Exam> {
     // Ensure exam type is practicum
     createExamDto.examType = ExamType.PRACTICUM;
-    return this.examsService.create(createExamDto, req.user.userId, req.user.userId);
+    return this.examsService.create(
+      createExamDto,
+      req.user.userId,
+      req.user.userId,
+    );
   }
 
   @Get('practicum/:examId/complete')
@@ -400,7 +411,7 @@ export class ExamsController {
 
   @Patch('practicum/:examId/problem')
   @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Update practicum problem definition (Tab 2)',
     description:
@@ -417,7 +428,7 @@ export class ExamsController {
 
   @Patch('practicum/:examId/rubric')
   @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Update practicum rubric (Tab 3)',
     description: 'Update the grading rubric for practicum exams',
@@ -433,7 +444,7 @@ export class ExamsController {
 
   @Get('practicum/:examId/preview')
   @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Get practicum exam preview (Tab 4)',
     description: 'Get exam summary for preview and validation',
@@ -446,7 +457,7 @@ export class ExamsController {
 
   @Post('practicum/:examId/publish')
   @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Publish practicum exam (Tab 4)',
     description: 'Publish the practicum exam',
@@ -483,13 +494,16 @@ export class ExamsController {
     @Query('courseId') courseId?: string,
     @Request() req?: any,
   ): Promise<{ items: Exam[]; total: number }> {
-    return this.examsService.findAll({
-      page,
-      limit,
-      examType: ExamType.PRACTICUM,
-      status: 'published' as any,
-      courseId,
-    }, req?.user);
+    return this.examsService.findAll(
+      {
+        page,
+        limit,
+        examType: ExamType.PRACTICUM,
+        status: 'published' as any,
+        courseId,
+      },
+      req?.user,
+    );
   }
 
   @Post('practicum/:examId/start')
@@ -592,11 +606,12 @@ export class ExamsController {
     enum: ['practicum', 'proctored', 'practice_assignment'],
   })
   @ApiQuery({ name: 'courseId', required: false, type: String })
-  @ApiQuery({ 
-    name: 'hasValidTimeslots', 
-    required: false, 
+  @ApiQuery({
+    name: 'hasValidTimeslots',
+    required: false,
     type: Boolean,
-    description: 'Filter exams that have available timeslots (not expired or full)'
+    description:
+      'Filter exams that have available timeslots (not expired or full)',
   })
   async findAll(
     @Request() req,
@@ -608,16 +623,19 @@ export class ExamsController {
     @Query('courseId') courseId?: string,
     @Query('hasValidTimeslots') hasValidTimeslots?: boolean,
   ): Promise<{ items: Exam[]; total: number }> {
-    return this.examsService.findAll({
-      page,
-      limit,
-      search,
-      status: status as any,
-      examType: examType as ExamType,
-      courseId,
-      hasValidTimeslots,
-      instructorId: req.user.role === 'editor' ? req.user.userId : undefined,
-    }, req.user);
+    return this.examsService.findAll(
+      {
+        page,
+        limit,
+        search,
+        status: status as any,
+        examType: examType as ExamType,
+        courseId,
+        hasValidTimeslots,
+        instructorId: req.user.role === 'editor' ? req.user.userId : undefined,
+      },
+      req.user,
+    );
   }
 
   @Get(':id')
@@ -673,7 +691,7 @@ export class ExamsController {
 
   @Delete(':id')
   @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @Roles(Role.Admin, Role.Editor, Role.Instructor)
   @ApiOperation({
     summary: 'Delete exam with all related data',
     description:
@@ -768,7 +786,7 @@ export class ExamsController {
 
   @Post(':id/questions')
   @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Add question to exam',
     description:
@@ -794,7 +812,7 @@ export class ExamsController {
 
   @Patch('questions/:questionId')
   @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Update question',
     description:
@@ -816,7 +834,7 @@ export class ExamsController {
 
   @Delete('questions/:questionId')
   @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Remove question from exam',
     description:
@@ -1015,7 +1033,7 @@ export class ExamsController {
 
   @Post(':examId/timeslots')
   @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @Roles(Role.Admin, Role.Editor, Role.Instructor)
   @ApiOperation({
     summary: 'Create a single timeslot for an exam',
     description:
@@ -1053,7 +1071,7 @@ export class ExamsController {
 
   @Post(':examId/timeslots/bulk')
   @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @Roles(Role.Admin, Role.Editor, Role.Instructor)
   @ApiOperation({
     summary: 'Create multiple timeslots for an exam',
     description:
@@ -1105,7 +1123,7 @@ export class ExamsController {
 
   @Post(':examId/timeslots/generate')
   @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @Roles(Role.Admin, Role.Editor, Role.Instructor)
   @ApiOperation({
     summary: 'Generate timeslots automatically',
     description:
@@ -1157,7 +1175,7 @@ export class ExamsController {
 
   @Patch('timeslots/:timeslotId')
   @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @Roles(Role.Admin, Role.Editor, Role.Instructor)
   @ApiOperation({
     summary: 'Update an exam timeslot',
     description:
@@ -1194,7 +1212,7 @@ export class ExamsController {
 
   @Delete('timeslots/:timeslotId')
   @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @Roles(Role.Admin, Role.Editor, Role.Instructor)
   @ApiOperation({
     summary: 'Delete an exam timeslot',
     description:
@@ -1758,7 +1776,8 @@ export class ExamsController {
   @Roles(Role.Learner, Role.Student, Role.StudentUpper)
   @ApiOperation({
     summary: 'Get detailed exam review',
-    description: 'Get detailed review of a completed exam with questions, answers, explanations, and grading information.',
+    description:
+      'Get detailed review of a completed exam with questions, answers, explanations, and grading information.',
   })
   @ApiResponse({
     status: 200,
@@ -1770,7 +1789,10 @@ export class ExamsController {
     description: 'Bad request - exam not yet graded or review not available',
   })
   @ApiResponse({ status: 404, description: 'Exam instance not found' })
-  @ApiResponse({ status: 403, description: 'Forbidden - not authorized to view this exam' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - not authorized to view this exam',
+  })
   async getExamReview(
     @Param('instanceId') instanceId: string,
     @Request() req: any,
@@ -1846,7 +1868,8 @@ export class ExamsController {
   @Roles(Role.Admin, Role.Editor)
   @ApiOperation({
     summary: 'Assign multiple exams to multiple students',
-    description: 'Bulk assign multiple exams to multiple students. Admin/Editor only.',
+    description:
+      'Bulk assign multiple exams to multiple students. Admin/Editor only.',
   })
   @ApiResponse({
     status: 201,
@@ -1872,7 +1895,8 @@ export class ExamsController {
   @Roles(Role.Admin, Role.Editor)
   @ApiOperation({
     summary: 'Assign multiple students to a single exam',
-    description: 'Assign multiple students to a specific exam. Admin/Editor only.',
+    description:
+      'Assign multiple students to a specific exam. Admin/Editor only.',
   })
   @ApiResponse({
     status: 201,
@@ -1898,7 +1922,8 @@ export class ExamsController {
   @Roles(Role.Admin, Role.Editor)
   @ApiOperation({
     summary: 'Assign multiple exams to a single student',
-    description: 'Assign multiple exams to a specific student. Admin/Editor only.',
+    description:
+      'Assign multiple exams to a specific student. Admin/Editor only.',
   })
   @ApiResponse({
     status: 201,
@@ -1924,7 +1949,8 @@ export class ExamsController {
   @Roles(Role.Admin, Role.Editor)
   @ApiOperation({
     summary: 'Get eligible students for selected exams',
-    description: 'Get students who are enrolled in courses containing the selected exams. Admin/Editor only.',
+    description:
+      'Get students who are enrolled in courses containing the selected exams. Admin/Editor only.',
   })
   @ApiResponse({
     status: 200,
@@ -1946,7 +1972,7 @@ export class ExamsController {
       requestDto.examIds,
       requestDto.search,
       requestDto.page,
-      requestDto.limit
+      requestDto.limit,
     );
   }
 }

@@ -41,7 +41,7 @@ export class ResourcesController {
   ) {}
 
   @Post()
-  @Roles(Role.Admin) // Temporarily commented out for testing
+  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily commented out for testing
   @UseInterceptors(FileInterceptor('images'))
   @ApiOperation({ summary: 'Create a new resource' })
   @ApiResponse({
@@ -58,28 +58,28 @@ export class ResourcesController {
     description: 'Course or user not found',
   })
   async create(
-    @Body() createResourceDto: CreateResourceDto, 
+    @Body() createResourceDto: CreateResourceDto,
     @UploadedFile() file: Express.Multer.File,
     @Req() req: any
   ): Promise<ResourceResponseDto> {
     console.log('🔍 DEBUG: Create - Controller received body:', req.body);
     console.log('🔍 DEBUG: Create - Controller received DTO:', createResourceDto);
-    
+
     // Create a proper DTO object from the request body
     const dtoData: any = {};
-    
+
     // Extract all form fields from request body
     if (req.body.title) dtoData.title = req.body.title;
     if (req.body.categoryId) dtoData.categoryId = req.body.categoryId;
     if (req.body.format) dtoData.format = req.body.format;
     if (req.body.courseId) dtoData.courseId = req.body.courseId;
     if (req.body.content) dtoData.content = req.body.content;
-    
+
     console.log('🔍 DEBUG: Create - Extracted DTO data:', dtoData);
-    
+
     // First create the resource
     const resource = await this.resourcesService.create(dtoData, req.user.userId);
-    
+
     // Then handle file upload if present
     if (file && file.buffer && file.buffer.length > 0) {
       try {
@@ -96,7 +96,7 @@ export class ResourcesController {
         // Don't fail the resource creation if image upload fails
       }
     }
-    
+
     return resource;
   }
 
@@ -233,23 +233,23 @@ export class ResourcesController {
   ): Promise<ResourceResponseDto> {
     console.log('🔍 DEBUG: Controller received body:', req.body);
     console.log('🔍 DEBUG: Controller received DTO:', updateResourceDto);
-    
+
     // Create a proper DTO object from the request body
     const dtoData: any = {};
-    
+
     // Extract all form fields from request body
     if (req.body.title) dtoData.title = req.body.title;
     if (req.body.categoryId) dtoData.categoryId = req.body.categoryId;
     if (req.body.format) dtoData.format = req.body.format;
     if (req.body.courseId) dtoData.courseId = req.body.courseId;
     if (req.body.content) dtoData.content = req.body.content;
-    
+
     console.log('🔍 DEBUG: Extracted DTO data:', dtoData);
     console.log('🔍 DEBUG: categoryId from form:', dtoData.categoryId);
-    
+
     // First update the resource
     const resource = await this.resourcesService.update(id, dtoData);
-    
+
     // Then handle file upload if present
     if (file && file.buffer && file.buffer.length > 0) {
       try {
@@ -259,7 +259,7 @@ export class ResourcesController {
         if (existingImage) {
           await this.attachmentsService.deleteAttachment(existingImage.attachmentId);
         }
-        
+
         // Upload new image
         const attachment = await this.attachmentsService.uploadAttachment({
           file,
@@ -274,7 +274,7 @@ export class ResourcesController {
         // Don't fail the resource update if image upload fails
       }
     }
-    
+
     return resource;
   }
 
@@ -320,4 +320,4 @@ export class ResourcesController {
   async downloadResourcePackage(@Param('id') id: string, @Res() res: Response): Promise<void> {
     return this.resourcesService.downloadResourcePackage(id, res);
   }
-} 
+}
