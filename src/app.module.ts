@@ -25,6 +25,7 @@ import { ScormImportModule } from './modules/scorm-import/scorm-import.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
 import { RQResilienceModule } from './modules/rq-resilience/rq-resilience.module';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { ReportsModule } from './modules/reports/reports.module';
 
 @Module({
   imports: [
@@ -62,8 +63,9 @@ import { ThrottlerModule } from '@nestjs/throttler';
     ScormImportModule, // Added ScormImportModule
     OrganizationsModule, // Added OrganizationsModule
     RQResilienceModule, // Added RQResilienceModule
+    ReportsModule, // Added ReportsModule
   ],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule { }
