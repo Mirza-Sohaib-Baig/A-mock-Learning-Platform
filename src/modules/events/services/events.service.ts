@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { Event } from '../entities/event.entity';
-import { EventRegistration } from '../entities/event-registration.entity';
+import { EventRegistration, EventRegistrationStatus } from '../entities/event-registration.entity';
 import { CreateEventDto } from '../dto/create-event.dto';
 import { UpdateEventDto } from '../dto/update-event.dto';
 import { EventResponseDto } from '../dto/event-response.dto';
@@ -25,13 +25,22 @@ export class EventsService {
       registrationRequired: dto.registrationRequired ?? true,
     });
     const saved = await this.repo.save(entity);
-    return this.map(saved);
+    return this.map(saved, 0); // New events have no registrations
   }
 
   async findOne(id: string): Promise<EventResponseDto> {
     const entity = await this.repo.findOne({ where: { id } });
     if (!entity) throw new NotFoundException('Event not found');
-    return this.map(entity);
+    
+    // Count registered users
+    const registeredCount = await this.regRepo.count({
+      where: { 
+        eventId: id, 
+        status: EventRegistrationStatus.REGISTERED 
+      },
+    });
+    
+    return this.map(entity, registeredCount);
   }
 
   async list(params: { type?: string; hostRole?: string; status?: string; q?: string; limit?: number; offset?: number; userId?: string; upcoming?: boolean; }): Promise<EventResponseDto[]> {
@@ -47,7 +56,27 @@ export class EventsService {
 
     const events = await qb.getMany();
 
-    // If authenticated, load registrations separately and merge
+    // Count registrations for all events (for seat tracking)
+    let countMap = new Map<string, number>();
+    if (events.length > 0) {
+      const eventIds = events.map(e => e.id);
+      
+      // Count registered users per event (excluding cancelled/waitlisted)
+      const registrationCounts = await this.regRepo
+        .createQueryBuilder('er')
+        .select('er.eventId', 'eventId')
+        .addSelect('COUNT(*)', 'count')
+        .where('er.eventId IN (:...eventIds)', { eventIds })
+        .andWhere('er.status = :status', { status: EventRegistrationStatus.REGISTERED })
+        .groupBy('er.eventId')
+        .getRawMany();
+
+      countMap = new Map(
+        registrationCounts.map(r => [r.eventId, parseInt(r.count, 10)])
+      );
+    }
+
+    // If authenticated, load user's registrations separately and merge
     if (params.userId && events.length > 0) {
       const eventIds = events.map(e => e.id);
       const registrations = await this.regRepo.find({
@@ -57,7 +86,8 @@ export class EventsService {
       const regMap = new Map(registrations.map(r => [r.eventId, r]));
 
       return events.map(event => {
-        const dto = this.map(event);
+        const registeredCount = countMap.get(event.id) || 0;
+        const dto = this.map(event, registeredCount);
         const reg = regMap.get(event.id);
         return {
           ...dto,
@@ -67,8 +97,11 @@ export class EventsService {
       });
     }
 
-    // Guest/no user: simple fetch
-    return events.map(this.map);
+    // Guest/no user: simple fetch with seat counts
+    return events.map(event => {
+      const registeredCount = countMap.get(event.id) || 0;
+      return this.map(event, registeredCount);
+    });
   }
 
   async update(id: string, dto: UpdateEventDto): Promise<EventResponseDto> {
@@ -82,7 +115,16 @@ export class EventsService {
     });
 
     const saved = await this.repo.save(entity);
-    return this.map(saved);
+    
+    // Count registered users
+    const registeredCount = await this.regRepo.count({
+      where: { 
+        eventId: id, 
+        status: EventRegistrationStatus.REGISTERED 
+      },
+    });
+    
+    return this.map(saved, registeredCount);
   }
 
   async remove(id: string): Promise<void> {
@@ -91,26 +133,35 @@ export class EventsService {
     await this.repo.remove(entity);
   }
 
-  private map = (e: Event): EventResponseDto => ({
-    id: e.id,
-    title: e.title,
-    description: e.description ?? null,
-    type: e.type,
-    hostId: e.hostId ?? null,
-    hostName: e.hostName,
-    hostRole: e.hostRole,
-    meetingLink: e.meetingLink ?? null,
-    startTime: e.startTime.toISOString(),
-    endTime: e.endTime.toISOString(),
-    capacity: e.capacity ?? null,
-    priceCents: e.priceCents ?? null,
-    currency: e.currency,
-    registrationRequired: e.registrationRequired,
-    visibility: e.visibility,
-    status: e.status,
-    createdAt: e.createdAt.toISOString(),
-    updatedAt: e.updatedAt.toISOString(),
-  });
+  private map = (e: Event, registeredCount: number = 0): EventResponseDto => {
+    const seatsRemaining = e.capacity != null 
+      ? Math.max(0, e.capacity - registeredCount)
+      : null;
+    const isFull = e.capacity != null ? seatsRemaining === 0 : false;
+
+    return {
+      id: e.id,
+      title: e.title,
+      description: e.description ?? null,
+      type: e.type,
+      hostId: e.hostId ?? null,
+      hostName: e.hostName,
+      hostRole: e.hostRole,
+      meetingLink: e.meetingLink ?? null,
+      startTime: e.startTime.toISOString(),
+      endTime: e.endTime.toISOString(),
+      capacity: e.capacity ?? null,
+      seatsRemaining,
+      isFull,
+      priceCents: e.priceCents ?? null,
+      currency: e.currency,
+      registrationRequired: e.registrationRequired,
+      visibility: e.visibility,
+      status: e.status,
+      createdAt: e.createdAt.toISOString(),
+      updatedAt: e.updatedAt.toISOString(),
+    };
+  };
 }
 
 

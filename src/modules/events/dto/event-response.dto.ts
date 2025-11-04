@@ -12,6 +12,8 @@ export class EventResponseDto {
   startTime: string;
   endTime: string;
   capacity: number | null;
+  seatsRemaining: number | null;
+  isFull: boolean;
   priceCents: number | null;
   currency: string;
   registrationRequired: boolean;
