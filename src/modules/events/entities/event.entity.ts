@@ -24,6 +24,12 @@ export enum EventVisibility {
   PRIVATE = 'private',
 }
 
+export enum EventFormat {
+  ONLINE = 'online',
+  IN_PERSON = 'in_person',
+  HYBRID = 'hybrid',
+}
+
 @Entity('events')
 @Index(['startTime'])
 @Index(['type'])
@@ -76,6 +82,9 @@ export class Event {
 
   @Column({ type: 'enum', enum: EventStatus, default: EventStatus.PUBLISHED, name: 'status' })
   status: EventStatus;
+
+  @Column({ type: 'enum', enum: EventFormat, default: EventFormat.ONLINE, name: 'format' })
+  format: EventFormat;
 
   @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
   createdAt: Date;

@@ -1,4 +1,4 @@
-import { EventType, HostRole, EventStatus, EventVisibility } from '../entities/event.entity';
+import { EventType, HostRole, EventStatus, EventVisibility, EventFormat } from '../entities/event.entity';
 
 export class EventResponseDto {
   id: string;
@@ -19,6 +19,7 @@ export class EventResponseDto {
   registrationRequired: boolean;
   visibility: EventVisibility;
   status: EventStatus;
+  format: EventFormat;
   registrationStatus?: 'registered' | 'waitlisted' | 'cancelled' | 'attended' | 'no_show' | null;
   isRegistered?: boolean;
   createdAt: string;

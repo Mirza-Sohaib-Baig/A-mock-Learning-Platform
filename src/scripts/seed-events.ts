@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import AppDataSource from '../../data-source';
 import { Repository } from 'typeorm';
-import { Event, EventStatus, EventType, EventVisibility, HostRole } from '../modules/events/entities/event.entity';
+import { Event, EventStatus, EventType, EventVisibility, HostRole, EventFormat } from '../modules/events/entities/event.entity';
 
 async function main(): Promise<void> {
   await AppDataSource.initialize();
@@ -27,6 +27,7 @@ async function main(): Promise<void> {
       registrationRequired: true,
       visibility: EventVisibility.PUBLIC,
       status: EventStatus.PUBLISHED,
+      format: EventFormat.ONLINE,
     },
     {
       title: 'Group Coaching: Career Acceleration',
@@ -43,6 +44,7 @@ async function main(): Promise<void> {
       registrationRequired: true,
       visibility: EventVisibility.ORG,
       status: EventStatus.PUBLISHED,
+      format: EventFormat.HYBRID,
     },
     {
       title: 'Coaching: One-on-One Resume Review',
@@ -59,6 +61,7 @@ async function main(): Promise<void> {
       registrationRequired: true,
       visibility: EventVisibility.PRIVATE,
       status: EventStatus.COMPLETED,
+      format: EventFormat.ONLINE,
     },
     {
       title: 'Webinar: Intro to Data Science',
@@ -75,13 +78,36 @@ async function main(): Promise<void> {
       registrationRequired: true,
       visibility: EventVisibility.PUBLIC,
       status: EventStatus.COMPLETED,
+      format: EventFormat.ONLINE,
+    },
+    {
+      title: 'In-Person Workshop: Networking Fundamentals',
+      description: 'Learn effective networking strategies in a hands-on environment.',
+      type: EventType.GROUP_COACHING,
+      hostName: 'David Martinez',
+      hostRole: HostRole.INSTRUCTOR,
+      meetingLink: null, // No meeting link for in-person events
+      startTime: makeDate(120), // in 5 days
+      endTime: makeDate(122),
+      capacity: 50,
+      priceCents: 5000,
+      currency: 'USD',
+      registrationRequired: true,
+      visibility: EventVisibility.PUBLIC,
+      status: EventStatus.PUBLISHED,
+      format: EventFormat.IN_PERSON,
     },
   ];
 
   // Upsert based on title + startTime to avoid duplicates if re-run
   for (const s of samples) {
     const existing = await repo.findOne({ where: { title: s.title as string, startTime: s.startTime as Date } });
-    if (existing) continue;
+    if (existing) {
+      // Update existing event with any new fields (like format)
+      Object.assign(existing, s);
+      await repo.save(existing);
+      continue;
+    }
     const created = repo.create(s as Event);
     await repo.save(created);
   }

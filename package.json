@@ -33,6 +33,7 @@
     "seed:admin": "ts-node src/scripts/seed-admin.ts",
     "seed:system": "ts-node src/scripts/seed-system.ts",
     "seed:profile-questions": "ts-node src/scripts/seed-profile-questions.ts",
+    "seed:events": "ts-node src/scripts/seed-events.ts",
     "gen:module": "ts-node src/scripts/generate-module.ts",
     "typeorm": "ts-node -r tsconfig-paths/register node_modules/typeorm/cli.js",
     "migration:run": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:run -d ./data-source.ts",

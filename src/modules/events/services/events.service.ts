@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
-import { Event } from '../entities/event.entity';
+import { Event, EventFormat } from '../entities/event.entity';
 import { EventRegistration, EventRegistrationStatus } from '../entities/event-registration.entity';
 import { CreateEventDto } from '../dto/create-event.dto';
 import { UpdateEventDto } from '../dto/update-event.dto';
@@ -23,6 +23,7 @@ export class EventsService {
       endTime: new Date(dto.endTime),
       currency: dto.currency ?? 'USD',
       registrationRequired: dto.registrationRequired ?? true,
+      format: dto.format ?? EventFormat.ONLINE,
     });
     const saved = await this.repo.save(entity);
     return this.map(saved, 0); // New events have no registrations
@@ -158,6 +159,7 @@ export class EventsService {
       registrationRequired: e.registrationRequired,
       visibility: e.visibility,
       status: e.status,
+      format: e.format,
       createdAt: e.createdAt.toISOString(),
       updatedAt: e.updatedAt.toISOString(),
     };
