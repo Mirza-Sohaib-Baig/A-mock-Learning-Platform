@@ -1,0 +1,24 @@
+import { EventType, HostRole, EventStatus, EventVisibility } from '../entities/event.entity';
+
+export class EventResponseDto {
+  id: string;
+  title: string;
+  description: string | null;
+  type: EventType;
+  hostId: string | null;
+  hostName: string;
+  hostRole: HostRole;
+  meetingLink: string | null;
+  startTime: string;
+  endTime: string;
+  capacity: number | null;
+  priceCents: number | null;
+  currency: string;
+  registrationRequired: boolean;
+  visibility: EventVisibility;
+  status: EventStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+

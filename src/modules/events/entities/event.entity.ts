@@ -1,0 +1,87 @@
+import { Entity, PrimaryColumn, Column, CreateDateColumn, UpdateDateColumn, Index } from 'typeorm';
+
+export enum EventType {
+  COACH = 'coach',
+  WEBINAR = 'webinar',
+  GROUP_COACHING = 'group_coaching',
+}
+
+export enum HostRole {
+  LEARNER = 'learner',
+  INSTRUCTOR = 'instructor',
+  COMPANY_ADMIN = 'company_admin',
+}
+
+export enum EventStatus {
+  PUBLISHED = 'published',
+  COMPLETED = 'completed',
+  CANCELLED = 'cancelled',
+}
+
+export enum EventVisibility {
+  PUBLIC = 'public',
+  ORG = 'org',
+  PRIVATE = 'private',
+}
+
+@Entity('events')
+@Index(['startTime'])
+@Index(['type'])
+@Index(['hostRole'])
+export class Event {
+  @PrimaryColumn({ type: 'uuid', name: 'id', default: () => 'gen_random_uuid()' })
+  id: string;
+
+  @Column({ type: 'varchar', length: 200, name: 'title' })
+  title: string;
+
+  @Column({ type: 'text', nullable: true, name: 'description' })
+  description?: string | null;
+
+  @Column({ type: 'enum', enum: EventType, name: 'type' })
+  type: EventType;
+
+  @Column({ type: 'uuid', nullable: true, name: 'host_id' })
+  hostId?: string | null;
+
+  @Column({ type: 'varchar', length: 120, name: 'host_name' })
+  hostName: string;
+
+  @Column({ type: 'enum', enum: HostRole, name: 'host_role' })
+  hostRole: HostRole;
+
+  @Column({ type: 'varchar', length: 255, nullable: true, name: 'meeting_link' })
+  meetingLink?: string | null;
+
+  @Column({ type: 'timestamptz', name: 'start_time' })
+  startTime: Date;
+
+  @Column({ type: 'timestamptz', name: 'end_time' })
+  endTime: Date;
+
+  @Column({ type: 'int', nullable: true, name: 'capacity' })
+  capacity?: number | null;
+
+  @Column({ type: 'int', nullable: true, name: 'price_cents' })
+  priceCents?: number | null;
+
+  @Column({ type: 'char', length: 3, default: 'USD', name: 'currency' })
+  currency: string;
+
+  @Column({ type: 'boolean', default: true, name: 'registration_required' })
+  registrationRequired: boolean;
+
+  @Column({ type: 'enum', enum: EventVisibility, default: EventVisibility.PUBLIC, name: 'visibility' })
+  visibility: EventVisibility;
+
+  @Column({ type: 'enum', enum: EventStatus, default: EventStatus.PUBLISHED, name: 'status' })
+  status: EventStatus;
+
+  @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
+  createdAt: Date;
+
+  @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
+  updatedAt: Date;
+}
+
+

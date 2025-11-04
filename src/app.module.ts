@@ -26,6 +26,7 @@ import { OrganizationsModule } from './modules/organizations/organizations.modul
 import { RQResilienceModule } from './modules/rq-resilience/rq-resilience.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { ReportsModule } from './modules/reports/reports.module';
+import { EventsModule } from './modules/events/events.module';
 
 @Module({
   imports: [
@@ -64,6 +65,7 @@ import { ReportsModule } from './modules/reports/reports.module';
     OrganizationsModule, // Added OrganizationsModule
     RQResilienceModule, // Added RQResilienceModule
     ReportsModule, // Added ReportsModule
+    EventsModule, // Added EventsModule
   ],
   controllers: [AppController],
   providers: [AppService],
