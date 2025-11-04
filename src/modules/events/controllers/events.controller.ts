@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Param, Body, Query, Patch, Delete } from '@nestjs/common';
+import { Controller, Get, Post, Param, Body, Query, Patch, Delete, Request } from '@nestjs/common';
 import { EventsService } from '../services/events.service';
 import { CreateEventDto } from '../dto/create-event.dto';
 import { UpdateEventDto } from '../dto/update-event.dto';
@@ -25,8 +25,12 @@ export class EventsController {
     @Query('q') q?: string,
     @Query('limit') limit?: number,
     @Query('offset') offset?: number,
+    @Query('upcoming') upcoming?: string,
+    @Request() req?: any,
   ) {
-    return this.eventsService.list({ type, hostRole, status, q, limit: limit ? Number(limit) : undefined, offset: offset ? Number(offset) : undefined });
+    const userId = req?.user?.userId as string | undefined;
+    const upcomingFlag = upcoming === 'true';
+    return this.eventsService.list({ type, hostRole, status, q, limit: limit ? Number(limit) : undefined, offset: offset ? Number(offset) : undefined, userId, upcoming: upcomingFlag });
   }
 
   @Patch(':id')

@@ -17,6 +17,8 @@ export class EventResponseDto {
   registrationRequired: boolean;
   visibility: EventVisibility;
   status: EventStatus;
+  registrationStatus?: 'registered' | 'waitlisted' | 'cancelled' | 'attended' | 'no_show' | null;
+  isRegistered?: boolean;
   createdAt: string;
   updatedAt: string;
 }

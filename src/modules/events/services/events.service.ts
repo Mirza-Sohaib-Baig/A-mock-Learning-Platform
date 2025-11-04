@@ -1,7 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { Event } from '../entities/event.entity';
+import { EventRegistration } from '../entities/event-registration.entity';
 import { CreateEventDto } from '../dto/create-event.dto';
 import { UpdateEventDto } from '../dto/update-event.dto';
 import { EventResponseDto } from '../dto/event-response.dto';
@@ -11,6 +12,8 @@ export class EventsService {
   constructor(
     @InjectRepository(Event)
     private readonly repo: Repository<Event>,
+    @InjectRepository(EventRegistration)
+    private readonly regRepo: Repository<EventRegistration>,
   ) {}
 
   async create(dto: CreateEventDto): Promise<EventResponseDto> {
@@ -31,17 +34,41 @@ export class EventsService {
     return this.map(entity);
   }
 
-  async list(params: { type?: string; hostRole?: string; status?: string; q?: string; limit?: number; offset?: number }): Promise<EventResponseDto[]> {
+  async list(params: { type?: string; hostRole?: string; status?: string; q?: string; limit?: number; offset?: number; userId?: string; upcoming?: boolean; }): Promise<EventResponseDto[]> {
     const qb = this.repo.createQueryBuilder('e').orderBy('e.start_time', 'ASC');
 
     if (params.type) qb.andWhere('e.type = :type', { type: params.type });
     if (params.hostRole) qb.andWhere('e.host_role = :hostRole', { hostRole: params.hostRole });
     if (params.status) qb.andWhere('e.status = :status', { status: params.status });
     if (params.q) qb.andWhere(`LOWER(e.title || ' ' || COALESCE(e.description, '')) LIKE :q`, { q: `%${params.q.toLowerCase()}%` });
+    if (params.upcoming === true) qb.andWhere('e.start_time >= NOW()');
 
     qb.take(params.limit ?? 20).skip(params.offset ?? 0);
-    const list = await qb.getMany();
-    return list.map(this.map);
+
+    const events = await qb.getMany();
+
+    // If authenticated, load registrations separately and merge
+    if (params.userId && events.length > 0) {
+      const eventIds = events.map(e => e.id);
+      const registrations = await this.regRepo.find({
+        where: { eventId: In(eventIds), userId: params.userId },
+      });
+
+      const regMap = new Map(registrations.map(r => [r.eventId, r]));
+
+      return events.map(event => {
+        const dto = this.map(event);
+        const reg = regMap.get(event.id);
+        return {
+          ...dto,
+          registrationStatus: reg?.status ?? null,
+          isRegistered: reg ? true : false,
+        };
+      });
+    }
+
+    // Guest/no user: simple fetch
+    return events.map(this.map);
   }
 
   async update(id: string, dto: UpdateEventDto): Promise<EventResponseDto> {
