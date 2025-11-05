@@ -29,7 +29,7 @@ export class EventsService {
     return this.map(saved, 0); // New events have no registrations
   }
 
-  async findOne(id: string): Promise<EventResponseDto> {
+  async findOne(id: string, userId?: string): Promise<EventResponseDto> {
     const entity = await this.repo.findOne({ where: { id } });
     if (!entity) throw new NotFoundException('Event not found');
     
@@ -41,7 +41,22 @@ export class EventsService {
       },
     });
     
-    return this.map(entity, registeredCount);
+    const dto = this.map(entity, registeredCount);
+    
+    // If authenticated, check user's registration status
+    if (userId) {
+      const registration = await this.regRepo.findOne({
+        where: { eventId: id, userId },
+      });
+      
+      return {
+        ...dto,
+        registrationStatus: registration?.status ?? null,
+        isRegistered: registration ? true : false,
+      };
+    }
+    
+    return dto;
   }
 
   async list(params: { type?: string; hostRole?: string; status?: string; q?: string; limit?: number; offset?: number; userId?: string; upcoming?: boolean; }): Promise<EventResponseDto[]> {

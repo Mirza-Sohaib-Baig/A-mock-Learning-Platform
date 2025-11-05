@@ -13,8 +13,9 @@ export class EventsController {
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.eventsService.findOne(id);
+  findOne(@Param('id') id: string, @Request() req?: any) {
+    const userId = req?.user?.userId as string | undefined;
+    return this.eventsService.findOne(id, userId);
   }
 
   @Get()
