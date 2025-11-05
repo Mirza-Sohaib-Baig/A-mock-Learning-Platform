@@ -29,6 +29,11 @@ export class CreateEventDto {
   @MaxLength(255)
   meetingLink?: string;
 
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  imageUrl?: string;
+
   @IsISO8601()
   startTime: string;
 

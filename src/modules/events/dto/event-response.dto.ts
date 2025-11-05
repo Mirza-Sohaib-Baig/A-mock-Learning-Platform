@@ -9,6 +9,7 @@ export class EventResponseDto {
   hostName: string;
   hostRole: HostRole;
   meetingLink: string | null;
+  imageUrl: string | null;
   startTime: string;
   endTime: string;
   capacity: number | null;

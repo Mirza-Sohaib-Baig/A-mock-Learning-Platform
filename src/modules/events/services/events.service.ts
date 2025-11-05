@@ -149,6 +149,7 @@ export class EventsService {
       hostName: e.hostName,
       hostRole: e.hostRole,
       meetingLink: e.meetingLink ?? null,
+      imageUrl: e.imageUrl ?? null,
       startTime: e.startTime.toISOString(),
       endTime: e.endTime.toISOString(),
       capacity: e.capacity ?? null,

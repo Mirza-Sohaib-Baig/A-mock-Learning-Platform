@@ -59,6 +59,9 @@ export class Event {
   @Column({ type: 'varchar', length: 255, nullable: true, name: 'meeting_link' })
   meetingLink?: string | null;
 
+  @Column({ type: 'varchar', length: 500, nullable: true, name: 'image_url' })
+  imageUrl?: string | null;
+
   @Column({ type: 'timestamptz', name: 'start_time' })
   startTime: Date;
 
