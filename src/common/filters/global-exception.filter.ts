@@ -32,6 +32,22 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         ? message
         : (message as any)?.message || 'Something went wrong. Please try again.';
 
+    // Skip logging for Phoenix LiveView WebSocket connection attempts
+    // These are expected requests from frontend frameworks that don't need WebSocket support
+    const isPhoenixWebSocketRequest =
+      request.url?.includes('/live/websocket') ||
+      request.url?.includes('/phoenix/live_reload/socket/websocket');
+
+    if (isPhoenixWebSocketRequest && status === HttpStatus.NOT_FOUND) {
+      // Return a simple 404 response without logging
+      return response.status(HttpStatus.NOT_FOUND).json({
+        code: HttpStatus.NOT_FOUND,
+        status: 'error',
+        message: 'WebSocket endpoint not available',
+        data: null,
+      });
+    }
+
     // 🔥 Log to file (will go to logs/error.log)
     const log = {
       timestamp: new Date().toISOString(),

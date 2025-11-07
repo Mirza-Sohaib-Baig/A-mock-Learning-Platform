@@ -171,8 +171,14 @@ export class ReportsService {
         // Start with base query
         const query = this.enrollmentRepository
             .createQueryBuilder('enrollment')
-            .leftJoinAndSelect('enrollment.user', 'user')
-            .leftJoinAndSelect('enrollment.course', 'course');
+            .leftJoin('enrollment.user', 'user')
+            .leftJoin('enrollment.course', 'course')
+            // Explicitly select required fields for raw query results
+            .addSelect('user.firstName', 'user_firstName')
+            .addSelect('user.lastName', 'user_lastName')
+            .addSelect('enrollment.enrollmentDate', 'enrollment_enrollmentDate')
+            .addSelect('enrollment.enrollmentStatus', 'enrollment_enrollmentStatus')
+            .addSelect('course.title', 'course_title');
 
         // Track which joins we've added to avoid duplicates
         const joins = new Set<string>();
@@ -313,6 +319,9 @@ export class ReportsService {
             }
         }
 
+        // Track if we need GROUP BY (when using aggregate functions)
+        let needsGroupBy = false;
+
         // Add engagement metrics if needed
         if (
             filters.engagementMetrics?.activityHours ||
@@ -321,10 +330,8 @@ export class ReportsService {
             if (filters.engagementMetrics.activityHours) {
                 query
                     .leftJoin('learner_activities', 'activity', 'activity.userId = user.userId')
-                    .addSelect('COALESCE(SUM(activity.durationMinutes), 0)', 'totalActivityMinutes')
-                    .groupBy('enrollment.enrollmentId')
-                    .addGroupBy('user.userId')
-                    .addGroupBy('course.courseId');
+                    .addSelect('COALESCE(SUM(activity.durationMinutes), 0)', 'totalActivityMinutes');
+                needsGroupBy = true;
             }
 
             if (filters.engagementMetrics.loginFrequency) {
@@ -363,6 +370,52 @@ export class ReportsService {
                 .addSelect('progress.overall_progress_percentage', 'progressPercentage')
                 .addSelect('progress.overall_completion_status', 'completionStatus')
                 .addSelect('enrollment.completionDate', 'completionDate');
+        }
+
+        // Apply GROUP BY if needed (when using aggregate functions like SUM)
+        if (needsGroupBy) {
+            query
+                .groupBy('enrollment.enrollmentId')
+                .addGroupBy('user.userId')
+                .addGroupBy('user.firstName')
+                .addGroupBy('user.lastName')
+                .addGroupBy('course.courseId')
+                .addGroupBy('course.title')
+                .addGroupBy('enrollment.enrollmentDate')
+                .addGroupBy('enrollment.enrollmentStatus');
+
+            // Add optional fields to GROUP BY if they were selected
+            if (filters.engagementMetrics?.loginFrequency) {
+                query.addGroupBy('user.lastActive');
+            }
+
+            if (filters.completionMetrics?.courseCompletion) {
+                query
+                    .addGroupBy('progress.overall_progress_percentage')
+                    .addGroupBy('progress.overall_completion_status')
+                    .addGroupBy('enrollment.completionDate');
+            }
+
+            if (filters.employmentMetrics?.employmentStatus) {
+                query
+                    .addGroupBy('employment.isCurrent')
+                    .addGroupBy('employment.employmentType');
+            }
+
+            if (filters.employmentMetrics?.wages) {
+                query
+                    .addGroupBy('employment.salary')
+                    .addGroupBy('employment.salaryCurrency');
+            }
+
+            if (filters.evaluationMetrics?.scores) {
+                // These are aggregate functions (COALESCE with MAX/MIN), so they don't need GROUP BY
+                // But if we have other non-aggregate fields from exam/quiz tables, they would need it
+            }
+
+            if (filters.evaluationMetrics?.attempts) {
+                // Same as above - COALESCE is fine in SELECT with GROUP BY
+            }
         }
 
         // Apply sorting
