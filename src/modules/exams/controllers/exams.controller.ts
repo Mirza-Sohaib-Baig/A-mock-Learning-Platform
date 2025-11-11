@@ -9,6 +9,7 @@ import {
   UseGuards,
   Query,
   Request,
+  BadRequestException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -17,6 +18,7 @@ import {
   ApiBearerAuth,
   ApiQuery,
   ApiBody,
+  ApiParam,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
@@ -1344,11 +1346,16 @@ export class ExamsController {
     @Body() createBookingDto: CreateBookingDto,
     @Request() req: any,
   ): Promise<any> {
+    // Handle empty string or undefined timeslotId - convert to null for pre-assessments
+    const timeslotId = createBookingDto.timeslotId 
+      ? (createBookingDto.timeslotId.trim() === '' ? null : createBookingDto.timeslotId)
+      : null;
+    
     return this.examsService.bookExamTimeslot(
       req.user.userId,
       createBookingDto.courseId,
       createBookingDto.examId,
-      createBookingDto.timeslotId,
+      timeslotId,
       createBookingDto.bookingDetails,
     );
   }
@@ -1974,5 +1981,62 @@ export class ExamsController {
       requestDto.page,
       requestDto.limit,
     );
+  }
+
+  @Get('courses/:courseId/pre-assessment/status')
+  @ApiOperation({
+    summary: 'Get pre-assessment status for a course',
+    description:
+      'Check if a course has a pre-assessment and if the current user has completed it',
+  })
+  @ApiParam({
+    name: 'courseId',
+    description: 'Course ID',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Pre-assessment status retrieved successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        hasPreAssessment: { type: 'boolean' },
+        isCompleted: { type: 'boolean' },
+        examId: { type: 'string', nullable: true },
+      },
+    },
+  })
+  async getPreAssessmentStatus(
+    @Param('courseId') courseId: string,
+    @Request() req: any,
+  ): Promise<{
+    hasPreAssessment: boolean;
+    isCompleted: boolean;
+    examId?: string;
+  }> {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new BadRequestException('User not authenticated');
+    }
+
+    const preAssessment = await this.examsService.getPreAssessmentForCourse(
+      courseId,
+    );
+
+    if (!preAssessment) {
+      return {
+        hasPreAssessment: false,
+        isCompleted: true, // No pre-assessment means "completed"
+      };
+    }
+
+    const isCompleted =
+      await this.examsService.hasCompletedPreAssessment(userId, courseId);
+
+    return {
+      hasPreAssessment: true,
+      isCompleted,
+      examId: preAssessment.examId,
+    };
   }
 }

@@ -7,6 +7,7 @@ import { User } from '../../users/entities/user.entity';
 import { UserCourseInteraction } from './entities/user-course-interaction.entity';
 import { CourseEnrollment } from '../../courses/entities/course-enrollment.entity';
 import { CoursesModule } from '../../courses/courses.module';
+import { ExamsModule } from '../../exams/exams.module';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { CoursesModule } from '../../courses/courses.module';
       CourseEnrollment,
     ]),
     CoursesModule,
+    ExamsModule,
   ],
   controllers: [LearnerCoursesController],
   providers: [LearnerCoursesService],

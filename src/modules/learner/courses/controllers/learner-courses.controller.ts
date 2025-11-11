@@ -514,9 +514,11 @@ export class LearnerCoursesController {
     console.log('filePath (decoded):', decodedPath);
 
     try {
+      const userId = (req as AuthenticatedRequest).user?.userId;
       const result = await this.learnerCoursesService.getCourseFile(
         courseId,
         decodedPath,
+        userId,
       );
       console.log('Learner Controller: getCourseFile completed successfully');
       return result;

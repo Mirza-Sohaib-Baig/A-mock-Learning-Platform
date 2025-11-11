@@ -9,6 +9,9 @@ export class FileDto {
 
   @ApiProperty({ description: 'File path within the course structure' })
   path: string;
+
+  @ApiProperty({ description: 'Whether the file is locked (requires pre-assessment completion)', required: false })
+  isLocked?: boolean;
 }
 
 export class LessonDto {
@@ -20,6 +23,9 @@ export class LessonDto {
 
   @ApiProperty({ description: 'Files in this lesson', type: [FileDto] })
   files: FileDto[];
+
+  @ApiProperty({ description: 'Whether the lesson is locked (requires pre-assessment completion)', required: false })
+  isLocked?: boolean;
 }
 
 export class ModuleDto {
@@ -31,6 +37,9 @@ export class ModuleDto {
 
   @ApiProperty({ description: 'Lessons in this module', type: [LessonDto] })
   lessons: LessonDto[];
+
+  @ApiProperty({ description: 'Whether the module is locked (requires pre-assessment completion)', required: false })
+  isLocked?: boolean;
 }
 
 export class CourseManifestDto {

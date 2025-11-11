@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 import { Course } from '../../../courses/entities/course.entity';
@@ -22,6 +22,7 @@ import {
 import { CourseFavoriteResponseDto } from '../dto/course-favorite-response.dto';
 import { SpacesService } from '../../../courses/services/spaces.service';
 import { TenantFilterUtils } from '../../../../common/utils/tenant-filter.utils';
+import { ExamsService } from '../../../exams/services/exams.service';
 
 @Injectable()
 export class LearnerCoursesService {
@@ -35,6 +36,7 @@ export class LearnerCoursesService {
     @InjectRepository(CourseEnrollment)
     private readonly courseEnrollmentRepository: Repository<CourseEnrollment>,
     private readonly spacesService: SpacesService,
+    private readonly examsService: ExamsService,
   ) {}
 
   async findAllCourses(
@@ -1619,6 +1621,7 @@ export class LearnerCoursesService {
   async getCourseFile(
     courseId: string,
     filePath: string,
+    userId?: string,
   ): Promise<{ content: string; contentType: string; size: number }> {
     // Find the course without access restrictions
     const course = await this.courseRepository.findOne({
@@ -1628,6 +1631,18 @@ export class LearnerCoursesService {
 
     if (!course) {
       throw new NotFoundException('Course not found');
+    }
+
+    // Check pre-assessment completion if userId is provided
+    if (userId) {
+      const hasCompletedPreAssessment =
+        await this.examsService.hasCompletedPreAssessment(userId, courseId);
+
+      if (!hasCompletedPreAssessment) {
+        throw new ForbiddenException(
+          'Please complete the pre-assessment before accessing course content. The pre-assessment must be completed first.',
+        );
+      }
     }
 
     if (!course.bucketUrl) {
