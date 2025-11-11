@@ -1,5 +1,5 @@
 import { IsUUID, IsOptional, IsString, IsEnum, IsBoolean, IsInt, IsPositive, IsISO8601, Length, MaxLength } from 'class-validator';
-import { EventType, HostRole, EventStatus, EventVisibility, EventFormat } from '../entities/event.entity';
+import { EventType, HostRole, EventStatus, EventVisibility, EventFormat, MeetingPlatform } from '../entities/event.entity';
 
 export class CreateEventDto {
   @IsString()
@@ -23,6 +23,10 @@ export class CreateEventDto {
 
   @IsEnum(HostRole)
   hostRole: HostRole;
+
+  @IsOptional()
+  @IsEnum(MeetingPlatform)
+  meetingPlatform?: MeetingPlatform;
 
   @IsOptional()
   @IsString()

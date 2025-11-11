@@ -1,4 +1,4 @@
-import { EventType, HostRole, EventStatus, EventVisibility, EventFormat } from '../entities/event.entity';
+import { EventType, HostRole, EventStatus, EventVisibility, EventFormat, MeetingPlatform } from '../entities/event.entity';
 
 export class EventResponseDto {
   id: string;
@@ -9,6 +9,9 @@ export class EventResponseDto {
   hostName: string;
   hostRole: HostRole;
   meetingLink: string | null;
+  meetingId: string | null;
+  meetingPasscode: string | null;
+  meetingPlatform: MeetingPlatform | null;
   imageUrl: string | null;
   startTime: string;
   endTime: string;

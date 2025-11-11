@@ -1025,7 +1025,7 @@ describe('ExamsService', () => {
 
         // Should not throw an error
         expect(() => {
-          service['validateQuestionForExamType']('proctored', questionData, 'pre_assessment');
+          (service as any)['validateQuestionForExamType']('proctored', questionData, 'pre_assessment');
         }).not.toThrow();
       });
 
@@ -1037,7 +1037,7 @@ describe('ExamsService', () => {
 
         // Should not throw an error
         expect(() => {
-          service['validateQuestionForExamType']('proctored', questionData, 'post_assessment');
+          (service as any)['validateQuestionForExamType']('proctored', questionData, 'post_assessment');
         }).not.toThrow();
       });
 
@@ -1051,11 +1051,11 @@ describe('ExamsService', () => {
           };
 
           expect(() => {
-            service['validateQuestionForExamType']('proctored', questionData, 'pre_assessment');
+            (service as any)['validateQuestionForExamType']('proctored', questionData, 'pre_assessment');
           }).not.toThrow();
 
           expect(() => {
-            service['validateQuestionForExamType']('proctored', questionData, 'post_assessment');
+            (service as any)['validateQuestionForExamType']('proctored', questionData, 'post_assessment');
           }).not.toThrow();
         });
       });
@@ -1070,11 +1070,11 @@ describe('ExamsService', () => {
           };
 
           expect(() => {
-            service['validateQuestionForExamType']('proctored', questionData, 'pre_assessment');
+            (service as any)['validateQuestionForExamType']('proctored', questionData, 'pre_assessment');
           }).not.toThrow();
 
           expect(() => {
-            service['validateQuestionForExamType']('proctored', questionData, 'post_assessment');
+            (service as any)['validateQuestionForExamType']('proctored', questionData, 'post_assessment');
           }).not.toThrow();
         });
       });
@@ -1086,7 +1086,7 @@ describe('ExamsService', () => {
         };
 
         expect(() => {
-          service['validateQuestionForExamType']('proctored', questionData, 'quiz');
+          (service as any)['validateQuestionForExamType']('proctored', questionData, 'quiz');
         }).toThrow('Question type likert_scale is not allowed for proctored exams');
       });
 
@@ -1097,9 +1097,9 @@ describe('ExamsService', () => {
         };
 
         expect(() => {
-          service['validateQuestionForExamType']('proctored', questionData, 'pre_assessment');
+          (service as any)['validateQuestionForExamType']('proctored', questionData, 'pre_assessment');
         }).toThrow('Question type invalid_type is not allowed for proctored exams (assessments support advanced question types)');
       });
     });
   });
-}); 
+});

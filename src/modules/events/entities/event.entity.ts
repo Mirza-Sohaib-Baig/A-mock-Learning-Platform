@@ -30,6 +30,13 @@ export enum EventFormat {
   HYBRID = 'hybrid',
 }
 
+export enum MeetingPlatform {
+  GOOGLE_MEET = 'google_meet',
+  MICROSOFT_TEAMS = 'microsoft_teams',
+  ZOOM = 'zoom',
+  CUSTOM = 'custom',
+}
+
 @Entity('events')
 @Index(['startTime'])
 @Index(['type'])
@@ -58,6 +65,15 @@ export class Event {
 
   @Column({ type: 'varchar', length: 255, nullable: true, name: 'meeting_link' })
   meetingLink?: string | null;
+
+  @Column({ type: 'varchar', length: 255, nullable: true, name: 'meeting_id' })
+  meetingId?: string | null;
+
+  @Column({ type: 'varchar', length: 255, nullable: true, name: 'meeting_passcode' })
+  meetingPasscode?: string | null;
+
+  @Column({ type: 'enum', enum: MeetingPlatform, nullable: true, name: 'meeting_platform' })
+  meetingPlatform?: MeetingPlatform | null;
 
   @Column({ type: 'varchar', length: 500, nullable: true, name: 'image_url' })
   imageUrl?: string | null;

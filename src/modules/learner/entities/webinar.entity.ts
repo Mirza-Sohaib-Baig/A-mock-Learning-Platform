@@ -11,6 +11,7 @@ import {
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 import { WebinarRegistration } from './webinar-registration.entity';
+import { MeetingPlatform } from '../../../common/enums/meeting-platform.enum';
 
 export enum WebinarStatus {
   SCHEDULED = 'scheduled',
@@ -31,7 +32,7 @@ export class Webinar {
   title: string;
 
   @Column({ type: 'text', nullable: true })
-  description: string;
+  description: string | null;
 
   @Column({ type: 'timestamp' })
   scheduledDate: Date;
@@ -43,13 +44,16 @@ export class Webinar {
   instructorId: string;
 
   @Column({ type: 'varchar', length: 255, nullable: true })
-  meetingLink: string;
+  meetingLink: string | null;
 
   @Column({ type: 'varchar', length: 255, nullable: true })
-  meetingId: string;
+  meetingId: string | null;
 
   @Column({ type: 'varchar', length: 255, nullable: true })
-  passcode: string;
+  passcode: string | null;
+
+  @Column({ type: 'enum', enum: MeetingPlatform, nullable: true })
+  meetingPlatform: MeetingPlatform | null;
 
   @Column({ type: 'int', default: 100 })
   maxCapacity: number;
@@ -65,7 +69,7 @@ export class Webinar {
   status: WebinarStatus;
 
   @Column({ type: 'text', nullable: true })
-  imageUrl: string;
+  imageUrl: string | null;
 
   @Column({ type: 'jsonb', nullable: true })
   metadata: any; // Additional webinar data

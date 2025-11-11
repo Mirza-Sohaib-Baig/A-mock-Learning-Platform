@@ -124,13 +124,13 @@ describe('QuestionLibraryController', () => {
         category: QuestionCategory.GENERAL,
         points: 1,
         options: {},
-        correctAnswer: { answer: true },
+        correctAnswer: { answer: 'true' },
       };
       const expectedQuestion = { ...mockQuestion, ...minimalDto };
       const mockReq = { user: { userId: 'test-user-id' } };
       mockQuestionLibraryService.create.mockResolvedValue(expectedQuestion);
 
-      const result = await controller.create(minimalDto as CreateQuestionLibraryDto, mockReq);
+      const result = await controller.create(minimalDto as unknown as CreateQuestionLibraryDto, mockReq);
 
       expect(service.create).toHaveBeenCalledWith(minimalDto, 'test-user-id');
       expect(result).toEqual(expectedQuestion);
@@ -588,7 +588,7 @@ describe('QuestionLibraryController', () => {
     // it('should have proper API operations', () => {
     //   const createOperation = Reflect.getMetadata('swagger/apiOperation', QuestionLibraryController.prototype.create);
     //   const findAllOperation = Reflect.getMetadata('swagger/apiOperation', QuestionLibraryController.prototype.findAll);
-      
+
     //   expect(createOperation).toBeDefined();
     //   expect(findAllOperation).toBeDefined();
     // });
@@ -596,7 +596,7 @@ describe('QuestionLibraryController', () => {
     // it('should have proper API responses', () => {
     //   const createResponses = Reflect.getMetadata('swagger/apiResponse', QuestionLibraryController.prototype.create);
     //   const findAllResponses = Reflect.getMetadata('swagger/apiResponse', QuestionLibraryController.prototype.findAll);
-      
+
     //   expect(createResponses).toBeDefined();
     //   expect(findAllResponses).toBeDefined();
     // });

@@ -427,15 +427,15 @@ export class LearnerDashboardService {
       return {
         webinarId: webinar.webinarId,
         title: webinar.title,
-        description: webinar.description,
+        description: webinar.description ?? undefined,
         scheduledDate: webinar.scheduledDate,
         duration: webinar.duration,
         instructorName:
           webinar.instructor?.firstName && webinar.instructor?.lastName
             ? `${webinar.instructor.firstName} ${webinar.instructor.lastName}`
             : webinar.instructor?.email || 'Unknown Instructor',
-        meetingLink: webinar.meetingLink,
-        imageUrl: webinar.imageUrl,
+        meetingLink: webinar.meetingLink ?? undefined,
+        imageUrl: webinar.imageUrl ?? undefined,
         availableSlots: webinar.availableSlots,
         registrationStatus: raw.registrationStatus,
       };

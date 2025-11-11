@@ -4,6 +4,9 @@ import { CoursesService } from '../../../src/modules/courses/services/courses.se
 import { CreateCourseDto } from '../../../src/modules/courses/dto/create-course.dto';
 import { UpdateCourseDto } from '../../../src/modules/courses/dto/update-course.dto';
 import { Course } from '../../../src/modules/courses/entities/course.entity';
+import { User } from '../../../src/modules/users/entities/user.entity';
+import { FindCoursesDto } from '../../../src/modules/courses/dto/find-courses.dto';
+import { PaginatedCoursesResponseDto } from '../../../src/modules/courses/dto/paginated-courses-response.dto';
 import { NotFoundException } from '@nestjs/common';
 
 describe('CoursesController', () => {
@@ -24,6 +27,15 @@ describe('CoursesController', () => {
     dateCreated: new Date(),
     updatedAt: new Date(),
   };
+
+  const mockUser: Partial<User> = {
+    userId: 'user-123',
+    email: 'test@example.com',
+  };
+
+  const mockReq = {
+    user: mockUser,
+  } as any;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -59,33 +71,46 @@ describe('CoursesController', () => {
 
       jest.spyOn(service, 'create').mockResolvedValue(mockCourse as Course);
 
-      const result = await controller.create(createCourseDto);
+      const result = await controller.create(createCourseDto, mockReq);
 
-      expect(service.create).toHaveBeenCalledWith(createCourseDto);
+      expect(service.create).toHaveBeenCalledWith(createCourseDto, mockUser.userId);
       expect(result).toEqual(mockCourse);
     });
   });
 
   describe('findAll', () => {
     it('should return all courses', async () => {
-      const courses = [mockCourse, { ...mockCourse, courseId: '2' }];
-      jest.spyOn(service, 'findAll').mockResolvedValue(courses as Course[]);
+      const query: FindCoursesDto = {};
+      const paginatedResponse: PaginatedCoursesResponseDto = {
+        items: [{ ...mockCourse, enrolledStudentsCount: 0 }, { ...mockCourse, courseId: '2', enrolledStudentsCount: 0 }] as any[],
+        total: 2,
+        page: 1,
+        limit: 10,
+        totalPages: 1,
+      };
+      jest.spyOn(service, 'findAll').mockResolvedValue(paginatedResponse);
 
-      const result = await controller.findAll();
+      const result = await controller.findAll(query, mockReq);
 
-      expect(service.findAll).toHaveBeenCalledWith(undefined);
-      expect(result).toEqual(courses);
+      expect(service.findAll).toHaveBeenCalledWith(query, mockUser as User);
+      expect(result).toEqual(paginatedResponse);
     });
 
     it('should return courses with search term', async () => {
-      const searchTerm = 'React';
-      const courses = [mockCourse];
-      jest.spyOn(service, 'findAll').mockResolvedValue(courses as Course[]);
+      const query: FindCoursesDto = { search: 'React' };
+      const paginatedResponse: PaginatedCoursesResponseDto = {
+        items: [{ ...mockCourse, enrolledStudentsCount: 0 }] as any[],
+        total: 1,
+        page: 1,
+        limit: 10,
+        totalPages: 1,
+      };
+      jest.spyOn(service, 'findAll').mockResolvedValue(paginatedResponse);
 
-      const result = await controller.findAll(searchTerm);
+      const result = await controller.findAll(query, mockReq);
 
-      expect(service.findAll).toHaveBeenCalledWith(searchTerm);
-      expect(result).toEqual(courses);
+      expect(service.findAll).toHaveBeenCalledWith(query, mockUser as User);
+      expect(result).toEqual(paginatedResponse);
     });
   });
 
@@ -94,9 +119,9 @@ describe('CoursesController', () => {
       const courseId = '550e8400-e29b-41d4-a716-446655440001';
       jest.spyOn(service, 'findOne').mockResolvedValue(mockCourse as Course);
 
-      const result = await controller.findOne(courseId);
+      const result = await controller.findOne(courseId, mockReq);
 
-      expect(service.findOne).toHaveBeenCalledWith(courseId);
+      expect(service.findOne).toHaveBeenCalledWith(courseId, mockUser as User);
       expect(result).toEqual(mockCourse);
     });
 
@@ -104,8 +129,8 @@ describe('CoursesController', () => {
       const courseId = 'non-existent-id';
       jest.spyOn(service, 'findOne').mockRejectedValue(new NotFoundException('Course not found'));
 
-      await expect(controller.findOne(courseId)).rejects.toThrow(NotFoundException);
-      expect(service.findOne).toHaveBeenCalledWith(courseId);
+      await expect(controller.findOne(courseId, mockReq)).rejects.toThrow(NotFoundException);
+      expect(service.findOne).toHaveBeenCalledWith(courseId, mockUser as User);
     });
   });
 
