@@ -1,7 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
-import { Event, EventFormat } from '../entities/event.entity';
+import { Event, EventFormat, EventStatus } from '../entities/event.entity';
 import { EventRegistration, EventRegistrationStatus } from '../entities/event-registration.entity';
 import { CreateEventDto } from '../dto/create-event.dto';
 import { UpdateEventDto } from '../dto/update-event.dto';
@@ -24,9 +24,59 @@ export class EventsService {
       currency: dto.currency ?? 'USD',
       registrationRequired: dto.registrationRequired ?? true,
       format: dto.format ?? EventFormat.ONLINE,
+      stripePriceId: dto.stripePriceId ?? null,
     });
     const saved = await this.repo.save(entity);
     return this.map(saved, 0); // New events have no registrations
+  }
+
+  async register(eventId: string, userId: string): Promise<EventResponseDto> {
+    const event = await this.repo.findOne({ where: { id: eventId } });
+    if (!event) {
+      throw new NotFoundException('Event not found');
+    }
+
+    if (event.status === EventStatus.CANCELLED) {
+      throw new BadRequestException('Cannot register for a cancelled event');
+    }
+
+    if (event.endTime < new Date()) {
+      throw new BadRequestException('Cannot register for an event that has already ended');
+    }
+
+    const existing = await this.regRepo.findOne({
+      where: { eventId, userId },
+    });
+
+    if (existing && existing.status !== EventRegistrationStatus.CANCELLED) {
+      throw new ConflictException('User is already registered for this event');
+    }
+
+    const registeredCount = await this.regRepo.count({
+      where: {
+        eventId,
+        status: EventRegistrationStatus.REGISTERED,
+      },
+    });
+
+    if (event.capacity != null && registeredCount >= event.capacity) {
+      throw new ConflictException('Event is full');
+    }
+
+    if (existing) {
+      existing.status = EventRegistrationStatus.REGISTERED;
+      existing.attendedAt = null;
+      await this.regRepo.save(existing);
+    } else {
+      const registration = this.regRepo.create({
+        eventId,
+        userId,
+        status: EventRegistrationStatus.REGISTERED,
+      });
+      await this.regRepo.save(registration);
+    }
+
+    return this.findOne(eventId, userId);
   }
 
   async findOne(id: string, userId?: string): Promise<EventResponseDto> {
@@ -165,6 +215,7 @@ export class EventsService {
       hostRole: e.hostRole,
       meetingLink: e.meetingLink ?? null,
       imageUrl: e.imageUrl ?? null,
+      stripePriceId: e.stripePriceId ?? null,
       startTime: e.startTime.toISOString(),
       endTime: e.endTime.toISOString(),
       capacity: e.capacity ?? null,

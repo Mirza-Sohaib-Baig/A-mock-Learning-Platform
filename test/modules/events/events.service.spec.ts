@@ -2,16 +2,22 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { EventsService } from '../../../src/modules/events/services/events.service';
-import { Event, EventType, HostRole, EventStatus, EventVisibility } from '../../../src/modules/events/entities/event.entity';
+import { Event, EventType, HostRole, EventStatus, EventVisibility, EventFormat } from '../../../src/modules/events/entities/event.entity';
 import { EventRegistration, EventRegistrationStatus } from '../../../src/modules/events/entities/event-registration.entity';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { CreateEventDto } from '../../../src/modules/events/dto/create-event.dto';
 import { UpdateEventDto } from '../../../src/modules/events/dto/update-event.dto';
 import { NotFoundException } from '@nestjs/common';
 
 describe('EventsService', () => {
   let service: EventsService;
-  let eventRepository: Repository<Event>;
-  let registrationRepository: Repository<EventRegistration>;
+  let eventRepository: jest.Mocked<Repository<Event>>;
+  let registrationRepository: jest.Mocked<Repository<EventRegistration>>;
+
+  const futureStart = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const futureEnd = new Date(futureStart.getTime() + 60 * 60 * 1000);
+  const futureStartISO = futureStart.toISOString();
+  const futureEndISO = futureEnd.toISOString();
 
   const mockEvent: Partial<Event> = {
     id: '550e8400-e29b-41d4-a716-446655440001',
@@ -22,14 +28,17 @@ describe('EventsService', () => {
     hostName: 'John Doe',
     hostRole: HostRole.INSTRUCTOR,
     meetingLink: 'https://meet.example.com/typescript',
-    startTime: new Date('2024-12-15T10:00:00Z'),
-    endTime: new Date('2024-12-15T11:00:00Z'),
+    imageUrl: null,
+    stripePriceId: 'price_1SQssLLv5NejGO8GwjMIrVyv',
+    startTime: new Date(futureStartISO),
+    endTime: new Date(futureEndISO),
     capacity: 100,
     priceCents: 2500,
     currency: 'USD',
     registrationRequired: true,
     visibility: EventVisibility.PUBLIC,
     status: EventStatus.PUBLISHED,
+    format: EventFormat.ONLINE,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -40,6 +49,15 @@ describe('EventsService', () => {
     take: jest.fn().mockReturnThis(),
     skip: jest.fn().mockReturnThis(),
     getMany: jest.fn(),
+  };
+
+  const mockRegistrationQueryBuilder = {
+    select: jest.fn().mockReturnThis(),
+    addSelect: jest.fn().mockReturnThis(),
+    where: jest.fn().mockReturnThis(),
+    andWhere: jest.fn().mockReturnThis(),
+    groupBy: jest.fn().mockReturnThis(),
+    getRawMany: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -60,16 +78,51 @@ describe('EventsService', () => {
           provide: getRepositoryToken(EventRegistration),
           useValue: {
             find: jest.fn(),
+            findOne: jest.fn(),
+            count: jest.fn(),
+            createQueryBuilder: jest.fn(() => mockRegistrationQueryBuilder),
+            create: jest.fn(),
+            save: jest.fn(),
           },
         },
       ],
     }).compile();
 
     service = module.get<EventsService>(EventsService);
-    eventRepository = module.get<Repository<Event>>(getRepositoryToken(Event));
+    eventRepository = module.get<Repository<Event>>(getRepositoryToken(Event)) as jest.Mocked<
+      Repository<Event>
+    >;
     registrationRepository = module.get<Repository<EventRegistration>>(
       getRepositoryToken(EventRegistration),
+    ) as jest.Mocked<Repository<EventRegistration>>;
+
+    eventRepository.create.mockClear();
+    eventRepository.save.mockClear();
+    eventRepository.findOne.mockClear();
+    eventRepository.remove.mockClear();
+    eventRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder as any);
+
+    mockQueryBuilder.orderBy.mockClear();
+    mockQueryBuilder.andWhere.mockClear();
+    mockQueryBuilder.take.mockClear();
+    mockQueryBuilder.skip.mockClear();
+    mockQueryBuilder.getMany.mockReset();
+
+    mockRegistrationQueryBuilder.select.mockClear();
+    mockRegistrationQueryBuilder.addSelect.mockClear();
+    mockRegistrationQueryBuilder.where.mockClear();
+    mockRegistrationQueryBuilder.andWhere.mockClear();
+    mockRegistrationQueryBuilder.groupBy.mockClear();
+    mockRegistrationQueryBuilder.getRawMany.mockReset();
+
+    registrationRepository.find.mockResolvedValue([]);
+    registrationRepository.findOne.mockResolvedValue(null);
+    registrationRepository.count.mockResolvedValue(0);
+    registrationRepository.createQueryBuilder.mockClear();
+    registrationRepository.createQueryBuilder.mockReturnValue(
+      mockRegistrationQueryBuilder as any,
     );
+    mockRegistrationQueryBuilder.getRawMany.mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -84,8 +137,8 @@ describe('EventsService', () => {
         type: EventType.WEBINAR,
         hostName: 'John Doe',
         hostRole: HostRole.INSTRUCTOR,
-        startTime: '2024-12-15T10:00:00Z',
-        endTime: '2024-12-15T11:00:00Z',
+        startTime: futureStartISO,
+        endTime: futureEndISO,
       };
 
       const createdEvent = { 
@@ -107,6 +160,8 @@ describe('EventsService', () => {
         endTime: new Date(createEventDto.endTime),
         currency: 'USD',
         registrationRequired: true,
+        format: EventFormat.ONLINE,
+        stripePriceId: null,
       });
       expect(eventRepository.save).toHaveBeenCalledWith(createdEvent);
       expect(result.id).toBe(savedEvent.id);
@@ -119,8 +174,8 @@ describe('EventsService', () => {
         type: EventType.COACH,
         hostName: 'Jane Smith',
         hostRole: HostRole.INSTRUCTOR,
-        startTime: '2024-12-15T10:00:00Z',
-        endTime: '2024-12-15T11:00:00Z',
+        startTime: futureStartISO,
+        endTime: futureEndISO,
       };
 
       const createdEvent = { 
@@ -138,6 +193,8 @@ describe('EventsService', () => {
         expect.objectContaining({
           currency: 'USD',
           registrationRequired: true,
+          format: EventFormat.ONLINE,
+          stripePriceId: null,
         }),
       );
     });
@@ -161,6 +218,77 @@ describe('EventsService', () => {
 
       await expect(service.findOne(eventId)).rejects.toThrow(NotFoundException);
       expect(eventRepository.findOne).toHaveBeenCalledWith({ where: { id: eventId } });
+    });
+  });
+
+  describe('register', () => {
+    const eventId = mockEvent.id as string;
+    const userId = 'user-123';
+
+    it('should register a user when seats are available', async () => {
+      const registrationRecord = {
+        id: 'reg-1',
+        eventId,
+        userId,
+        status: EventRegistrationStatus.REGISTERED,
+        registeredAt: new Date(),
+        attendedAt: null,
+        event: {} as Event,
+        user: {} as any,
+      } as unknown as EventRegistration;
+
+      jest.spyOn(eventRepository, 'findOne').mockResolvedValue(mockEvent as Event);
+      registrationRepository.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(registrationRecord);
+      registrationRepository.count.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
+      jest.spyOn(registrationRepository, 'create').mockReturnValue(registrationRecord);
+      jest.spyOn(registrationRepository, 'save').mockResolvedValue(registrationRecord);
+
+      const result = await service.register(eventId, userId);
+
+      expect(eventRepository.findOne).toHaveBeenCalledWith({ where: { id: eventId } });
+      expect(registrationRepository.create).toHaveBeenCalledWith({
+        eventId,
+        userId,
+        status: EventRegistrationStatus.REGISTERED,
+      });
+      expect(registrationRepository.save).toHaveBeenCalledWith(registrationRecord);
+      expect(result.isRegistered).toBe(true);
+      expect(result.registrationStatus).toBe(EventRegistrationStatus.REGISTERED);
+    });
+
+    it('should throw ConflictException when event is full', async () => {
+      jest.spyOn(eventRepository, 'findOne').mockResolvedValue(mockEvent as Event);
+      registrationRepository.findOne.mockResolvedValue(null);
+      registrationRepository.count.mockResolvedValue(mockEvent.capacity ?? 0);
+
+      await expect(service.register(eventId, userId)).rejects.toThrow(ConflictException);
+
+      expect(registrationRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('should throw ConflictException when user already registered', async () => {
+      jest.spyOn(eventRepository, 'findOne').mockResolvedValue(mockEvent as Event);
+      registrationRepository.findOne.mockResolvedValue({
+        id: 'reg-existing',
+        eventId,
+        userId,
+        status: EventRegistrationStatus.REGISTERED,
+        registeredAt: new Date(),
+        attendedAt: null,
+        event: {} as Event,
+        user: {} as any,
+      } as unknown as EventRegistration);
+
+      await expect(service.register(eventId, userId)).rejects.toThrow(ConflictException);
+    });
+
+    it('should throw BadRequestException when event is cancelled', async () => {
+      jest.spyOn(eventRepository, 'findOne').mockResolvedValue({
+        ...mockEvent,
+        status: EventStatus.CANCELLED,
+      } as Event);
+
+      await expect(service.register(eventId, userId)).rejects.toThrow(BadRequestException);
     });
   });
 

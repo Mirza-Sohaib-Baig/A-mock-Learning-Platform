@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Param, Body, Query, Patch, Delete, Request } from '@nestjs/common';
+import { Controller, Get, Post, Param, Body, Query, Patch, Delete, Request, UnauthorizedException } from '@nestjs/common';
 import { EventsService } from '../services/events.service';
 import { CreateEventDto } from '../dto/create-event.dto';
 import { UpdateEventDto } from '../dto/update-event.dto';
@@ -10,6 +10,15 @@ export class EventsController {
   @Post()
   create(@Body() dto: CreateEventDto) {
     return this.eventsService.create(dto);
+  }
+
+  @Post(':id/registrations')
+  register(@Param('id') id: string, @Request() req: any) {
+    const userId = req?.user?.userId as string | undefined;
+    if (!userId) {
+      throw new UnauthorizedException('Authentication required');
+    }
+    return this.eventsService.register(id, userId);
   }
 
   @Get(':id')

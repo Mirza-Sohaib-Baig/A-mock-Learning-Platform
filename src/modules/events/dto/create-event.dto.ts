@@ -31,6 +31,11 @@ export class CreateEventDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(120)
+  stripePriceId?: string;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(500)
   imageUrl?: string;
 
