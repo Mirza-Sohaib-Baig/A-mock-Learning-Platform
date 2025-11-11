@@ -1,7 +1,9 @@
 # Frontend Changes Needed for Pre-Assessment Booking
 
 ## Summary
+
 The backend now supports pre-assessments **without timeslots**. The frontend needs to be updated to:
+
 1. Remove the check that requires timeslots for pre-assessments
 2. Allow booking pre-assessments with empty/null `timeslotId`
 3. Remove the error message "Pre-assessment requires timeslots to be configured"
@@ -15,19 +17,29 @@ The backend now supports pre-assessments **without timeslots**. The frontend nee
 **Current Issue:** The frontend is checking if timeslots exist before allowing pre-assessment booking and showing the error: "Pre-assessment requires timeslots to be configured. Please contact your instructor."
 
 **Fix:** Remove or update the validation logic to:
+
 - **Allow** pre-assessments to be booked **without** timeslots
 - **Only require** timeslots for regular exams (not pre-assessments)
 
 **Example Fix:**
+
 ```typescript
 // ❌ REMOVE THIS CHECK:
-if (exam.examCategory === 'pre_assessment' && !timeslots || timeslots.length === 0) {
-  throw new Error('Pre-assessment requires timeslots to be configured. Please contact your instructor.');
+if (
+  (exam.examCategory === 'pre_assessment' && !timeslots) ||
+  timeslots.length === 0
+) {
+  throw new Error(
+    'Pre-assessment requires timeslots to be configured. Please contact your instructor.',
+  );
 }
 
 // ✅ REPLACE WITH:
 // Pre-assessments don't require timeslots - allow booking without them
-if (exam.examCategory !== 'pre_assessment' && (!timeslots || timeslots.length === 0)) {
+if (
+  exam.examCategory !== 'pre_assessment' &&
+  (!timeslots || timeslots.length === 0)
+) {
   throw new Error('Please select a timeslot for this exam.');
 }
 ```
@@ -39,14 +51,20 @@ if (exam.examCategory !== 'pre_assessment' && (!timeslots || timeslots.length ==
 **Current Issue:** The frontend might be sending `timeslotId: ""` (empty string) which should work, but it's better to send `null` or omit the field.
 
 **Fix:** For pre-assessments, send:
+
 - `timeslotId: null` OR
 - Omit the `timeslotId` field entirely
 
 **Example Fix:**
+
 ```typescript
-const bookExam = async (examId: string, courseId: string, timeslotId?: string) => {
+const bookExam = async (
+  examId: string,
+  courseId: string,
+  timeslotId?: string,
+) => {
   const isPreAssessment = exam.examCategory === 'pre_assessment';
-  
+
   const bookingData = {
     examId,
     courseId,
@@ -54,10 +72,10 @@ const bookExam = async (examId: string, courseId: string, timeslotId?: string) =
     // For regular exams, timeslotId is required
     ...(isPreAssessment ? {} : { timeslotId }),
   };
-  
+
   // Or explicitly:
   // ...(isPreAssessment ? { timeslotId: null } : { timeslotId }),
-  
+
   await api.post('/exams/bookings', bookingData);
 };
 ```
@@ -67,18 +85,20 @@ const bookExam = async (examId: string, courseId: string, timeslotId?: string) =
 **Location:** Exam booking UI component
 
 **Fix:** Update the UI to:
+
 - **Don't show** timeslot selection for pre-assessments
 - **Show** a message like "Pre-assessment - Available anytime" or similar
 - **Only show** timeslot selection for regular exams
 
 **Example:**
+
 ```typescript
 {exam.examCategory === 'pre_assessment' ? (
   <div className="info-message">
     Pre-assessment - You can start this assessment anytime after booking.
   </div>
 ) : (
-  <TimeslotSelector 
+  <TimeslotSelector
     timeslots={timeslots}
     onSelect={setSelectedTimeslot}
   />
@@ -107,6 +127,7 @@ const bookExam = async (examId: string, courseId: string, timeslotId?: string) =
 ## Backend API Behavior
 
 The backend now:
+
 - ✅ Accepts `timeslotId: null` for pre-assessments
 - ✅ Accepts `timeslotId: ""` (empty string) for pre-assessments
 - ✅ Accepts `timeslotId` omitted for pre-assessments
@@ -118,6 +139,3 @@ The backend now:
 - The backend migration has been run successfully
 - The backend code is ready and tested
 - The only remaining issue is the frontend validation logic that needs to be updated
-
-
-
