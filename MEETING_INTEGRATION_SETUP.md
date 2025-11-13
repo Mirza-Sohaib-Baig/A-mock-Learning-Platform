@@ -1,15 +1,17 @@
 # Meeting Integration Setup Guide
 
-This guide explains how to set up Google Meet and Microsoft Teams integrations for events and webinars in the Stellar LMS backend.
+This guide explains how to set up Zoom and Microsoft Teams integrations for events and webinars in the Stellar LMS backend.
 
 ## Overview
 
 The system supports automatic meeting creation for:
+
 - **Events** - Created via `POST /events`
 - **Webinars** - Created via `POST /webinars`
 
 Both support integration with:
-- Google Meet
+
+- Zoom
 - Microsoft Teams
 - Custom meeting links (manual entry)
 
@@ -20,104 +22,52 @@ Both support integration with:
 Install the following npm packages:
 
 ```bash
-npm install googleapis @microsoft/microsoft-graph-client @azure/identity
+npm install axios @microsoft/microsoft-graph-client @azure/identity
 ```
 
 ### Required Environment Variables
 
 Add the following environment variables to your `.env` file:
 
-## Google Meet Integration
+## Zoom Integration
 
-### 1. Create Google Cloud Project
+### 1. Create Zoom App
 
-1. Go to [Google Cloud Console](https://console.cloud.google.com/)
-2. Create a new project or select an existing one
-3. Enable the **Google Calendar API**:
-   - Navigate to "APIs & Services" > "Library"
-   - Search for "Google Calendar API"
-   - Click "Enable"
+1. Go to [Zoom Marketplace](https://marketplace.zoom.us/)
+2. Sign in with your Zoom account
+3. Click "Develop" > "Build App"
+4. Choose "Server-to-Server OAuth" app type
+5. Fill in the app information:
+   - App Name: "Stellar LMS Integration"
+   - Company Name: Your company name
+   - Developer Contact Information: Your email
+6. Click "Create"
 
-### 2. Create OAuth 2.0 Credentials
+### 2. Configure App Credentials
 
-1. Go to "APIs & Services" > "Credentials"
-2. Click "Create Credentials" > "OAuth client ID"
-3. Choose "Web application" as the application type
-4. Add authorized redirect URIs:
-   - For local development: `http://localhost:3000/auth/google/callback`
-   - For production: `https://yourdomain.com/auth/google/callback`
-5. Save the **Client ID** and **Client Secret**
+1. In your app's "App Credentials" section, you'll find:
+   - **Account ID** - Copy this value
+   - **Client ID** - Copy this value
+   - **Client Secret** - Copy this value (keep it secure!)
 
-### 3. Generate Refresh Token
+### 3. Activate the App
 
-You need to obtain a refresh token for server-to-server authentication:
-
-#### Option A: Using OAuth 2.0 Playground (Recommended)
-
-1. Go to [OAuth 2.0 Playground](https://developers.google.com/oauthplayground/)
-2. Click the gear icon (⚙️) in the top right
-3. Check "Use your own OAuth credentials"
-4. Enter your Client ID and Client Secret
-5. In the left panel, find "Calendar API v3"
-6. Select the following scopes:
-   - `https://www.googleapis.com/auth/calendar`
-   - `https://www.googleapis.com/auth/calendar.events`
-7. Click "Authorize APIs"
-8. Sign in with the Google account you want to use for creating meetings
-9. Click "Exchange authorization code for tokens"
-10. Copy the **Refresh Token**
-
-#### Option B: Using Node.js Script
-
-Create a script to generate the refresh token:
-
-```javascript
-const { google } = require('googleapis');
-const readline = require('readline');
-
-const oauth2Client = new google.auth.OAuth2(
-  'YOUR_CLIENT_ID',
-  'YOUR_CLIENT_SECRET',
-  'http://localhost:3000/auth/google/callback'
-);
-
-const scopes = [
-  'https://www.googleapis.com/auth/calendar',
-  'https://www.googleapis.com/auth/calendar.events'
-];
-
-const authUrl = oauth2Client.generateAuthUrl({
-  access_type: 'offline',
-  scope: scopes,
-});
-
-console.log('Authorize this app by visiting this url:', authUrl);
-
-const rl = readline.createInterface({
-  input: process.stdin,
-  output: process.stdout,
-});
-
-rl.question('Enter the code from that page here: ', (code) => {
-  oauth2Client.getToken(code, (err, token) => {
-    if (err) return console.error('Error retrieving access token', err);
-    console.log('Refresh Token:', token.refresh_token);
-    rl.close();
-  });
-});
-```
+1. Go to the "Activation" tab
+2. Toggle "Activate your app" to ON
+3. The app is now ready to use
 
 ### 4. Add Environment Variables
 
 Add to your `.env` file:
 
 ```env
-# Google Meet Integration
-GOOGLE_CLIENT_ID=your_client_id_here
-GOOGLE_CLIENT_SECRET=your_client_secret_here
-GOOGLE_REDIRECT_URI=http://localhost:3000/auth/google/callback
-GOOGLE_REFRESH_TOKEN=your_refresh_token_here
+# Zoom Integration
+ZOOM_ACCOUNT_ID=your_account_id_here
+ZOOM_CLIENT_ID=your_client_id_here
+ZOOM_CLIENT_SECRET=your_client_secret_here
 ```
+
+**Note:** The Zoom service uses Server-to-Server OAuth, which automatically handles token refresh. No manual token generation is required.
 
 ## Microsoft Teams Integration
 
@@ -186,52 +136,60 @@ Or manually create the migration:
 
 ```typescript
 // src/migrations/XXXXXX-AddMeetingPlatformFields.ts
-import { MigrationInterface, QueryRunner } from "typeorm";
+import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class AddMeetingPlatformFieldsXXXXXX implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        // Add to events table
-        await queryRunner.query(`
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    // Add to events table
+    await queryRunner.query(`
             ALTER TABLE "events"
             ADD COLUMN IF NOT EXISTS "meeting_id" VARCHAR(255),
             ADD COLUMN IF NOT EXISTS "meeting_passcode" VARCHAR(255),
             ADD COLUMN IF NOT EXISTS "meeting_platform" VARCHAR(50)
         `);
 
-        // Add to webinars table
-        await queryRunner.query(`
+    // Add to webinars table
+    await queryRunner.query(`
             ALTER TABLE "webinars"
             ADD COLUMN IF NOT EXISTS "meetingPlatform" VARCHAR(50)
         `);
 
-        // Create enum type for meeting platform (if using PostgreSQL enum)
-        await queryRunner.query(`
+    // Create enum type for meeting platform (if using PostgreSQL enum)
+    await queryRunner.query(`
             DO $$ BEGIN
-                CREATE TYPE "meeting_platform_enum" AS ENUM('google_meet', 'microsoft_teams', 'zoom', 'custom');
+                CREATE TYPE "meeting_platform_enum" AS ENUM('zoom', 'microsoft_teams', 'custom');
             EXCEPTION
                 WHEN duplicate_object THEN null;
             END $$;
         `);
 
-        // Update columns to use enum (optional, if you want strict typing)
-        // await queryRunner.query(`
-        //     ALTER TABLE "events"
-        //     ALTER COLUMN "meeting_platform" TYPE meeting_platform_enum USING meeting_platform::meeting_platform_enum
-        // `);
-    }
+    // Update columns to use enum (optional, if you want strict typing)
+    // await queryRunner.query(`
+    //     ALTER TABLE "events"
+    //     ALTER COLUMN "meeting_platform" TYPE meeting_platform_enum USING meeting_platform::meeting_platform_enum
+    // `);
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`ALTER TABLE "events" DROP COLUMN IF EXISTS "meeting_platform"`);
-        await queryRunner.query(`ALTER TABLE "events" DROP COLUMN IF EXISTS "meeting_passcode"`);
-        await queryRunner.query(`ALTER TABLE "events" DROP COLUMN IF EXISTS "meeting_id"`);
-        await queryRunner.query(`ALTER TABLE "webinars" DROP COLUMN IF EXISTS "meetingPlatform"`);
-    }
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(
+      `ALTER TABLE "events" DROP COLUMN IF EXISTS "meeting_platform"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "events" DROP COLUMN IF EXISTS "meeting_passcode"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "events" DROP COLUMN IF EXISTS "meeting_id"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "webinars" DROP COLUMN IF EXISTS "meetingPlatform"`,
+    );
+  }
 }
 ```
 
 ## Usage
 
-### Creating an Event with Google Meet
+### Creating an Event with Zoom
 
 ```bash
 POST /events
@@ -247,7 +205,7 @@ Content-Type: application/json
   "startTime": "2024-12-20T10:00:00Z",
   "endTime": "2024-12-20T11:00:00Z",
   "format": "online",
-  "meetingPlatform": "google_meet"
+  "meetingPlatform": "zoom"
 }
 ```
 
@@ -301,17 +259,23 @@ If you don't specify a `meetingPlatform` or provide a `meetingLink`, you can man
 
 ## Troubleshooting
 
-### Google Meet Issues
+### Zoom Issues
 
-1. **"Google Meet integration is not configured"**
-   - Check that all Google environment variables are set
-   - Verify the refresh token is valid
-   - Ensure Google Calendar API is enabled
+1. **"Zoom integration is not configured"**
+   - Check that all Zoom environment variables are set (ZOOM_ACCOUNT_ID, ZOOM_CLIENT_ID, ZOOM_CLIENT_SECRET)
+   - Verify the credentials are correct
+   - Ensure the Zoom app is activated in Zoom Marketplace
 
-2. **"Failed to create Google Meet"**
-   - Check that the refresh token hasn't expired
-   - Verify the OAuth scopes include calendar permissions
-   - Check Google Cloud Console for API quota limits
+2. **"Failed to create Zoom meeting"**
+   - Check that the Zoom app has the necessary permissions
+   - Verify the Account ID, Client ID, and Client Secret are correct
+   - Check Zoom API quota limits in your Zoom account
+   - Ensure the Server-to-Server OAuth app is properly configured
+
+3. **"Failed to authenticate with Zoom"**
+   - Verify your Account ID, Client ID, and Client Secret
+   - Check that the app is activated in Zoom Marketplace
+   - Ensure you're using Server-to-Server OAuth app type (not OAuth or JWT)
 
 ### Microsoft Teams Issues
 
@@ -335,7 +299,7 @@ If you don't specify a `meetingPlatform` or provide a `meetingLink`, you can man
    - Use environment variables or secret management services
 
 2. **Rotate credentials regularly**
-   - Google refresh tokens can be revoked
+   - Zoom client secrets can be regenerated in Zoom Marketplace
    - Microsoft client secrets expire based on your configuration
 
 3. **Use least privilege principle**
@@ -344,13 +308,14 @@ If you don't specify a `meetingPlatform` or provide a `meetingLink`, you can man
 
 4. **Monitor API usage**
    - Set up alerts for unusual activity
-   - Monitor quota limits in both Google Cloud and Azure
+   - Monitor quota limits in both Zoom and Azure
 
 ## Support
 
 For issues or questions:
+
 - Check the logs for detailed error messages
 - Verify all environment variables are correctly set
 - Test the integration with a simple meeting creation first
-
-
+- Refer to [Zoom API Documentation](https://marketplace.zoom.us/docs/api-reference/zoom-api)
+- Refer to [Microsoft Graph API Documentation](https://docs.microsoft.com/en-us/graph/api/resources/onlinemeeting)

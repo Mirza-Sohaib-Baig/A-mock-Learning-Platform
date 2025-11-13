@@ -6,7 +6,7 @@ import { EventRegistration, EventRegistrationStatus } from '../entities/event-re
 import { CreateEventDto } from '../dto/create-event.dto';
 import { UpdateEventDto } from '../dto/update-event.dto';
 import { EventResponseDto } from '../dto/event-response.dto';
-import { GoogleMeetService } from '../../meetings/services/google-meet.service';
+import { ZoomService } from '../../meetings/services/zoom.service';
 import { MicrosoftTeamsService } from '../../meetings/services/microsoft-teams.service';
 
 @Injectable()
@@ -16,7 +16,7 @@ export class EventsService {
     private readonly repo: Repository<Event>,
     @InjectRepository(EventRegistration)
     private readonly regRepo: Repository<EventRegistration>,
-    private readonly googleMeetService: GoogleMeetService,
+    private readonly zoomService: ZoomService,
     private readonly microsoftTeamsService: MicrosoftTeamsService,
   ) {}
 
@@ -36,8 +36,8 @@ export class EventsService {
         };
 
         let meetingDetails;
-        if (dto.meetingPlatform === MeetingPlatform.GOOGLE_MEET) {
-          meetingDetails = await this.googleMeetService.createMeeting(meetingOptions);
+        if (dto.meetingPlatform === MeetingPlatform.ZOOM) {
+          meetingDetails = await this.zoomService.createMeeting(meetingOptions);
         } else if (dto.meetingPlatform === MeetingPlatform.MICROSOFT_TEAMS) {
           meetingDetails = await this.microsoftTeamsService.createMeeting(meetingOptions);
         }

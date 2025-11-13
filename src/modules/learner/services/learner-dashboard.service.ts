@@ -12,11 +12,6 @@ import {
   LearnerActivity,
   ActivityType,
 } from '../entities/learner-activity.entity';
-import { Webinar, WebinarStatus } from '../entities/webinar.entity';
-import {
-  WebinarRegistration,
-  RegistrationStatus,
-} from '../entities/webinar-registration.entity';
 import {
   LearnerDashboardResponseDto,
   ResumeCourseDtoResponse,
@@ -25,12 +20,10 @@ import {
   ActivityDataPointDto,
   EnrolledCourseDto,
   AssignmentDto,
-  WebinarDto,
 } from '../dto/learner-dashboard-response.dto';
 import {
   ActivityHoursFilterDto,
   AssignmentsFilterDto,
-  WebinarsFilterDto,
   TrackCourseTimeDto,
 } from '../dto/learner-dashboard-filter.dto';
 
@@ -47,11 +40,7 @@ export class LearnerDashboardService {
     private readonly courseProgressRepository: Repository<CourseProgress>,
     @InjectRepository(LearnerActivity)
     private readonly learnerActivityRepository: Repository<LearnerActivity>,
-    @InjectRepository(Webinar)
-    private readonly webinarRepository: Repository<Webinar>,
-    @InjectRepository(WebinarRegistration)
-    private readonly webinarRegistrationRepository: Repository<WebinarRegistration>,
-  ) { }
+  ) {}
 
   async getDashboardData(userId: string): Promise<LearnerDashboardResponseDto> {
     // Verify user exists
@@ -70,14 +59,12 @@ export class LearnerDashboardService {
       activityHours,
       enrolledCourses,
       assignments,
-      webinars,
     ] = await Promise.all([
       this.getResumeCourse(userId),
       this.getOverviewStats(userId),
       this.getActivityHours(userId, {}),
       this.getEnrolledCourses(userId),
       this.getAssignments(userId, {}),
-      this.getWebinars(userId, {}),
     ]);
 
     return {
@@ -86,7 +73,7 @@ export class LearnerDashboardService {
       activityHours,
       enrolledCourses,
       assignments,
-      webinars,
+      webinars: [], // Webinars removed - use Events API with type=webinar instead
     };
   }
 
@@ -169,20 +156,20 @@ export class LearnerDashboardService {
       updatedAt: course.updatedAt || undefined,
       instructor: course.instructor
         ? {
-          userId: course.instructor.userId,
-          firstName: course.instructor.firstName || undefined,
-          lastName: course.instructor.lastName || undefined,
-          email: course.instructor.email,
-          profileImageUrl: course.instructor.imageUrl || undefined,
-        }
+            userId: course.instructor.userId,
+            firstName: course.instructor.firstName || undefined,
+            lastName: course.instructor.lastName || undefined,
+            email: course.instructor.email,
+            profileImageUrl: course.instructor.imageUrl || undefined,
+          }
         : undefined,
       enrollment: enrollment
         ? {
-          enrollmentId: enrollment.enrollmentId,
-          enrollmentDate: enrollment.enrollmentDate,
-          enrollmentStatus: enrollment.enrollmentStatus,
-          completionDate: enrollment.completionDate || undefined,
-        }
+            enrollmentId: enrollment.enrollmentId,
+            enrollmentDate: enrollment.enrollmentDate,
+            enrollmentStatus: enrollment.enrollmentStatus,
+            completionDate: enrollment.completionDate || undefined,
+          }
         : undefined,
       progressDetails,
       recentActivity: recentActivity.map((activity) => ({
@@ -299,7 +286,8 @@ export class LearnerDashboardService {
     // Transform to response format
     const data: ActivityDataPointDto[] = activities.map((activity) => {
       // Handle both camelCase and lowercase field names from SQL
-      const totalMinutesStr = activity.totalMinutes || activity.totalminutes || '0';
+      const totalMinutesStr =
+        activity.totalMinutes || activity.totalminutes || '0';
       const totalMinutes = parseInt(totalMinutesStr);
       const hours = Math.round((totalMinutes / 60) * 1000) / 1000; // Round to 3 decimal places
 
@@ -321,7 +309,7 @@ export class LearnerDashboardService {
     const totalHours = data.reduce((sum, point) => sum + point.hours, 0);
     const dayCount = Math.ceil(
       (dateRange.end.getTime() - dateRange.start.getTime()) /
-      (1000 * 60 * 60 * 24),
+        (1000 * 60 * 60 * 24),
     );
     const averageDailyHours =
       dayCount > 0 ? Math.round((totalHours / dayCount) * 100) / 100 : 0;
@@ -354,7 +342,7 @@ export class LearnerDashboardService {
       status: enrollment.enrollmentStatus,
       instructorName:
         enrollment.course.instructor?.firstName &&
-          enrollment.course.instructor?.lastName
+        enrollment.course.instructor?.lastName
           ? `${enrollment.course.instructor.firstName} ${enrollment.course.instructor.lastName}`
           : enrollment.course.instructor?.email,
       level: enrollment.course.level || undefined,
@@ -372,74 +360,6 @@ export class LearnerDashboardService {
 
     // For now, return an empty array
     return [];
-  }
-
-  async getWebinars(
-    userId: string,
-    filter: WebinarsFilterDto,
-  ): Promise<WebinarDto[]> {
-    const { status = 'upcoming', daysAhead = 30 } = filter;
-
-    let query = this.webinarRepository
-      .createQueryBuilder('w')
-      .leftJoinAndSelect('w.instructor', 'instructor')
-      .leftJoin('w.registrations', 'wr', 'wr.userId = :userId', { userId });
-
-    const now = new Date();
-
-    switch (status) {
-      case 'registered':
-        query = query
-          .addSelect('wr.registrationStatus', 'registrationStatus')
-          .where('wr.userId = :userId', { userId })
-          .andWhere('wr.registrationStatus = :regStatus', {
-            regStatus: RegistrationStatus.REGISTERED,
-          })
-          .andWhere('w.scheduledDate > :now', { now });
-        break;
-
-      case 'upcoming':
-      default:
-        const futureDate = new Date();
-        futureDate.setDate(futureDate.getDate() + daysAhead);
-
-        query = query
-          .addSelect(
-            'COALESCE(wr.registrationStatus, NULL)',
-            'registrationStatus',
-          )
-          .where('w.status = :webinarStatus', {
-            webinarStatus: WebinarStatus.SCHEDULED,
-          })
-          .andWhere('w.scheduledDate BETWEEN :now AND :future', {
-            now,
-            future: futureDate,
-          });
-        break;
-    }
-
-    query = query.orderBy('w.scheduledDate', 'ASC');
-
-    const webinars = await query.getRawAndEntities();
-
-    return webinars.entities.map((webinar, index) => {
-      const raw = webinars.raw[index];
-      return {
-        webinarId: webinar.webinarId,
-        title: webinar.title,
-        description: webinar.description ?? undefined,
-        scheduledDate: webinar.scheduledDate,
-        duration: webinar.duration,
-        instructorName:
-          webinar.instructor?.firstName && webinar.instructor?.lastName
-            ? `${webinar.instructor.firstName} ${webinar.instructor.lastName}`
-            : webinar.instructor?.email || 'Unknown Instructor',
-        meetingLink: webinar.meetingLink ?? undefined,
-        imageUrl: webinar.imageUrl ?? undefined,
-        availableSlots: webinar.availableSlots,
-        registrationStatus: raw.registrationStatus,
-      };
-    });
   }
 
   private async getTotalLearningHours(userId: string): Promise<number> {
@@ -593,7 +513,8 @@ export class LearnerDashboardService {
       });
     } else {
       // Update existing course progress
-      const currentTimeSpent = courseProgress.progressDetails?.totalTimeSpent || 0;
+      const currentTimeSpent =
+        courseProgress.progressDetails?.totalTimeSpent || 0;
       courseProgress.progressDetails = {
         ...courseProgress.progressDetails,
         totalTimeSpent: currentTimeSpent + dto.timeSpent,
@@ -603,7 +524,8 @@ export class LearnerDashboardService {
 
     await this.courseProgressRepository.save(courseProgress);
 
-    const totalTimeSpent = courseProgress.progressDetails?.totalTimeSpent || dto.timeSpent;
+    const totalTimeSpent =
+      courseProgress.progressDetails?.totalTimeSpent || dto.timeSpent;
 
     return {
       courseId: dto.courseId,

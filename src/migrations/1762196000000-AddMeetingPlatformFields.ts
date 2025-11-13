@@ -20,12 +20,6 @@ export class AddMeetingPlatformFields1762196000000 implements MigrationInterface
             ADD COLUMN IF NOT EXISTS "meeting_passcode" VARCHAR(255),
             ADD COLUMN IF NOT EXISTS "meeting_platform" meeting_platform_enum
         `);
-
-        // Add column to webinars table
-        await queryRunner.query(`
-            ALTER TABLE "webinars"
-            ADD COLUMN IF NOT EXISTS "meetingPlatform" meeting_platform_enum
-        `);
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
@@ -34,12 +28,10 @@ export class AddMeetingPlatformFields1762196000000 implements MigrationInterface
         await queryRunner.query(`ALTER TABLE "events" DROP COLUMN IF EXISTS "meeting_passcode"`);
         await queryRunner.query(`ALTER TABLE "events" DROP COLUMN IF EXISTS "meeting_id"`);
 
-        // Remove column from webinars table
-        await queryRunner.query(`ALTER TABLE "webinars" DROP COLUMN IF EXISTS "meetingPlatform"`);
-
         // Drop enum type
         await queryRunner.query(`DROP TYPE IF EXISTS "public"."meeting_platform_enum"`);
     }
 }
+
 
 

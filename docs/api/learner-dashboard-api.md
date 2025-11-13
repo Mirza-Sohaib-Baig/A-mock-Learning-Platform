@@ -89,20 +89,7 @@ Get complete dashboard data including all sections.
       "status": "pending"
     }
   ],
-  "webinars": [
-    {
-      "webinarId": "uuid",
-      "title": "Advanced React Patterns",
-      "description": "Learn advanced patterns in React development",
-      "scheduledDate": "2024-01-25T15:00:00Z",
-      "duration": 60,
-      "instructorName": "John Doe",
-      "meetingLink": "https://zoom.us/j/123456789",
-      "imageUrl": "https://example.com/webinar.jpg",
-      "availableSlots": 45,
-      "registrationStatus": "registered"
-    }
-  ]
+  "webinars": []
 }
 ```
 
@@ -231,34 +218,6 @@ Get list of assignments with filtering options.
 ]
 ```
 
-### GET `/learner/dashboard/webinars`
-
-Get list of upcoming webinars with filtering options.
-
-**Query Parameters:**
-
-- `status` (optional): Filter by webinar status - `upcoming`, `registered`, or `all` (default: `upcoming`)
-- `daysAhead` (optional): Number of days to look ahead for upcoming webinars (default: 30)
-
-**Response:**
-
-```json
-[
-  {
-    "webinarId": "uuid",
-    "title": "Advanced React Patterns",
-    "description": "Learn advanced patterns in React development",
-    "scheduledDate": "2024-01-25T15:00:00Z",
-    "duration": 60,
-    "instructorName": "John Doe",
-    "meetingLink": "https://zoom.us/j/123456789",
-    "imageUrl": "https://example.com/webinar.jpg",
-    "availableSlots": 45,
-    "registrationStatus": "registered"
-  }
-]
-```
-
 ## Activity Tracking
 
 The system automatically tracks various learner activities to populate the activity hours data:
@@ -326,39 +285,25 @@ Activities are automatically tracked when learners interact with the system. The
 
 3. **Progress Calculation**: Course progress is calculated based on completed lessons, assignments, and other course components.
 
-4. **Webinar Integration**: Webinars are a new feature added to support the dashboard requirements. The system includes webinar scheduling, registration, and attendance tracking.
+4. **Assignment Status**: Assignment status is determined by checking if there's a submission record and whether it's been graded.
 
-5. **Assignment Status**: Assignment status is determined by checking if there's a submission record and whether it's been graded.
+5. **Events Integration**: Webinar-type events can be accessed through the Events API using the `type=webinar` filter. The separate webinars feature has been removed from the system.
 
 6. **Caching**: Consider implementing caching for frequently accessed data like overview stats to improve performance.
 
 ## Database Schema
 
-### New Tables Added
+### Database Tables
 
-#### webinars
+The learner dashboard uses the following existing tables:
 
-- `webinarId`: UUID primary key
-- `title`: Webinar title
-- `description`: Webinar description
-- `scheduledDate`: When the webinar is scheduled
-- `duration`: Duration in minutes
-- `instructorId`: Reference to instructor
-- `meetingLink`: Link to join the webinar
-- `maxCapacity`: Maximum number of attendees
-- `currentRegistrations`: Current number of registrations
-- `status`: scheduled, live, completed, cancelled
-- `imageUrl`: Webinar image
-- `metadata`: Additional webinar data
+- `course`: Course information
+- `course_enrollments`: User course enrollments
+- `course_progress`: User progress tracking for courses
+- `learner_activities`: Activity tracking for learning hours
+- `lms_user`: User information
 
-#### webinar_registrations
-
-- `registrationId`: UUID primary key
-- `webinarId`: Reference to webinar
-- `userId`: Reference to user
-- `registrationStatus`: registered, attended, cancelled, no_show
-- `attendedAt`: When the user attended
-- `registeredAt`: When the user registered
+**Note**: The `webinars` and `webinar_registrations` tables have been removed. Webinar-type events are now managed through the Events API using the `events` and `event_registrations` tables.
 
 #### learner_activities
 
