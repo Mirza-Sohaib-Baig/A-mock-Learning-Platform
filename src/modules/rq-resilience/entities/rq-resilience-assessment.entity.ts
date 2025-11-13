@@ -14,6 +14,7 @@ import { Organization } from '../../organizations/entities/organization.entity';
 import { User } from '../../users/entities/user.entity';
 import { RQAssessmentSection } from './rq-assessment-section.entity';
 import { RQAssessmentResponse } from './rq-assessment-response.entity';
+import { RQAssessmentOrganization } from './rq-assessment-organization.entity';
 import { RQAssessmentStatus } from '../enums/assessment-status.enum';
 
 @Entity('rq_resilience_assessment')
@@ -32,6 +33,9 @@ export class RQResilienceAssessment {
 
   @Column({ type: 'text', nullable: true })
   instructions: string;
+
+  @Column({ type: 'text', nullable: true })
+  overview: string;
 
   @Column({ type: 'uuid', nullable: true, name: 'course_id' })
   courseId: string;
@@ -81,5 +85,10 @@ export class RQResilienceAssessment {
 
   @OneToMany(() => RQAssessmentResponse, (response) => response.assessment)
   responses: RQAssessmentResponse[];
+
+  @OneToMany(() => RQAssessmentOrganization, (ao) => ao.assessment, {
+    cascade: true,
+  })
+  assessmentOrganizations: RQAssessmentOrganization[];
 }
 

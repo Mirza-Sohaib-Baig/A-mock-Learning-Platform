@@ -31,7 +31,7 @@ import { Role } from '../../../common/enums/role.enum';
 import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { DeleteAccountDto } from '../dto/delete-account.dto';
 import { ToggleThemeDto, ThemeResponseDto } from '../dto/toggle-theme.dto';
-import { UsersByRoleResponseDto } from '../dto/user-dropdown.dto';
+import { UserDropdownItemDto } from '../dto/user-dropdown.dto';
 
 @ApiTags('Users')
 @Controller('users')
@@ -94,9 +94,9 @@ export class UsersController {
       summary: 'Get users by role for dropdown',
       description: 'Returns users with specified role, returning only userId and full name for dropdown purposes. Special case: When requesting "Student" role, also includes "Learner" role users.'
     })
-    @ApiResponse({ status: 200, description: 'Users retrieved successfully', type: UsersByRoleResponseDto })
+    @ApiResponse({ status: 200, description: 'Users retrieved successfully', type: [UserDropdownItemDto] })
     @ApiParam({ name: 'role', description: 'Role name (e.g., Instructor, Admin, Learner, Student). Note: Student role will also return Learner role users.', example: 'Student' })
-    async getUsersByRole(@Param('role') role: string): Promise<UsersByRoleResponseDto> {
+    async getUsersByRole(@Param('role') role: string): Promise<Array<{ userId: string; fullName: string }>> {
       return this.usersService.getUsersByRole(role);
     }
 

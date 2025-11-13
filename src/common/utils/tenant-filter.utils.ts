@@ -87,6 +87,10 @@ export class TenantFilterUtils {
     user: any,
     organizationField: string = 'organizationId'
   ): any {
+    if (!user) {
+      return queryBuilder;
+    }
+
     if (this.isSuperadmin(user)) {
       return queryBuilder; // Superadmin sees everything
     }
@@ -98,11 +102,18 @@ export class TenantFilterUtils {
 
     const organizationIds = this.getUserOrganizationIds(user);
     if (organizationIds.length === 0) {
-      return queryBuilder.andWhere(`${organizationField} IS NULL`); // No access for non-learner users without org
+      // No access for non-learner users without org - return empty result set
+      return queryBuilder.andWhere('1 = 0'); // This ensures no results are returned
+    }
+
+    // Filter out any null/undefined values
+    const validOrganizationIds = organizationIds.filter(id => id != null);
+    if (validOrganizationIds.length === 0) {
+      return queryBuilder.andWhere('1 = 0'); // No valid orgs, return empty result
     }
 
     return queryBuilder.andWhere(`${organizationField} IN (:...organizationIds)`, {
-      organizationIds,
+      organizationIds: validOrganizationIds,
     });
   }
 
