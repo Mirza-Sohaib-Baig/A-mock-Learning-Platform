@@ -20,6 +20,7 @@ import { UnifiedCourseProgress } from './entities/unified-course-progress.entity
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
 import { Course } from '../courses/entities/course.entity';
 import { User } from '../users/entities/user.entity';
+import { ExamsModule } from '../exams/exams.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { User } from '../users/entities/user.entity';
       Course,
       User,
     ]),
+    ExamsModule,
   ],
   controllers: [
     ScormProgressController,

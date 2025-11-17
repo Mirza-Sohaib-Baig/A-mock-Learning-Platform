@@ -2039,4 +2039,61 @@ export class ExamsController {
       examId: preAssessment.examId,
     };
   }
+
+  @Get('courses/:courseId/post-assessment/status')
+  @ApiOperation({
+    summary: 'Get post-assessment status for a course',
+    description:
+      'Check if a course has a post-assessment and if the current user has completed it',
+  })
+  @ApiParam({
+    name: 'courseId',
+    description: 'Course ID',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Post-assessment status retrieved successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        hasPostAssessment: { type: 'boolean' },
+        isCompleted: { type: 'boolean' },
+        examId: { type: 'string', nullable: true },
+      },
+    },
+  })
+  async getPostAssessmentStatus(
+    @Param('courseId') courseId: string,
+    @Request() req: any,
+  ): Promise<{
+    hasPostAssessment: boolean;
+    isCompleted: boolean;
+    examId?: string;
+  }> {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new BadRequestException('User not authenticated');
+    }
+
+    const postAssessment = await this.examsService.getPostAssessmentForCourse(
+      courseId,
+    );
+
+    if (!postAssessment) {
+      return {
+        hasPostAssessment: false,
+        isCompleted: true, // No post-assessment means "completed"
+      };
+    }
+
+    const isCompleted =
+      await this.examsService.hasCompletedPostAssessment(userId, courseId);
+
+    return {
+      hasPostAssessment: true,
+      isCompleted,
+      examId: postAssessment.examId,
+    };
+  }
 }

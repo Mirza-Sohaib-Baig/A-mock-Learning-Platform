@@ -30,6 +30,7 @@ import { User } from '../../users/entities/user.entity';
 import { InitializeScormSessionDto } from '../dto/initialize-scorm-session.dto';
 import { UpdateScormProgressDto } from '../dto/update-scorm-progress.dto';
 import { UpdateLessonProgressDto } from '../dto/update-lesson-progress.dto';
+import { ExamsService } from '../../exams/services/exams.service';
 import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
@@ -49,6 +50,7 @@ export class ScormProgressService {
     private readonly courseRepository: Repository<Course>,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+    private readonly examsService: ExamsService,
   ) {}
 
   /**
@@ -735,11 +737,28 @@ export class ScormProgressService {
     if (enrollment) {
       enrollment.progressPercentage = progressPercentage;
 
-      // Update enrollment status based on progress
+      // Update enrollment status based on progress AND post-assessment
       if (progressPercentage === 100) {
-        enrollment.enrollmentStatus = EnrollmentStatus.COMPLETED;
-        if (!enrollment.completionDate) {
-          enrollment.completionDate = new Date();
+        // Check if post-assessment is required and completed
+        const postAssessment = await this.examsService.getPostAssessmentForCourse(courseId);
+        const hasPostAssessment = !!postAssessment;
+        
+        if (hasPostAssessment) {
+          const postAssessmentCompleted = await this.examsService.hasCompletedPostAssessment(userId, courseId);
+          // Only mark as completed if post-assessment is also done
+          if (postAssessmentCompleted) {
+            enrollment.enrollmentStatus = EnrollmentStatus.COMPLETED;
+            if (!enrollment.completionDate) {
+              enrollment.completionDate = new Date();
+            }
+          }
+          // If post-assessment not completed, keep status as ENROLLED even at 100% progress
+        } else {
+          // No post-assessment required, mark as completed
+          enrollment.enrollmentStatus = EnrollmentStatus.COMPLETED;
+          if (!enrollment.completionDate) {
+            enrollment.completionDate = new Date();
+          }
         }
       }
 

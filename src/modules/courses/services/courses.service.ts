@@ -1114,6 +1114,18 @@ export class CoursesService {
         )
       : true; // No pre-assessment means "completed"
 
+    // Check post-assessment status
+    const postAssessment = await this.examsService.getPostAssessmentForCourse(
+      course.courseId,
+    );
+    const hasPostAssessment = !!postAssessment;
+    const postAssessmentCompleted = hasPostAssessment
+      ? await this.examsService.hasCompletedPostAssessment(
+          userId,
+          course.courseId,
+        )
+      : true; // No post-assessment means "completed"
+
     const modules: ModuleProgressDto[] = [];
     let totalLessons = 0;
 
@@ -1186,6 +1198,9 @@ export class CoursesService {
       preAssessmentRequired: hasPreAssessment,
       preAssessmentCompleted: preAssessmentCompleted,
       preAssessmentExamId: preAssessment?.examId,
+      postAssessmentRequired: hasPostAssessment,
+      postAssessmentCompleted: postAssessmentCompleted,
+      postAssessmentExamId: postAssessment?.examId,
       modules,
     };
   }
@@ -1213,6 +1228,18 @@ export class CoursesService {
           course.courseId,
         )
       : true; // No pre-assessment means "completed"
+
+    // Check post-assessment status
+    const postAssessment = await this.examsService.getPostAssessmentForCourse(
+      course.courseId,
+    );
+    const hasPostAssessment = !!postAssessment;
+    const postAssessmentCompleted = hasPostAssessment
+      ? await this.examsService.hasCompletedPostAssessment(
+          unifiedProgress.userId,
+          course.courseId,
+        )
+      : true; // No post-assessment means "completed"
 
     const modules: ModuleProgressDto[] = [];
     let totalLessons = 0;
@@ -1495,6 +1522,9 @@ export class CoursesService {
       preAssessmentRequired: hasPreAssessment,
       preAssessmentCompleted: preAssessmentCompleted,
       preAssessmentExamId: preAssessment?.examId,
+      postAssessmentRequired: hasPostAssessment,
+      postAssessmentCompleted: postAssessmentCompleted,
+      postAssessmentExamId: postAssessment?.examId,
       modules,
     };
   }
