@@ -34,6 +34,8 @@
     "seed:system": "ts-node src/scripts/seed-system.ts",
     "seed:profile-questions": "ts-node src/scripts/seed-profile-questions.ts",
     "seed:events": "ts-node src/scripts/seed-events.ts",
+    "seed:rq-assessment": "ts-node src/scripts/seed-rq-resilience-assessment.ts",
+    "link:rq-to-course": "ts-node src/scripts/link-rq-assessment-to-course.ts",
     "gen:module": "ts-node src/scripts/generate-module.ts",
     "typeorm": "ts-node -r tsconfig-paths/register node_modules/typeorm/cli.js",
     "migration:run": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:run -d ./data-source.ts",

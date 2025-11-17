@@ -335,6 +335,31 @@ export class RQResilienceController {
     return this.rqResilienceService.getAssessmentOverview(assessmentId, req.user.userId, req.user);
   }
 
+  @Get('learner/assessments/:assessmentId/response')
+  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Check if user has a response for an assessment (completed or in-progress)' })
+  @ApiResponse({ status: 200, description: 'User response status retrieved successfully' })
+  async getUserResponseForAssessment(@Param('assessmentId') assessmentId: string, @Request() req: any) {
+    const response = await this.rqResilienceService.getUserResponseForAssessment(
+      assessmentId,
+      req.user.userId,
+    );
+    return {
+      hasResponse: !!response,
+      response: response ? {
+        responseId: response.responseId,
+        status: response.status,
+        startedAt: response.startedAt,
+        submittedAt: response.submittedAt,
+        careerStage: response.careerStage,
+        hasAnswers: response.answers && response.answers.length > 0,
+        answerCount: response.answers ? response.answers.length : 0,
+        isCompleted: response.status === 'completed',
+      } : null,
+    };
+  }
+
   @Get('learner/responses/:responseId/questions')
   @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
   @HttpCode(HttpStatus.OK)
@@ -354,6 +379,17 @@ export class RQResilienceController {
   @ApiResponse({ status: 400, description: 'Assessment not completed' })
   async getAssessmentResults(@Param('responseId') responseId: string, @Request() req: any) {
     return this.rqResilienceService.getAssessmentResults(responseId, req.user.userId, req.user);
+  }
+
+  @Get('learner/responses/:responseId/scores')
+  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Get domain scores for a completed assessment (same format as submit response)' })
+  @ApiResponse({ status: 200, description: 'Scores retrieved successfully' })
+  @ApiResponse({ status: 404, description: 'Response not found' })
+  @ApiResponse({ status: 400, description: 'Assessment not completed' })
+  async getAssessmentScores(@Param('responseId') responseId: string, @Request() req: any) {
+    return this.rqResilienceService.getAssessmentScores(responseId, req.user.userId, req.user);
   }
 }
 
