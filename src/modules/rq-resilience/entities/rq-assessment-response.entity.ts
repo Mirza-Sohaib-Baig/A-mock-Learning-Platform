@@ -41,6 +41,23 @@ export class RQAssessmentResponse {
   })
   status: string;
 
+  @Column({ type: 'varchar', length: 50, nullable: true, name: 'career_stage' })
+  careerStage: string | null;
+
+  @Column({ type: 'jsonb', nullable: true, name: 'domain_scores' })
+  domainScores: Record<string, {
+    rawScore: number;
+    percentage: number;
+    classification: 'Low' | 'Developing' | 'Strong';
+    definition: string;
+  }> | null;
+
+  @Column({ type: 'decimal', precision: 5, scale: 2, nullable: true, name: 'overall_resilience_index' })
+  overallResilienceIndex: number | null;
+
+  @Column({ type: 'int', default: 0, name: 'current_question_index' })
+  currentQuestionIndex: number;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

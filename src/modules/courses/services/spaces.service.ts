@@ -1,14 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { 
-  S3Client, 
-  CreateBucketCommand, 
-  DeleteBucketCommand, 
-  ListObjectsV2Command, 
-  DeleteObjectsCommand, 
-  PutObjectCommand, 
-  GetObjectCommand, 
-  HeadObjectCommand, 
-  CopyObjectCommand, 
+import {
+  S3Client,
+  CreateBucketCommand,
+  DeleteBucketCommand,
+  ListObjectsV2Command,
+  DeleteObjectsCommand,
+  PutObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  CopyObjectCommand,
   DeleteObjectCommand,
   CreateMultipartUploadCommand,
   UploadPartCommand,
@@ -52,7 +52,7 @@ export class SpacesService {
     try {
       // Create a sanitized bucket name
       const bucketName = this.generateBucketName(courseId, courseTitle);
-      
+
       this.logger.log(`Creating bucket: ${bucketName} for course: ${courseTitle}`);
 
       const command = new CreateBucketCommand({
@@ -135,7 +135,7 @@ export class SpacesService {
 
     // Use just the first 6 characters of courseId for uniqueness
     const shortId = courseId.substring(0, 6);
-    
+
     return `${sanitizedTitle}-${shortId}`;
   }
 
@@ -147,13 +147,13 @@ export class SpacesService {
       // Extract bucket name from URL like: https://bucket-name.nyc3.digitaloceanspaces.com
       const url = new URL(bucketUrl);
       const hostname = url.hostname;
-      
+
       // Split by dots and take the first part (bucket name)
       const parts = hostname.split('.');
       if (parts.length >= 1) {
         return parts[0];
       }
-      
+
       return null;
     } catch (error) {
       this.logger.error(`Failed to extract bucket name from URL: ${bucketUrl}`, error);
@@ -168,9 +168,9 @@ export class SpacesService {
     try {
       // Check if this is binary content that needs to be handled as Buffer
       const isBinaryContent = this.isBinaryContentType(contentType);
-      
+
       let body: string | Buffer;
-      
+
       if (isBinaryContent) {
         // For binary files, convert base64 string to Buffer
         body = Buffer.from(content, 'base64');
@@ -188,15 +188,48 @@ export class SpacesService {
       });
 
       const result = await this.s3Client.send(command);
-      
+
       const fileUrl = `https://${bucketName}.nyc3.digitaloceanspaces.com/${filePath}`;
       const size = isBinaryContent ? (body as Buffer).length : Buffer.byteLength(content, 'utf8');
 
-      
+
       return { url: fileUrl, size };
     } catch (error) {
       this.logger.error(`Failed to upload file ${filePath} to bucket ${bucketName}:`, error);
       console.error(`Failed to upload file ${filePath} to bucket ${bucketName}:`, error);
+      throw new Error(`Failed to upload file: ${error.message}`);
+    }
+  }
+
+  /**
+   * Upload file from Buffer to S3/Spaces
+   */
+  async uploadFileFromBuffer(
+    bucketName: string,
+    filePath: string,
+    buffer: Buffer,
+    contentType: string,
+    makePublic: boolean = true,
+  ): Promise<{ url: string; size: number }> {
+    try {
+      const command = new PutObjectCommand({
+        Bucket: bucketName,
+        Key: filePath,
+        Body: buffer,
+        ContentType: contentType,
+        ACL: makePublic ? 'public-read' : 'private',
+      });
+
+      await this.s3Client.send(command);
+
+      const region = this.configService.get<string>('SPACES_REGION') || 'nyc3';
+      const fileUrl = `https://${bucketName}.${region}.digitaloceanspaces.com/${filePath}`;
+      const size = buffer.length;
+
+      this.logger.log(`Successfully uploaded file to ${fileUrl}, size: ${size} bytes`);
+      return { url: fileUrl, size };
+    } catch (error) {
+      this.logger.error(`Failed to upload file ${filePath} to bucket ${bucketName}:`, error);
       throw new Error(`Failed to upload file: ${error.message}`);
     }
   }
@@ -214,7 +247,7 @@ export class SpacesService {
       });
 
       const result = await this.s3Client.send(command);
-      
+
       if (!result.Body) {
         throw new Error('File not found or empty');
       }
@@ -224,25 +257,25 @@ export class SpacesService {
       const size = result.ContentLength || 0;
 
       this.logger.log(`Successfully retrieved file: ${filePath}, size: ${size} bytes`);
-      
+
       return { content, contentType, size };
     } catch (error) {
       this.logger.error(`Failed to get file ${filePath} from bucket ${bucketName}:`, error);
-      
+
       // Check if it's a NoSuchKey error (file doesn't exist)
       if (error.Code === 'NoSuchKey' || error.name === 'NoSuchKey') {
         const notFoundError = new Error(`File not found: ${filePath}`);
         notFoundError.name = 'FileNotFound';
         throw notFoundError;
       }
-      
+
       // Check if it's a NoSuchBucket error (bucket doesn't exist)
       if (error.Code === 'NoSuchBucket' || error.name === 'NoSuchBucket') {
         const bucketError = new Error(`Bucket not found: ${bucketName}`);
         bucketError.name = 'BucketNotFound';
         throw bucketError;
       }
-      
+
       // For other errors, throw a generic error
       throw new Error(`Failed to get file: ${error.message}`);
     }
@@ -276,7 +309,7 @@ export class SpacesService {
       });
 
       const result = await this.s3Client.send(command);
-      
+
       if (!result.Contents) {
         return [];
       }
@@ -319,7 +352,7 @@ export class SpacesService {
       });
 
       const result = await this.s3Client.send(command);
-      
+
     } catch (error) {
       this.logger.error(`Failed to delete file ${filePath}:`, error);
       console.error(`Failed to delete file ${filePath}:`, error);
@@ -340,7 +373,7 @@ export class SpacesService {
     try {
       const targetBucket = bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
       const key = `uploads/${Date.now()}-${fileName}`;
-      
+
       this.logger.log(`Initiating multipart upload for ${fileName} in bucket ${targetBucket}`);
 
       const command = new CreateMultipartUploadCommand({
@@ -350,13 +383,13 @@ export class SpacesService {
       });
 
       const result = await this.s3Client.send(command);
-      
+
       if (!result.UploadId) {
         throw new Error('Failed to get upload ID from AWS response');
       }
-      
+
       this.logger.log(`Multipart upload initiated: ${result.UploadId}`);
-      
+
       return {
         uploadId: result.UploadId,
         key: key,
@@ -378,7 +411,7 @@ export class SpacesService {
   ): Promise<string> {
     try {
       const targetBucket = bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
-      
+
       const command = new UploadPartCommand({
         Bucket: targetBucket,
         Key: key,
@@ -387,9 +420,9 @@ export class SpacesService {
       });
 
       const url = await getSignedUrl(this.s3Client, command, { expiresIn: 60 * 30 }); // 30 minutes
-      
+
       this.logger.log(`Generated pre-signed URL for part ${partNumber} of upload ${uploadId}`);
-      
+
       return url;
     } catch (error) {
       this.logger.error(`Failed to generate pre-signed URL for part ${partNumber}:`, error);
@@ -408,7 +441,7 @@ export class SpacesService {
   ): Promise<{ location: string; etag: string }> {
     try {
       const targetBucket = bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
-      
+
       this.logger.log(`Completing multipart upload ${uploadId} with ${parts.length} parts`);
 
       const command = new CompleteMultipartUploadCommand({
@@ -419,13 +452,13 @@ export class SpacesService {
       });
 
       const result = await this.s3Client.send(command);
-      
+
       if (!result.Location || !result.ETag) {
         throw new Error('Failed to get location or ETag from AWS response');
       }
-      
+
       this.logger.log(`Multipart upload completed successfully: ${result.Location}`);
-      
+
       return {
         location: result.Location,
         etag: result.ETag,
@@ -446,7 +479,7 @@ export class SpacesService {
   ): Promise<void> {
     try {
       const targetBucket = bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
-      
+
       this.logger.log(`Aborting multipart upload ${uploadId}`);
 
       const command = new AbortMultipartUploadCommand({
@@ -456,7 +489,7 @@ export class SpacesService {
       });
 
       await this.s3Client.send(command);
-      
+
       this.logger.log(`Multipart upload ${uploadId} aborted successfully`);
     } catch (error) {
       this.logger.error(`Failed to abort multipart upload ${uploadId}:`, error);
@@ -470,7 +503,7 @@ export class SpacesService {
   private isBinaryContentType(contentType: string): boolean {
     console.log(`=== isBinaryContentType called ===`);
     console.log(`contentType: ${contentType}`);
-    
+
     const binaryTypes = [
       'application/pdf',
       'application/msword',
@@ -504,11 +537,11 @@ export class SpacesService {
       'font/ttf',
       'font/otf',
     ];
-    
+
     const isBinary = binaryTypes.includes(contentType);
     console.log(`isBinary: ${isBinary}`);
     console.log(`binaryTypes includes ${contentType}: ${binaryTypes.includes(contentType)}`);
-    
+
     return isBinary;
   }
 
@@ -516,4 +549,4 @@ export class SpacesService {
     const command = new GetObjectCommand({ Bucket: bucketName, Key: key });
     return getSignedUrl(this.s3Client, command, { expiresIn: expiresInSeconds });
   }
-} 
+}

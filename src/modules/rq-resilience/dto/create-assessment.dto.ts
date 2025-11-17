@@ -29,6 +29,15 @@ export class CreateAssessmentDto {
   instructions?: string;
 
   @ApiProperty({
+    description: 'Assessment overview (RQ model description)',
+    example: 'The RQ model describes 8 key domains of resilience...',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  overview?: string;
+
+  @ApiProperty({
     description: 'Course ID this assessment belongs to',
     example: '550e8400-e29b-41d4-a716-446655440000',
     required: false,

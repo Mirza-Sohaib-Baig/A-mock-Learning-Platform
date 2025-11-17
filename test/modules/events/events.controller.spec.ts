@@ -4,7 +4,7 @@ import { EventsService } from '../../../src/modules/events/services/events.servi
 import { CreateEventDto } from '../../../src/modules/events/dto/create-event.dto';
 import { UpdateEventDto } from '../../../src/modules/events/dto/update-event.dto';
 import { EventResponseDto } from '../../../src/modules/events/dto/event-response.dto';
-import { EventType, HostRole, EventStatus, EventVisibility } from '../../../src/modules/events/entities/event.entity';
+import { EventType, HostRole, EventStatus, EventVisibility, EventFormat } from '../../../src/modules/events/entities/event.entity';
 import { NotFoundException } from '@nestjs/common';
 
 describe('EventsController', () => {
@@ -18,6 +18,7 @@ describe('EventsController', () => {
     update: jest.fn(),
     remove: jest.fn(),
     list: jest.fn(),
+    register: jest.fn(),
   };
 
   const mockEvent: EventResponseDto = {
@@ -33,6 +34,7 @@ describe('EventsController', () => {
     meetingPasscode: null,
     meetingPlatform: null,
     imageUrl: null,
+    stripePriceId: 'price_1SQssLLv5NejGO8GwjMIrVyv',
     startTime: '2024-12-15T10:00:00Z',
     endTime: '2024-12-15T11:00:00Z',
     capacity: 100,
@@ -43,7 +45,9 @@ describe('EventsController', () => {
     registrationRequired: true,
     visibility: EventVisibility.PUBLIC,
     status: EventStatus.PUBLISHED,
-    format: null as any,
+    format: EventFormat.ONLINE,
+    registrationStatus: null,
+    isRegistered: false,
     createdAt: '2024-12-01T10:00:00Z',
     updatedAt: '2024-12-01T10:00:00Z',
   };
@@ -90,13 +94,13 @@ describe('EventsController', () => {
   });
 
   describe('findOne', () => {
-    it('should return an event by id', async () => {
+    it('should return an event by id including user context', async () => {
       const eventId = '550e8400-e29b-41d4-a716-446655440001';
       jest.spyOn(service, 'findOne').mockResolvedValue(mockEvent);
 
-      const result = await controller.findOne(eventId);
+      const result = await controller.findOne(eventId, { user: { userId: 'user-123' } });
 
-      expect(service.findOne).toHaveBeenCalledWith(eventId);
+      expect(service.findOne).toHaveBeenCalledWith(eventId, 'user-123');
       expect(result).toEqual(mockEvent);
     });
 
@@ -105,7 +109,7 @@ describe('EventsController', () => {
       jest.spyOn(service, 'findOne').mockRejectedValue(new NotFoundException('Event not found'));
 
       await expect(controller.findOne(eventId)).rejects.toThrow(NotFoundException);
-      expect(service.findOne).toHaveBeenCalledWith(eventId);
+      expect(service.findOne).toHaveBeenCalledWith(eventId, undefined);
     });
   });
 
@@ -300,6 +304,24 @@ describe('EventsController', () => {
         upcoming: false,
       });
       expect(result).toEqual(events);
+    });
+  });
+
+  describe('register', () => {
+    it('should register the authenticated user for an event', async () => {
+      const eventId = mockEvent.id;
+      const userId = 'user-123';
+      jest.spyOn(service, 'register').mockResolvedValue(mockEvent);
+
+      const result = await controller.register(eventId, { user: { userId } });
+
+      expect(service.register).toHaveBeenCalledWith(eventId, userId);
+      expect(result).toEqual(mockEvent);
+    });
+
+    it('should throw UnauthorizedException when user is missing', async () => {
+      expect(() => controller.register(mockEvent.id, {} as any)).toThrow('Authentication required');
+      expect(service.register).not.toHaveBeenCalled();
     });
   });
 

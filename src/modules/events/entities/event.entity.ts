@@ -79,6 +79,9 @@ export class Event {
   @Column({ type: 'varchar', length: 500, nullable: true, name: 'image_url' })
   imageUrl?: string | null;
 
+  @Column({ type: 'varchar', length: 120, nullable: true, name: 'stripe_price_id' })
+  stripePriceId?: string | null;
+
   @Column({ type: 'timestamptz', name: 'start_time' })
   startTime: Date;
 

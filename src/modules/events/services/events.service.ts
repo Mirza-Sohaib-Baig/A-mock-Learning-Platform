@@ -4,9 +4,13 @@ import {
   Logger,
   OnModuleInit,
   OnModuleDestroy,
+  BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
+import { v4 as uuidv4 } from 'uuid';
 import {
   Event,
   EventFormat,
@@ -25,6 +29,7 @@ import {
 } from '../dto/event-response.dto';
 import { ZoomService } from '../../meetings/services/zoom.service';
 import { MicrosoftTeamsService } from '../../meetings/services/microsoft-teams.service';
+import { SpacesService } from '../../courses/services/spaces.service';
 
 @Injectable()
 export class EventsService implements OnModuleInit, OnModuleDestroy {
@@ -38,6 +43,8 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     private readonly regRepo: Repository<EventRegistration>,
     private readonly zoomService: ZoomService,
     private readonly microsoftTeamsService: MicrosoftTeamsService,
+    private readonly spacesService: SpacesService,
+    private readonly configService: ConfigService,
   ) {}
 
   onModuleInit() {
@@ -95,10 +102,60 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
   async create(
     dto: CreateEventDto,
     userId?: string,
+    imageFile?: Express.Multer.File,
   ): Promise<EventResponseDto> {
     let meetingLink: string | null = dto.meetingLink || null;
     let meetingId: string | null = null;
     let meetingPasscode: string | null = null;
+    let imageUrl: string | null = dto.imageUrl || null;
+
+    // Handle image file upload to S3
+    if (imageFile) {
+      try {
+        const bucketName =
+          this.configService.get<string>('SPACES_BUCKET_NAME') ||
+          this.configService.get<string>('EVENTS_BUCKET_NAME');
+
+        if (!bucketName) {
+          this.logger.warn(
+            'No bucket name configured for event images. Image will not be uploaded.',
+          );
+        } else {
+          // Generate unique file path
+          const fileExtension =
+            imageFile.originalname.split('.').pop() || 'jpg';
+          const fileName = `events/${uuidv4()}.${fileExtension}`;
+
+          // Upload to S3
+          const uploadResult = await this.spacesService.uploadFileFromBuffer(
+            bucketName,
+            fileName,
+            imageFile.buffer,
+            imageFile.mimetype,
+            true, // Make public
+          );
+
+          imageUrl = uploadResult.url;
+          this.logger.log(`Event banner image uploaded to: ${imageUrl}`);
+        }
+      } catch (error) {
+        this.logger.error(
+          `Failed to upload event banner image: ${error.message}`,
+          error,
+        );
+        // If imageUrl was provided in DTO, use it; otherwise fail
+        if (!dto.imageUrl) {
+          throw new BadRequestException(
+            `Failed to upload event banner image: ${error.message}`,
+          );
+        }
+        // If imageUrl was provided, continue with that instead
+        imageUrl = dto.imageUrl;
+        this.logger.warn(
+          `Image upload failed, using provided imageUrl: ${dto.imageUrl}`,
+        );
+      }
+    }
 
     // Create meeting on specified platform if platform is provided and format is online
     if (
@@ -171,16 +228,68 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       registrationRequired: dto.registrationRequired ?? true,
       format: dto.format ?? EventFormat.ONLINE,
       status: eventStatus, // ALWAYS explicitly set - defaults to SCHEDULED
-      imageUrl: dto.imageUrl ?? null, // Explicitly handle imageUrl/banner
+      imageUrl, // Use the uploaded image URL or the provided one
       meetingLink,
       meetingId,
       meetingPasscode,
       meetingPlatform:
         dto.meetingPlatform ||
         (dto.meetingLink ? MeetingPlatform.CUSTOM : null),
+      stripePriceId: dto.stripePriceId ?? null,
     });
     const saved = await this.repo.save(entity);
     return this.map(saved, 0); // New events have no registrations
+  }
+
+  async register(eventId: string, userId: string): Promise<EventResponseDto> {
+    const event = await this.repo.findOne({ where: { id: eventId } });
+    if (!event) {
+      throw new NotFoundException('Event not found');
+    }
+
+    if (event.status === EventStatus.CANCELLED) {
+      throw new BadRequestException('Cannot register for a cancelled event');
+    }
+
+    if (event.endTime < new Date()) {
+      throw new BadRequestException(
+        'Cannot register for an event that has already ended',
+      );
+    }
+
+    const existing = await this.regRepo.findOne({
+      where: { eventId, userId },
+    });
+
+    if (existing && existing.status !== EventRegistrationStatus.CANCELLED) {
+      throw new ConflictException('User is already registered for this event');
+    }
+
+    const registeredCount = await this.regRepo.count({
+      where: {
+        eventId,
+        status: EventRegistrationStatus.REGISTERED,
+      },
+    });
+
+    if (event.capacity != null && registeredCount >= event.capacity) {
+      throw new ConflictException('Event is full');
+    }
+
+    if (existing) {
+      existing.status = EventRegistrationStatus.REGISTERED;
+      existing.attendedAt = null;
+      await this.regRepo.save(existing);
+    } else {
+      const registration = this.regRepo.create({
+        eventId,
+        userId,
+        status: EventRegistrationStatus.REGISTERED,
+      });
+      await this.regRepo.save(registration);
+    }
+
+    return this.findOne(eventId, userId);
   }
 
   async findOne(id: string, userId?: string): Promise<EventResponseDto> {
@@ -419,6 +528,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       meetingPasscode: e.meetingPasscode ?? null,
       meetingPlatform: e.meetingPlatform ?? null,
       imageUrl: e.imageUrl ?? null,
+      stripePriceId: e.stripePriceId ?? null,
       startTime: e.startTime.toISOString(),
       endTime: e.endTime.toISOString(),
       capacity: e.capacity ?? null,

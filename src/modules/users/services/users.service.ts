@@ -310,13 +310,10 @@ export class UsersService {
    * Returns only userId and full name (firstName + lastName)
    * Special case: When requesting "Student" role, also includes "Learner" role
    */
-  async getUsersByRole(role: string): Promise<{
-    items: Array<{
-      userId: string;
-      fullName: string;
-    }>;
-    total: number;
-  }> {
+  async getUsersByRole(role: string): Promise<Array<{
+    userId: string;
+    fullName: string;
+  }>> {
     this.logger.log(`Getting users by role: ${role}`);
 
     // Special case: When requesting Student role, also include Learner role
@@ -341,10 +338,7 @@ export class UsersService {
 
     this.logger.log(`Found ${users.length} users with role(s): ${rolesToSearch.join(', ')}`);
 
-    return {
-      items,
-      total: users.length
-    };
+    return items;
   }
 
   async findOne(userId: string, currentUser?: User): Promise<User> {

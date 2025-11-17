@@ -27,6 +27,8 @@ import { CreateQuestionDto } from '../dto/create-question.dto';
 import { UpdateQuestionDto } from '../dto/update-question.dto';
 import { ReorderQuestionsDto } from '../dto/reorder-questions.dto';
 import { SubmitAnswerDto } from '../dto/submit-answer.dto';
+import { SetCareerStageDto } from '../dto/set-career-stage.dto';
+import { AssessmentResultsDto } from '../dto/assessment-results.dto';
 
 @ApiTags('RQ Resilience')
 @Controller('rq-resilience')
@@ -246,7 +248,7 @@ export class RQResilienceController {
   // ==================== Learner Response Endpoints ====================
 
   @Post('assessments/:assessmentId/start')
-  @Roles(Role.User, Role.Admin)
+  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Start an assessment (for learners)' })
   @ApiResponse({ status: 201, description: 'Assessment started successfully' })
@@ -256,8 +258,23 @@ export class RQResilienceController {
     return this.rqResilienceService.startAssessment(assessmentId, req.user.userId);
   }
 
+  @Post('responses/:responseId/career-stage')
+  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Set career stage for an assessment response' })
+  @ApiResponse({ status: 200, description: 'Career stage set successfully' })
+  @ApiResponse({ status: 404, description: 'Response not found' })
+  @ApiResponse({ status: 400, description: 'Cannot change career stage after submission' })
+  async setCareerStage(
+    @Param('responseId') responseId: string,
+    @Body() setCareerStageDto: SetCareerStageDto,
+    @Request() req: any,
+  ) {
+    return this.rqResilienceService.setCareerStage(responseId, req.user.userId, setCareerStageDto);
+  }
+
   @Post('responses/:responseId/answers')
-  @Roles(Role.User, Role.Admin)
+  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Save answers to an assessment' })
   @ApiResponse({ status: 200, description: 'Answers saved successfully' })
@@ -265,14 +282,19 @@ export class RQResilienceController {
   @ApiResponse({ status: 400, description: 'Assessment already submitted' })
   async saveAnswers(
     @Param('responseId') responseId: string,
-    @Body() answers: SubmitAnswerDto[],
+    @Body() body: { answers: SubmitAnswerDto[]; currentQuestionIndex?: number },
     @Request() req: any,
   ) {
-    return this.rqResilienceService.saveAnswers(responseId, answers, req.user.userId);
+    return this.rqResilienceService.saveAnswers(
+      responseId,
+      body.answers,
+      req.user.userId,
+      body.currentQuestionIndex,
+    );
   }
 
   @Post('responses/:responseId/submit')
-  @Roles(Role.User, Role.Admin)
+  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Submit an assessment' })
   @ApiResponse({ status: 200, description: 'Assessment submitted successfully' })
@@ -283,13 +305,91 @@ export class RQResilienceController {
   }
 
   @Get('responses/:responseId')
-  @Roles(Role.User, Role.Admin)
+  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get a response with answers' })
   @ApiResponse({ status: 200, description: 'Response retrieved successfully' })
   @ApiResponse({ status: 404, description: 'Response not found' })
   async getResponse(@Param('responseId') responseId: string, @Request() req: any) {
     return this.rqResilienceService.getResponse(responseId, req.user.userId);
+  }
+
+  // ==================== Learner-Specific Endpoints ====================
+
+  @Get('learner/assessments')
+  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Get available assessments for learners (filtered by organization)' })
+  @ApiResponse({ status: 200, description: 'Assessments retrieved successfully' })
+  async getAvailableAssessments(@Request() req: any) {
+    return this.rqResilienceService.getAvailableAssessmentsForLearner(req.user.userId, req.user);
+  }
+
+  @Get('learner/assessments/:assessmentId/overview')
+  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Get assessment overview (RQ model description)' })
+  @ApiResponse({ status: 200, description: 'Assessment overview retrieved successfully' })
+  @ApiResponse({ status: 404, description: 'Assessment not found' })
+  async getAssessmentOverview(@Param('assessmentId') assessmentId: string, @Request() req: any) {
+    return this.rqResilienceService.getAssessmentOverview(assessmentId, req.user.userId, req.user);
+  }
+
+  @Get('learner/assessments/:assessmentId/response')
+  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Check if user has a response for an assessment (completed or in-progress)' })
+  @ApiResponse({ status: 200, description: 'User response status retrieved successfully' })
+  async getUserResponseForAssessment(@Param('assessmentId') assessmentId: string, @Request() req: any) {
+    const response = await this.rqResilienceService.getUserResponseForAssessment(
+      assessmentId,
+      req.user.userId,
+    );
+    return {
+      hasResponse: !!response,
+      response: response ? {
+        responseId: response.responseId,
+        status: response.status,
+        startedAt: response.startedAt,
+        submittedAt: response.submittedAt,
+        careerStage: response.careerStage,
+        hasAnswers: response.answers && response.answers.length > 0,
+        answerCount: response.answers ? response.answers.length : 0,
+        isCompleted: response.status === 'completed',
+      } : null,
+    };
+  }
+
+  @Get('learner/responses/:responseId/questions')
+  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Get questions with progress for learner' })
+  @ApiResponse({ status: 200, description: 'Questions retrieved successfully' })
+  @ApiResponse({ status: 404, description: 'Response not found' })
+  async getQuestionsWithProgress(@Param('responseId') responseId: string, @Request() req: any) {
+    return this.rqResilienceService.getQuestionsWithProgress(responseId, req.user.userId, req.user);
+  }
+
+  @Get('learner/responses/:responseId/results')
+  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Get assessment results with domain breakdown' })
+  @ApiResponse({ status: 200, description: 'Results retrieved successfully', type: AssessmentResultsDto })
+  @ApiResponse({ status: 404, description: 'Response not found' })
+  @ApiResponse({ status: 400, description: 'Assessment not completed' })
+  async getAssessmentResults(@Param('responseId') responseId: string, @Request() req: any) {
+    return this.rqResilienceService.getAssessmentResults(responseId, req.user.userId, req.user);
+  }
+
+  @Get('learner/responses/:responseId/scores')
+  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Get domain scores for a completed assessment (same format as submit response)' })
+  @ApiResponse({ status: 200, description: 'Scores retrieved successfully' })
+  @ApiResponse({ status: 404, description: 'Response not found' })
+  @ApiResponse({ status: 400, description: 'Assessment not completed' })
+  async getAssessmentScores(@Param('responseId') responseId: string, @Request() req: any) {
+    return this.rqResilienceService.getAssessmentScores(responseId, req.user.userId, req.user);
   }
 }
 

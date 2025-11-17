@@ -6,12 +6,15 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { RQResilienceAssessment } from '../entities/rq-resilience-assessment.entity';
 import { RQAssessmentSection } from '../entities/rq-assessment-section.entity';
 import { RQAssessmentQuestion } from '../entities/rq-assessment-question.entity';
 import { RQAssessmentResponse } from '../entities/rq-assessment-response.entity';
 import { RQAssessmentAnswer } from '../entities/rq-assessment-answer.entity';
+import { RQAssessmentOrganization } from '../entities/rq-assessment-organization.entity';
+import { Organization } from '../../organizations/entities/organization.entity';
+import { CourseEnrollment, EnrollmentStatus } from '../../courses/entities/course-enrollment.entity';
 import { CreateAssessmentDto } from '../dto/create-assessment.dto';
 import { UpdateAssessmentDto } from '../dto/update-assessment.dto';
 import { CreateSectionDto } from '../dto/create-section.dto';
@@ -21,8 +24,11 @@ import { CreateQuestionDto } from '../dto/create-question.dto';
 import { UpdateQuestionDto } from '../dto/update-question.dto';
 import { ReorderQuestionsDto } from '../dto/reorder-questions.dto';
 import { SubmitAnswerDto } from '../dto/submit-answer.dto';
+import { SetCareerStageDto } from '../dto/set-career-stage.dto';
+import { AssessmentResultsDto, DomainScoreDto } from '../dto/assessment-results.dto';
 import { RQAssessmentStatus } from '../enums/assessment-status.enum';
 import { RQResponseStatus } from '../enums/response-status.enum';
+import { RQQuestionType } from '../enums/question-type.enum';
 import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 
 @Injectable()
@@ -40,6 +46,12 @@ export class RQResilienceService {
     private readonly responseRepository: Repository<RQAssessmentResponse>,
     @InjectRepository(RQAssessmentAnswer)
     private readonly answerRepository: Repository<RQAssessmentAnswer>,
+    @InjectRepository(RQAssessmentOrganization)
+    private readonly assessmentOrganizationRepository: Repository<RQAssessmentOrganization>,
+    @InjectRepository(Organization)
+    private readonly organizationRepository: Repository<Organization>,
+    @InjectRepository(CourseEnrollment)
+    private readonly courseEnrollmentRepository: Repository<CourseEnrollment>,
   ) {}
 
   // ==================== Assessment CRUD ====================
@@ -84,21 +96,48 @@ export class RQResilienceService {
     user?: any,
   ): Promise<{ items: RQResilienceAssessment[]; total: number }> {
     try {
-      const { page = 1, limit = 10, search, status, courseId } = params;
+      // Ensure page and limit are numbers
+      const page = params.page ? Number(params.page) : 1;
+      const limit = params.limit ? Number(params.limit) : 10;
+      const { search, status, courseId } = params;
 
       const queryBuilder = this.assessmentRepository
         .createQueryBuilder('assessment')
         .leftJoinAndSelect('assessment.course', 'course')
         .leftJoinAndSelect('assessment.sections', 'sections')
-        .leftJoinAndSelect('sections.questions', 'questions');
+        .leftJoinAndSelect('sections.questions', 'questions')
+        .leftJoinAndSelect('assessment.organization', 'organization')
+        .leftJoinAndSelect('assessment.assessmentOrganizations', 'assessmentOrganizations')
+        .leftJoinAndSelect('assessmentOrganizations.organization', 'assessmentOrg');
 
-      // Apply organization-based tenant filtering
+      // Apply organization-based tenant filtering (check both single orgId and many-to-many)
       if (user) {
-        TenantFilterUtils.getOrganizationQueryBuilderConditions(
-          queryBuilder,
-          user,
-          'assessment.organizationId',
-        );
+        try {
+          if (TenantFilterUtils.isSuperadmin(user)) {
+            // Superadmin sees everything - no filter needed
+          } else if (TenantFilterUtils.isLearner(user)) {
+            // Learners see everything - no filter needed
+          } else {
+            const userOrganizationIds = TenantFilterUtils.getUserOrganizationIds(user);
+            if (userOrganizationIds.length === 0) {
+              // No access for users without org
+              queryBuilder.andWhere('1 = 0');
+            } else {
+              // Check both single organizationId and many-to-many relationship
+              const validOrgIds = userOrganizationIds.filter(id => id != null);
+              queryBuilder.andWhere(
+                '(assessment.organizationId IN (:...organizationIds) OR assessmentOrganizations.organizationId IN (:...organizationIds))',
+                { organizationIds: validOrgIds }
+              );
+            }
+          }
+        } catch (filterError) {
+          this.logger.warn(`Error applying organization filter: ${filterError.message}`);
+          // If filter fails, restrict to no organization (safer default)
+          if (!TenantFilterUtils.isSuperadmin(user) && !TenantFilterUtils.isLearner(user)) {
+            queryBuilder.andWhere('1 = 0');
+          }
+        }
       }
 
       if (search) {
@@ -116,6 +155,14 @@ export class RQResilienceService {
         queryBuilder.andWhere('assessment.courseId = :courseId', { courseId });
       }
 
+      // Log the SQL query for debugging
+      try {
+        const sql = queryBuilder.getSql();
+        this.logger.debug(`Assessment query SQL: ${sql}`);
+      } catch (sqlError) {
+        this.logger.warn(`Could not get SQL: ${sqlError.message}`);
+      }
+
       const [items, total] = await queryBuilder
         .orderBy('assessment.createdAt', 'DESC')
         .skip((page - 1) * limit)
@@ -125,6 +172,11 @@ export class RQResilienceService {
       return { items, total };
     } catch (error) {
       this.logger.error(`Failed to fetch assessments: ${error.message}`, error.stack);
+      this.logger.error(`Error details: ${JSON.stringify(error)}`);
+      // Re-throw with more details if it's a known error type
+      if (error instanceof Error) {
+        throw new InternalServerErrorException(`Failed to fetch assessments: ${error.message}`);
+      }
       throw new InternalServerErrorException('Failed to fetch assessments');
     }
   }
@@ -136,15 +188,38 @@ export class RQResilienceService {
         .leftJoinAndSelect('assessment.course', 'course')
         .leftJoinAndSelect('assessment.sections', 'sections')
         .leftJoinAndSelect('sections.questions', 'questions')
+        .leftJoinAndSelect('assessment.assessmentOrganizations', 'assessmentOrganizations')
+        .leftJoinAndSelect('assessmentOrganizations.organization', 'assessmentOrg')
         .where('assessment.assessmentId = :assessmentId', { assessmentId });
 
-      // Apply tenant filtering
+      // Apply tenant filtering (check both single orgId and many-to-many)
       if (user) {
-        TenantFilterUtils.getOrganizationQueryBuilderConditions(
-          queryBuilder,
-          user,
-          'assessment.organizationId',
-        );
+        try {
+          if (TenantFilterUtils.isSuperadmin(user)) {
+            // Superadmin sees everything - no filter needed
+          } else if (TenantFilterUtils.isLearner(user)) {
+            // Learners see everything - no filter needed
+          } else {
+            const userOrganizationIds = TenantFilterUtils.getUserOrganizationIds(user);
+            if (userOrganizationIds.length === 0) {
+              // No access for users without org
+              queryBuilder.andWhere('1 = 0');
+            } else {
+              // Check both single organizationId and many-to-many relationship
+              const validOrgIds = userOrganizationIds.filter(id => id != null);
+              queryBuilder.andWhere(
+                '(assessment.organizationId IN (:...organizationIds) OR assessmentOrganizations.organizationId IN (:...organizationIds))',
+                { organizationIds: validOrgIds }
+              );
+            }
+          }
+        } catch (filterError) {
+          this.logger.warn(`Error applying organization filter: ${filterError.message}`);
+          // If filter fails, restrict to no organization (safer default)
+          if (!TenantFilterUtils.isSuperadmin(user) && !TenantFilterUtils.isLearner(user)) {
+            queryBuilder.andWhere('1 = 0');
+          }
+        }
       }
 
       const assessment = await queryBuilder
@@ -174,9 +249,128 @@ export class RQResilienceService {
     try {
       const assessment = await this.findAssessmentById(assessmentId, user);
 
-      // Don't allow updating published assessments
-      if (assessment.status === RQAssessmentStatus.PUBLISHED) {
-        throw new BadRequestException('Cannot update a published assessment');
+      // Allow updating organization assignments even for published assessments
+      // But restrict other fields for published assessments
+      const isPublished = assessment.status === RQAssessmentStatus.PUBLISHED;
+      
+      if (isPublished) {
+        // Check if any fields besides organization assignments are being updated
+        const otherFields = { ...updateAssessmentDto };
+        delete otherFields.organizationId;
+        delete otherFields.organizationIds;
+        
+        // Remove undefined/null values to check only actual updates
+        const actualUpdates = Object.keys(otherFields).filter(
+          key => otherFields[key] !== undefined && otherFields[key] !== null
+        );
+        
+        if (actualUpdates.length > 0) {
+          throw new BadRequestException('Cannot update published assessment fields other than organization assignments');
+        }
+      }
+
+      // Handle multiple organizations (organizationIds array)
+      if (updateAssessmentDto.organizationIds !== undefined) {
+        // Validate all organizations exist and user has permission
+        const organizationIdsToAssign = Array.isArray(updateAssessmentDto.organizationIds) 
+          ? updateAssessmentDto.organizationIds 
+          : [updateAssessmentDto.organizationIds];
+
+        // Remove duplicates
+        const uniqueOrgIds = [...new Set(organizationIdsToAssign)];
+
+        // Validate permissions
+        if (!TenantFilterUtils.isSuperadmin(user)) {
+          const userOrganizationIds = TenantFilterUtils.getUserOrganizationIds(user);
+          
+          // Check if user has access to all organizations
+          const invalidOrgs = uniqueOrgIds.filter(orgId => !userOrganizationIds.includes(orgId));
+          if (invalidOrgs.length > 0) {
+            throw new BadRequestException(`You can only assign assessments to your own organizations. Invalid: ${invalidOrgs.join(', ')}`);
+          }
+        }
+
+        // Validate all organizations exist
+        const organizations = await this.organizationRepository.find({
+          where: uniqueOrgIds.map(id => ({ organizationId: id })),
+        });
+
+        if (organizations.length !== uniqueOrgIds.length) {
+          const foundIds = organizations.map(org => org.organizationId);
+          const missingIds = uniqueOrgIds.filter(id => !foundIds.includes(id));
+          throw new NotFoundException(`Organizations not found: ${missingIds.join(', ')}`);
+        }
+
+        // Get existing organization assignments
+        const existingAssignments = await this.assessmentOrganizationRepository.find({
+          where: { assessmentId },
+        });
+        const existingOrgIds = existingAssignments.map(a => a.organizationId);
+
+        // Find organizations to remove (exist but not in new list)
+        const orgIdsToRemove = existingOrgIds.filter(orgId => !uniqueOrgIds.includes(orgId));
+        if (orgIdsToRemove.length > 0) {
+          await this.assessmentOrganizationRepository.delete({
+            assessmentId,
+            organizationId: In(orgIdsToRemove),
+          });
+        }
+
+        // Find organizations to add (in new list but don't exist)
+        const orgIdsToAdd = uniqueOrgIds.filter(orgId => !existingOrgIds.includes(orgId));
+        if (orgIdsToAdd.length > 0) {
+          const newAssignments = orgIdsToAdd.map(orgId =>
+            this.assessmentOrganizationRepository.create({
+              assessmentId,
+              organizationId: orgId,
+            }),
+          );
+          await this.assessmentOrganizationRepository.save(newAssignments);
+        }
+
+        // Remove organizationIds from updateDto to avoid trying to save it as a field
+        delete updateAssessmentDto.organizationIds;
+      }
+
+      // Handle single organization (organizationId) for backward compatibility
+      if (updateAssessmentDto.organizationId !== undefined) {
+        // Superadmins can assign to any organization
+        if (!TenantFilterUtils.isSuperadmin(user)) {
+          const userOrganizationIds = TenantFilterUtils.getUserOrganizationIds(user);
+          
+          // If setting to null, only superadmins can do this
+          if (!updateAssessmentDto.organizationId) {
+            throw new BadRequestException('Only superadmins can remove organization assignment');
+          }
+          
+          // Regular users can only assign to their own organization(s)
+          if (!userOrganizationIds.includes(updateAssessmentDto.organizationId)) {
+            throw new BadRequestException('You can only assign assessments to your own organization');
+          }
+        }
+
+        // Validate organization exists
+        if (updateAssessmentDto.organizationId) {
+          const organization = await this.organizationRepository.findOne({
+            where: { organizationId: updateAssessmentDto.organizationId },
+          });
+          if (!organization) {
+            throw new NotFoundException('Organization not found');
+          }
+        }
+
+        // Also update the many-to-many relationship for backward compatibility
+        // Remove existing assignments
+        await this.assessmentOrganizationRepository.delete({ assessmentId });
+
+        // Create new assignment if organizationId is provided
+        if (updateAssessmentDto.organizationId) {
+          const newAssignment = this.assessmentOrganizationRepository.create({
+            assessmentId,
+            organizationId: updateAssessmentDto.organizationId,
+          });
+          await this.assessmentOrganizationRepository.save(newAssignment);
+        }
       }
 
       Object.assign(assessment, updateAssessmentDto);
@@ -500,6 +694,19 @@ export class RQResilienceService {
         throw new BadRequestException('Assessment is not published');
       }
 
+      // Check if user already has a completed response
+      const completedResponse = await this.responseRepository.findOne({
+        where: {
+          assessmentId,
+          userId,
+          status: RQResponseStatus.COMPLETED,
+        },
+      });
+
+      if (completedResponse) {
+        throw new BadRequestException('Assessment already completed. You cannot start it again.');
+      }
+
       // Check if user already has an in-progress response
       const existingResponse = await this.responseRepository.findOne({
         where: {
@@ -533,10 +740,12 @@ export class RQResilienceService {
     responseId: string,
     answers: SubmitAnswerDto[],
     userId: string,
+    currentQuestionIndex?: number,
   ): Promise<RQAssessmentAnswer[]> {
     try {
       const response = await this.responseRepository.findOne({
         where: { responseId, userId },
+        relations: ['assessment', 'assessment.sections', 'assessment.sections.questions'],
       });
 
       if (!response) {
@@ -573,6 +782,12 @@ export class RQResilienceService {
         savedAnswers.push(await this.answerRepository.save(answer));
       }
 
+      // Update current question index if provided
+      if (currentQuestionIndex !== undefined) {
+        response.currentQuestionIndex = currentQuestionIndex;
+        await this.responseRepository.save(response);
+      }
+
       return savedAnswers;
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof BadRequestException) {
@@ -583,7 +798,190 @@ export class RQResilienceService {
     }
   }
 
-  async submitAssessment(responseId: string, userId: string): Promise<RQAssessmentResponse> {
+  async setCareerStage(
+    responseId: string,
+    userId: string,
+    setCareerStageDto: SetCareerStageDto,
+  ): Promise<RQAssessmentResponse> {
+    try {
+      const response = await this.responseRepository.findOne({
+        where: { responseId, userId },
+      });
+
+      if (!response) {
+        throw new NotFoundException('Response not found');
+      }
+
+      if (response.status === RQResponseStatus.COMPLETED) {
+        throw new BadRequestException('Cannot change career stage after submission');
+      }
+
+      response.careerStage = setCareerStageDto.careerStage;
+      return await this.responseRepository.save(response);
+    } catch (error) {
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      this.logger.error(`Failed to set career stage: ${error.message}`, error.stack);
+      throw new InternalServerErrorException('Failed to set career stage');
+    }
+  }
+
+  /**
+   * Section definitions mapping
+   * Maps section titles to their definitions
+   */
+  private readonly SECTION_DEFINITIONS: Record<string, string> = {
+    'Voice & Contribution': 'The confidence to speak up and share ideas',
+    'Clarity & Expectations': 'Understanding roles, goals, and direction.',
+    'Trust & Accountability': 'Reliability and follow-through in relationships and teams.',
+    'Support & Belonging': 'Valuing differences and fostering belonging.',
+    'Emotional Regulation': 'Managing emotions effectively under pressure and stress.',
+    'Problem-Solving & Initiative': 'Constructive decision-making and persistence through obstacles.',
+    'Adaptability & Support': 'Flexibility under pressure and seeking help when needed.',
+    'Growth Mindset & Learning': 'Openness to feedback and learning from mistakes.',
+  };
+
+  /**
+   * Calculate domain scores and overall resilience index
+   * Supports both Likert Scale (1-5) and Rating (1-10 or custom) question types
+   */
+  private calculateScores(
+    sections: RQAssessmentSection[],
+    answers: RQAssessmentAnswer[],
+  ): {
+    domainScores: Record<string, {
+      rawScore: number;
+      percentage: number;
+      classification: 'Low' | 'Developing' | 'Strong';
+      definition: string;
+    }>;
+    overallResilienceIndex: number;
+  } {
+    const domainScores: Record<string, {
+      rawScore: number;
+      percentage: number;
+      classification: 'Low' | 'Developing' | 'Strong';
+      definition: string;
+    }> = {};
+
+    // Calculate score for each domain (section)
+    for (const section of sections) {
+      const sectionAnswers = answers.filter((a) =>
+        section.questions.some((q) => q.questionId === a.questionId),
+      );
+
+      if (sectionAnswers.length === 0) {
+        continue;
+      }
+
+      // Extract numeric values from answers, handling different question types
+      const values: number[] = [];
+      const questionScales: number[] = []; // Track max scale for each question
+      
+      for (const answer of sectionAnswers) {
+        let value: number;
+        if (typeof answer.answerValue === 'number') {
+          value = answer.answerValue;
+        } else if (typeof answer.answerValue === 'object' && answer.answerValue.value !== undefined) {
+          value = Number(answer.answerValue.value);
+        } else if (typeof answer.answerValue === 'string') {
+          value = Number(answer.answerValue);
+        } else {
+          continue; // Skip invalid answers
+        }
+
+        // Find the question to determine scale and reverse scoring
+        const question = section.questions.find((q) => q.questionId === answer.questionId);
+        if (!question) {
+          continue;
+        }
+
+        // Determine max scale value based on question type
+        let maxScaleValue: number;
+        if (question.questionType === RQQuestionType.LIKERT_SCALE) {
+          maxScaleValue = 5; // Likert scale is typically 1-5
+        } else if (question.questionType === RQQuestionType.RATING) {
+          // For rating, check options for max value, default to 10
+          maxScaleValue = question.options?.max || 10;
+        } else {
+          // For other types, skip
+          continue;
+        }
+
+        // Validate value is within the scale range
+        if (value >= 1 && value <= maxScaleValue) {
+          // Check if question is reverse scored
+          if (question.settings && (question.settings as any).reverseScored) {
+            value = maxScaleValue + 1 - value; // Reverse the score (1 becomes max, max becomes 1)
+          }
+          values.push(value);
+          questionScales.push(maxScaleValue); // Track this question's scale
+        }
+      }
+
+      if (values.length === 0) {
+        continue;
+      }
+
+      // Calculate raw score (average)
+      const rawScore = values.reduce((sum, val) => sum + val, 0) / values.length;
+
+      // Use the most common scale value for percentage calculation
+      // If all questions have the same scale, use that; otherwise use average
+      const maxScaleValue = questionScales.length > 0 
+        ? Math.max(...questionScales) // Use max scale if mixed, or just the scale if all same
+        : 5; // Fallback default
+
+      // Calculate percentage: (Raw Score ÷ maxScaleValue) × 100
+      const percentage = (rawScore / maxScaleValue) * 100;
+
+      // Classify: 0-40%: Low, 41-70%: Developing, 71-100%: Strong
+      let classification: 'Low' | 'Developing' | 'Strong';
+      if (percentage <= 40) {
+        classification = 'Low';
+      } else if (percentage <= 70) {
+        classification = 'Developing';
+      } else {
+        classification = 'Strong';
+      }
+
+      // Get definition for this section, fallback to section description if not in mapping
+      const definition = this.SECTION_DEFINITIONS[section.title] || section.description || '';
+
+      domainScores[section.title] = {
+        rawScore: Math.round(rawScore * 100) / 100, // Round to 2 decimal places
+        percentage: Math.round(percentage * 100) / 100,
+        classification,
+        definition,
+      };
+    }
+
+    // Calculate overall resilience index (mean of all domain percentages)
+    const percentages = Object.values(domainScores).map((ds) => ds.percentage);
+    const overallResilienceIndex =
+      percentages.length > 0
+        ? percentages.reduce((sum, p) => sum + p, 0) / percentages.length
+        : 0;
+
+    return {
+      domainScores,
+      overallResilienceIndex: Math.round(overallResilienceIndex * 100) / 100,
+    };
+  }
+
+  async submitAssessment(
+    responseId: string,
+    userId: string,
+  ): Promise<{
+    domainScores: Record<string, {
+      rawScore: number;
+      percentage: number;
+      classification: 'Low' | 'Developing' | 'Strong';
+      definition: string;
+    }>;
+    overallResilienceIndex: number;
+  }> {
     try {
       const response = await this.responseRepository.findOne({
         where: { responseId, userId },
@@ -596,6 +994,11 @@ export class RQResilienceService {
 
       if (response.status === RQResponseStatus.COMPLETED) {
         throw new BadRequestException('Assessment already submitted');
+      }
+
+      // Validate career stage is set
+      if (!response.careerStage) {
+        throw new BadRequestException('Career stage must be selected before submission');
       }
 
       // Get all answers for this response
@@ -617,10 +1020,26 @@ export class RQResilienceService {
         }
       }
 
+      // Calculate scores
+      const { domainScores, overallResilienceIndex } = this.calculateScores(
+        response.assessment.sections,
+        answers,
+      );
+
+      // Update response with scores
       response.status = RQResponseStatus.COMPLETED;
       response.submittedAt = new Date();
+      response.domainScores = domainScores;
+      response.overallResilienceIndex = overallResilienceIndex;
 
-      return await this.responseRepository.save(response);
+      // Save the response but return only the scores
+      await this.responseRepository.save(response);
+
+      // Return only domain scores and overall resilience index
+      return {
+        domainScores,
+        overallResilienceIndex,
+      };
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
@@ -630,7 +1049,7 @@ export class RQResilienceService {
     }
   }
 
-  async getResponse(responseId: string, userId: string): Promise<RQAssessmentResponse> {
+  async getResponse(responseId: string, userId: string): Promise<any> {
     try {
       const response = await this.responseRepository.findOne({
         where: { responseId, userId },
@@ -638,6 +1057,8 @@ export class RQResilienceService {
           'assessment',
           'assessment.sections',
           'assessment.sections.questions',
+          'assessment.assessmentOrganizations',
+          'assessment.assessmentOrganizations.organization',
           'answers',
           'answers.question',
         ],
@@ -647,13 +1068,586 @@ export class RQResilienceService {
         throw new NotFoundException('Response not found');
       }
 
-      return response;
+      // Build section-level scores with section information
+      // If domainScores exist (assessment is completed), format them with section details
+      const sectionScores: Array<{
+        sectionId: string;
+        sectionName: string;
+        sectionOrder: number;
+        rawScore: number; // Average of 10 responses in that section
+        percentage: number; // (Raw Score ÷ 10) × 100
+        classification: 'Low' | 'Developing' | 'Strong';
+        definition: string;
+      }> = [];
+
+      if (response.domainScores && response.status === RQResponseStatus.COMPLETED) {
+        // Get sections sorted by order
+        const sortedSections = response.assessment.sections.sort((a, b) => a.order - b.order);
+        
+        // Build section scores array with section metadata
+        for (const section of sortedSections) {
+          const domainScore = response.domainScores[section.title];
+          if (domainScore) {
+            sectionScores.push({
+              sectionId: section.sectionId,
+              sectionName: section.title,
+              sectionOrder: section.order,
+              rawScore: domainScore.rawScore,
+              percentage: domainScore.percentage,
+              classification: domainScore.classification,
+              definition: domainScore.definition || section.description || '',
+            });
+          }
+        }
+      }
+
+      // Return response with section scores
+      return {
+        ...response,
+        sectionScores: sectionScores,
+      };
     } catch (error) {
       if (error instanceof NotFoundException) {
         throw error;
       }
       this.logger.error(`Failed to fetch response: ${error.message}`, error.stack);
       throw new InternalServerErrorException('Failed to fetch response');
+    }
+  }
+
+  /**
+   * Check if a user has completed an assessment
+   * Returns the completed response if found, null otherwise
+   */
+  async getUserResponseForAssessment(
+    assessmentId: string,
+    userId: string,
+  ): Promise<RQAssessmentResponse | null> {
+    try {
+      const response = await this.responseRepository.findOne({
+        where: {
+          assessmentId,
+          userId,
+        },
+        relations: ['assessment', 'answers'],
+        order: {
+          createdAt: 'DESC', // Get the most recent response
+        },
+      });
+
+      return response || null;
+    } catch (error) {
+      this.logger.error(
+        `Failed to get user response for assessment: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException('Failed to get user response');
+    }
+  }
+
+  // ==================== Learner Endpoints ====================
+
+  /**
+   * Helper method to check if user has access to an assessment
+   * User has access if:
+   * 1. They are a superadmin, OR
+   * 2. The assessment's organization matches user's organization(s), OR
+   * 3. The assessment is linked to a course the user is enrolled in, OR
+   * 4. The assessment is assigned to an organization, and the user is enrolled in a course belonging to that organization (cascading access)
+   */
+  private async hasAccessToAssessment(
+    assessment: RQResilienceAssessment,
+    userId: string,
+    user?: any,
+  ): Promise<boolean> {
+    if (!user) {
+      return false;
+    }
+
+    // Superadmins have access to everything
+    if (TenantFilterUtils.isSuperadmin(user)) {
+      return true;
+    }
+
+    // Check organization-based access (direct user organization membership)
+    const organizationIds = TenantFilterUtils.getUserOrganizationIds(user);
+    if (organizationIds.length > 0) {
+      const validOrgIds = organizationIds.filter(id => id != null);
+      
+      // Check single organizationId
+      if (assessment.organizationId && validOrgIds.includes(assessment.organizationId)) {
+        return true;
+      }
+
+      // Check many-to-many organization assignments
+      if (assessment.assessmentOrganizations && assessment.assessmentOrganizations.length > 0) {
+        const assessmentOrgIds = assessment.assessmentOrganizations.map(ao => ao.organizationId);
+        if (assessmentOrgIds.some(orgId => validOrgIds.includes(orgId))) {
+          return true;
+        }
+      }
+    }
+
+    // Check course enrollment-based access (direct course link)
+    if (assessment.courseId) {
+      const enrollment = await this.courseEnrollmentRepository.findOne({
+        where: {
+          userId,
+          courseId: assessment.courseId,
+          enrollmentStatus: In([EnrollmentStatus.ENROLLED, EnrollmentStatus.COMPLETED]),
+        },
+      });
+      if (enrollment) {
+        return true;
+      }
+    }
+
+    // Cascading organization access: If assessment is assigned to an organization,
+    // and user is enrolled in a course belonging to that organization, grant access
+    const userEnrollments = await this.courseEnrollmentRepository.find({
+      where: {
+        userId,
+        enrollmentStatus: In([EnrollmentStatus.ENROLLED, EnrollmentStatus.COMPLETED]),
+      },
+      relations: ['course'],
+    });
+
+    const enrolledCourseOrgIds = userEnrollments
+      .map(e => e.course?.organizationId)
+      .filter(id => id != null);
+
+    if (enrolledCourseOrgIds.length > 0) {
+      // Check if assessment is assigned to any of the organizations that the enrolled courses belong to
+      if (assessment.organizationId && enrolledCourseOrgIds.includes(assessment.organizationId)) {
+        return true;
+      }
+
+      // Check many-to-many organization assignments
+      if (assessment.assessmentOrganizations && assessment.assessmentOrganizations.length > 0) {
+        const assessmentOrgIds = assessment.assessmentOrganizations.map(ao => ao.organizationId);
+        if (assessmentOrgIds.some(orgId => enrolledCourseOrgIds.includes(orgId))) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * Get available assessments for learners (published assessments)
+   * Filters by user's organization(s) or shows all if user is a superadmin
+   */
+  async getAvailableAssessmentsForLearner(userId: string, user?: any): Promise<RQResilienceAssessment[]> {
+    try {
+      const queryBuilder = this.assessmentRepository
+        .createQueryBuilder('assessment')
+        .leftJoinAndSelect('assessment.sections', 'sections')
+        .leftJoinAndSelect('assessment.assessmentOrganizations', 'assessmentOrganizations')
+        .leftJoinAndSelect('assessment.course', 'course')
+        .where('assessment.status = :status', { status: RQAssessmentStatus.PUBLISHED })
+        .andWhere('assessment.isActive = :isActive', { isActive: true });
+
+      // Apply organization-based tenant filtering (check both single orgId and many-to-many)
+      // Learners see assessments from their organization(s) OR courses they're enrolled in, superadmins see all
+      if (user) {
+        if (!TenantFilterUtils.isSuperadmin(user)) {
+          const organizationIds = TenantFilterUtils.getUserOrganizationIds(user);
+          
+          // Get courses the user is enrolled in (with their organization info)
+          const userEnrollments = await this.courseEnrollmentRepository.find({
+            where: {
+              userId,
+              enrollmentStatus: In([EnrollmentStatus.ENROLLED, EnrollmentStatus.COMPLETED]),
+            },
+            relations: ['course'],
+          });
+          const enrolledCourseIds = userEnrollments.map(e => e.courseId);
+          
+          // Get organization IDs from enrolled courses (for cascading access)
+          const enrolledCourseOrgIds = userEnrollments
+            .map(e => e.course?.organizationId)
+            .filter(id => id != null);
+
+          // Build conditions: organization match OR course enrollment match OR cascading organization match
+          const conditions: string[] = [];
+          const params: any = {};
+
+          // Organization-based access (direct user organization membership)
+          if (organizationIds.length > 0) {
+            const validOrgIds = organizationIds.filter(id => id != null);
+            if (validOrgIds.length > 0) {
+              conditions.push(
+                '(assessment.organizationId IN (:...organizationIds) OR assessmentOrganizations.organizationId IN (:...organizationIds))'
+              );
+              params.organizationIds = validOrgIds;
+            }
+          }
+
+          // Course enrollment-based access (direct course link)
+          if (enrolledCourseIds.length > 0) {
+            conditions.push('assessment.courseId IN (:...enrolledCourseIds)');
+            params.enrolledCourseIds = enrolledCourseIds;
+          }
+
+          // Cascading organization access: If assessment is assigned to an organization,
+          // and student is enrolled in a course belonging to that organization, grant access
+          if (enrolledCourseOrgIds.length > 0) {
+            const uniqueCourseOrgIds = [...new Set(enrolledCourseOrgIds)];
+            conditions.push(
+              '(assessment.organizationId IN (:...courseOrgIds) OR assessmentOrganizations.organizationId IN (:...courseOrgIds))'
+            );
+            params.courseOrgIds = uniqueCourseOrgIds;
+          }
+
+          // If user has no organization and no course enrollments, return empty array
+          if (conditions.length === 0) {
+            return [];
+          }
+
+          // Combine conditions with OR
+          queryBuilder.andWhere(`(${conditions.join(' OR ')})`, params);
+        }
+        // Superadmins see all assessments (no additional filter)
+      } else {
+        // If no user context, return empty array for security
+        return [];
+      }
+
+      const assessments = await queryBuilder
+        .orderBy('assessment.createdAt', 'DESC')
+        .getMany();
+
+      // For each assessment, check if user has a response
+      const assessmentsWithStatus = await Promise.all(
+        assessments.map(async (assessment) => {
+          const response = await this.responseRepository.findOne({
+            where: {
+              assessmentId: assessment.assessmentId,
+              userId,
+            },
+            order: { createdAt: 'DESC' },
+          });
+
+          return {
+            ...assessment,
+            hasResponse: !!response,
+            responseStatus: response?.status || null,
+            responseId: response?.responseId || null,
+          };
+        }),
+      );
+
+      return assessmentsWithStatus as any;
+    } catch (error) {
+      this.logger.error(`Failed to get available assessments: ${error.message}`, error.stack);
+      throw new InternalServerErrorException('Failed to get available assessments');
+    }
+  }
+
+  /**
+   * Get assessment overview (for the "Begin" screen showing RQ model description)
+   * Validates user has access to the assessment based on organization or course enrollment
+   */
+  async getAssessmentOverview(assessmentId: string, userId: string, user?: any): Promise<{
+    assessmentId: string;
+    title: string;
+    overview: string;
+    description: string;
+    instructions: string;
+    totalQuestions: number;
+    totalDomains: number;
+  }> {
+    try {
+      const queryBuilder = this.assessmentRepository
+        .createQueryBuilder('assessment')
+        .leftJoinAndSelect('assessment.sections', 'sections')
+        .leftJoinAndSelect('sections.questions', 'questions')
+        .leftJoinAndSelect('assessment.assessmentOrganizations', 'assessmentOrganizations')
+        .leftJoinAndSelect('assessment.course', 'course')
+        .where('assessment.assessmentId = :assessmentId', { assessmentId })
+        .andWhere('assessment.status = :status', { status: RQAssessmentStatus.PUBLISHED });
+
+      const assessment = await queryBuilder.getOne();
+
+      if (!assessment) {
+        throw new NotFoundException('Assessment not found or not published');
+      }
+
+      // Check if user has access (organization or course enrollment)
+      const hasAccess = await this.hasAccessToAssessment(assessment, userId, user);
+      if (!hasAccess) {
+        throw new NotFoundException('Assessment not found');
+      }
+
+      const totalQuestions = assessment.sections.reduce(
+        (sum, section) => sum + (section.questions?.length || 0),
+        0,
+      );
+
+      return {
+        assessmentId: assessment.assessmentId,
+        title: assessment.title,
+        overview: assessment.overview || '',
+        description: assessment.description || '',
+        instructions: assessment.instructions || '',
+        totalQuestions,
+        totalDomains: assessment.sections.length,
+      };
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      this.logger.error(`Failed to get assessment overview: ${error.message}`, error.stack);
+      throw new InternalServerErrorException('Failed to get assessment overview');
+    }
+  }
+
+  /**
+   * Get questions with progress for learner
+   * Validates user has access to the assessment based on organization
+   */
+  async getQuestionsWithProgress(
+    responseId: string,
+    userId: string,
+    user?: any,
+  ): Promise<{
+    responseId: string;
+    assessmentId: string;
+    careerStage: string | null;
+    currentQuestionIndex: number;
+    totalQuestions: number;
+    sections: Array<{
+      sectionId: string;
+      title: string;
+      description: string;
+      order: number;
+      questions: Array<{
+        questionId: string;
+        questionText: string;
+        questionType: string;
+        order: number;
+        isRequired: boolean;
+        options: any;
+        hasAnswered: boolean;
+        answerValue: any;
+        rawAnswerValue?: any;
+      }>;
+    }>;
+  }> {
+    try {
+      const response = await this.responseRepository.findOne({
+        where: { responseId, userId },
+        relations: [
+          'assessment',
+          'assessment.sections',
+          'assessment.sections.questions',
+          'assessment.assessmentOrganizations',
+          'answers',
+        ],
+      });
+
+      if (!response) {
+        throw new NotFoundException('Response not found');
+      }
+
+      // Validate user has access to the assessment (organization or course enrollment)
+      // Load assessment organizations if not already loaded
+      if (!response.assessment.assessmentOrganizations) {
+        response.assessment.assessmentOrganizations = await this.assessmentOrganizationRepository.find({
+          where: { assessmentId: response.assessment.assessmentId },
+        });
+      }
+
+      const hasAccess = await this.hasAccessToAssessment(response.assessment, userId, user);
+      if (!hasAccess) {
+        throw new NotFoundException('Response not found');
+      }
+
+      // Get all answers for this response and normalize answer values
+      const answersMap = new Map<string, { rawValue: any; normalizedValue: any }>();
+      
+      for (const answer of response.answers) {
+        // Normalize answer value - extract numeric value if it's stored as an object
+        let normalizedValue = answer.answerValue;
+        
+        if (answer.answerValue !== null && answer.answerValue !== undefined) {
+          if (typeof answer.answerValue === 'number') {
+            normalizedValue = answer.answerValue;
+          } else if (typeof answer.answerValue === 'object') {
+            // Check for common object formats: { value: X }, { selectedValue: X }, etc.
+            if (answer.answerValue.value !== undefined) {
+              normalizedValue = answer.answerValue.value;
+            } else if (answer.answerValue.selectedValue !== undefined) {
+              normalizedValue = answer.answerValue.selectedValue;
+            } else if (answer.answerValue.rating !== undefined) {
+              normalizedValue = answer.answerValue.rating;
+            } else {
+              // Keep the object as-is if no recognized property
+              normalizedValue = answer.answerValue;
+            }
+          } else if (typeof answer.answerValue === 'string') {
+            // Try to parse as number if it's a numeric string
+            const parsed = Number(answer.answerValue);
+            normalizedValue = isNaN(parsed) ? answer.answerValue : parsed;
+          }
+        }
+        
+        answersMap.set(answer.questionId, {
+          rawValue: answer.answerValue,
+          normalizedValue: normalizedValue,
+        });
+      }
+
+      // Build sections with questions and answer status
+      const sections = response.assessment.sections
+        .sort((a, b) => a.order - b.order)
+        .map((section) => ({
+          sectionId: section.sectionId,
+          title: section.title,
+          description: section.description,
+          order: section.order,
+          questions: section.questions
+            .sort((a, b) => a.order - b.order)
+            .map((question) => {
+              const answerData = answersMap.get(question.questionId);
+              const hasAnswer = !!answerData;
+              
+              return {
+                questionId: question.questionId,
+                questionText: question.questionText,
+                questionType: question.questionType,
+                order: question.order,
+                isRequired: question.isRequired,
+                options: question.options,
+                hasAnswered: hasAnswer, // Changed from hasAnswer to hasAnswered for consistency
+                answerValue: hasAnswer ? answerData.normalizedValue : null,
+                // Include raw value for debugging if needed
+                rawAnswerValue: hasAnswer ? answerData.rawValue : null,
+              };
+            }),
+        }));
+
+      const totalQuestions = sections.reduce(
+        (sum, section) => sum + section.questions.length,
+        0,
+      );
+
+      return {
+        responseId: response.responseId,
+        assessmentId: response.assessmentId,
+        careerStage: response.careerStage,
+        currentQuestionIndex: response.currentQuestionIndex,
+        totalQuestions,
+        sections,
+      };
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      this.logger.error(`Failed to get questions with progress: ${error.message}`, error.stack);
+      throw new InternalServerErrorException('Failed to get questions with progress');
+    }
+  }
+
+  /**
+   * Get assessment results with domain breakdown
+   * Validates user has access to the assessment based on organization
+   */
+  async getAssessmentResults(
+    responseId: string,
+    userId: string,
+    user?: any,
+  ): Promise<AssessmentResultsDto> {
+    try {
+      const response = await this.responseRepository.findOne({
+        where: { responseId, userId },
+        relations: [
+          'assessment', 
+          'assessment.sections',
+          'assessment.assessmentOrganizations',
+        ],
+      });
+
+      if (!response) {
+        throw new NotFoundException('Response not found');
+      }
+
+      // Validate user has access to the assessment (organization or course enrollment)
+      // Load assessment organizations if not already loaded
+      if (!response.assessment.assessmentOrganizations) {
+        response.assessment.assessmentOrganizations = await this.assessmentOrganizationRepository.find({
+          where: { assessmentId: response.assessment.assessmentId },
+        });
+      }
+
+      const hasAccess = await this.hasAccessToAssessment(response.assessment, userId, user);
+      if (!hasAccess) {
+        throw new NotFoundException('Response not found');
+      }
+
+      if (response.status !== RQResponseStatus.COMPLETED) {
+        throw new BadRequestException('Assessment not yet completed');
+      }
+
+      if (!response.domainScores || !response.overallResilienceIndex) {
+        throw new BadRequestException('Results not calculated');
+      }
+
+      // Build domain scores with additional metadata
+      const domainScores: DomainScoreDto[] = response.assessment.sections
+        .sort((a, b) => a.order - b.order)
+        .reduce<DomainScoreDto[]>((acc, section) => {
+          const score = response.domainScores![section.title];
+          if (!score) {
+            return acc;
+          }
+
+          acc.push({
+            domainName: section.title,
+            rawScore: score.rawScore,
+            percentage: score.percentage,
+            classification: score.classification,
+            definition: score.definition || section.description || undefined,
+            // These would typically come from a content management system or configuration
+            // For now, we'll provide placeholder values
+            yourResult: `Your ${section.title} score of ${score.percentage}% indicates ${score.classification.toLowerCase()} resilience in this domain.`,
+            howOthersMaySeeYou: `Others may perceive you as having ${score.classification.toLowerCase()} capabilities in ${section.title}.`,
+            quickTip: score.classification === 'Low'
+              ? `Focus on developing skills in ${section.title} to improve your resilience.`
+              : score.classification === 'Developing'
+              ? `Continue building on your strengths in ${section.title}.`
+              : `Maintain your strong performance in ${section.title}.`,
+          });
+          return acc;
+        }, []);
+
+      // Generate summary narrative
+      const avgPercentage = response.overallResilienceIndex;
+      let summaryNarrative = '';
+      if (avgPercentage <= 40) {
+        summaryNarrative = `Your overall Resilience Index of ${avgPercentage}% indicates areas for growth. Focus on developing key resilience domains to enhance your ability to navigate challenges effectively.`;
+      } else if (avgPercentage <= 70) {
+        summaryNarrative = `Your overall Resilience Index of ${avgPercentage}% shows developing resilience. You have a solid foundation and opportunities to strengthen specific domains.`;
+      } else {
+        summaryNarrative = `Your overall Resilience Index of ${avgPercentage}% demonstrates strong resilience. You have well-developed capabilities across key domains.`;
+      }
+
+      return {
+        responseId: response.responseId,
+        assessmentId: response.assessmentId,
+        careerStage: response.careerStage || '',
+        overallResilienceIndex: response.overallResilienceIndex,
+        domainScores,
+        summaryNarrative,
+        submittedAt: response.submittedAt || response.createdAt,
+      };
+    } catch (error) {
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      this.logger.error(`Failed to get assessment results: ${error.message}`, error.stack);
+      throw new InternalServerErrorException('Failed to get assessment results');
     }
   }
 
@@ -702,6 +1696,90 @@ export class RQResilienceService {
       }
       this.logger.error(`Failed to reorder sections: ${error.message}`, error.stack);
       throw new InternalServerErrorException('Failed to reorder sections');
+    }
+  }
+
+  /**
+   * Get domain scores for a completed assessment
+   * Returns the same format as submitAssessment response
+   */
+  async getAssessmentScores(
+    responseId: string,
+    userId: string,
+    user?: any,
+  ): Promise<{
+    domainScores: Record<string, {
+      rawScore: number;
+      percentage: number;
+      classification: 'Low' | 'Developing' | 'Strong';
+      definition: string;
+    }>;
+    overallResilienceIndex: number;
+  }> {
+    try {
+      const response = await this.responseRepository.findOne({
+        where: { responseId, userId },
+        relations: [
+          'assessment',
+          'assessment.assessmentOrganizations',
+        ],
+      });
+
+      if (!response) {
+        throw new NotFoundException('Response not found');
+      }
+
+      // Validate user has access to the assessment (organization or course enrollment)
+      // Load assessment organizations if not already loaded
+      if (!response.assessment.assessmentOrganizations) {
+        response.assessment.assessmentOrganizations = await this.assessmentOrganizationRepository.find({
+          where: { assessmentId: response.assessment.assessmentId },
+        });
+      }
+
+      const hasAccess = await this.hasAccessToAssessment(response.assessment, userId, user);
+      if (!hasAccess) {
+        throw new NotFoundException('Response not found');
+      }
+
+      if (response.status !== RQResponseStatus.COMPLETED) {
+        throw new BadRequestException('Assessment not yet completed');
+      }
+
+      if (!response.domainScores || !response.overallResilienceIndex) {
+        throw new BadRequestException('Results not calculated');
+      }
+
+      // Ensure definitions are included in domain scores
+      // This handles cases where older submissions might not have definitions stored
+      const domainScoresWithDefinitions: Record<string, {
+        rawScore: number;
+        percentage: number;
+        classification: 'Low' | 'Developing' | 'Strong';
+        definition: string;
+      }> = {};
+
+      for (const [sectionTitle, score] of Object.entries(response.domainScores)) {
+        domainScoresWithDefinitions[sectionTitle] = {
+          rawScore: score.rawScore,
+          percentage: score.percentage,
+          classification: score.classification,
+          // Use stored definition if available, otherwise get from mapping
+          definition: score.definition || this.SECTION_DEFINITIONS[sectionTitle] || '',
+        };
+      }
+
+      // Return domain scores in the same format as submitAssessment
+      return {
+        domainScores: domainScoresWithDefinitions,
+        overallResilienceIndex: Number(response.overallResilienceIndex),
+      };
+    } catch (error) {
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      this.logger.error(`Failed to get assessment scores: ${error.message}`, error.stack);
+      throw new InternalServerErrorException('Failed to get assessment scores');
     }
   }
 }

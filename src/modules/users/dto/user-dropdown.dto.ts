@@ -17,13 +17,8 @@ export class UserDropdownItemDto {
 export class UsersByRoleResponseDto {
   @ApiProperty({ 
     description: 'Array of users with userId and fullName',
-    type: [UserDropdownItemDto]
+    type: [UserDropdownItemDto],
+    isArray: true
   })
   items: UserDropdownItemDto[];
-
-  @ApiProperty({ 
-    description: 'Total number of users found',
-    example: 5
-  })
-  total: number;
 }

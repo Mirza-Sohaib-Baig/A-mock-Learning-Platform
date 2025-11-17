@@ -23,6 +23,7 @@ export class EventResponseDto {
   meetingPasscode: string | null;
   meetingPlatform: MeetingPlatform | null;
   imageUrl: string | null;
+  stripePriceId: string | null;
   startTime: string;
   endTime: string;
   capacity: number | null;
