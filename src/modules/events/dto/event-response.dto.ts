@@ -10,6 +10,7 @@ export class EventResponseDto {
   hostRole: HostRole;
   meetingLink: string | null;
   imageUrl: string | null;
+  stripePriceId: string | null;
   startTime: string;
   endTime: string;
   capacity: number | null;

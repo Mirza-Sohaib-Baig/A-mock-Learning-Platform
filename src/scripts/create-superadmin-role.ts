@@ -39,6 +39,8 @@ async function createSuperadminRole() {
       relations: ['roles'],
     });
 
+    const DEFAULT_PASSWORD = 'SuperAdmin123!';
+
     if (!superadminUser) {
       console.log('👤 Creating superadmin user...');
       superadminUser = userRepository.create({
@@ -46,13 +48,26 @@ async function createSuperadminRole() {
         username: 'superadmin',
         firstName: 'Super',
         lastName: 'Admin',
-        password: 'SuperAdmin123!',
+        password: DEFAULT_PASSWORD,
         status: 1,
       });
       await userRepository.save(superadminUser);
       console.log('✅ Superadmin user created');
     } else {
-      console.log('ℹ️  Superadmin user already exists');
+      console.log('ℹ️  Superadmin user already exists. Resetting credentials...');
+      superadminUser.password = DEFAULT_PASSWORD;
+      if (!superadminUser.username) {
+        superadminUser.username = 'superadmin';
+      }
+      if (!superadminUser.firstName) {
+        superadminUser.firstName = 'Super';
+      }
+      if (!superadminUser.lastName) {
+        superadminUser.lastName = 'Admin';
+      }
+      superadminUser.status = 1;
+      await userRepository.save(superadminUser);
+      console.log('✅ Superadmin password reset to default');
     }
 
     // Assign superadmin role to user if not already assigned
