@@ -14,6 +14,7 @@ export enum HostRole {
 
 export enum EventStatus {
   PUBLISHED = 'published',
+  SCHEDULED = 'scheduled',
   COMPLETED = 'completed',
   CANCELLED = 'cancelled',
 }
@@ -99,7 +100,7 @@ export class Event {
   @Column({ type: 'enum', enum: EventVisibility, default: EventVisibility.PUBLIC, name: 'visibility' })
   visibility: EventVisibility;
 
-  @Column({ type: 'enum', enum: EventStatus, default: EventStatus.PUBLISHED, name: 'status' })
+  @Column({ type: 'enum', enum: EventStatus, default: EventStatus.SCHEDULED, name: 'status' })
   status: EventStatus;
 
   @Column({ type: 'enum', enum: EventFormat, default: EventFormat.ONLINE, name: 'format' })

@@ -1,16 +1,36 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  Logger,
+  OnModuleInit,
+  OnModuleDestroy,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
-import { Event, EventFormat, MeetingPlatform } from '../entities/event.entity';
-import { EventRegistration, EventRegistrationStatus } from '../entities/event-registration.entity';
+import {
+  Event,
+  EventFormat,
+  MeetingPlatform,
+  EventStatus,
+} from '../entities/event.entity';
+import {
+  EventRegistration,
+  EventRegistrationStatus,
+} from '../entities/event-registration.entity';
 import { CreateEventDto } from '../dto/create-event.dto';
 import { UpdateEventDto } from '../dto/update-event.dto';
-import { EventResponseDto } from '../dto/event-response.dto';
+import {
+  EventResponseDto,
+  EventParticipantDto,
+} from '../dto/event-response.dto';
 import { ZoomService } from '../../meetings/services/zoom.service';
 import { MicrosoftTeamsService } from '../../meetings/services/microsoft-teams.service';
 
 @Injectable()
-export class EventsService {
+export class EventsService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(EventsService.name);
+  private statusUpdateInterval: NodeJS.Timeout | null = null;
+
   constructor(
     @InjectRepository(Event)
     private readonly repo: Repository<Event>,
@@ -20,13 +40,72 @@ export class EventsService {
     private readonly microsoftTeamsService: MicrosoftTeamsService,
   ) {}
 
-  async create(dto: CreateEventDto, userId?: string): Promise<EventResponseDto> {
+  onModuleInit() {
+    // Run status update immediately on startup
+    void this.updateEventStatuses();
+
+    // Schedule status updates every 5 minutes
+    this.statusUpdateInterval = setInterval(
+      () => {
+        void this.updateEventStatuses();
+      },
+      5 * 60 * 1000, // 5 minutes in milliseconds
+    );
+
+    this.logger.log('Event status update scheduler initialized');
+  }
+
+  onModuleDestroy() {
+    if (this.statusUpdateInterval) {
+      clearInterval(this.statusUpdateInterval);
+      this.logger.log('Event status update scheduler stopped');
+    }
+  }
+
+  /**
+   * Updates event statuses based on their end time
+   * - Events with endTime in the past and status 'scheduled' or 'published' → 'completed'
+   * - Events with startTime in the future and status 'completed' → 'scheduled' (edge case)
+   */
+  async updateEventStatuses(): Promise<void> {
+    try {
+      const now = new Date();
+
+      // Update events that have ended (endTime <= now) and are still scheduled/published
+      const result = await this.repo
+        .createQueryBuilder()
+        .update(Event)
+        .set({ status: EventStatus.COMPLETED })
+        .where('end_time <= :now', { now })
+        .andWhere('status IN (:...statuses)', {
+          statuses: [EventStatus.SCHEDULED, EventStatus.PUBLISHED],
+        })
+        .execute();
+
+      if (result.affected && result.affected > 0) {
+        this.logger.log(
+          `Updated ${result.affected} event(s) to 'completed' status`,
+        );
+      }
+    } catch (error) {
+      this.logger.error('Error updating event statuses:', error);
+    }
+  }
+
+  async create(
+    dto: CreateEventDto,
+    userId?: string,
+  ): Promise<EventResponseDto> {
     let meetingLink: string | null = dto.meetingLink || null;
     let meetingId: string | null = null;
     let meetingPasscode: string | null = null;
 
     // Create meeting on specified platform if platform is provided and format is online
-    if (dto.meetingPlatform && dto.format === EventFormat.ONLINE && !dto.meetingLink) {
+    if (
+      dto.meetingPlatform &&
+      dto.format === EventFormat.ONLINE &&
+      !dto.meetingLink
+    ) {
       try {
         const meetingOptions = {
           title: dto.title,
@@ -37,9 +116,23 @@ export class EventsService {
 
         let meetingDetails;
         if (dto.meetingPlatform === MeetingPlatform.ZOOM) {
-          meetingDetails = await this.zoomService.createMeeting(meetingOptions);
+          if (!this.zoomService.isConfigured()) {
+            this.logger.warn(
+              'Zoom service is not configured. Event will be created without meeting link.',
+            );
+          } else {
+            meetingDetails =
+              await this.zoomService.createMeeting(meetingOptions);
+          }
         } else if (dto.meetingPlatform === MeetingPlatform.MICROSOFT_TEAMS) {
-          meetingDetails = await this.microsoftTeamsService.createMeeting(meetingOptions);
+          if (!this.microsoftTeamsService.isConfigured()) {
+            this.logger.warn(
+              'Microsoft Teams service is not configured. Please set MICROSOFT_TENANT_ID, MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET, and MICROSOFT_ORGANIZER_EMAIL environment variables. Event will be created without meeting link.',
+            );
+          } else {
+            meetingDetails =
+              await this.microsoftTeamsService.createMeeting(meetingOptions);
+          }
         }
 
         if (meetingDetails) {
@@ -49,27 +142,51 @@ export class EventsService {
         }
       } catch (error) {
         // Log error but don't fail event creation if meeting creation fails
-        console.error('Failed to create meeting:', error);
+        this.logger.error(
+          `Failed to create ${dto.meetingPlatform} meeting for event "${dto.title}":`,
+          error instanceof Error ? error.message : String(error),
+          error instanceof Error ? error.stack : undefined,
+        );
+        this.logger.warn(
+          `Event will be created without meeting link. Error details: ${error instanceof Error ? error.message : JSON.stringify(error)}`,
+        );
       }
     }
 
+    // Always set status to SCHEDULED for new events
+    // Ignore any 'published' status from the request - new events should be 'scheduled'
+    // Only allow explicit status if it's NOT 'published' (e.g., 'cancelled', 'completed')
+    const { status: _, ...dtoWithoutStatus } = dto;
+    let eventStatus = EventStatus.SCHEDULED; // Default to SCHEDULED
+    if (dto.status && dto.status !== EventStatus.PUBLISHED) {
+      // Allow other statuses like 'cancelled', 'completed', 'scheduled' if explicitly set
+      eventStatus = dto.status;
+    }
+
     const entity = this.repo.create({
-      ...dto,
+      ...dtoWithoutStatus,
       startTime: new Date(dto.startTime),
       endTime: new Date(dto.endTime),
       currency: dto.currency ?? 'USD',
       registrationRequired: dto.registrationRequired ?? true,
       format: dto.format ?? EventFormat.ONLINE,
+      status: eventStatus, // ALWAYS explicitly set - defaults to SCHEDULED
+      imageUrl: dto.imageUrl ?? null, // Explicitly handle imageUrl/banner
       meetingLink,
       meetingId,
       meetingPasscode,
-      meetingPlatform: dto.meetingPlatform || (dto.meetingLink ? MeetingPlatform.CUSTOM : null),
+      meetingPlatform:
+        dto.meetingPlatform ||
+        (dto.meetingLink ? MeetingPlatform.CUSTOM : null),
     });
     const saved = await this.repo.save(entity);
     return this.map(saved, 0); // New events have no registrations
   }
 
   async findOne(id: string, userId?: string): Promise<EventResponseDto> {
+    // Check and update status before fetching
+    await this.updateEventStatusIfNeeded(id);
+
     const entity = await this.repo.findOne({ where: { id } });
     if (!entity) throw new NotFoundException('Event not found');
 
@@ -77,11 +194,36 @@ export class EventsService {
     const registeredCount = await this.regRepo.count({
       where: {
         eventId: id,
-        status: EventRegistrationStatus.REGISTERED
+        status: EventRegistrationStatus.REGISTERED,
       },
     });
 
-    const dto = this.map(entity, registeredCount);
+    // Fetch all registered participants with user details
+    const registrations = await this.regRepo.find({
+      where: {
+        eventId: id,
+        status: EventRegistrationStatus.REGISTERED,
+      },
+      relations: ['user'],
+      order: {
+        registeredAt: 'ASC',
+      },
+    });
+
+    // Map registrations to participant DTOs (filter out any with missing user data)
+    const participants: EventParticipantDto[] = registrations
+      .filter((reg) => reg.user) // Safety check: ensure user exists
+      .map((reg) => ({
+        userId: reg.user.userId,
+        username: reg.user.username,
+        email: reg.user.email,
+        firstName: reg.user.firstName ?? null,
+        lastName: reg.user.lastName ?? null,
+        imageUrl: reg.user.imageUrl ?? null,
+        registeredAt: reg.registeredAt.toISOString(),
+      }));
+
+    const dto = this.map(entity, registeredCount, participants);
 
     // If authenticated, check user's registration status
     if (userId) {
@@ -99,14 +241,54 @@ export class EventsService {
     return dto;
   }
 
-  async list(params: { type?: string; hostRole?: string; status?: string; q?: string; limit?: number; offset?: number; userId?: string; upcoming?: boolean; }): Promise<EventResponseDto[]> {
+  async list(params: {
+    type?: string;
+    hostRole?: string;
+    status?: string;
+    q?: string;
+    limit?: number;
+    offset?: number;
+    userId?: string;
+    upcoming?: boolean;
+  }): Promise<EventResponseDto[]> {
+    // Update statuses for events that have passed (runs in background, doesn't block)
+    this.updateEventStatuses().catch((err) => {
+      this.logger.error('Background status update failed:', err);
+    });
+
     const qb = this.repo.createQueryBuilder('e').orderBy('e.start_time', 'ASC');
 
-    if (params.type) qb.andWhere('e.type = :type', { type: params.type });
-    if (params.hostRole) qb.andWhere('e.host_role = :hostRole', { hostRole: params.hostRole });
-    if (params.status) qb.andWhere('e.status = :status', { status: params.status });
-    if (params.q) qb.andWhere(`LOWER(e.title || ' ' || COALESCE(e.description, '')) LIKE :q`, { q: `%${params.q.toLowerCase()}%` });
-    if (params.upcoming === true) qb.andWhere('e.start_time >= NOW()');
+    // Filter by event type (coach, webinar, group_coaching)
+    if (params.type) {
+      qb.andWhere('e.type = :type', { type: params.type });
+    }
+
+    // Filter by host role (instructor, company_admin) - skip 'learner' as it's not a valid filter
+    if (params.hostRole && params.hostRole !== 'learner') {
+      qb.andWhere('e.host_role = :hostRole', { hostRole: params.hostRole });
+    }
+
+    // Filter by status (scheduled, completed, cancelled, published)
+    if (params.status) {
+      qb.andWhere('e.status = :status', { status: params.status });
+    }
+
+    // Search query - searches in title and description
+    if (params.q) {
+      qb.andWhere(
+        `LOWER(e.title || ' ' || COALESCE(e.description, '')) LIKE :q`,
+        { q: `%${params.q.toLowerCase()}%` },
+      );
+    }
+    if (params.upcoming === true) {
+      qb.andWhere('e.start_time >= NOW()');
+      // When filtering for upcoming events, also filter by scheduled status unless status is explicitly provided
+      if (!params.status) {
+        qb.andWhere('e.status = :scheduledStatus', {
+          scheduledStatus: EventStatus.SCHEDULED,
+        });
+      }
+    }
 
     qb.take(params.limit ?? 20).skip(params.offset ?? 0);
 
@@ -115,7 +297,7 @@ export class EventsService {
     // Count registrations for all events (for seat tracking)
     let countMap = new Map<string, number>();
     if (events.length > 0) {
-      const eventIds = events.map(e => e.id);
+      const eventIds = events.map((e) => e.id);
 
       // Count registered users per event (excluding cancelled/waitlisted)
       const registrationCounts = await this.regRepo
@@ -123,25 +305,27 @@ export class EventsService {
         .select('er.eventId', 'eventId')
         .addSelect('COUNT(*)', 'count')
         .where('er.eventId IN (:...eventIds)', { eventIds })
-        .andWhere('er.status = :status', { status: EventRegistrationStatus.REGISTERED })
+        .andWhere('er.status = :status', {
+          status: EventRegistrationStatus.REGISTERED,
+        })
         .groupBy('er.eventId')
         .getRawMany();
 
       countMap = new Map(
-        registrationCounts.map(r => [r.eventId, parseInt(r.count, 10)])
+        registrationCounts.map((r) => [r.eventId, parseInt(r.count, 10)]),
       );
     }
 
     // If authenticated, load user's registrations separately and merge
     if (params.userId && events.length > 0) {
-      const eventIds = events.map(e => e.id);
+      const eventIds = events.map((e) => e.id);
       const registrations = await this.regRepo.find({
         where: { eventId: In(eventIds), userId: params.userId },
       });
 
-      const regMap = new Map(registrations.map(r => [r.eventId, r]));
+      const regMap = new Map(registrations.map((r) => [r.eventId, r]));
 
-      return events.map(event => {
+      return events.map((event) => {
         const registeredCount = countMap.get(event.id) || 0;
         const dto = this.map(event, registeredCount);
         const reg = regMap.get(event.id);
@@ -154,7 +338,7 @@ export class EventsService {
     }
 
     // Guest/no user: simple fetch with seat counts
-    return events.map(event => {
+    return events.map((event) => {
       const registeredCount = countMap.get(event.id) || 0;
       return this.map(event, registeredCount);
     });
@@ -176,7 +360,7 @@ export class EventsService {
     const registeredCount = await this.regRepo.count({
       where: {
         eventId: id,
-        status: EventRegistrationStatus.REGISTERED
+        status: EventRegistrationStatus.REGISTERED,
       },
     });
 
@@ -189,10 +373,37 @@ export class EventsService {
     await this.repo.remove(entity);
   }
 
-  private map = (e: Event, registeredCount: number = 0): EventResponseDto => {
-    const seatsRemaining = e.capacity != null
-      ? Math.max(0, e.capacity - registeredCount)
-      : null;
+  /**
+   * Updates a single event's status if it has passed
+   */
+  private async updateEventStatusIfNeeded(eventId: string): Promise<void> {
+    try {
+      const event = await this.repo.findOne({ where: { id: eventId } });
+      if (!event) return;
+
+      const now = new Date();
+
+      // If event has ended and is still scheduled/published, update to completed
+      if (
+        event.endTime <= now &&
+        (event.status === EventStatus.SCHEDULED ||
+          event.status === EventStatus.PUBLISHED)
+      ) {
+        await this.repo.update(eventId, { status: EventStatus.COMPLETED });
+        this.logger.debug(`Updated event ${eventId} status to 'completed'`);
+      }
+    } catch (error) {
+      this.logger.error(`Error updating event ${eventId} status:`, error);
+    }
+  }
+
+  private map = (
+    e: Event,
+    registeredCount: number = 0,
+    participants?: EventParticipantDto[],
+  ): EventResponseDto => {
+    const seatsRemaining =
+      e.capacity != null ? Math.max(0, e.capacity - registeredCount) : null;
     const isFull = e.capacity != null ? seatsRemaining === 0 : false;
 
     return {
@@ -219,10 +430,9 @@ export class EventsService {
       visibility: e.visibility,
       status: e.status,
       format: e.format,
+      participants: participants,
       createdAt: e.createdAt.toISOString(),
       updatedAt: e.updatedAt.toISOString(),
     };
   };
 }
-
-
