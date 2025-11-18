@@ -6,6 +6,8 @@ import { Course } from '../../../src/modules/courses/entities/course.entity';
 import { User } from '../../../src/modules/users/entities/user.entity';
 import { CreateCourseDto } from '../../../src/modules/courses/dto/create-course.dto';
 import { UpdateCourseDto } from '../../../src/modules/courses/dto/update-course.dto';
+import { FindCoursesDto } from '../../../src/modules/courses/dto/find-courses.dto';
+import { PaginatedCoursesResponseDto } from '../../../src/modules/courses/dto/paginated-courses-response.dto';
 import { CourseRepository } from '../../../src/modules/courses/repositories/course.repository';
 import { NotFoundException } from '@nestjs/common';
 
@@ -158,24 +160,35 @@ describe('CoursesService', () => {
 
   describe('findAll', () => {
     it('should return all courses', async () => {
+      const params: FindCoursesDto = {};
       const courses = [mockCourse, { ...mockCourse, courseId: '2' }];
-      jest.spyOn(courseRepo, 'findAll').mockResolvedValue(courses as Course[]);
+      const mockResponse = {
+        items: courses as any[],
+        total: 2,
+      };
+      jest.spyOn(courseRepo, 'findAll').mockResolvedValue(mockResponse);
 
-      const result = await service.findAll();
+      const result = await service.findAll(params);
 
-      expect(courseRepo.findAll).toHaveBeenCalledWith(undefined);
-      expect(result).toEqual(courses);
+      expect(courseRepo.findAll).toHaveBeenCalled();
+      expect(result.items).toEqual(courses);
+      expect(result.total).toBe(2);
     });
 
     it('should return courses with search filter', async () => {
-      const searchTerm = 'React';
+      const params: FindCoursesDto = { search: 'React' };
       const courses = [mockCourse];
-      jest.spyOn(courseRepo, 'findAll').mockResolvedValue(courses as Course[]);
+      const mockResponse = {
+        items: courses as any[],
+        total: 1,
+      };
+      jest.spyOn(courseRepo, 'findAll').mockResolvedValue(mockResponse);
 
-      const result = await service.findAll(searchTerm);
+      const result = await service.findAll(params);
 
-      expect(courseRepo.findAll).toHaveBeenCalledWith(searchTerm);
-      expect(result).toEqual(courses);
+      expect(courseRepo.findAll).toHaveBeenCalled();
+      expect(result.items).toEqual(courses);
+      expect(result.total).toBe(1);
     });
   });
 

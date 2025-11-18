@@ -14,6 +14,7 @@ export enum HostRole {
 
 export enum EventStatus {
   PUBLISHED = 'published',
+  SCHEDULED = 'scheduled',
   COMPLETED = 'completed',
   CANCELLED = 'cancelled',
 }
@@ -28,6 +29,13 @@ export enum EventFormat {
   ONLINE = 'online',
   IN_PERSON = 'in_person',
   HYBRID = 'hybrid',
+}
+
+export enum MeetingPlatform {
+  GOOGLE_MEET = 'google_meet',
+  MICROSOFT_TEAMS = 'microsoft_teams',
+  ZOOM = 'zoom',
+  CUSTOM = 'custom',
 }
 
 @Entity('events')
@@ -59,6 +67,15 @@ export class Event {
   @Column({ type: 'varchar', length: 255, nullable: true, name: 'meeting_link' })
   meetingLink?: string | null;
 
+  @Column({ type: 'varchar', length: 255, nullable: true, name: 'meeting_id' })
+  meetingId?: string | null;
+
+  @Column({ type: 'varchar', length: 255, nullable: true, name: 'meeting_passcode' })
+  meetingPasscode?: string | null;
+
+  @Column({ type: 'enum', enum: MeetingPlatform, nullable: true, name: 'meeting_platform' })
+  meetingPlatform?: MeetingPlatform | null;
+
   @Column({ type: 'varchar', length: 500, nullable: true, name: 'image_url' })
   imageUrl?: string | null;
 
@@ -86,7 +103,7 @@ export class Event {
   @Column({ type: 'enum', enum: EventVisibility, default: EventVisibility.PUBLIC, name: 'visibility' })
   visibility: EventVisibility;
 
-  @Column({ type: 'enum', enum: EventStatus, default: EventStatus.PUBLISHED, name: 'status' })
+  @Column({ type: 'enum', enum: EventStatus, default: EventStatus.SCHEDULED, name: 'status' })
   status: EventStatus;
 
   @Column({ type: 'enum', enum: EventFormat, default: EventFormat.ONLINE, name: 'format' })

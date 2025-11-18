@@ -7,8 +7,6 @@ import { User } from '../users/entities/user.entity';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
 import { CourseProgress } from './resources/entities/course-progress.entity';
 import { LearnerActivity } from './entities/learner-activity.entity';
-import { Webinar } from './entities/webinar.entity';
-import { WebinarRegistration } from './entities/webinar-registration.entity';
 
 @Module({
   imports: [
@@ -18,8 +16,6 @@ import { WebinarRegistration } from './entities/webinar-registration.entity';
       CourseEnrollment,
       CourseProgress,
       LearnerActivity,
-      Webinar,
-      WebinarRegistration,
     ]),
   ],
   controllers: [LearnerDashboardController],

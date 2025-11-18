@@ -62,19 +62,19 @@ export class CreateLearnerDashboardTables1757000000000
 
     // Add webinar status enum constraint
     await queryRunner.query(`
-            ALTER TABLE "webinars" ADD CONSTRAINT "CHK_webinar_status" 
+            ALTER TABLE "webinars" ADD CONSTRAINT "CHK_webinar_status"
             CHECK ("status" IN ('scheduled', 'live', 'completed', 'cancelled'))
         `);
 
     // Add registration status enum constraint
     await queryRunner.query(`
-            ALTER TABLE "webinar_registrations" ADD CONSTRAINT "CHK_registration_status" 
+            ALTER TABLE "webinar_registrations" ADD CONSTRAINT "CHK_registration_status"
             CHECK ("registrationStatus" IN ('registered', 'attended', 'cancelled', 'no_show'))
         `);
 
     // Add activity type enum constraint
     await queryRunner.query(`
-            ALTER TABLE "learner_activities" ADD CONSTRAINT "CHK_activity_type" 
+            ALTER TABLE "learner_activities" ADD CONSTRAINT "CHK_activity_type"
             CHECK ("activityType" IN ('course_access', 'lesson_completion', 'quiz_attempt', 'assignment_submission', 'resource_download', 'video_watch', 'discussion_post', 'exam_attempt'))
         `);
 
@@ -119,27 +119,27 @@ export class CreateLearnerDashboardTables1757000000000
 
     // Add foreign key constraints
     await queryRunner.query(`
-            ALTER TABLE "webinars" ADD CONSTRAINT "FK_webinar_instructor" 
+            ALTER TABLE "webinars" ADD CONSTRAINT "FK_webinar_instructor"
             FOREIGN KEY ("instructorId") REFERENCES "lms_user"("user_id") ON DELETE CASCADE
         `);
 
     await queryRunner.query(`
-            ALTER TABLE "webinar_registrations" ADD CONSTRAINT "FK_webinar_registration_webinar" 
+            ALTER TABLE "webinar_registrations" ADD CONSTRAINT "FK_webinar_registration_webinar"
             FOREIGN KEY ("webinarId") REFERENCES "webinars"("webinarId") ON DELETE CASCADE
         `);
 
     await queryRunner.query(`
-            ALTER TABLE "webinar_registrations" ADD CONSTRAINT "FK_webinar_registration_user" 
+            ALTER TABLE "webinar_registrations" ADD CONSTRAINT "FK_webinar_registration_user"
             FOREIGN KEY ("userId") REFERENCES "lms_user"("user_id") ON DELETE CASCADE
         `);
 
     await queryRunner.query(`
-            ALTER TABLE "learner_activities" ADD CONSTRAINT "FK_learner_activity_user" 
+            ALTER TABLE "learner_activities" ADD CONSTRAINT "FK_learner_activity_user"
             FOREIGN KEY ("userId") REFERENCES "lms_user"("user_id") ON DELETE CASCADE
         `);
 
     await queryRunner.query(`
-            ALTER TABLE "learner_activities" ADD CONSTRAINT "FK_learner_activity_course" 
+            ALTER TABLE "learner_activities" ADD CONSTRAINT "FK_learner_activity_course"
             FOREIGN KEY ("courseId") REFERENCES "course"("course_id") ON DELETE SET NULL
         `);
   }
@@ -181,4 +181,3 @@ export class CreateLearnerDashboardTables1757000000000
     await queryRunner.query(`DROP TABLE "webinars"`);
   }
 }
-

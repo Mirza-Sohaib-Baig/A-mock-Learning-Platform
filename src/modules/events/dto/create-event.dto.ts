@@ -1,5 +1,6 @@
 import { IsUUID, IsOptional, IsString, IsEnum, IsBoolean, IsInt, IsPositive, IsISO8601, Length, MaxLength } from 'class-validator';
-import { EventType, HostRole, EventStatus, EventVisibility, EventFormat } from '../entities/event.entity';
+import { Transform } from 'class-transformer';
+import { EventType, HostRole, EventStatus, EventVisibility, EventFormat, MeetingPlatform } from '../entities/event.entity';
 
 export class CreateEventDto {
   @IsString()
@@ -25,6 +26,10 @@ export class CreateEventDto {
   hostRole: HostRole;
 
   @IsOptional()
+  @IsEnum(MeetingPlatform)
+  meetingPlatform?: MeetingPlatform;
+
+  @IsOptional()
   @IsString()
   @MaxLength(255)
   meetingLink?: string;
@@ -46,11 +51,21 @@ export class CreateEventDto {
   endTime: string;
 
   @IsOptional()
+  @Transform(({ value }) => {
+    if (value === '' || value === null || value === undefined) return undefined;
+    const num = parseInt(value, 10);
+    return isNaN(num) ? undefined : num;
+  })
   @IsInt()
   @IsPositive()
   capacity?: number;
 
   @IsOptional()
+  @Transform(({ value }) => {
+    if (value === '' || value === null || value === undefined) return undefined;
+    const num = parseInt(value, 10);
+    return isNaN(num) ? undefined : num;
+  })
   @IsInt()
   priceCents?: number;
 
@@ -60,6 +75,14 @@ export class CreateEventDto {
   currency?: string;
 
   @IsOptional()
+  @Transform(({ value }) => {
+    if (value === '' || value === null || value === undefined) return undefined;
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'string') {
+      return value.toLowerCase() === 'true' || value === '1';
+    }
+    return Boolean(value);
+  })
   @IsBoolean()
   registrationRequired?: boolean;
 

@@ -224,7 +224,7 @@ describe('Events Integration Tests', () => {
         status: EventRegistrationStatus.REGISTERED,
       });
 
-      registration.status = EventRegistrationStatus.ATTENDED;
+      (registration as any).status = EventRegistrationStatus.ATTENDED;
       registration.attendedAt = new Date();
       await registrationRepository.save(registration);
 

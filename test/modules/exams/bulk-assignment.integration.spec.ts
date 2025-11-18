@@ -3,7 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import * as request from 'supertest';
 import { AppModule } from '../../../src/app.module';
 import { DataSource } from 'typeorm';
-import { Exam } from '../../../src/modules/exams/entities/exam.entity';
+import { Exam, ExamType, ExamStatus } from '../../../src/modules/exams/entities/exam.entity';
 import { ExamTimeslot } from '../../../src/modules/exams/entities/exam-timeslot.entity';
 import { User } from '../../../src/modules/users/entities/user.entity';
 import { Course } from '../../../src/modules/courses/entities/course.entity';
@@ -47,7 +47,7 @@ describe('Bulk Exam Assignment (e2e)', () => {
         email: 'admin@test.com',
         password: 'password123'
       });
-    
+
     adminToken = adminResponse.body.access_token;
 
     // Create test course
@@ -55,7 +55,6 @@ describe('Bulk Exam Assignment (e2e)', () => {
       courseId: 'test-course-123',
       title: 'Test Course',
       description: 'Test course for bulk assignment',
-      status: 'published'
     });
     await dataSource.getRepository(Course).save(course);
     courseId = course.courseId;
@@ -64,9 +63,9 @@ describe('Bulk Exam Assignment (e2e)', () => {
     const student1 = dataSource.getRepository(User).create({
       userId: 'student-1-123',
       email: 'student1@test.com',
+      username: 'student1',
       firstName: 'Student',
       lastName: 'One',
-      role: Role.Student
     });
     await dataSource.getRepository(User).save(student1);
     student1Id = student1.userId;
@@ -74,9 +73,9 @@ describe('Bulk Exam Assignment (e2e)', () => {
     const student2 = dataSource.getRepository(User).create({
       userId: 'student-2-123',
       email: 'student2@test.com',
+      username: 'student2',
       firstName: 'Student',
       lastName: 'Two',
-      role: Role.Student
     });
     await dataSource.getRepository(User).save(student2);
     student2Id = student2.userId;
@@ -104,8 +103,8 @@ describe('Bulk Exam Assignment (e2e)', () => {
       title: 'Test Exam 1',
       description: 'First test exam',
       courseId,
-      examType: 'proctored',
-      status: 'published',
+      examType: ExamType.PROCTORED,
+      status: ExamStatus.PUBLISHED,
       duration: 60,
       maxAttempts: 1
     });
@@ -117,8 +116,8 @@ describe('Bulk Exam Assignment (e2e)', () => {
       title: 'Test Exam 2',
       description: 'Second test exam',
       courseId,
-      examType: 'proctored',
-      status: 'published',
+      examType: ExamType.PROCTORED,
+      status: ExamStatus.PUBLISHED,
       duration: 90,
       maxAttempts: 1
     });
@@ -257,9 +256,9 @@ describe('Bulk Exam Assignment (e2e)', () => {
       const unenrolledStudent = dataSource.getRepository(User).create({
         userId: 'unenrolled-123',
         email: 'unenrolled@test.com',
+        username: 'unenrolled',
         firstName: 'Unenrolled',
         lastName: 'Student',
-        role: Role.Student
       });
       await dataSource.getRepository(User).save(unenrolledStudent);
 
