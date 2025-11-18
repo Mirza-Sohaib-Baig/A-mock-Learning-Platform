@@ -535,6 +535,11 @@ Update an existing event. All fields are optional - only provided fields will be
 
 **Authentication:** Required (JWT Bearer token)
 
+**Content Types Supported:**
+
+- `application/json` - For updating event fields without images
+- `multipart/form-data` - For updating event fields with image uploads
+
 **Path Parameters:**
 
 | Parameter | Type          | Required | Description |
@@ -542,6 +547,8 @@ Update an existing event. All fields are optional - only provided fields will be
 | `id`      | string (UUID) | Yes      | Event ID    |
 
 **Request Body Structure:**
+
+For JSON requests:
 
 ```typescript
 UpdateEventDto {
@@ -567,7 +574,15 @@ UpdateEventDto {
 }
 ```
 
-**Request Example:**
+For multipart/form-data requests:
+
+- All fields above can be sent as form fields
+- `image` - Image file (field name must be `image`)
+  - Supported formats: JPG, JPEG, PNG, WebP, GIF
+  - Maximum file size: 5MB
+  - When a new image is uploaded, the old image is automatically deleted from S3
+
+**Request Example (JSON):**
 
 ```bash
 curl -X PATCH 'http://localhost:4000/api/events/550e8400-e29b-41d4-a716-446655440000' \
@@ -579,6 +594,26 @@ curl -X PATCH 'http://localhost:4000/api/events/550e8400-e29b-41d4-a716-44665544
     "status": "published"
   }'
 ```
+
+**Request Example (With Image Upload):**
+
+```bash
+curl -X PATCH 'http://localhost:4000/api/events/550e8400-e29b-41d4-a716-446655440000' \
+  -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...' \
+  -F 'title=Advanced JavaScript Workshop' \
+  -F 'capacity=75' \
+  -F 'status=published' \
+  -F 'image=@/path/to/new-banner-image.png'
+```
+
+**Image Upload Behavior:**
+
+- When you upload a new image via the `image` field, the system will:
+  1. Upload the new image to S3 storage
+  2. Automatically delete the old image from S3 (if one exists)
+  3. Update the event's `imageUrl` with the new image URL
+- If image upload fails and no `imageUrl` is provided in the request, the update will fail with a 400 error
+- If you want to remove an image, you can set `imageUrl` to `null` in a JSON request
 
 **Response Structure:**
 
@@ -621,9 +656,17 @@ EventResponseDto;
 **Status Codes:**
 
 - `200 OK` - Event updated successfully
-- `400 Bad Request` - Validation error
+- `400 Bad Request` - Validation error or image upload failure
 - `401 Unauthorized` - Missing or invalid token
+- `403 Forbidden` - Insufficient permissions
 - `404 Not Found` - Event not found
+
+**Notes:**
+
+- When updating with an image file, the old image is automatically deleted from S3 storage
+- Image uploads require `SPACES_BUCKET_NAME` or `EVENTS_BUCKET_NAME` environment variable to be configured
+- The endpoint supports both JSON and multipart/form-data content types
+- If updating without an image, you can use either JSON or multipart/form-data
 
 ---
 

@@ -93,6 +93,17 @@ export class EventsController {
     @Request() req: any,
   ) {
     const userId = req?.user?.userId;
+    // Log file upload info for debugging
+    if (imageFile) {
+      console.log('Image file received:', {
+        originalname: imageFile.originalname,
+        mimetype: imageFile.mimetype,
+        size: imageFile.size,
+        bufferLength: imageFile.buffer?.length,
+      });
+    } else {
+      console.log('No image file received in request');
+    }
     return this.eventsService.create(dto, userId, imageFile);
   }
 
@@ -137,8 +148,70 @@ export class EventsController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateEventDto) {
-    return this.eventsService.update(id, dto);
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.Admin, Role.SuperAdmin, Role.Instructor, Role.Editor)
+  @ApiBearerAuth()
+  @UseInterceptors(
+    FileInterceptor('image', {
+      limits: {
+        fileSize: 1024 * 1024 * 5, // 5MB
+      },
+      fileFilter: (req: any, file: Express.Multer.File, callback: any) => {
+        // Allowed file types for event banner images
+        const allowedMimeTypes = [
+          'image/jpeg',
+          'image/jpg',
+          'image/png',
+          'image/webp',
+          'image/gif',
+        ];
+
+        const allowedExtensions = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
+
+        // Check MIME type
+        if (allowedMimeTypes.includes(file.mimetype)) {
+          callback(null, true);
+          return;
+        }
+
+        // Check file extension as fallback
+        const fileExtension = file.originalname
+          .toLowerCase()
+          .substring(file.originalname.lastIndexOf('.'));
+        if (allowedExtensions.includes(fileExtension)) {
+          callback(null, true);
+          return;
+        }
+
+        callback(
+          new Error(
+            'Invalid file type. Only JPG, JPEG, PNG, WebP, and GIF images are allowed.',
+          ),
+          false,
+        );
+      },
+    }),
+  )
+  @ApiOperation({ summary: 'Update an existing event' })
+  @ApiConsumes('multipart/form-data', 'application/json')
+  @ApiResponse({ status: 200, description: 'Event updated successfully' })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Event not found' })
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateEventDto,
+    @UploadedFile() imageFile?: Express.Multer.File,
+  ) {
+    if (imageFile) {
+      console.log('Image file received for update:', {
+        originalname: imageFile.originalname,
+        mimetype: imageFile.mimetype,
+        size: imageFile.size,
+        bufferLength: imageFile.buffer?.length,
+      });
+    }
+    return this.eventsService.update(id, dto, imageFile);
   }
 
   @Delete(':id')

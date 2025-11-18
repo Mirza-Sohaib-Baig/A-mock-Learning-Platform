@@ -111,37 +111,53 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
 
     // Handle image file upload to S3
     if (imageFile) {
+      this.logger.log(
+        `Processing image upload: ${imageFile.originalname}, size: ${imageFile.size}, mimetype: ${imageFile.mimetype}`,
+      );
       try {
         const bucketName =
           this.configService.get<string>('SPACES_BUCKET_NAME') ||
           this.configService.get<string>('EVENTS_BUCKET_NAME');
 
+        this.logger.log(`Bucket name: ${bucketName || 'NOT CONFIGURED'}`);
+
         if (!bucketName) {
-          this.logger.warn(
-            'No bucket name configured for event images. Image will not be uploaded.',
+          this.logger.error(
+            'No bucket name configured for event images. Please set SPACES_BUCKET_NAME or EVENTS_BUCKET_NAME environment variable.',
           );
-        } else {
-          // Generate unique file path
-          const fileExtension =
-            imageFile.originalname.split('.').pop() || 'jpg';
-          const fileName = `events/${uuidv4()}.${fileExtension}`;
-
-          // Upload to S3
-          const uploadResult = await this.spacesService.uploadFileFromBuffer(
-            bucketName,
-            fileName,
-            imageFile.buffer,
-            imageFile.mimetype,
-            true, // Make public
+          throw new BadRequestException(
+            'Image upload failed: No bucket name configured. Please set SPACES_BUCKET_NAME or EVENTS_BUCKET_NAME environment variable.',
           );
-
-          imageUrl = uploadResult.url;
-          this.logger.log(`Event banner image uploaded to: ${imageUrl}`);
         }
+
+        if (!imageFile.buffer) {
+          this.logger.error('Image file buffer is missing');
+          throw new BadRequestException('Image file buffer is missing');
+        }
+
+        // Generate unique file path
+        const fileExtension = imageFile.originalname.split('.').pop() || 'jpg';
+        const fileName = `events/${uuidv4()}.${fileExtension}`;
+
+        this.logger.log(`Uploading image to S3: ${bucketName}/${fileName}`);
+
+        // Upload to S3
+        const uploadResult = await this.spacesService.uploadFileFromBuffer(
+          bucketName,
+          fileName,
+          imageFile.buffer,
+          imageFile.mimetype,
+          true, // Make public
+        );
+
+        imageUrl = uploadResult.url;
+        this.logger.log(
+          `Event banner image uploaded successfully to: ${imageUrl}`,
+        );
       } catch (error) {
         this.logger.error(
           `Failed to upload event banner image: ${error.message}`,
-          error,
+          error instanceof Error ? error.stack : undefined,
         );
         // If imageUrl was provided in DTO, use it; otherwise fail
         if (!dto.imageUrl) {
@@ -155,6 +171,8 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
           `Image upload failed, using provided imageUrl: ${dto.imageUrl}`,
         );
       }
+    } else {
+      this.logger.log('No image file provided in request');
     }
 
     // Create meeting on specified platform if platform is provided and format is online
@@ -220,6 +238,8 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       eventStatus = dto.status;
     }
 
+    this.logger.log(`Creating event with imageUrl: ${imageUrl || 'null'}`);
+
     const entity = this.repo.create({
       ...dtoWithoutStatus,
       startTime: new Date(dto.startTime),
@@ -238,6 +258,9 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       stripePriceId: dto.stripePriceId ?? null,
     });
     const saved = await this.repo.save(entity);
+    this.logger.log(
+      `Event created with ID: ${saved.id}, imageUrl: ${saved.imageUrl || 'null'}`,
+    );
     return this.map(saved, 0); // New events have no registrations
   }
 
@@ -453,17 +476,122 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  async update(id: string, dto: UpdateEventDto): Promise<EventResponseDto> {
+  async update(
+    id: string,
+    dto: UpdateEventDto,
+    imageFile?: Express.Multer.File,
+  ): Promise<EventResponseDto> {
     const entity = await this.repo.findOne({ where: { id } });
     if (!entity) throw new NotFoundException('Event not found');
 
+    let imageUrl: string | null = dto.imageUrl ?? entity.imageUrl ?? null;
+    const oldImageUrl = entity.imageUrl;
+
+    // Handle image file upload to S3 if a new image is provided
+    if (imageFile) {
+      this.logger.log(
+        `Processing image upload for event update: ${imageFile.originalname}, size: ${imageFile.size}, mimetype: ${imageFile.mimetype}`,
+      );
+      try {
+        const bucketName =
+          this.configService.get<string>('SPACES_BUCKET_NAME') ||
+          this.configService.get<string>('EVENTS_BUCKET_NAME');
+
+        this.logger.log(`Bucket name: ${bucketName || 'NOT CONFIGURED'}`);
+
+        if (!bucketName) {
+          this.logger.error(
+            'No bucket name configured for event images. Please set SPACES_BUCKET_NAME or EVENTS_BUCKET_NAME environment variable.',
+          );
+          throw new BadRequestException(
+            'Image upload failed: No bucket name configured. Please set SPACES_BUCKET_NAME or EVENTS_BUCKET_NAME environment variable.',
+          );
+        }
+
+        if (!imageFile.buffer) {
+          this.logger.error('Image file buffer is missing');
+          throw new BadRequestException('Image file buffer is missing');
+        }
+
+        // Generate unique file path
+        const fileExtension = imageFile.originalname.split('.').pop() || 'jpg';
+        const fileName = `events/${uuidv4()}.${fileExtension}`;
+
+        this.logger.log(`Uploading new image to S3: ${bucketName}/${fileName}`);
+
+        // Upload new image to S3
+        const uploadResult = await this.spacesService.uploadFileFromBuffer(
+          bucketName,
+          fileName,
+          imageFile.buffer,
+          imageFile.mimetype,
+          true, // Make public
+        );
+
+        imageUrl = uploadResult.url;
+        this.logger.log(
+          `New event banner image uploaded successfully to: ${imageUrl}`,
+        );
+
+        // Delete old image from S3 if it exists and is different from the new one
+        if (oldImageUrl && oldImageUrl !== imageUrl) {
+          try {
+            // Extract file path from the old image URL
+            // URL format: https://bucket-name.nyc3.digitaloceanspaces.com/events/filename.jpg
+            const urlObj = new URL(oldImageUrl);
+            const filePath = urlObj.pathname.substring(1); // Remove leading '/'
+            const oldBucketName =
+              this.spacesService.extractBucketNameFromUrl(oldImageUrl);
+
+            if (oldBucketName && filePath) {
+              this.logger.log(
+                `Deleting old image from S3: ${oldBucketName}/${filePath}`,
+              );
+              await this.spacesService.deleteFile(oldBucketName, filePath);
+              this.logger.log(`Old image deleted successfully: ${oldImageUrl}`);
+            } else {
+              this.logger.warn(
+                `Could not extract bucket name or file path from old image URL: ${oldImageUrl}`,
+              );
+            }
+          } catch (deleteError) {
+            // Log error but don't fail the update if old image deletion fails
+            this.logger.error(
+              `Failed to delete old image ${oldImageUrl}: ${deleteError.message}`,
+            );
+          }
+        }
+      } catch (error) {
+        this.logger.error(
+          `Failed to upload event banner image: ${error.message}`,
+          error instanceof Error ? error.stack : undefined,
+        );
+        // If imageUrl was provided in DTO, use it; otherwise fail
+        if (!dto.imageUrl) {
+          throw new BadRequestException(
+            `Failed to upload event banner image: ${error.message}`,
+          );
+        }
+        // If imageUrl was provided, continue with that instead
+        imageUrl = dto.imageUrl;
+        this.logger.warn(
+          `Image upload failed, using provided imageUrl: ${dto.imageUrl}`,
+        );
+      }
+    }
+
+    // Update entity with new data
     Object.assign(entity, {
       ...dto,
       startTime: dto.startTime ? new Date(dto.startTime) : entity.startTime,
       endTime: dto.endTime ? new Date(dto.endTime) : entity.endTime,
+      imageUrl, // Use the new uploaded image URL or keep existing one
     });
 
     const saved = await this.repo.save(entity);
+    this.logger.log(
+      `Event updated with ID: ${saved.id}, imageUrl: ${saved.imageUrl || 'null'}`,
+    );
 
     // Count registered users
     const registeredCount = await this.regRepo.count({
