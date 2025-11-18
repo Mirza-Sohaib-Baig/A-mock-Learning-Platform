@@ -30,6 +30,9 @@ describe('EventsController', () => {
     hostName: 'John Doe',
     hostRole: HostRole.INSTRUCTOR,
     meetingLink: 'https://meet.example.com/typescript',
+    meetingId: null,
+    meetingPasscode: null,
+    meetingPlatform: null,
     imageUrl: null,
     stripePriceId: 'price_1SQssLLv5NejGO8GwjMIrVyv',
     startTime: '2024-12-15T10:00:00Z',
@@ -80,11 +83,12 @@ describe('EventsController', () => {
         endTime: '2024-12-15T11:00:00Z',
       };
 
+      const mockReq = { user: { userId: 'user-123' } } as any;
       jest.spyOn(service, 'create').mockResolvedValue(mockEvent);
 
-      const result = await controller.create(createEventDto);
+      const result = await controller.create(createEventDto, mockReq);
 
-      expect(service.create).toHaveBeenCalledWith(createEventDto);
+      expect(service.create).toHaveBeenCalledWith(createEventDto, 'user-123');
       expect(result).toEqual(mockEvent);
     });
   });

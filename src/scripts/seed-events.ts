@@ -1,7 +1,14 @@
 import 'reflect-metadata';
 import AppDataSource from '../../data-source';
 import { Repository } from 'typeorm';
-import { Event, EventStatus, EventType, EventVisibility, HostRole, EventFormat } from '../modules/events/entities/event.entity';
+import {
+  Event,
+  EventStatus,
+  EventType,
+  EventVisibility,
+  HostRole,
+  EventFormat,
+} from '../modules/events/entities/event.entity';
 
 async function main(): Promise<void> {
   await AppDataSource.initialize();
@@ -9,7 +16,8 @@ async function main(): Promise<void> {
 
   const now = new Date();
 
-  const makeDate = (offsetHours: number) => new Date(now.getTime() + offsetHours * 60 * 60 * 1000);
+  const makeDate = (offsetHours: number) =>
+    new Date(now.getTime() + offsetHours * 60 * 60 * 1000);
 
   const samples: Partial<Event>[] = [
     {
@@ -26,7 +34,7 @@ async function main(): Promise<void> {
       currency: 'USD',
       registrationRequired: true,
       visibility: EventVisibility.PUBLIC,
-      status: EventStatus.PUBLISHED,
+      status: EventStatus.SCHEDULED,
       format: EventFormat.ONLINE,
       imageUrl: 'https://cdn.example.com/events/public-speaking.jpg',
       stripePriceId: 'price_1SQssLLv5NejGO8GwjMIrVyv',
@@ -45,7 +53,7 @@ async function main(): Promise<void> {
       currency: 'USD',
       registrationRequired: true,
       visibility: EventVisibility.ORG,
-      status: EventStatus.PUBLISHED,
+      status: EventStatus.SCHEDULED,
       format: EventFormat.HYBRID,
       imageUrl: 'https://cdn.example.com/events/career-coaching.jpg',
       stripePriceId: 'price_1SQssLLv5NejGO8GwjMIrVyv',
@@ -90,7 +98,8 @@ async function main(): Promise<void> {
     },
     {
       title: 'In-Person Workshop: Networking Fundamentals',
-      description: 'Learn effective networking strategies in a hands-on environment.',
+      description:
+        'Learn effective networking strategies in a hands-on environment.',
       type: EventType.GROUP_COACHING,
       hostName: 'David Martinez',
       hostRole: HostRole.INSTRUCTOR,
@@ -102,7 +111,7 @@ async function main(): Promise<void> {
       currency: 'USD',
       registrationRequired: true,
       visibility: EventVisibility.PUBLIC,
-      status: EventStatus.PUBLISHED,
+      status: EventStatus.SCHEDULED,
       format: EventFormat.IN_PERSON,
       imageUrl: 'https://cdn.example.com/events/networking-workshop.jpg',
       stripePriceId: 'price_1SQssLLv5NejGO8GwjMIrVyv',
@@ -206,7 +215,9 @@ async function main(): Promise<void> {
 
   // Upsert based on title + startTime to avoid duplicates if re-run
   for (const s of samples) {
-    const existing = await repo.findOne({ where: { title: s.title as string, startTime: s.startTime as Date } });
+    const existing = await repo.findOne({
+      where: { title: s.title as string, startTime: s.startTime as Date },
+    });
     if (existing) {
       // Update existing event with any new fields (like format)
       Object.assign(existing, s);
@@ -223,8 +234,8 @@ async function main(): Promise<void> {
 
 main().catch(async (err) => {
   console.error('❌ Failed to seed events:', err);
-  try { await AppDataSource.destroy(); } catch {}
+  try {
+    await AppDataSource.destroy();
+  } catch {}
   process.exit(1);
 });
-
-

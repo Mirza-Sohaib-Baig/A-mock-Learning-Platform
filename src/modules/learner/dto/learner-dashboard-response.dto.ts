@@ -200,41 +200,6 @@ export class AssignmentDto {
   score?: number;
 }
 
-export class WebinarDto {
-  @ApiProperty({ description: 'Webinar ID' })
-  webinarId: string;
-
-  @ApiProperty({ description: 'Webinar title' })
-  title: string;
-
-  @ApiProperty({ description: 'Webinar description', required: false })
-  description?: string;
-
-  @ApiProperty({ description: 'Scheduled date and time' })
-  scheduledDate: Date;
-
-  @ApiProperty({ description: 'Duration in minutes' })
-  duration: number;
-
-  @ApiProperty({ description: 'Instructor name' })
-  instructorName: string;
-
-  @ApiProperty({ description: 'Meeting link', required: false })
-  meetingLink?: string;
-
-  @ApiProperty({ description: 'Webinar image URL', required: false })
-  imageUrl?: string;
-
-  @ApiProperty({ description: 'Available slots' })
-  availableSlots: number;
-
-  @ApiProperty({
-    description: 'Registration status (if user is registered)',
-    required: false,
-  })
-  registrationStatus?: string;
-}
-
 export class LearnerDashboardResponseDto {
   @ApiProperty({
     type: ResumeCourseDtoResponse,
@@ -261,6 +226,10 @@ export class LearnerDashboardResponseDto {
   @ApiProperty({ type: [AssignmentDto], description: 'List of assignments' })
   assignments: AssignmentDto[];
 
-  @ApiProperty({ type: [WebinarDto], description: 'List of upcoming webinars' })
-  webinars: WebinarDto[];
+  @ApiProperty({
+    type: Array,
+    description: 'List of upcoming webinars (deprecated - use Events API with type=webinar instead)',
+    example: []
+  })
+  webinars: any[]; // Deprecated - use Events API with type=webinar instead
 }

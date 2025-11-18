@@ -100,30 +100,6 @@ export class AssignmentsFilterDto {
   sortOrder?: string = 'ASC';
 }
 
-export class WebinarsFilterDto {
-  @ApiProperty({
-    description: 'Filter webinars by status',
-    enum: ['upcoming', 'registered', 'all'],
-    required: false,
-    default: 'upcoming',
-  })
-  @IsOptional()
-  @IsIn(['upcoming', 'registered', 'all'])
-  status?: string = 'upcoming';
-
-  @ApiProperty({
-    description: 'Number of days to look ahead for upcoming webinars',
-    required: false,
-    default: 30,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(365)
-  daysAhead?: number = 30;
-}
-
 export class TrackCourseTimeDto {
   @ApiProperty({
     description: 'Course ID to track time for',

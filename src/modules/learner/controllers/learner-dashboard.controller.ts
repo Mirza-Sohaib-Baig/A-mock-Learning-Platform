@@ -26,12 +26,10 @@ import {
   ActivityHoursResponseDto,
   EnrolledCourseDto,
   AssignmentDto,
-  WebinarDto,
 } from '../dto/learner-dashboard-response.dto';
 import {
   ActivityHoursFilterDto,
   AssignmentsFilterDto,
-  WebinarsFilterDto,
   TrackCourseTimeDto,
 } from '../dto/learner-dashboard-filter.dto';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
@@ -62,7 +60,7 @@ export class LearnerDashboardController {
   @ApiOperation({
     summary: 'Get complete learner dashboard data',
     description:
-      'Retrieve all dashboard data including resume course, overview stats, activity hours, enrolled courses, assignments, and webinars for the authenticated learner.',
+      'Retrieve all dashboard data including resume course, overview stats, activity hours, enrolled courses, and assignments for the authenticated learner.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -259,40 +257,6 @@ export class LearnerDashboardController {
     return this.learnerDashboardService.getAssignments(userId, filterDto);
   }
 
-  @Get('webinars')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({
-    summary: 'Get upcoming webinars',
-    description: 'Retrieve list of upcoming webinars with filtering options.',
-  })
-  @ApiResponse({
-    status: HttpStatus.OK,
-    description: 'Webinars retrieved successfully',
-    type: [WebinarDto],
-  })
-  @ApiQuery({
-    name: 'status',
-    required: false,
-    description: 'Filter by webinar status',
-    enum: ['upcoming', 'registered', 'all'],
-    example: 'upcoming',
-  })
-  @ApiQuery({
-    name: 'daysAhead',
-    required: false,
-    description: 'Number of days to look ahead for upcoming webinars',
-    example: 30,
-  })
-  async getWebinars(
-    @Query() filterDto: WebinarsFilterDto,
-    @Req() req: AuthenticatedRequest,
-  ): Promise<WebinarDto[]> {
-    const userId = req.user?.userId;
-    if (!userId) {
-      throw new UnauthorizedException('User ID not found in request');
-    }
-    return this.learnerDashboardService.getWebinars(userId, filterDto);
-  }
 
   @Post('track-time')
   @HttpCode(HttpStatus.OK)

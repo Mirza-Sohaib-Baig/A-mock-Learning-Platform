@@ -103,7 +103,7 @@ describe('ScheduledCourseService', () => {
       jest.spyOn(userRepository, 'findOne').mockResolvedValue(mockUser as User);
       jest.spyOn(scheduledCourseRepository, 'create').mockReturnValue(mockScheduledCourse as ScheduledCourse);
       jest.spyOn(scheduledCourseRepository, 'save').mockResolvedValue(mockScheduledCourse as ScheduledCourse);
-      jest.spyOn(courseSessionRepository, 'save').mockResolvedValue([]);
+      jest.spyOn(courseSessionRepository, 'save').mockResolvedValue({} as any);
 
       const result = await service.createScheduledCourse(createDto, 'creator-123');
 

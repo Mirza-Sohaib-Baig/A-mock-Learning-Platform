@@ -134,7 +134,7 @@ describe('QuestionLibraryService', () => {
       mockQuestionLibraryRepository.create.mockReturnValue(expectedQuestion);
       mockQuestionLibraryRepository.save.mockResolvedValue(expectedQuestion);
 
-      const result = await service.create(minimalDto as CreateQuestionLibraryDto);
+      const result = await service.create(minimalDto as unknown as CreateQuestionLibraryDto);
 
       expect(questionLibraryRepository.create).toHaveBeenCalledWith(minimalDto);
       expect(questionLibraryRepository.save).toHaveBeenCalledWith(expectedQuestion);
@@ -223,10 +223,10 @@ describe('QuestionLibraryService', () => {
       mockQuestionLibraryRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
       mockQueryBuilder.getManyAndCount.mockResolvedValue([questions, total]);
 
-      const result = await service.findAll({ 
-        questionType: 'all', 
-        difficultyLevel: 'all', 
-        category: 'all' 
+      const result = await service.findAll({
+        questionType: 'all',
+        difficultyLevel: 'all',
+        category: 'all'
       });
 
       expect(questionLibraryRepository.createQueryBuilder).toHaveBeenCalledWith('question');
@@ -384,12 +384,12 @@ describe('QuestionLibraryService', () => {
         { ...mockExamQuestion, questionId: 'exam-question-2', questionLibraryId: 'question-2' }
       ];
       mockQuestionLibraryRepository.find.mockResolvedValue(questions);
-      
+
       // Mock create to return different objects for each call
       mockExamQuestionRepository.create
         .mockReturnValueOnce(examQuestions[0])
         .mockReturnValueOnce(examQuestions[1]);
-      
+
       mockExamQuestionRepository.save.mockResolvedValue(examQuestions);
 
       const result = await service.addQuestionsToExam('exam-1', addQuestionsDto);
@@ -425,7 +425,7 @@ describe('QuestionLibraryService', () => {
       const questions = [{ ...mockQuestion, questionId: 'question-1' }];
       const examQuestions = [mockExamQuestion];
       const dtoWithoutDefaults = { questionIds: ['question-1'] };
-      
+
       mockQuestionLibraryRepository.find.mockResolvedValue(questions);
       mockExamQuestionRepository.create.mockReturnValue(mockExamQuestion);
       mockExamQuestionRepository.save.mockResolvedValue(examQuestions);

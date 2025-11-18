@@ -1,10 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
-import { LearnerCoursesService } from '../../../src/modules/learner/courses/services/learner-courses.service';
-import { Course } from '../../../src/modules/courses/entities/course.entity';
-import { User } from '../../../src/modules/users/entities/user.entity';
-import { LearnerCoursesFilterDto } from '../../../src/modules/learner/courses/dto/learner-courses-filter.dto';
+import { LearnerCoursesService } from '../../../../src/modules/learner/courses/services/learner-courses.service';
+import { Course } from '../../../../src/modules/courses/entities/course.entity';
+import { User } from '../../../../src/modules/users/entities/user.entity';
+import { LearnerCoursesFilterDto, CourseLevel } from '../../../../src/modules/learner/courses/dto/learner-courses-filter.dto';
 
 describe('LearnerCoursesService', () => {
   let service: LearnerCoursesService;
@@ -28,6 +28,7 @@ describe('LearnerCoursesService', () => {
     orderBy: jest.fn().mockReturnThis(),
     skip: jest.fn().mockReturnThis(),
     take: jest.fn().mockReturnThis(),
+    groupBy: jest.fn().mockReturnThis(),
     getCount: jest.fn(),
     getRawMany: jest.fn(),
     getRawOne: jest.fn(),
@@ -120,7 +121,7 @@ describe('LearnerCoursesService', () => {
       mockQueryBuilder.getCount.mockResolvedValue(0);
       mockQueryBuilder.getRawMany.mockResolvedValue([]);
 
-      const filterDto: LearnerCoursesFilterDto = { level: 'Beginner' };
+      const filterDto: LearnerCoursesFilterDto = { level: CourseLevel.BEGINNER };
       await service.findAllCourses(filterDto);
 
       expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
@@ -224,4 +225,4 @@ describe('LearnerCoursesService', () => {
       });
     });
   });
-}); 
+});

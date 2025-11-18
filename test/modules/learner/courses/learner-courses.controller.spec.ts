@@ -1,8 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { LearnerCoursesController } from '../../../src/modules/learner/courses/controllers/learner-courses.controller';
-import { LearnerCoursesService } from '../../../src/modules/learner/courses/services/learner-courses.service';
-import { LearnerCoursesFilterDto } from '../../../src/modules/learner/courses/dto/learner-courses-filter.dto';
-import { PaginatedLearnerCoursesResponseDto, LearnerCourseResponseDto } from '../../../src/modules/learner/courses/dto/learner-courses-response.dto';
+import { LearnerCoursesController } from '../../../../src/modules/learner/courses/controllers/learner-courses.controller';
+import { LearnerCoursesService } from '../../../../src/modules/learner/courses/services/learner-courses.service';
+import { LearnerCoursesFilterDto } from '../../../../src/modules/learner/courses/dto/learner-courses-filter.dto';
+import { PaginatedLearnerCoursesResponseDto, LearnerCourseResponseDto } from '../../../../src/modules/learner/courses/dto/learner-courses-response.dto';
 
 describe('LearnerCoursesController', () => {
   let controller: LearnerCoursesController;
@@ -51,12 +51,13 @@ describe('LearnerCoursesController', () => {
       };
 
       const filterDto: LearnerCoursesFilterDto = { page: 1, limit: 10 };
+      const mockReq = { user: { userId: 'user-123' } } as any;
       mockLearnerCoursesService.findAllCourses.mockResolvedValue(mockResponse);
 
-      const result = await controller.getAllCourses(filterDto);
+      const result = await controller.getAllCourses(filterDto, mockReq);
 
       expect(result).toEqual(mockResponse);
-      expect(service.findAllCourses).toHaveBeenCalledWith(filterDto);
+      expect(service.findAllCourses).toHaveBeenCalledWith(filterDto, 'user-123', mockReq.user);
     });
 
     it('should handle search filter', async () => {
@@ -71,12 +72,13 @@ describe('LearnerCoursesController', () => {
       };
 
       const filterDto: LearnerCoursesFilterDto = { search: 'programming' };
+      const mockReq = { user: { userId: 'user-123' } } as any;
       mockLearnerCoursesService.findAllCourses.mockResolvedValue(mockResponse);
 
-      const result = await controller.getAllCourses(filterDto);
+      const result = await controller.getAllCourses(filterDto, mockReq);
 
       expect(result).toEqual(mockResponse);
-      expect(service.findAllCourses).toHaveBeenCalledWith(filterDto);
+      expect(service.findAllCourses).toHaveBeenCalledWith(filterDto, 'user-123', mockReq.user);
     });
   });
 
@@ -144,12 +146,13 @@ describe('LearnerCoursesController', () => {
       };
 
       const filterDto: LearnerCoursesFilterDto = { page: 1, limit: 10 };
+      const mockReq = { user: { userId: 'user-123' } } as any;
       mockLearnerCoursesService.findCoursesByInstructor.mockResolvedValue(mockResponse);
 
-      const result = await controller.getCoursesByInstructor('1', filterDto);
+      const result = await controller.getCoursesByInstructor('1', filterDto, mockReq);
 
       expect(result).toEqual(mockResponse);
-      expect(service.findCoursesByInstructor).toHaveBeenCalledWith('1', filterDto);
+      expect(service.findCoursesByInstructor).toHaveBeenCalledWith('1', filterDto, 'user-123');
     });
   });
-}); 
+});

@@ -1,4 +1,14 @@
-import { EventType, HostRole, EventStatus, EventVisibility, EventFormat } from '../entities/event.entity';
+import { EventType, HostRole, EventStatus, EventVisibility, EventFormat, MeetingPlatform } from '../entities/event.entity';
+
+export class EventParticipantDto {
+  userId: string;
+  username: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  imageUrl: string | null;
+  registeredAt: string;
+}
 
 export class EventResponseDto {
   id: string;
@@ -9,6 +19,9 @@ export class EventResponseDto {
   hostName: string;
   hostRole: HostRole;
   meetingLink: string | null;
+  meetingId: string | null;
+  meetingPasscode: string | null;
+  meetingPlatform: MeetingPlatform | null;
   imageUrl: string | null;
   stripePriceId: string | null;
   startTime: string;
@@ -24,6 +37,7 @@ export class EventResponseDto {
   format: EventFormat;
   registrationStatus?: 'registered' | 'waitlisted' | 'cancelled' | 'attended' | 'no_show' | null;
   isRegistered?: boolean;
+  participants?: EventParticipantDto[];
   createdAt: string;
   updatedAt: string;
 }

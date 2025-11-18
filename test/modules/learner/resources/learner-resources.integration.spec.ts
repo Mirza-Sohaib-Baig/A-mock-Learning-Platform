@@ -7,7 +7,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as request from 'supertest';
 import { LearnerResourcesModule } from '../../../../src/modules/learner/resources/learner-resources.module';
-import { Resource } from '../../../../src/modules/resources/entities/resource.entity';
+import { Resource, ResourceFormat } from '../../../../src/modules/resources/entities/resource.entity';
 import { UserResourceInteraction, InteractionType } from '../../../../src/modules/learner/resources/entities/user-resource-interaction.entity';
 import { User } from '../../../../src/modules/users/entities/user.entity';
 import { Course } from '../../../../src/modules/courses/entities/course.entity';
@@ -63,7 +63,7 @@ describe('LearnerResourcesModule (Integration)', () => {
     resourceId: 'resource-123',
     title: 'Test Resource',
     content: 'Test content',
-    format: 'PDF',
+    format: ResourceFormat.PDF,
     isActive: true,
     downloadCount: 0,
     viewCount: 0,
@@ -86,7 +86,7 @@ describe('LearnerResourcesModule (Integration)', () => {
         TypeOrmModule.forRoot({
           type: 'postgres',
           host: process.env.DB_HOST || 'localhost',
-          port: parseInt(process.env.DB_PORT) || 5432,
+          port: parseInt(process.env.DB_PORT || '5432') || 5432,
           username: process.env.DB_USERNAME || 'test',
           password: process.env.DB_PASSWORD || 'test',
           database: process.env.DB_DATABASE || 'test_db',
@@ -215,7 +215,8 @@ describe('LearnerResourcesModule (Integration)', () => {
 
     it('should increment view count', async () => {
       const resource = await resourceRepository.findOne({ where: { resourceId: 'resource-123' } });
-      const initialViewCount = resource.viewCount;
+      expect(resource).not.toBeNull();
+      const initialViewCount = resource!.viewCount;
 
       await request(app.getHttpServer())
         .get('/api/learner/resources/resource-123')
@@ -223,7 +224,8 @@ describe('LearnerResourcesModule (Integration)', () => {
         .expect(200);
 
       const updatedResource = await resourceRepository.findOne({ where: { resourceId: 'resource-123' } });
-      expect(updatedResource.viewCount).toBe(initialViewCount + 1);
+      expect(updatedResource).not.toBeNull();
+      expect(updatedResource!.viewCount).toBe(initialViewCount + 1);
     });
 
     it('should return 404 for non-existent resource', async () => {
@@ -279,8 +281,8 @@ describe('LearnerResourcesModule (Integration)', () => {
           interactionType: InteractionType.LIKE,
         },
       });
-      expect(interaction).toBeDefined();
-      expect(interaction.isActive).toBe(true);
+      expect(interaction).not.toBeNull();
+      expect(interaction!.isActive).toBe(true);
     });
 
     it('should toggle existing like', async () => {
@@ -330,7 +332,8 @@ describe('LearnerResourcesModule (Integration)', () => {
   describe('POST /api/learner/resources/:id/increment-download', () => {
     it('should increment download count', async () => {
       const resource = await resourceRepository.findOne({ where: { resourceId: 'resource-123' } });
-      const initialDownloadCount = resource.downloadCount;
+      expect(resource).not.toBeNull();
+      const initialDownloadCount = resource!.downloadCount;
 
       await request(app.getHttpServer())
         .post('/api/learner/resources/resource-123/increment-download')
@@ -338,7 +341,8 @@ describe('LearnerResourcesModule (Integration)', () => {
         .expect(200);
 
       const updatedResource = await resourceRepository.findOne({ where: { resourceId: 'resource-123' } });
-      expect(updatedResource.downloadCount).toBe(initialDownloadCount + 1);
+      expect(updatedResource).not.toBeNull();
+      expect(updatedResource!.downloadCount).toBe(initialDownloadCount + 1);
     });
   });
 

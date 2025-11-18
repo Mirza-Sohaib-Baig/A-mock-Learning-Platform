@@ -28,6 +28,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { ReportsModule } from './modules/reports/reports.module';
 import { EventsModule } from './modules/events/events.module';
 import { SupportModule } from './modules/support/support.module';
+import { MeetingsModule } from './modules/meetings/meetings.module';
 
 @Module({
   imports: [
@@ -68,8 +69,9 @@ import { SupportModule } from './modules/support/support.module';
     ReportsModule, // Added ReportsModule
     EventsModule, // Added EventsModule
     SupportModule, // Added SupportModule
+    MeetingsModule, // Added MeetingsModule
   ],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule { }
+export class AppModule {}

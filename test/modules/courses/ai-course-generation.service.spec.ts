@@ -9,9 +9,9 @@ import { ConversationMessage } from '../../../src/modules/courses/entities/conve
 import { CourseContentSnapshot } from '../../../src/modules/courses/entities/course-content-snapshot.entity';
 import { Course } from '../../../src/modules/courses/entities/course.entity';
 import { User } from '../../../src/modules/users/entities/user.entity';
-import { 
-  GenerateCourseContentDto, 
-  ModifyCourseContentDto, 
+import {
+  GenerateCourseContentDto,
+  ModifyCourseContentDto,
   SaveCourseContentDto,
   DifficultyLevel,
   ModificationType
@@ -550,8 +550,6 @@ describe('AiCourseGenerationService', () => {
     it('should handle rate limit errors', async () => {
       const generateDto: GenerateCourseContentDto = {
         courseId: 'course-123',
-        title: 'Test Course',
-        description: 'Test Description',
         userPrompt: 'Create a course about JavaScript',
       };
 
@@ -573,8 +571,6 @@ describe('AiCourseGenerationService', () => {
     it('should handle authentication errors', async () => {
       const generateDto: GenerateCourseContentDto = {
         courseId: 'course-123',
-        title: 'Test Course',
-        description: 'Test Description',
         userPrompt: 'Create a course about JavaScript',
       };
 
@@ -596,8 +592,6 @@ describe('AiCourseGenerationService', () => {
     it('should handle timeout errors', async () => {
       const generateDto: GenerateCourseContentDto = {
         courseId: 'course-123',
-        title: 'Test Course',
-        description: 'Test Description',
         userPrompt: 'Create a course about JavaScript',
       };
 
@@ -617,8 +611,6 @@ describe('AiCourseGenerationService', () => {
     it('should validate generated content structure', async () => {
       const generateDto: GenerateCourseContentDto = {
         courseId: 'course-123',
-        title: 'Test Course',
-        description: 'Test Description',
         userPrompt: 'Create a course about JavaScript',
       };
 
@@ -653,8 +645,6 @@ describe('AiCourseGenerationService', () => {
     it('should validate required fields in generated content', async () => {
       const generateDto: GenerateCourseContentDto = {
         courseId: 'course-123',
-        title: 'Test Course',
-        description: 'Test Description',
         userPrompt: 'Create a course about JavaScript',
       };
 
@@ -691,4 +681,4 @@ describe('AiCourseGenerationService', () => {
       );
     });
   });
-}); 
+});
