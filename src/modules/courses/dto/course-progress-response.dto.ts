@@ -332,6 +332,30 @@ export class CourseProgressSummaryDto {
   preAssessmentExamId?: string;
 
   @ApiProperty({
+    description: 'Whether course requires post-assessment',
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  postAssessmentRequired?: boolean;
+
+  @ApiProperty({
+    description: 'Whether user has completed post-assessment',
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  postAssessmentCompleted?: boolean;
+
+  @ApiProperty({
+    description: 'Post-assessment exam ID if exists',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  postAssessmentExamId?: string;
+
+  @ApiProperty({
     description: 'When course was last accessed',
     required: false,
   })

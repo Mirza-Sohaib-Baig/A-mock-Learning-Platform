@@ -2475,13 +2475,15 @@ export class ExamsService {
         throw new NotFoundException('Exam not found for this course');
       }
 
-      // Check if this is a pre-assessment
+      // Check if this is a pre-assessment or post-assessment
       const isPreAssessment = exam.examCategory === ExamCategory.PRE_ASSESSMENT;
+      const isPostAssessment = exam.examCategory === ExamCategory.POST_ASSESSMENT;
+      const isAssessment = isPreAssessment || isPostAssessment;
 
-      // For pre-assessments, allow booking regardless of status or isActive flag
+      // For assessments, allow booking regardless of status or isActive flag
       // (they're meant to be available immediately, even in DRAFT status)
       // For regular exams, they must be published and active
-      if (!isPreAssessment) {
+      if (!isAssessment) {
         if (exam.status !== ExamStatus.PUBLISHED || !exam.isActive) {
           const statusDetails = `Exam status: ${exam.status}, isActive: ${exam.isActive}`;
           this.logger.warn(
@@ -2492,11 +2494,11 @@ export class ExamsService {
           );
         }
       }
-      // Pre-assessments can be booked in any status (DRAFT, PUBLISHED, etc.) and regardless of isActive flag
+      // Assessments can be booked in any status (DRAFT, PUBLISHED, etc.) and regardless of isActive flag
 
-      // For pre-assessments, enrollment is not required (they can take it before enrolling)
+      // For assessments, enrollment is not required (they can take it before enrolling)
       // For regular exams, enrollment is required
-      if (!isPreAssessment) {
+      if (!isAssessment) {
         const enrollment = await queryRunner.manager.findOne(CourseEnrollment, {
           where: {
             userId,
@@ -2515,9 +2517,9 @@ export class ExamsService {
         }
       }
 
-      // For pre-assessments, timeslotId is optional
+      // For assessments, timeslotId is optional
       // For regular exams, timeslotId is required
-      if (!isPreAssessment) {
+      if (!isAssessment) {
         if (!timeslotId || timeslotId.trim() === '') {
           throw new BadRequestException(
             'timeslotId is required for regular exams',
@@ -2575,12 +2577,12 @@ export class ExamsService {
       }
 
       // Check if user already has a booking for this exam
-      // For pre-assessments without timeslots, check for any booking with null timeslotId
+      // For assessments without timeslots, check for any booking with null timeslotId
       // For regular exams, check for any booking
       const existingExamBookingQuery: any = { userId, examId };
       
-      // For pre-assessments without timeslots, also check that timeslotId is null
-      if (isPreAssessment && (!timeslotId || timeslotId.trim() === '')) {
+      // For assessments without timeslots, also check that timeslotId is null
+      if (isAssessment && (!timeslotId || timeslotId.trim() === '')) {
         existingExamBookingQuery.timeslotId = null;
       }
 
@@ -2592,18 +2594,18 @@ export class ExamsService {
         },
       );
 
-      // For pre-assessments, if a booking already exists, return it instead of throwing an error
+      // For assessments, if a booking already exists, return it instead of throwing an error
       // This allows users to click "Begin" multiple times and just start the exam
-      if (isPreAssessment && existingExamBooking && existingExamBooking.status !== BookingStatus.CANCELLED) {
+      if (isAssessment && existingExamBooking && existingExamBooking.status !== BookingStatus.CANCELLED) {
         await queryRunner.rollbackTransaction();
         this.logger.log(
-          `User ${userId} already has a booking for pre-assessment ${examId}, returning existing booking`,
+          `User ${userId} already has a booking for assessment ${examId}, returning existing booking`,
         );
         return existingExamBooking;
       }
 
       // For regular exams, prevent multiple bookings
-      if (!isPreAssessment && existingExamBooking && existingExamBooking.status !== BookingStatus.CANCELLED) {
+      if (!isAssessment && existingExamBooking && existingExamBooking.status !== BookingStatus.CANCELLED) {
         throw new ConflictException(
           'User already has an active booking for this exam',
         );
@@ -2706,9 +2708,9 @@ export class ExamsService {
           courseId,
           examId,
           timeslotId: timeslotId && timeslotId.trim() !== '' ? timeslotId : null,
-          status: isPreAssessment
+          status: isAssessment
             ? BookingStatus.BOOKED
-            : BookingStatus.BOOKED, // Pre-assessments are immediately available
+            : BookingStatus.BOOKED, // Assessments are immediately available
           bookingDate: new Date(),
           bookingDetails: bookingDetails || null,
         });
@@ -2716,7 +2718,7 @@ export class ExamsService {
         savedBooking = await queryRunner.manager.save(ExamBooking, newBooking);
 
         this.logger.log(
-          `Created new booking ${savedBooking.bookingId} for user ${userId}${isPreAssessment ? ' (pre-assessment)' : ''}`,
+          `Created new booking ${savedBooking.bookingId} for user ${userId}${isAssessment ? ' (assessment)' : ''}`,
         );
       }
 
@@ -5448,6 +5450,67 @@ export class ExamsService {
         error.stack,
       );
       // On error, return false to be safe (content will be locked)
+      return false;
+    }
+  }
+
+  /**
+   * Get post-assessment exam for a course
+   */
+  async getPostAssessmentForCourse(courseId: string): Promise<Exam | null> {
+    try {
+      const postAssessment = await this.examRepository.findOne({
+        where: {
+          courseId,
+          examCategory: ExamCategory.POST_ASSESSMENT,
+        },
+      });
+
+      return postAssessment || null;
+    } catch (error) {
+      this.logger.error(
+        `Failed to get post-assessment for course ${courseId}: ${error.message}`,
+        error.stack,
+      );
+      return null;
+    }
+  }
+
+  /**
+   * Check if user has completed the post-assessment for a course
+   */
+  async hasCompletedPostAssessment(
+    userId: string,
+    courseId: string,
+  ): Promise<boolean> {
+    try {
+      // First, check if course has a post-assessment
+      const postAssessment = await this.getPostAssessmentForCourse(courseId);
+
+      if (!postAssessment) {
+        // No post-assessment exists, so user is considered to have "completed" it
+        return true;
+      }
+
+      // Check if user has a completed attempt
+      const completedAttempt = await this.examInstanceRepository.findOne({
+        where: {
+          userId,
+          examId: postAssessment.examId,
+          status: In([
+            ExamInstanceStatus.SUBMITTED,
+            ExamInstanceStatus.GRADED,
+          ]),
+        },
+      });
+
+      return !!completedAttempt;
+    } catch (error) {
+      this.logger.error(
+        `Failed to check post-assessment completion for user ${userId} in course ${courseId}: ${error.message}`,
+        error.stack,
+      );
+      // On error, return false to be safe (course won't be marked complete)
       return false;
     }
   }
