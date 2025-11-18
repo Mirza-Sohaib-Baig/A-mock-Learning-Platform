@@ -50,6 +50,9 @@ export class RQAssessmentResponse {
     percentage: number;
     classification: 'Low' | 'Developing' | 'Strong';
     definition: string;
+    your_result?: string;
+    how_others_may_see_you?: string;
+    quick_tip?: string;
   }> | null;
 
   @Column({ type: 'decimal', precision: 5, scale: 2, nullable: true, name: 'overall_resilience_index' })
