@@ -391,5 +391,15 @@ export class RQResilienceController {
   async getAssessmentScores(@Param('responseId') responseId: string, @Request() req: any) {
     return this.rqResilienceService.getAssessmentScores(responseId, req.user.userId, req.user);
   }
+
+  @Get('learner/responses/:responseId/questions-with-answers')
+  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Get all questions with their answers grouped by sections with scores' })
+  @ApiResponse({ status: 200, description: 'Questions with answers retrieved successfully' })
+  @ApiResponse({ status: 404, description: 'Response not found' })
+  async getQuestionsWithAnswers(@Param('responseId') responseId: string, @Request() req: any) {
+    return this.rqResilienceService.getQuestionsWithAnswers(responseId, req.user.userId, req.user);
+  }
 }
 

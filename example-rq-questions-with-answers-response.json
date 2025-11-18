@@ -1,0 +1,210 @@
+{
+  "responseId": "550e8400-e29b-41d4-a716-446655440000",
+  "assessmentId": "660e8400-e29b-41d4-a716-446655440001",
+  "assessmentTitle": "Resilience Quotient Assessment 2024",
+  "status": "completed",
+  "careerStage": "Individual Contributor",
+  "submittedAt": "2024-11-18T10:30:45.123Z",
+  "overallResilienceIndex": 7.1,
+  "sections": [
+    {
+      "sectionId": "770e8400-e29b-41d4-a716-446655440010",
+      "sectionName": "Voice & Contribution",
+      "sectionDescription": "Measures your ability to communicate effectively, contribute ideas, and feel heard in team settings.",
+      "sectionOrder": 1,
+      "score": 7.1,
+      "questions": [
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440100",
+          "questionText": "I understand my role on projects.",
+          "questionOrder": 1,
+          "response": 6
+        },
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440101",
+          "questionText": "I take initiative to offer suggestions",
+          "questionOrder": 2,
+          "response": 8
+        },
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440102",
+          "questionText": "I speak up even when I'm unsure of the outcome.",
+          "questionOrder": 3,
+          "response": 5
+        },
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440103",
+          "questionText": "I feel heard when I share my perspective.",
+          "questionOrder": 4,
+          "response": 7
+        }
+      ]
+    },
+    {
+      "sectionId": "770e8400-e29b-41d4-a716-446655440011",
+      "sectionName": "Clarity & Expectations",
+      "sectionDescription": "Measures your understanding of goals, expectations, and clarity in your work environment.",
+      "sectionOrder": 2,
+      "score": 6.8,
+      "questions": [
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440110",
+          "questionText": "I understand what is expected of me at work.",
+          "questionOrder": 1,
+          "response": 7
+        },
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440111",
+          "questionText": "My goals are clearly defined.",
+          "questionOrder": 2,
+          "response": 6
+        },
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440112",
+          "questionText": "I know how my work contributes to organizational goals.",
+          "questionOrder": 3,
+          "response": 7
+        },
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440113",
+          "questionText": "Expectations are communicated clearly to me.",
+          "questionOrder": 4,
+          "response": 7
+        }
+      ]
+    },
+    {
+      "sectionId": "770e8400-e29b-41d4-a716-446655440012",
+      "sectionName": "Respect & Inclusion",
+      "sectionDescription": "Measures feelings of respect, value, and inclusion in the workplace.",
+      "sectionOrder": 3,
+      "score": 8.1,
+      "questions": [
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440120",
+          "questionText": "I feel respected by my colleagues.",
+          "questionOrder": 1,
+          "response": 8
+        },
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440121",
+          "questionText": "I feel valued for my contributions.",
+          "questionOrder": 2,
+          "response": 8
+        },
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440122",
+          "questionText": "I feel included in important decisions.",
+          "questionOrder": 3,
+          "response": 8
+        },
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440123",
+          "questionText": "My perspective is valued regardless of my background.",
+          "questionOrder": 4,
+          "response": 9
+        }
+      ]
+    },
+    {
+      "sectionId": "770e8400-e29b-41d4-a716-446655440013",
+      "sectionName": "Feedback & Growth",
+      "sectionDescription": "Measures opportunities for feedback, development, and professional growth.",
+      "sectionOrder": 4,
+      "score": 6.7,
+      "questions": [
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440130",
+          "questionText": "I receive regular feedback on my performance.",
+          "questionOrder": 1,
+          "response": 6
+        },
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440131",
+          "questionText": "I have opportunities to learn and grow.",
+          "questionOrder": 2,
+          "response": 7
+        },
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440132",
+          "questionText": "Feedback helps me improve my work.",
+          "questionOrder": 3,
+          "response": 7
+        },
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440133",
+          "questionText": "I feel supported in my professional development.",
+          "questionOrder": 4,
+          "response": 7
+        }
+      ]
+    },
+    {
+      "sectionId": "770e8400-e29b-41d4-a716-446655440014",
+      "sectionName": "Adaptability & Support",
+      "sectionDescription": "Measures ability to adapt to change and the support received during transitions.",
+      "sectionOrder": 5,
+      "score": 6.2,
+      "questions": [
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440140",
+          "questionText": "I adapt well to changes at work.",
+          "questionOrder": 1,
+          "response": 6
+        },
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440141",
+          "questionText": "I receive support when facing challenges.",
+          "questionOrder": 2,
+          "response": 6
+        },
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440142",
+          "questionText": "Change is communicated effectively.",
+          "questionOrder": 3,
+          "response": 7
+        },
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440143",
+          "questionText": "I have the resources I need to handle change.",
+          "questionOrder": 4,
+          "response": 6
+        }
+      ]
+    },
+    {
+      "sectionId": "770e8400-e29b-41d4-a716-446655440015",
+      "sectionName": "Trust & Accountability",
+      "sectionDescription": "Measures trust in leadership and sense of accountability in the organization.",
+      "sectionOrder": 6,
+      "score": 7.1,
+      "questions": [
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440150",
+          "questionText": "I trust my manager to support me.",
+          "questionOrder": 1,
+          "response": 7
+        },
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440151",
+          "questionText": "Leadership is transparent in their decisions.",
+          "questionOrder": 2,
+          "response": 7
+        },
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440152",
+          "questionText": "People are held accountable for their actions.",
+          "questionOrder": 3,
+          "response": 7
+        },
+        {
+          "questionId": "880e8400-e29b-41d4-a716-446655440153",
+          "questionText": "I trust the organization to do what's right.",
+          "questionOrder": 4,
+          "response": 7
+        }
+      ]
+    }
+  ]
+}
+

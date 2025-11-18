@@ -1,0 +1,161 @@
+### RQ Resilience - Questions with Answers API Test File
+### Use this file with REST Client extension in VS Code or similar HTTP client
+
+### Variables
+@baseUrl = http://localhost:3000
+@token = YOUR_JWT_TOKEN_HERE
+@responseId = YOUR_RESPONSE_ID_HERE
+
+### ===================================================================
+### 1. Get Available Assessments (to find assessment IDs)
+### ===================================================================
+GET {{baseUrl}}/rq-resilience/learner/assessments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+### ===================================================================
+### 2. Check if User Has Response for an Assessment
+### ===================================================================
+# Replace :assessmentId with actual assessment ID
+GET {{baseUrl}}/rq-resilience/learner/assessments/ASSESSMENT_ID_HERE/response
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+### ===================================================================
+### 3. Start a New Assessment (if needed)
+### ===================================================================
+# Replace :assessmentId with actual assessment ID
+POST {{baseUrl}}/rq-resilience/assessments/ASSESSMENT_ID_HERE/start
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+### ===================================================================
+### 4. NEW API: Get Questions with Answers (Main Endpoint)
+### ===================================================================
+GET {{baseUrl}}/rq-resilience/learner/responses/{{responseId}}/questions-with-answers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+### ===================================================================
+### 5. Get Questions with Progress (Existing Endpoint for Comparison)
+### ===================================================================
+GET {{baseUrl}}/rq-resilience/learner/responses/{{responseId}}/questions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+### ===================================================================
+### 6. Get Assessment Results (Existing Endpoint for Comparison)
+### ===================================================================
+GET {{baseUrl}}/rq-resilience/learner/responses/{{responseId}}/results
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+### ===================================================================
+### 7. Get Assessment Scores Only (Existing Endpoint for Comparison)
+### ===================================================================
+GET {{baseUrl}}/rq-resilience/learner/responses/{{responseId}}/scores
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+### ===================================================================
+### 8. Get Response Details (Existing Endpoint)
+### ===================================================================
+GET {{baseUrl}}/rq-resilience/responses/{{responseId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+### ===================================================================
+### Example: Complete Flow
+### ===================================================================
+
+### Step 1: Login to get JWT token
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "password": "password123"
+}
+
+### Step 2: Get available assessments
+GET {{baseUrl}}/rq-resilience/learner/assessments
+Authorization: Bearer {{token}}
+
+### Step 3: Check existing response or start new assessment
+POST {{baseUrl}}/rq-resilience/assessments/ASSESSMENT_ID/start
+Authorization: Bearer {{token}}
+
+### Step 4: Submit some answers (if testing in-progress)
+POST {{baseUrl}}/rq-resilience/responses/{{responseId}}/answers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "answers": [
+    {
+      "questionId": "QUESTION_ID_1",
+      "answerValue": 7
+    },
+    {
+      "questionId": "QUESTION_ID_2",
+      "answerValue": 8
+    }
+  ],
+  "currentQuestionIndex": 2
+}
+
+### Step 5: Set career stage (required before submission)
+POST {{baseUrl}}/rq-resilience/responses/{{responseId}}/career-stage
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "careerStage": "Individual Contributor"
+}
+
+### Step 6: Submit the assessment (once all questions answered)
+POST {{baseUrl}}/rq-resilience/responses/{{responseId}}/submit
+Authorization: Bearer {{token}}
+
+### Step 7: Get questions with answers (NEW API - your requested endpoint)
+GET {{baseUrl}}/rq-resilience/learner/responses/{{responseId}}/questions-with-answers
+Authorization: Bearer {{token}}
+
+### ===================================================================
+### Testing with Different User Roles
+### ===================================================================
+
+### Admin - Can create and manage assessments
+GET {{baseUrl}}/rq-resilience/assessments
+Authorization: Bearer {{token}}
+
+### Learner/Student - Can take assessments and view own results
+GET {{baseUrl}}/rq-resilience/learner/assessments
+Authorization: Bearer {{token}}
+
+### ===================================================================
+### Error Cases to Test
+### ===================================================================
+
+### Test 1: Invalid Response ID (should return 404)
+GET {{baseUrl}}/rq-resilience/learner/responses/00000000-0000-0000-0000-000000000000/questions-with-answers
+Authorization: Bearer {{token}}
+
+### Test 2: Missing Authorization (should return 401)
+GET {{baseUrl}}/rq-resilience/learner/responses/{{responseId}}/questions-with-answers
+Content-Type: application/json
+
+### Test 3: Invalid Token (should return 401)
+GET {{baseUrl}}/rq-resilience/learner/responses/{{responseId}}/questions-with-answers
+Authorization: Bearer invalid_token_here
+Content-Type: application/json
+
+### ===================================================================
+### Notes
+### ===================================================================
+# 1. Replace {{token}} with your actual JWT token from login
+# 2. Replace {{responseId}} with actual response ID from starting an assessment
+# 3. The new endpoint works for both in-progress and completed assessments
+# 4. For in-progress assessments, scores will be null
+# 5. Questions with no answers will have response: null
+

@@ -1782,5 +1782,139 @@ export class RQResilienceService {
       throw new InternalServerErrorException('Failed to get assessment scores');
     }
   }
+
+  /**
+   * Get complete assessment with questions and answers grouped by sections
+   * Shows section scores and individual question responses
+   */
+  async getQuestionsWithAnswers(
+    responseId: string,
+    userId: string,
+    user?: any,
+  ): Promise<{
+    responseId: string;
+    assessmentId: string;
+    assessmentTitle: string;
+    status: string;
+    careerStage: string | null;
+    submittedAt: Date | null;
+    overallResilienceIndex: number | null;
+    sections: Array<{
+      sectionId: string;
+      sectionName: string;
+      sectionDescription: string;
+      sectionOrder: number;
+      score: number | null;
+      questions: Array<{
+        questionId: string;
+        questionText: string;
+        questionOrder: number;
+        response: number | string | null;
+      }>;
+    }>;
+  }> {
+    try {
+      const response = await this.responseRepository.findOne({
+        where: { responseId, userId },
+        relations: [
+          'assessment',
+          'assessment.sections',
+          'assessment.sections.questions',
+          'assessment.assessmentOrganizations',
+          'answers',
+        ],
+      });
+
+      if (!response) {
+        throw new NotFoundException('Response not found');
+      }
+
+      // Validate user has access to the assessment
+      if (!response.assessment.assessmentOrganizations) {
+        response.assessment.assessmentOrganizations = await this.assessmentOrganizationRepository.find({
+          where: { assessmentId: response.assessment.assessmentId },
+        });
+      }
+
+      const hasAccess = await this.hasAccessToAssessment(response.assessment, userId, user);
+      if (!hasAccess) {
+        throw new NotFoundException('Response not found');
+      }
+
+      // Create a map of answers by questionId
+      const answersMap = new Map<string, any>();
+      for (const answer of response.answers) {
+        let normalizedValue = answer.answerValue;
+        
+        // Normalize answer value to extract the numeric/string value
+        if (answer.answerValue !== null && answer.answerValue !== undefined) {
+          if (typeof answer.answerValue === 'number') {
+            normalizedValue = answer.answerValue;
+          } else if (typeof answer.answerValue === 'object') {
+            if (answer.answerValue.value !== undefined) {
+              normalizedValue = answer.answerValue.value;
+            } else if (answer.answerValue.selectedValue !== undefined) {
+              normalizedValue = answer.answerValue.selectedValue;
+            } else if (answer.answerValue.rating !== undefined) {
+              normalizedValue = answer.answerValue.rating;
+            }
+          } else if (typeof answer.answerValue === 'string') {
+            const parsed = Number(answer.answerValue);
+            normalizedValue = isNaN(parsed) ? answer.answerValue : parsed;
+          }
+        }
+        
+        answersMap.set(answer.questionId, normalizedValue);
+      }
+
+      // Build sections with questions and answers
+      const sections = response.assessment.sections
+        .sort((a, b) => a.order - b.order)
+        .map((section) => {
+          // Get score for this section from domain scores if available
+          let sectionScore: number | null = null;
+          if (response.domainScores && response.domainScores[section.title]) {
+            // Use the percentage as the score (0-100 scale)
+            // Or you can use rawScore (0-5 scale). Based on the image, it looks like a decimal score
+            sectionScore = Math.round(response.domainScores[section.title].rawScore * 10) / 10;
+          }
+
+          const questions = section.questions
+            .sort((a, b) => a.order - b.order)
+            .map((question) => ({
+              questionId: question.questionId,
+              questionText: question.questionText,
+              questionOrder: question.order,
+              response: answersMap.get(question.questionId) || null,
+            }));
+
+          return {
+            sectionId: section.sectionId,
+            sectionName: section.title,
+            sectionDescription: section.description,
+            sectionOrder: section.order,
+            score: sectionScore,
+            questions,
+          };
+        });
+
+      return {
+        responseId: response.responseId,
+        assessmentId: response.assessmentId,
+        assessmentTitle: response.assessment.title,
+        status: response.status,
+        careerStage: response.careerStage,
+        submittedAt: response.submittedAt,
+        overallResilienceIndex: response.overallResilienceIndex ? Number(response.overallResilienceIndex) : null,
+        sections,
+      };
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      this.logger.error(`Failed to get questions with answers: ${error.message}`, error.stack);
+      throw new InternalServerErrorException('Failed to get questions with answers');
+    }
+  }
 }
 
