@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, Not, In } from 'typeorm';
-import { Exam, ExamStatus, ExamType } from '../entities/exam.entity';
+import { Exam, ExamStatus, ExamType, ExamCategory } from '../entities/exam.entity';
 import { ExamQuestion } from '../entities/exam-question.entity';
 import { ExamRubric } from '../entities/exam-rubric.entity';
 import { ExamTimeslot, TimeslotStatus } from '../entities/exam-timeslot.entity';
@@ -2458,7 +2458,7 @@ export class ExamsService {
     userId: string,
     courseId: string,
     examId: string,
-    timeslotId: string,
+    timeslotId: string | null | undefined,
     bookingDetails?: Record<string, any>,
   ): Promise<ExamBooking> {
     const queryRunner = this.dataSource.createQueryRunner();
@@ -2466,24 +2466,6 @@ export class ExamsService {
     await queryRunner.startTransaction();
 
     try {
-      // Check if user is enrolled in the course
-      const enrollment = await queryRunner.manager.findOne(CourseEnrollment, {
-        where: {
-          userId,
-          courseId,
-          enrollmentStatus: In([
-            EnrollmentStatus.ENROLLED,
-            EnrollmentStatus.COMPLETED,
-          ]),
-        },
-      });
-
-      if (!enrollment) {
-        throw new BadRequestException(
-          'User is not enrolled in this course or enrollment is not active',
-        );
-      }
-
       // Check if exam exists and belongs to the course
       const exam = await queryRunner.manager.findOne(Exam, {
         where: { examId, courseId },
@@ -2493,63 +2475,135 @@ export class ExamsService {
         throw new NotFoundException('Exam not found for this course');
       }
 
-      if (exam.status !== ExamStatus.PUBLISHED || !exam.isActive) {
-        throw new BadRequestException('Exam is not available for booking');
+      // Check if this is a pre-assessment
+      const isPreAssessment = exam.examCategory === ExamCategory.PRE_ASSESSMENT;
+
+      // For pre-assessments, allow booking regardless of status or isActive flag
+      // (they're meant to be available immediately, even in DRAFT status)
+      // For regular exams, they must be published and active
+      if (!isPreAssessment) {
+        if (exam.status !== ExamStatus.PUBLISHED || !exam.isActive) {
+          const statusDetails = `Exam status: ${exam.status}, isActive: ${exam.isActive}`;
+          this.logger.warn(
+            `Exam ${examId} is not available for booking. ${statusDetails}`,
+          );
+          throw new BadRequestException(
+            `Exam is not available for booking. Status: ${exam.status}, Active: ${exam.isActive}. The exam must be published and active to be booked.`,
+          );
+        }
+      }
+      // Pre-assessments can be booked in any status (DRAFT, PUBLISHED, etc.) and regardless of isActive flag
+
+      // For pre-assessments, enrollment is not required (they can take it before enrolling)
+      // For regular exams, enrollment is required
+      if (!isPreAssessment) {
+        const enrollment = await queryRunner.manager.findOne(CourseEnrollment, {
+          where: {
+            userId,
+            courseId,
+            enrollmentStatus: In([
+              EnrollmentStatus.ENROLLED,
+              EnrollmentStatus.COMPLETED,
+            ]),
+          },
+        });
+
+        if (!enrollment) {
+          throw new BadRequestException(
+            'User is not enrolled in this course or enrollment is not active',
+          );
+        }
       }
 
-      // Check if timeslot exists and is available
-      const timeslot = await queryRunner.manager.findOne(ExamTimeslot, {
-        where: { timeslotId, examId },
-      });
-
-      if (!timeslot) {
-        throw new NotFoundException('Timeslot not found');
+      // For pre-assessments, timeslotId is optional
+      // For regular exams, timeslotId is required
+      if (!isPreAssessment) {
+        if (!timeslotId || timeslotId.trim() === '') {
+          throw new BadRequestException(
+            'timeslotId is required for regular exams',
+          );
+        }
       }
 
-      if (timeslot.status !== 'available') {
-        throw new BadRequestException('Timeslot is not available');
+      let timeslot: ExamTimeslot | null = null;
+
+      // Only validate timeslot if it's provided (or required for regular exams)
+      if (timeslotId && timeslotId.trim() !== '') {
+        // Check if timeslot exists and is available
+        timeslot = await queryRunner.manager.findOne(ExamTimeslot, {
+          where: { timeslotId, examId },
+        });
+
+        if (!timeslot) {
+          throw new NotFoundException('Timeslot not found');
+        }
+
+        if (timeslot.status !== 'available') {
+          throw new BadRequestException('Timeslot is not available');
+        }
+
+        if (timeslot.currentBookings >= timeslot.maxCapacity) {
+          throw new BadRequestException('Timeslot is fully booked');
+        }
+
+        // Check if timeslot date is in the past
+        const now = new Date();
+        const timeslotDate = new Date(timeslot.date);
+        if (timeslotDate <= now) {
+          throw new BadRequestException('Cannot book past timeslots');
+        }
       }
 
-      if (timeslot.currentBookings >= timeslot.maxCapacity) {
-        throw new BadRequestException('Timeslot is fully booked');
-      }
-
-      // Check if timeslot date is in the past
-      const now = new Date();
-      const timeslotDate = new Date(timeslot.date);
-      if (timeslotDate <= now) {
-        throw new BadRequestException('Cannot book past timeslots');
-      }
-
-      // Check if user already has a booking for this timeslot
-      const existingTimeslotBooking = await queryRunner.manager.findOne(
-        ExamBooking,
-        {
-          where: { userId, timeslotId },
-        },
-      );
-
-      if (
-        existingTimeslotBooking &&
-        existingTimeslotBooking.status !== BookingStatus.CANCELLED
-      ) {
-        throw new ConflictException(
-          'User already has a booking for this timeslot',
+      // Check if user already has a booking for this timeslot (only if timeslot is provided)
+      let existingTimeslotBooking: ExamBooking | null = null;
+      if (timeslotId && timeslotId.trim() !== '') {
+        existingTimeslotBooking = await queryRunner.manager.findOne(
+          ExamBooking,
+          {
+            where: { userId, timeslotId },
+          },
         );
+
+        if (
+          existingTimeslotBooking &&
+          existingTimeslotBooking.status !== BookingStatus.CANCELLED
+        ) {
+          throw new ConflictException(
+            'User already has a booking for this timeslot',
+          );
+        }
       }
 
-      // Check if user already has a booking for this exam (prevent multiple bookings for same exam)
+      // Check if user already has a booking for this exam
+      // For pre-assessments without timeslots, check for any booking with null timeslotId
+      // For regular exams, check for any booking
+      const existingExamBookingQuery: any = { userId, examId };
+      
+      // For pre-assessments without timeslots, also check that timeslotId is null
+      if (isPreAssessment && (!timeslotId || timeslotId.trim() === '')) {
+        existingExamBookingQuery.timeslotId = null;
+      }
+
       const existingExamBooking = await queryRunner.manager.findOne(
         ExamBooking,
         {
-          where: { userId, examId },
+          where: existingExamBookingQuery,
+          relations: ['exam', 'timeslot', 'course'],
         },
       );
 
-      if (
-        existingExamBooking &&
-        existingExamBooking.status !== BookingStatus.CANCELLED
-      ) {
+      // For pre-assessments, if a booking already exists, return it instead of throwing an error
+      // This allows users to click "Begin" multiple times and just start the exam
+      if (isPreAssessment && existingExamBooking && existingExamBooking.status !== BookingStatus.CANCELLED) {
+        await queryRunner.rollbackTransaction();
+        this.logger.log(
+          `User ${userId} already has a booking for pre-assessment ${examId}, returning existing booking`,
+        );
+        return existingExamBooking;
+      }
+
+      // For regular exams, prevent multiple bookings
+      if (!isPreAssessment && existingExamBooking && existingExamBooking.status !== BookingStatus.CANCELLED) {
         throw new ConflictException(
           'User already has an active booking for this exam',
         );
@@ -2561,8 +2615,14 @@ export class ExamsService {
         existingExamBooking &&
         existingExamBooking.status === BookingStatus.CANCELLED
       ) {
-        // Only allow reactivation if it's the same timeslot
-        if (existingExamBooking.timeslotId !== timeslotId) {
+        // For pre-assessments without timeslots, allow reactivation if both are null
+        // For regular exams, only allow reactivation if it's the same timeslot
+        const isSameTimeslot =
+          !timeslotId && !existingExamBooking.timeslotId
+            ? true
+            : existingExamBooking.timeslotId === timeslotId;
+
+        if (!isSameTimeslot) {
           throw new ConflictException(
             'You have a cancelled booking for this exam. Please reschedule your existing booking instead of creating a new one.',
           );
@@ -2570,45 +2630,50 @@ export class ExamsService {
       }
 
       // Check for user-level time conflicts - user cannot book overlapping timeslots
-      const userActiveBookings = await queryRunner.manager.find(ExamBooking, {
-        where: {
-          userId,
-          status: Not(BookingStatus.CANCELLED), // Only check active bookings
-        },
-        relations: ['timeslot'],
-      });
+      // Only check if timeslot is provided (skip for pre-assessments without timeslots)
+      if (timeslotId && timeslotId.trim() !== '' && timeslot) {
+        const userActiveBookings = await queryRunner.manager
+          .createQueryBuilder(ExamBooking, 'booking')
+          .leftJoinAndSelect('booking.timeslot', 'timeslot')
+          .where('booking.userId = :userId', { userId })
+          .andWhere('booking.status != :cancelledStatus', {
+            cancelledStatus: BookingStatus.CANCELLED,
+          })
+          .andWhere('booking.timeslotId IS NOT NULL')
+          .getMany();
 
-      // Check if any existing booking conflicts with the new timeslot
-      for (const existingBooking of userActiveBookings) {
-        const existingTimeslot = existingBooking.timeslot;
+        // Check if any existing booking conflicts with the new timeslot
+        for (const existingBooking of userActiveBookings) {
+          const existingTimeslot = existingBooking.timeslot;
 
-        // Skip if it's the same timeslot (already handled above)
-        if (existingTimeslot.timeslotId === timeslotId) {
-          continue;
-        }
+          // Skip if it's the same timeslot (already handled above)
+          if (!existingTimeslot || existingTimeslot.timeslotId === timeslotId) {
+            continue;
+          }
 
-        // Ensure dates are Date objects before calling getTime()
-        const existingTimeslotDate = new Date(existingTimeslot.date);
-        const newTimeslotDate = new Date(timeslot.date);
+          // Ensure dates are Date objects before calling getTime()
+          const existingTimeslotDate = new Date(existingTimeslot.date);
+          const newTimeslotDate = new Date(timeslot.date);
 
-        // Check if dates are the same
-        if (existingTimeslotDate.getTime() === newTimeslotDate.getTime()) {
-          // Check if times overlap
-          const existingStart = existingTimeslot.startTime;
-          const existingEnd = existingTimeslot.endTime;
-          const newStart = timeslot.startTime;
-          const newEnd = timeslot.endTime;
+          // Check if dates are the same
+          if (existingTimeslotDate.getTime() === newTimeslotDate.getTime()) {
+            // Check if times overlap
+            const existingStart = existingTimeslot.startTime;
+            const existingEnd = existingTimeslot.endTime;
+            const newStart = timeslot.startTime;
+            const newEnd = timeslot.endTime;
 
-          // Check for time overlap (HH:MM format)
-          if (
-            (newStart < existingEnd && newStart >= existingStart) ||
-            (newEnd > existingStart && newEnd <= existingEnd) ||
-            (newStart <= existingStart && newEnd >= existingEnd)
-          ) {
-            throw new ConflictException(
-              `You already have a booking at ${existingStart}-${existingEnd} on ${existingTimeslotDate.toDateString()}. ` +
-              `Cannot book overlapping timeslot ${newStart}-${newEnd}.`,
-            );
+            // Check for time overlap (HH:MM format)
+            if (
+              (newStart < existingEnd && newStart >= existingStart) ||
+              (newEnd > existingStart && newEnd <= existingEnd) ||
+              (newStart <= existingStart && newEnd >= existingEnd)
+            ) {
+              throw new ConflictException(
+                `You already have a booking at ${existingStart}-${existingEnd} on ${existingTimeslotDate.toDateString()}. ` +
+                `Cannot book overlapping timeslot ${newStart}-${newEnd}.`,
+              );
+            }
           }
         }
       }
@@ -2640,8 +2705,10 @@ export class ExamsService {
           userId,
           courseId,
           examId,
-          timeslotId,
-          status: BookingStatus.BOOKED,
+          timeslotId: timeslotId && timeslotId.trim() !== '' ? timeslotId : null,
+          status: isPreAssessment
+            ? BookingStatus.BOOKED
+            : BookingStatus.BOOKED, // Pre-assessments are immediately available
           bookingDate: new Date(),
           bookingDetails: bookingDetails || null,
         });
@@ -2649,20 +2716,22 @@ export class ExamsService {
         savedBooking = await queryRunner.manager.save(ExamBooking, newBooking);
 
         this.logger.log(
-          `Created new booking ${savedBooking.bookingId} for user ${userId}`,
+          `Created new booking ${savedBooking.bookingId} for user ${userId}${isPreAssessment ? ' (pre-assessment)' : ''}`,
         );
       }
 
-      // Update timeslot capacity
-      await queryRunner.manager.update(ExamTimeslot, timeslotId, {
-        currentBookings: () => 'currentBookings + 1',
-      });
+      // Update timeslot capacity (only if timeslot exists)
+      if (timeslotId && timeslotId.trim() !== '' && timeslot) {
+        await queryRunner.manager.update(ExamTimeslot, timeslotId, {
+          currentBookings: () => 'currentBookings + 1',
+        });
+      }
 
       // Commit transaction
       await queryRunner.commitTransaction();
 
       this.logger.log(
-        `User ${userId} booked timeslot ${timeslotId} for exam ${examId}`,
+        `User ${userId} booked ${timeslotId ? `timeslot ${timeslotId}` : 'pre-assessment'} for exam ${examId}`,
       );
 
       // Return booking with relations
@@ -2770,6 +2839,12 @@ export class ExamsService {
 
       for (const otherBooking of userActiveBookings) {
         const otherTimeslot = otherBooking.timeslot;
+        
+        // Skip if timeslot is null (shouldn't happen due to query filter, but safety check)
+        if (!otherTimeslot) {
+          continue;
+        }
+        
         const otherDate = new Date(otherTimeslot.date);
         const newDate = new Date(newTimeslot.date);
 
@@ -2957,12 +3032,18 @@ export class ExamsService {
       const now = new Date();
 
       // Get all available timeslots for the same exam, excluding current one
+      // Note: If currentBooking has no timeslot (pre-assessment), show all available timeslots
+      const whereCondition: any = {
+        examId: currentBooking.examId,
+        status: TimeslotStatus.AVAILABLE,
+      };
+      
+      if (currentBooking.timeslotId) {
+        whereCondition.timeslotId = Not(currentBooking.timeslotId);
+      }
+      
       const availableTimeslots = await this.timeslotRepository.find({
-        where: {
-          examId: currentBooking.examId,
-          status: TimeslotStatus.AVAILABLE,
-          timeslotId: Not(currentBooking.timeslotId),
-        },
+        where: whereCondition,
         order: {
           date: 'ASC',
           startTime: 'ASC',
@@ -2981,12 +3062,14 @@ export class ExamsService {
       }));
 
       return {
-        currentTimeslot: {
-          timeslotId: currentBooking.timeslot.timeslotId,
-          date: currentBooking.timeslot.date,
-          startTime: currentBooking.timeslot.startTime,
-          endTime: currentBooking.timeslot.endTime,
-        },
+        currentTimeslot: currentBooking.timeslot
+          ? {
+              timeslotId: currentBooking.timeslot.timeslotId,
+              date: currentBooking.timeslot.date,
+              startTime: currentBooking.timeslot.startTime,
+              endTime: currentBooking.timeslot.endTime,
+            }
+          : null,
         availableTimeslots: validTimeslots,
       };
     } catch (error) {
@@ -3013,20 +3096,60 @@ export class ExamsService {
     courseId?: string,
   ): Promise<ExamBooking[]> {
     try {
-      const queryBuilder = this.bookingRepository
-        .createQueryBuilder('booking')
-        .leftJoinAndSelect('booking.exam', 'exam')
-        .leftJoinAndSelect('booking.timeslot', 'timeslot')
-        .leftJoinAndSelect('booking.course', 'course')
-        .where('booking.userId = :userId', { userId });
-
+      const whereCondition: any = { userId };
       if (courseId) {
-        queryBuilder.andWhere('booking.courseId = :courseId', { courseId });
+        whereCondition.courseId = courseId;
       }
 
-      const bookings = await queryBuilder
-        .orderBy('timeslot.startTime', 'ASC')
-        .getMany();
+      // Use find with relations instead of query builder to avoid potential issues with null joins
+      const bookings = await this.bookingRepository.find({
+        where: whereCondition,
+        relations: ['exam', 'timeslot', 'course'],
+        order: {
+          bookingDate: 'DESC',
+        },
+      });
+
+      // Sort bookings: regular exams with timeslots first (by date/time), then pre-assessments (by booking date)
+      bookings.sort((a, b) => {
+        try {
+          // If both have timeslots, sort by timeslot date and time
+          if (a.timeslot && b.timeslot && a.timeslot.date && b.timeslot.date) {
+            const dateA = a.timeslot.date instanceof Date 
+              ? a.timeslot.date.getTime() 
+              : new Date(a.timeslot.date).getTime();
+            const dateB = b.timeslot.date instanceof Date 
+              ? b.timeslot.date.getTime() 
+              : new Date(b.timeslot.date).getTime();
+            
+            if (dateA !== dateB) {
+              return dateA - dateB;
+            }
+            
+            // Same date, sort by start time if available
+            if (a.timeslot.startTime && b.timeslot.startTime) {
+              return a.timeslot.startTime.localeCompare(b.timeslot.startTime);
+            }
+          }
+          
+          // If only one has timeslot, put the one with timeslot first
+          if (a.timeslot && !b.timeslot) return -1;
+          if (!a.timeslot && b.timeslot) return 1;
+          
+          // Both are pre-assessments or missing timeslot data, sort by booking date (newest first)
+          const dateA = a.bookingDate instanceof Date 
+            ? a.bookingDate.getTime() 
+            : new Date(a.bookingDate).getTime();
+          const dateB = b.bookingDate instanceof Date 
+            ? b.bookingDate.getTime() 
+            : new Date(b.bookingDate).getTime();
+          return dateB - dateA;
+        } catch (error) {
+          // If sorting fails, just return 0 (maintain order)
+          this.logger.warn(`Error sorting bookings: ${error.message}`);
+          return 0;
+        }
+      });
 
       return bookings;
     } catch (error) {
@@ -3063,18 +3186,23 @@ export class ExamsService {
         throw new BadRequestException('Only active bookings can be cancelled');
       }
 
-      // Check if it's too late to cancel (e.g., less than 24 hours before exam)
-      const examDateTime = new Date(booking.timeslot.date);
-      const [startHour, startMinute] = booking.timeslot.startTime
-        .split(':')
-        .map(Number);
-      examDateTime.setHours(startHour, startMinute, 0, 0);
-      const hoursUntilExam =
-        (examDateTime.getTime() - new Date().getTime()) / (1000 * 60 * 60);
-      if (hoursUntilExam < 24) {
-        throw new BadRequestException(
-          'Cannot cancel booking less than 24 hours before exam',
-        );
+      // For pre-assessments without timeslots, allow cancellation anytime
+      if (!booking.timeslot) {
+        // Pre-assessment without timeslot - can cancel immediately
+      } else {
+        // Regular exam with timeslot - check if it's too late to cancel (e.g., less than 24 hours before exam)
+        const examDateTime = new Date(booking.timeslot.date);
+        const [startHour, startMinute] = booking.timeslot.startTime
+          .split(':')
+          .map(Number);
+        examDateTime.setHours(startHour, startMinute, 0, 0);
+        const hoursUntilExam =
+          (examDateTime.getTime() - new Date().getTime()) / (1000 * 60 * 60);
+        if (hoursUntilExam < 24) {
+          throw new BadRequestException(
+            'Cannot cancel booking less than 24 hours before exam',
+          );
+        }
       }
 
       // Update booking status
@@ -3306,82 +3434,93 @@ export class ExamsService {
       // Debug: Log what bookings were found
       this.logger.log(`Found ${bookings.length} bookings for user ${userId}`);
       bookings.forEach((booking) => {
-        this.logger.log(
-          `Booking ${booking.bookingId}: date=${booking.timeslot.date}, time=${booking.timeslot.startTime}, status=${booking.status}`,
-        );
+        if (booking.timeslot) {
+          this.logger.log(
+            `Booking ${booking.bookingId}: date=${booking.timeslot.date}, time=${booking.timeslot.startTime}, status=${booking.status}`,
+          );
+        } else {
+          this.logger.log(
+            `Booking ${booking.bookingId}: pre-assessment (no timeslot), status=${booking.status}`,
+          );
+        }
       });
 
       // Ensure we get fresh data by using a raw query approach
 
       // Transform bookings to response DTOs with computed fields
-      const upcomingExams = bookings.map((booking) => {
-        const now = new Date();
+      const upcomingExams = bookings
+        .filter((booking) => booking.timeslot !== null) // Filter out pre-assessments without timeslots
+        .map((booking) => {
+          const now = new Date();
 
-        // Debug: Log the type and value of the date field
-        this.logger.log(
-          `Date field type: ${typeof booking.timeslot.date}, value: ${booking.timeslot.date}`,
-        );
+          // At this point, booking.timeslot is guaranteed to be non-null due to filter
+          const timeslot = booking.timeslot!;
 
-        // Combine date and time to create proper datetime
-        const examDate = new Date(booking.timeslot.date);
-        const [startHour, startMinute] = booking.timeslot.startTime
-          .split(':')
-          .map(Number);
-        examDate.setHours(startHour, startMinute, 0, 0);
+          // Debug: Log the type and value of the date field
+          this.logger.log(
+            `Date field type: ${typeof timeslot.date}, value: ${timeslot.date}`,
+          );
 
-        const daysUntilExam = Math.ceil(
-          (examDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
-        );
+          // Combine date and time to create proper datetime
+          const examDate = new Date(timeslot.date);
+          const [startHour, startMinute] = timeslot.startTime
+            .split(':')
+            .map(Number);
+          examDate.setHours(startHour, startMinute, 0, 0);
 
-        // Calculate permissions based on timing and status
-        const canStart =
-          daysUntilExam <= 1 && // Can start if exam is within 24 hours
-          examDate.getTime() - now.getTime() <= 15 * 60 * 1000 && // And within 15 minutes of start time
-          examDate.getTime() > now.getTime(); // But not past start time
+          const daysUntilExam = Math.ceil(
+            (examDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
+          );
 
-        const canCancel = daysUntilExam > 1; // Can cancel if more than 24 hours away
-        const canReschedule = daysUntilExam > 1; // Can reschedule if more than 24 hours away
+          // Calculate permissions based on timing and status
+          const canStart =
+            daysUntilExam <= 1 && // Can start if exam is within 24 hours
+            examDate.getTime() - now.getTime() <= 15 * 60 * 1000 && // And within 15 minutes of start time
+            examDate.getTime() > now.getTime(); // But not past start time
 
-        return {
-          bookingId: booking.bookingId,
-          status: booking.status,
-          bookingDate: booking.bookingDate,
-          course: {
-            courseId: booking.course.courseId,
-            title: booking.course.title || 'Untitled Course',
-            imageUrl: booking.course.imageUrl || undefined,
-          },
-          exam: {
-            examId: booking.exam.examId,
-            title: booking.exam.title,
-            description: booking.exam.description || undefined,
-            examType: booking.exam.examType,
-            examCategory: booking.exam.examCategory,
-            duration: booking.exam.duration,
-            maxAttempts: booking.exam.maxAttempts,
-            instructions: booking.exam.instructions || undefined,
-            passingScore: Number(booking.exam.passingScore),
-          },
-          timeslot: {
-            timeslotId: booking.timeslotId, // Use the booking's timeslotId directly
-            date:
-              typeof booking.timeslot.date === 'string'
-                ? booking.timeslot.date
-                : booking.timeslot.date.toISOString().split('T')[0], // Handle both string and Date types
-            startTime: booking.timeslot.startTime,
-            endTime: booking.timeslot.endTime,
-            status: booking.timeslot.status,
-          },
-          computed: {
-            questionCount: booking.exam.questions?.length || 0,
-            canStart,
-            canCancel,
-            canReschedule,
-            daysUntilExam,
-            requiresOnlinePresence: true, // Based on exam type, could be configurable
-          },
-        };
-      });
+          const canCancel = daysUntilExam > 1; // Can cancel if more than 24 hours away
+          const canReschedule = daysUntilExam > 1; // Can reschedule if more than 24 hours away
+
+          return {
+            bookingId: booking.bookingId,
+            status: booking.status,
+            bookingDate: booking.bookingDate,
+            course: {
+              courseId: booking.course.courseId,
+              title: booking.course.title || 'Untitled Course',
+              imageUrl: booking.course.imageUrl || undefined,
+            },
+            exam: {
+              examId: booking.exam.examId,
+              title: booking.exam.title,
+              description: booking.exam.description || undefined,
+              examType: booking.exam.examType,
+              examCategory: booking.exam.examCategory,
+              duration: booking.exam.duration,
+              maxAttempts: booking.exam.maxAttempts,
+              instructions: booking.exam.instructions || undefined,
+              passingScore: Number(booking.exam.passingScore),
+            },
+            timeslot: {
+              timeslotId: booking.timeslotId, // Use the booking's timeslotId directly
+              date:
+                typeof timeslot.date === 'string'
+                  ? timeslot.date
+                  : timeslot.date.toISOString().split('T')[0], // Handle both string and Date types
+              startTime: timeslot.startTime,
+              endTime: timeslot.endTime,
+              status: timeslot.status,
+            },
+            computed: {
+              questionCount: booking.exam.questions?.length || 0,
+              canStart,
+              canCancel,
+              canReschedule,
+              daysUntilExam,
+              requiresOnlinePresence: true, // Based on exam type, could be configurable
+            },
+          };
+        });
 
       this.logger.log(
         `Found ${upcomingExams.length} upcoming exams for user ${userId}`,
@@ -3469,66 +3608,74 @@ export class ExamsService {
         .getMany();
 
       // Transform bookings to response DTOs with computed fields
-      const pastExams = bookings.map((booking) => {
-        const examDate = new Date(booking.timeslot.date);
-        const [startHour, startMinute] = booking.timeslot.startTime
-          .split(':')
-          .map(Number);
-        examDate.setHours(startHour, startMinute, 0, 0);
+      // Filter out pre-assessments without timeslots (they're handled separately)
+      const pastExams = bookings
+        .filter((booking) => booking.timeslot !== null)
+        .map((booking) => {
+          if (!booking.timeslot) {
+            return null; // Should not happen due to filter, but TypeScript needs this
+          }
 
-        const daysSinceExam = Math.ceil(
-          (now.getTime() - examDate.getTime()) / (1000 * 60 * 60 * 24),
-        );
+          const examDate = new Date(booking.timeslot.date);
+          const [startHour, startMinute] = booking.timeslot.startTime
+            .split(':')
+            .map(Number);
+          examDate.setHours(startHour, startMinute, 0, 0);
 
-        // Calculate permissions based on timing and status
-        const canRetake =
-          booking.status === BookingStatus.COMPLETED && daysSinceExam <= 30; // Can retake if completed within 30 days
+          const daysSinceExam = Math.ceil(
+            (now.getTime() - examDate.getTime()) / (1000 * 60 * 60 * 24),
+          );
 
-        const canViewResults = booking.status === BookingStatus.COMPLETED;
-        const canBookAgain =
-          booking.status === BookingStatus.CANCELLED ||
-          booking.status === BookingStatus.NO_SHOW;
+          // Calculate permissions based on timing and status
+          const canRetake =
+            booking.status === BookingStatus.COMPLETED && daysSinceExam <= 30; // Can retake if completed within 30 days
 
-        return {
-          bookingId: booking.bookingId,
-          status: booking.status,
-          bookingDate: booking.bookingDate,
-          course: {
-            courseId: booking.course.courseId,
-            title: booking.course.title || 'Untitled Course',
-            imageUrl: booking.course.imageUrl || undefined,
-          },
-          exam: {
-            examId: booking.exam.examId,
-            title: booking.exam.title,
-            description: booking.exam.description || undefined,
-            examType: booking.exam.examType,
-            examCategory: booking.exam.examCategory,
-            duration: booking.exam.duration,
-            maxAttempts: booking.exam.maxAttempts,
-            instructions: booking.exam.instructions || undefined,
-            passingScore: Number(booking.exam.passingScore),
-          },
-          timeslot: {
-            timeslotId: booking.timeslot.timeslotId,
-            date:
-              typeof booking.timeslot.date === 'string'
-                ? booking.timeslot.date
-                : booking.timeslot.date.toISOString().split('T')[0], // Handle both string and Date types
-            startTime: booking.timeslot.startTime,
-            endTime: booking.timeslot.endTime,
-            status: booking.timeslot.status,
-          },
-          computed: {
-            questionCount: booking.exam.questions?.length || 0,
-            canRetake,
-            canViewResults,
-            canBookAgain,
-            daysSinceExam,
-            requiresOnlinePresence: true, // Based on exam type, could be configurable
-          },
-        };
-      });
+          const canViewResults = booking.status === BookingStatus.COMPLETED;
+          const canBookAgain =
+            booking.status === BookingStatus.CANCELLED ||
+            booking.status === BookingStatus.NO_SHOW;
+
+          return {
+            bookingId: booking.bookingId,
+            status: booking.status,
+            bookingDate: booking.bookingDate,
+            course: {
+              courseId: booking.course.courseId,
+              title: booking.course.title || 'Untitled Course',
+              imageUrl: booking.course.imageUrl || undefined,
+            },
+            exam: {
+              examId: booking.exam.examId,
+              title: booking.exam.title,
+              description: booking.exam.description || undefined,
+              examType: booking.exam.examType,
+              examCategory: booking.exam.examCategory,
+              duration: booking.exam.duration,
+              maxAttempts: booking.exam.maxAttempts,
+              instructions: booking.exam.instructions || undefined,
+              passingScore: Number(booking.exam.passingScore),
+            },
+            timeslot: {
+              timeslotId: booking.timeslot.timeslotId,
+              date:
+                typeof booking.timeslot.date === 'string'
+                  ? booking.timeslot.date
+                  : booking.timeslot.date.toISOString().split('T')[0], // Handle both string and Date types
+              startTime: booking.timeslot.startTime,
+              endTime: booking.timeslot.endTime,
+              status: booking.timeslot.status,
+            },
+            computed: {
+              questionCount: booking.exam.questions?.length || 0,
+              canRetake,
+              canViewResults,
+              canBookAgain,
+              daysSinceExam,
+              requiresOnlinePresence: true, // Based on exam type, could be configurable
+            },
+          };
+        })
+        .filter((exam) => exam !== null) as PastExamResponseDto[];
 
       this.logger.log(
         `Found ${pastExams.length} past exams for user ${userId}`,
@@ -3593,25 +3740,32 @@ export class ExamsService {
       // Check if exam can be started (within allowed time window)
       const now = new Date();
 
-      // Combine date and time to create proper datetime
-      const timeslotDate = new Date(booking.timeslot.date);
-      const [startHour, startMinute] = booking.timeslot.startTime
-        .split(':')
-        .map(Number);
-      timeslotDate.setHours(startHour, startMinute, 0, 0);
+      // For pre-assessments without timeslots, allow immediate start
+      if (!booking.timeslot) {
+        // Pre-assessment without timeslot - can start immediately
+        // No time window restrictions
+      } else {
+        // Regular exam with timeslot - check time window
+        // Combine date and time to create proper datetime
+        const timeslotDate = new Date(booking.timeslot.date);
+        const [startHour, startMinute] = booking.timeslot.startTime
+          .split(':')
+          .map(Number);
+        timeslotDate.setHours(startHour, startMinute, 0, 0);
 
-      const allowedStartTime = new Date(
-        timeslotDate.getTime() - 15 * 60 * 1000,
-      ); // 15 minutes before
+        const allowedStartTime = new Date(
+          timeslotDate.getTime() - 15 * 60 * 1000,
+        ); // 15 minutes before
 
-      // if (now < allowedStartTime) {
-      //   throw new BadRequestException('Exam cannot be started yet. Please wait until 15 minutes before the scheduled time.');
-      // }
+        // if (now < allowedStartTime) {
+        //   throw new BadRequestException('Exam cannot be started yet. Please wait until 15 minutes before the scheduled time.');
+        // }
 
-      // Temporarily disabled for testing
-      // if (now > timeslotDate) {
-      //   throw new BadRequestException('Exam start time has passed');
-      // }
+        // Temporarily disabled for testing
+        // if (now > timeslotDate) {
+        //   throw new BadRequestException('Exam start time has passed');
+        // }
+      }
 
       // Check for existing active instance
       const existingInstance = await queryRunner.manager.findOne(ExamInstance, {
@@ -4611,7 +4765,7 @@ export class ExamsService {
         successful: [] as Array<{
           studentId: string;
           examId: string;
-          timeslotId: string;
+          timeslotId: string | null;
           bookingId: string;
         }>,
         failed: [] as Array<{
@@ -4731,7 +4885,7 @@ export class ExamsService {
         successful: [] as Array<{
           studentId: string;
           examId: string;
-          timeslotId: string;
+          timeslotId: string | null;
           bookingId: string;
         }>,
         failed: [] as Array<{
@@ -4844,7 +4998,7 @@ export class ExamsService {
         successful: [] as Array<{
           studentId: string;
           examId: string;
-          timeslotId: string;
+          timeslotId: string | null;
           bookingId: string;
         }>,
         failed: [] as Array<{
@@ -5234,6 +5388,67 @@ export class ExamsService {
       this.logger.error(`Failed to get eligible students: ${error.message}`, error.stack);
       this.logger.error(`Exam IDs: ${examIds.join(', ')}`);
       throw new InternalServerErrorException('Failed to get eligible students');
+    }
+  }
+
+  /**
+   * Get pre-assessment exam for a course
+   */
+  async getPreAssessmentForCourse(courseId: string): Promise<Exam | null> {
+    try {
+      const preAssessment = await this.examRepository.findOne({
+        where: {
+          courseId,
+          examCategory: ExamCategory.PRE_ASSESSMENT,
+        },
+      });
+
+      return preAssessment || null;
+    } catch (error) {
+      this.logger.error(
+        `Failed to get pre-assessment for course ${courseId}: ${error.message}`,
+        error.stack,
+      );
+      return null;
+    }
+  }
+
+  /**
+   * Check if user has completed the pre-assessment for a course
+   */
+  async hasCompletedPreAssessment(
+    userId: string,
+    courseId: string,
+  ): Promise<boolean> {
+    try {
+      // First, check if course has a pre-assessment
+      const preAssessment = await this.getPreAssessmentForCourse(courseId);
+
+      if (!preAssessment) {
+        // No pre-assessment exists, so user is considered to have "completed" it
+        return true;
+      }
+
+      // Check if user has a completed attempt
+      const completedAttempt = await this.examInstanceRepository.findOne({
+        where: {
+          userId,
+          examId: preAssessment.examId,
+          status: In([
+            ExamInstanceStatus.SUBMITTED,
+            ExamInstanceStatus.GRADED,
+          ]),
+        },
+      });
+
+      return !!completedAttempt;
+    } catch (error) {
+      this.logger.error(
+        `Failed to check pre-assessment completion for user ${userId} in course ${courseId}: ${error.message}`,
+        error.stack,
+      );
+      // On error, return false to be safe (content will be locked)
+      return false;
     }
   }
 }

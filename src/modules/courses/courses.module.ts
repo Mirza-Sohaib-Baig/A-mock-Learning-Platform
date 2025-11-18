@@ -29,6 +29,7 @@ import { UserOrganization } from '../organizations/entities/user-organization.en
 import { CourseRepository } from './repositories/course.repository';
 import { UploadChunkDto } from './dto/upload-chunk.dto';
 import { UnifiedCourseProgress } from '../scorm-progress/entities/unified-course-progress.entity';
+import { ExamsModule } from '../exams/exams.module';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { UnifiedCourseProgress } from '../scorm-progress/entities/unified-course
       UnifiedCourseProgress,
     ]),
     ConfigModule,
+    ExamsModule,
   ],
   controllers: [
     CoursesController,

@@ -21,7 +21,8 @@ export enum BookingStatus {
 }
 
 @Entity('exam_bookings')
-@Index(['userId', 'timeslotId'], { unique: true }) // Prevent duplicate bookings
+// Note: Unique constraint on userId+timeslotId removed to allow NULL timeslotId for pre-assessments
+// Duplicate prevention is handled in application logic
 @Index(['userId'])
 @Index(['courseId'])
 @Index(['examId'])
@@ -41,8 +42,8 @@ export class ExamBooking {
   @Column({ type: 'uuid' })
   examId: string;
 
-  @Column({ type: 'uuid' })
-  timeslotId: string;
+  @Column({ type: 'uuid', nullable: true })
+  timeslotId: string | null;
 
   @Column({
     type: 'enum',
@@ -79,9 +80,9 @@ export class ExamBooking {
   @JoinColumn({ name: 'examId', referencedColumnName: 'examId' })
   exam: Exam;
 
-  @ManyToOne(() => ExamTimeslot, { onDelete: 'CASCADE' })
+  @ManyToOne(() => ExamTimeslot, { onDelete: 'CASCADE', nullable: true })
   @JoinColumn({ name: 'timeslotId', referencedColumnName: 'timeslotId' })
-  timeslot: ExamTimeslot;
+  timeslot: ExamTimeslot | null;
 }
 
 

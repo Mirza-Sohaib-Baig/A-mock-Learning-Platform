@@ -7,6 +7,7 @@ import {
   IsArray,
   ValidateNested,
   IsDate,
+  IsBoolean,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -305,6 +306,30 @@ export class CourseProgressSummaryDto {
   @IsDate()
   @Type(() => Date)
   firstAccessed?: Date | null;
+
+  @ApiProperty({
+    description: 'Whether course requires pre-assessment',
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  preAssessmentRequired?: boolean;
+
+  @ApiProperty({
+    description: 'Whether user has completed pre-assessment',
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  preAssessmentCompleted?: boolean;
+
+  @ApiProperty({
+    description: 'Pre-assessment exam ID if exists',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  preAssessmentExamId?: string;
 
   @ApiProperty({
     description: 'When course was last accessed',

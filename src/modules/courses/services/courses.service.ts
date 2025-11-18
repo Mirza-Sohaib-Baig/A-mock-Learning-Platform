@@ -33,6 +33,7 @@ import { CourseRepository } from '../repositories/course.repository';
 import { CourseEnrollmentService } from './course-enrollment.service';
 import { MuxService } from './mux.service';
 import { SpacesService } from './spaces.service';
+import { ExamsService } from '../../exams/services/exams.service';
 
 @Injectable()
 export class CoursesService {
@@ -56,6 +57,7 @@ export class CoursesService {
     private readonly courseRepo: CourseRepository,
     private readonly spacesService: SpacesService,
     private readonly muxService: MuxService, // Add this line
+    private readonly examsService: ExamsService,
     private readonly enrollmentService: CourseEnrollmentService,
     private readonly dataSource: DataSource,
   ) {}
@@ -947,6 +949,17 @@ export class CoursesService {
       course.manifest = emptyManifest;
     }
 
+    // Check pre-assessment completion status if user is provided
+    let isContentLocked = false;
+    if (user?.userId) {
+      const hasCompletedPreAssessment =
+        await this.examsService.hasCompletedPreAssessment(
+          user.userId,
+          courseId,
+        );
+      isContentLocked = !hasCompletedPreAssessment;
+    }
+
     // Transform the manifest to match the expected structure
     const courseOutlineData: CourseOutlineDataDto = {
       courseId: course.courseId,
@@ -958,15 +971,18 @@ export class CoursesService {
           course.manifest.modules?.map((module) => ({
             title: module.title || 'Untitled Module',
             description: module.description || '',
+            isLocked: isContentLocked,
             lessons:
               module.lessons?.map((lesson) => ({
                 title: lesson.title || 'Untitled Lesson',
                 description: lesson.description || '',
+                isLocked: isContentLocked,
                 files:
                   lesson.files?.map((file) => ({
                     title: file.title || 'Untitled File',
                     type: file.type || 'lecture',
                     path: file.path || '',
+                    isLocked: isContentLocked,
                   })) || [],
               })) || [],
           })) || [],
@@ -1086,6 +1102,18 @@ export class CoursesService {
       throw new Error('Course manifest is missing or invalid');
     }
 
+    // Check pre-assessment status
+    const preAssessment = await this.examsService.getPreAssessmentForCourse(
+      course.courseId,
+    );
+    const hasPreAssessment = !!preAssessment;
+    const preAssessmentCompleted = hasPreAssessment
+      ? await this.examsService.hasCompletedPreAssessment(
+          userId,
+          course.courseId,
+        )
+      : true; // No pre-assessment means "completed"
+
     const modules: ModuleProgressDto[] = [];
     let totalLessons = 0;
 
@@ -1155,6 +1183,9 @@ export class CoursesService {
       inProgressLessons: 0,
       notStartedLessons: totalLessons,
       totalTimeSpent: 0,
+      preAssessmentRequired: hasPreAssessment,
+      preAssessmentCompleted: preAssessmentCompleted,
+      preAssessmentExamId: preAssessment?.examId,
       modules,
     };
   }
@@ -1170,6 +1201,18 @@ export class CoursesService {
     if (!manifest || !manifest.modules) {
       throw new Error('Course manifest is missing or invalid');
     }
+
+    // Check pre-assessment status
+    const preAssessment = await this.examsService.getPreAssessmentForCourse(
+      course.courseId,
+    );
+    const hasPreAssessment = !!preAssessment;
+    const preAssessmentCompleted = hasPreAssessment
+      ? await this.examsService.hasCompletedPreAssessment(
+          unifiedProgress.userId,
+          course.courseId,
+        )
+      : true; // No pre-assessment means "completed"
 
     const modules: ModuleProgressDto[] = [];
     let totalLessons = 0;
@@ -1449,6 +1492,9 @@ export class CoursesService {
       firstAccessed: unifiedProgress.firstAccessed,
       lastAccessed: unifiedProgress.lastAccessed,
       completedAt: unifiedProgress.completedAt,
+      preAssessmentRequired: hasPreAssessment,
+      preAssessmentCompleted: preAssessmentCompleted,
+      preAssessmentExamId: preAssessment?.examId,
       modules,
     };
   }
