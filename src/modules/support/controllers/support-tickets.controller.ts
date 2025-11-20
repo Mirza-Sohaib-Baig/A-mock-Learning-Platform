@@ -2,7 +2,7 @@ import {
   Controller,
   Get,
   Post,
-  Patch,
+  Put,
   Delete,
   Param,
   Body,
@@ -88,7 +88,30 @@ export class SupportTicketsController {
       status,
       limit ? parseInt(limit, 10) : undefined,
       offset ? parseInt(offset, 10) : undefined,
+      req.user, // Pass full user object for superadmin check
     );
+  }
+
+  @Get(':id/attachments')
+  async getAttachments(
+    @Param('id') id: string,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('User not authenticated');
+    }
+
+    // Verify ticket exists and user has access (same logic as findOne)
+    await this.supportTicketsService.findOne(id, userId, req.user);
+
+    // Get attachments for the ticket
+    const attachments = await this.attachmentsService.getAttachments(
+      'SupportTicket',
+      id,
+    );
+
+    return { attachments };
   }
 
   @Get(':id')
@@ -98,10 +121,10 @@ export class SupportTicketsController {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    return this.supportTicketsService.findOne(id, userId);
+    return this.supportTicketsService.findOne(id, userId, req.user);
   }
 
-  @Patch(':id')
+  @Put(':id')
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateSupportTicketDto,
@@ -112,7 +135,7 @@ export class SupportTicketsController {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    return this.supportTicketsService.update(id, dto, userId);
+    return this.supportTicketsService.update(id, dto, userId, req.user);
   }
 
   @Delete(':id')
@@ -122,7 +145,7 @@ export class SupportTicketsController {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    await this.supportTicketsService.remove(id, userId);
+    await this.supportTicketsService.remove(id, userId, req.user);
     return { message: 'Support ticket deleted successfully' };
   }
 
@@ -138,8 +161,8 @@ export class SupportTicketsController {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    // Verify ticket exists and user has access
-    await this.supportTicketsService.findOne(id, userId);
+    // Verify ticket exists and user has access (same logic as findOne)
+    await this.supportTicketsService.findOne(id, userId, req.user);
 
     if (!files?.files || files.files.length === 0) {
       throw new BadRequestException('No files provided');
