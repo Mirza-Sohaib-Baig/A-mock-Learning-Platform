@@ -191,6 +191,9 @@ export class KeyMetricsDto {
   @ApiProperty({ description: 'Total number of users' })
   totalUsers: number;
 
+  @ApiProperty({ description: 'Total number of courses' })
+  totalCourses: number;
+
   @ApiProperty({
     description: 'Top completion category with completion percentage',
   })
@@ -265,7 +268,7 @@ export class PopularCourseDto {
 
 export class PopularCoursesResponseDto {
   @ApiProperty({
-    description: 'Top 10 popular courses',
+    description: 'Top 5 popular courses',
     type: [PopularCourseDto],
   })
   courses: PopularCourseDto[];

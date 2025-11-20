@@ -556,7 +556,7 @@ export class AdminService {
       if (user && !TenantFilterUtils.isSuperadmin(user)) {
         // Organization admin - count users in their organization(s)
         const organizationIds = TenantFilterUtils.getUserOrganizationIds(user);
-        
+
         if (organizationIds.length > 0) {
           const userCount = await this.userRepository
             .createQueryBuilder('user')
@@ -570,6 +570,27 @@ export class AdminService {
         totalUsers = await this.userRepository.count();
       }
 
+      // Total courses - filtered by organization for non-superadmin users
+      let totalCourses = 0;
+      if (user && !TenantFilterUtils.isSuperadmin(user)) {
+        // Organization admin - count courses in their organization(s)
+        const organizationIds = TenantFilterUtils.getUserOrganizationIds(user);
+
+        if (organizationIds.length > 0) {
+          const courseQuery = this.courseRepository
+            .createQueryBuilder('course');
+          TenantFilterUtils.getOrganizationQueryBuilderConditions(
+            courseQuery,
+            user,
+            'course.organizationId'
+          );
+          totalCourses = await courseQuery.getCount();
+        }
+      } else {
+        // Superadmin or no user - count all courses
+        totalCourses = await this.courseRepository.count();
+      }
+
       // Top completion category (course with highest completion rate)
       const topCompletionCategory = await this.getTopCompletionCategory(user);
 
@@ -581,6 +602,7 @@ export class AdminService {
 
       return {
         totalUsers,
+        totalCourses,
         topCompletionCategory,
         mostEnrolledCourse,
         topCompletedCourse,
@@ -589,6 +611,7 @@ export class AdminService {
       console.error('Error in getKeyMetrics:', error);
       return {
         totalUsers: 0,
+        totalCourses: 0,
         topCompletionCategory: {
           courseName: 'No data available',
           completionPercentage: 0,
@@ -944,7 +967,7 @@ export class AdminService {
       const popularCourses = await query
         .groupBy('course.courseId, course.title')
         .orderBy('COUNT(*)', 'DESC')
-        .limit(10)
+        .limit(5)
         .getRawMany();
 
       const courses = popularCourses.map((course) => ({
