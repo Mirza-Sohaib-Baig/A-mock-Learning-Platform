@@ -157,6 +157,7 @@ export class ExamsService {
       search?: string;
       status?: ExamStatus;
       examType?: ExamType;
+      examCategory?: ExamCategory;
       courseId?: string;
       instructorId?: string;
       hasValidTimeslots?: boolean;
@@ -170,6 +171,7 @@ export class ExamsService {
         search = '',
         status,
         examType,
+        examCategory,
         courseId,
         instructorId,
         hasValidTimeslots,
@@ -202,6 +204,10 @@ export class ExamsService {
 
       if (examType) {
         queryBuilder.andWhere('exam.examType = :examType', { examType });
+      }
+
+      if (examCategory) {
+        queryBuilder.andWhere('exam.examCategory = :examCategory', { examCategory });
       }
 
       if (courseId) {
@@ -805,21 +811,23 @@ export class ExamsService {
     questionData: any,
     examCategory?: string,
   ): void {
-    // For Proctored and Practice Assignment exams, ensure difficulty level is set
+    // For Proctored, Practice Assignment, and Assessment exams, ensure difficulty level is set
     if (
       (examType === ExamType.PROCTORED ||
-        examType === ExamType.PRACTICE_ASSIGNMENT) &&
+        examType === ExamType.PRACTICE_ASSIGNMENT ||
+        examType === ExamType.ASSESSMENT) &&
       !questionData.difficultyLevel
     ) {
       throw new BadRequestException(
-        'Difficulty level is required for Proctored and Practice Assignment exams',
+        'Difficulty level is required for Proctored, Practice Assignment, and Assessment exams',
       );
     }
 
     // Validate question types based on exam type
     if (
       examType === ExamType.PROCTORED ||
-      examType === ExamType.PRACTICE_ASSIGNMENT
+      examType === ExamType.PRACTICE_ASSIGNMENT ||
+      examType === ExamType.ASSESSMENT
     ) {
       // Base allowed types for regular exams
       const baseAllowedTypes = [
@@ -856,15 +864,16 @@ export class ExamsService {
   }
 
   private async validateExamForPublishing(exam: Exam): Promise<void> {
-    // For Proctored and Practice Assignment exams, ensure questions exist
+    // For Proctored, Practice Assignment, and Assessment exams, ensure questions exist
     if (
       exam.examType === ExamType.PROCTORED ||
-      exam.examType === ExamType.PRACTICE_ASSIGNMENT
+      exam.examType === ExamType.PRACTICE_ASSIGNMENT ||
+      exam.examType === ExamType.ASSESSMENT
     ) {
       const questions = await this.getQuestions(exam.examId);
       if (questions.length === 0) {
         throw new BadRequestException(
-          'Proctored and Practice Assignment exams must have at least one question',
+          'Proctored, Practice Assignment, and Assessment exams must have at least one question',
         );
       }
     }
@@ -2580,7 +2589,7 @@ export class ExamsService {
       // For assessments without timeslots, check for any booking with null timeslotId
       // For regular exams, check for any booking
       const existingExamBookingQuery: any = { userId, examId };
-      
+
       // For assessments without timeslots, also check that timeslotId is null
       if (isAssessment && (!timeslotId || timeslotId.trim() === '')) {
         existingExamBookingQuery.timeslotId = null;
@@ -2841,12 +2850,12 @@ export class ExamsService {
 
       for (const otherBooking of userActiveBookings) {
         const otherTimeslot = otherBooking.timeslot;
-        
+
         // Skip if timeslot is null (shouldn't happen due to query filter, but safety check)
         if (!otherTimeslot) {
           continue;
         }
-        
+
         const otherDate = new Date(otherTimeslot.date);
         const newDate = new Date(newTimeslot.date);
 
@@ -3039,11 +3048,11 @@ export class ExamsService {
         examId: currentBooking.examId,
         status: TimeslotStatus.AVAILABLE,
       };
-      
+
       if (currentBooking.timeslotId) {
         whereCondition.timeslotId = Not(currentBooking.timeslotId);
       }
-      
+
       const availableTimeslots = await this.timeslotRepository.find({
         where: whereCondition,
         order: {
@@ -3117,33 +3126,33 @@ export class ExamsService {
         try {
           // If both have timeslots, sort by timeslot date and time
           if (a.timeslot && b.timeslot && a.timeslot.date && b.timeslot.date) {
-            const dateA = a.timeslot.date instanceof Date 
-              ? a.timeslot.date.getTime() 
+            const dateA = a.timeslot.date instanceof Date
+              ? a.timeslot.date.getTime()
               : new Date(a.timeslot.date).getTime();
-            const dateB = b.timeslot.date instanceof Date 
-              ? b.timeslot.date.getTime() 
+            const dateB = b.timeslot.date instanceof Date
+              ? b.timeslot.date.getTime()
               : new Date(b.timeslot.date).getTime();
-            
+
             if (dateA !== dateB) {
               return dateA - dateB;
             }
-            
+
             // Same date, sort by start time if available
             if (a.timeslot.startTime && b.timeslot.startTime) {
               return a.timeslot.startTime.localeCompare(b.timeslot.startTime);
             }
           }
-          
+
           // If only one has timeslot, put the one with timeslot first
           if (a.timeslot && !b.timeslot) return -1;
           if (!a.timeslot && b.timeslot) return 1;
-          
+
           // Both are pre-assessments or missing timeslot data, sort by booking date (newest first)
-          const dateA = a.bookingDate instanceof Date 
-            ? a.bookingDate.getTime() 
+          const dateA = a.bookingDate instanceof Date
+            ? a.bookingDate.getTime()
             : new Date(a.bookingDate).getTime();
-          const dateB = b.bookingDate instanceof Date 
-            ? b.bookingDate.getTime() 
+          const dateB = b.bookingDate instanceof Date
+            ? b.bookingDate.getTime()
             : new Date(b.bookingDate).getTime();
           return dateB - dateA;
         } catch (error) {

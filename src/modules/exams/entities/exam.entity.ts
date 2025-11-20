@@ -19,6 +19,7 @@ export enum ExamType {
   PRACTICUM = 'practicum',
   PROCTORED = 'proctored',
   PRACTICE_ASSIGNMENT = 'practice_assignment',
+  ASSESSMENT = 'assessment',
 }
 
 export enum ExamCategory {

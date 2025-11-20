@@ -605,7 +605,12 @@ export class ExamsController {
   @ApiQuery({
     name: 'examType',
     required: false,
-    enum: ['practicum', 'proctored', 'practice_assignment'],
+    enum: ['practicum', 'proctored', 'practice_assignment', 'assessment'],
+  })
+  @ApiQuery({
+    name: 'examCategory',
+    required: false,
+    enum: ['pre_assessment', 'post_assessment'],
   })
   @ApiQuery({ name: 'courseId', required: false, type: String })
   @ApiQuery({
@@ -622,6 +627,7 @@ export class ExamsController {
     @Query('search') search = '',
     @Query('status') status?: string,
     @Query('examType') examType?: string,
+    @Query('examCategory') examCategory?: string,
     @Query('courseId') courseId?: string,
     @Query('hasValidTimeslots') hasValidTimeslots?: boolean,
   ): Promise<{ items: Exam[]; total: number }> {
@@ -632,6 +638,7 @@ export class ExamsController {
         search,
         status: status as any,
         examType: examType as ExamType,
+        examCategory: examCategory as any,
         courseId,
         hasValidTimeslots,
         instructorId: req.user.role === 'editor' ? req.user.userId : undefined,
@@ -1347,10 +1354,10 @@ export class ExamsController {
     @Request() req: any,
   ): Promise<any> {
     // Handle empty string or undefined timeslotId - convert to null for pre-assessments
-    const timeslotId = createBookingDto.timeslotId 
+    const timeslotId = createBookingDto.timeslotId
       ? (createBookingDto.timeslotId.trim() === '' ? null : createBookingDto.timeslotId)
       : null;
-    
+
     return this.examsService.bookExamTimeslot(
       req.user.userId,
       createBookingDto.courseId,

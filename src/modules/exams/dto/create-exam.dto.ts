@@ -32,7 +32,7 @@ export class CreateExamDto {
   description?: string;
 
   @ApiProperty({
-    description: 'Type of exam (practicum, proctored, practice_assignment)',
+    description: 'Type of exam (practicum, proctored, practice_assignment, assessment)',
     enum: ExamType,
     example: ExamType.PRACTICUM,
     required: false,
@@ -119,4 +119,4 @@ export class CreateExamDto {
   @IsString()
   @IsOptional()
   instructions?: string;
-} 
+}
