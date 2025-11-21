@@ -30,6 +30,7 @@ import { CreateRubricDto } from '../dto/create-rubric.dto';
 import { PublishExamDto } from '../dto/publish-exam.dto';
 import { UpcomingExamResponseDto } from '../dto/upcoming-exams-response.dto';
 import { PastExamResponseDto } from '../dto/past-exams-response.dto';
+import { UserBookingResponseDto } from '../dto/user-booking-response.dto';
 import { StartExamDto } from '../dto/start-exam.dto';
 import { SubmitAnswerDto } from '../dto/submit-answer.dto';
 import { NavigateExamDto } from '../dto/navigate-exam.dto';
@@ -3096,7 +3097,7 @@ export class ExamsService {
   async getUserExamBookings(
     userId: string,
     courseId?: string,
-  ): Promise<ExamBooking[]> {
+  ): Promise<UserBookingResponseDto[]> {
     try {
       const whereCondition: any = { userId };
       if (courseId) {
@@ -3106,45 +3107,141 @@ export class ExamsService {
       // Use find with relations instead of query builder to avoid potential issues with null joins
       const bookings = await this.bookingRepository.find({
         where: whereCondition,
-        relations: ['exam', 'timeslot', 'course'],
+        relations: ['exam', 'timeslot', 'course', 'exam.questions'],
         order: {
           bookingDate: 'DESC',
         },
       });
 
+      const now = new Date();
+
+      // Transform bookings to response DTOs with computed fields as top-level properties
+      const responseBookings = bookings.map((booking) => {
+        // Calculate question count
+        const questionCount = booking.exam.questions?.length || 0;
+
+        // Calculate days until exam and permissions
+        let daysUntilExam = 0;
+        let canStart = false;
+        let canCancel = false;
+        let canReschedule = false;
+        let examStartTime: Date | null = null;
+        let examEndTime: Date | null = null;
+
+        if (booking.timeslot) {
+          // Regular exam with timeslot
+          const examDate = new Date(booking.timeslot.date);
+          const [startHour, startMinute] = booking.timeslot.startTime
+            .split(':')
+            .map(Number);
+          const [endHour, endMinute] = booking.timeslot.endTime
+            .split(':')
+            .map(Number);
+
+          examStartTime = new Date(examDate);
+          examStartTime.setHours(startHour, startMinute, 0, 0);
+
+          examEndTime = new Date(examDate);
+          examEndTime.setHours(endHour, endMinute, 0, 0);
+
+          daysUntilExam = Math.max(
+            0,
+            Math.ceil(
+              (examStartTime.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
+            ),
+          );
+
+          // canStart: true if current time is between exam start time and end time, and booking status is "booked"
+          canStart =
+            booking.status === BookingStatus.BOOKED &&
+            now.getTime() >= examStartTime.getTime() &&
+            now.getTime() <= examEndTime.getTime();
+
+          // canCancel: true if booking is "booked" and exam is more than 1 day away
+          canCancel =
+            booking.status === BookingStatus.BOOKED && daysUntilExam > 1;
+
+          // canReschedule: true if booking is "booked" and exam is more than 1 day away
+          canReschedule =
+            booking.status === BookingStatus.BOOKED && daysUntilExam > 1;
+        } else {
+          // Pre-assessment without timeslot
+          // For pre-assessments, canStart is typically true if status is booked
+          canStart = booking.status === BookingStatus.BOOKED;
+          // Pre-assessments can usually be cancelled/rescheduled anytime
+          canCancel = booking.status === BookingStatus.BOOKED;
+          canReschedule = booking.status === BookingStatus.BOOKED;
+        }
+
+        // requiresOnlinePresence: true if exam.examType === "proctored"
+        const requiresOnlinePresence = booking.exam.examType === 'proctored';
+
+        return {
+          bookingId: booking.bookingId,
+          status: booking.status,
+          bookingDate: booking.bookingDate.toISOString(),
+          questionCount,
+          canStart,
+          canCancel,
+          canReschedule,
+          daysUntilExam,
+          requiresOnlinePresence,
+          course: {
+            courseId: booking.course.courseId,
+            title: booking.course.title || 'Untitled Course',
+            imageUrl: booking.course.imageUrl || undefined,
+          },
+          exam: {
+            examId: booking.exam.examId,
+            title: booking.exam.title,
+            description: booking.exam.description || undefined,
+            examType: booking.exam.examType,
+            examCategory: booking.exam.examCategory,
+            duration: booking.exam.duration,
+            maxAttempts: booking.exam.maxAttempts,
+            instructions: booking.exam.instructions || undefined,
+            passingScore: Number(booking.exam.passingScore),
+          },
+          timeslot: booking.timeslot
+            ? {
+                timeslotId: booking.timeslot.timeslotId,
+                date:
+                  typeof booking.timeslot.date === 'string'
+                    ? booking.timeslot.date
+                    : booking.timeslot.date.toISOString().split('T')[0],
+                startTime: booking.timeslot.startTime,
+                endTime: booking.timeslot.endTime,
+                status: booking.timeslot.status,
+              }
+            : null,
+        } as UserBookingResponseDto;
+      });
+
       // Sort bookings: regular exams with timeslots first (by date/time), then pre-assessments (by booking date)
-      bookings.sort((a, b) => {
+      responseBookings.sort((a, b) => {
         try {
           // If both have timeslots, sort by timeslot date and time
           if (a.timeslot && b.timeslot && a.timeslot.date && b.timeslot.date) {
-            const dateA = a.timeslot.date instanceof Date 
-              ? a.timeslot.date.getTime() 
-              : new Date(a.timeslot.date).getTime();
-            const dateB = b.timeslot.date instanceof Date 
-              ? b.timeslot.date.getTime() 
-              : new Date(b.timeslot.date).getTime();
-            
+            const dateA = new Date(a.timeslot.date).getTime();
+            const dateB = new Date(b.timeslot.date).getTime();
+
             if (dateA !== dateB) {
               return dateA - dateB;
             }
-            
+
             // Same date, sort by start time if available
             if (a.timeslot.startTime && b.timeslot.startTime) {
               return a.timeslot.startTime.localeCompare(b.timeslot.startTime);
             }
           }
-          
+
           // If only one has timeslot, put the one with timeslot first
           if (a.timeslot && !b.timeslot) return -1;
           if (!a.timeslot && b.timeslot) return 1;
-          
+
           // Both are pre-assessments or missing timeslot data, sort by booking date (newest first)
-          const dateA = a.bookingDate instanceof Date 
-            ? a.bookingDate.getTime() 
-            : new Date(a.bookingDate).getTime();
-          const dateB = b.bookingDate instanceof Date 
-            ? b.bookingDate.getTime() 
-            : new Date(b.bookingDate).getTime();
+          const dateA = new Date(a.bookingDate).getTime();
+          const dateB = new Date(b.bookingDate).getTime();
           return dateB - dateA;
         } catch (error) {
           // If sorting fails, just return 0 (maintain order)
@@ -3153,7 +3250,7 @@ export class ExamsService {
         }
       });
 
-      return bookings;
+      return responseBookings;
     } catch (error) {
       this.logger.error(
         `Failed to get user bookings: ${error.message}`,
