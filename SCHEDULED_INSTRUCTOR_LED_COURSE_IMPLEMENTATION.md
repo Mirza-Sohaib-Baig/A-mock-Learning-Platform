@@ -58,6 +58,7 @@ This implementation adds comprehensive support for scheduled instructor-led cour
 
 #### Business Rules
 - At least one valid day/time combination required
+- **Bi-weekly recurrence**: Exactly 2 days must be selected (validation enforced)
 - Time format validation (HH:MM)
 - Instructor existence validation
 
@@ -69,7 +70,9 @@ This implementation adds comprehensive support for scheduled instructor-led cour
 
 #### Bi-Weekly
 - Sessions occur every two weeks on selected days
+- **IMPORTANT**: Exactly 2 days must be selected (backend validation enforced)
 - Example: Every other Monday and Wednesday
+- Frontend must enforce 2-day selection limit before API submission
 
 #### Custom
 - Advanced configuration through custom settings

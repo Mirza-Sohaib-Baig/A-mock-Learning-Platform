@@ -188,22 +188,64 @@ Deletes a scheduled course and all its sessions.
 
 ### Day Selection
 - At least one day must be selected
+- **Bi-Weekly Recurrence**: Exactly 2 days must be selected (validation enforced)
 - Available days: monday, tuesday, wednesday, thursday, friday, saturday, sunday
 
 ## Recurrence Patterns
 
 ### Weekly
 - Sessions occur every week on selected days
+- **IMPORTANT**: At least one day must be selected in `daySchedules` (backend validation enforced)
 - Example: Every Monday and Wednesday
+- **Frontend Fields Required:**
+  - Course Name
+  - Instructor
+  - Start Date (Main Course Dates)
+  - End Date (Main Course Dates)
+  - Weekly Duration Start Date (maps to `startDate`)
+  - Weekly Duration End Date (maps to `endDate`)
+  - **Day Selection**: At least one day must be selected with start/end times (required in `daySchedules`)
+  - Registration Start Date & Time (maps to `registrationStartDate`)
+  - Registration End Date & Time (maps to `registrationEndDate`)
+  - Total Course Duration (In weeks) (maps to `totalCourseDurationWeeks`)
+- **Note**: For weekly recurrence, the "Weekly Duration" dates are the same as the main course start/end dates
+- **Backend Format**: Must include at least one day in `daySchedules` with `startTime` and `endTime`
 
 ### Bi-Weekly
 - Sessions occur every two weeks on selected days
+- **IMPORTANT**: Exactly 2 days must be selected (backend validation enforced)
 - Example: Every other Monday and Wednesday
+- **Frontend Fields Required:**
+  - Course Name
+  - Instructor
+  - Start Date (Main Course Dates)
+  - End Date (Main Course Dates)
+  - "Bi-Weekly On" section with day checkboxes (exactly 2 must be selected)
+  - Start Time (single time field - applies to both selected days)
+  - End Time (single time field - applies to both selected days)
+  - Registration Start Date & Time (maps to `registrationStartDate`)
+  - Registration End Date & Time (maps to `registrationEndDate`)
+  - Total Course Duration (In weeks) (maps to `totalCourseDurationWeeks`)
+- **Backend Format**: When sending to API, use the same `startTime` and `endTime` for both selected days in `daySchedules`
+- **Validation**: Backend will reject if more or less than 2 days are selected
 
 ### Custom
 - Advanced configuration through `customRecurrenceConfig`
 - Supports custom intervals and patterns
 - Example: Every 3 weeks on specific days
+- **Frontend Fields Required:**
+  - Course Name
+  - Instructor
+  - Start Date (Main Course Dates)
+  - End Date (Main Course Dates)
+  - "Days of the Week" section with:
+    - Checkbox for each day (Mon, Tue, Wed, Thu, Fri, Sat, Sun)
+    - Individual Start Time field for each selected day
+    - Individual End Time field for each selected day
+  - Registration Start Date & Time (maps to `registrationStartDate`)
+  - Registration End Date & Time (maps to `registrationEndDate`)
+  - Total Course Duration (In weeks) (maps to `totalCourseDurationWeeks`)
+- **Backend Format**: Each selected day in `daySchedules` can have different start/end times
 
 ## Session Generation
 
@@ -220,6 +262,7 @@ When a scheduled course is created or updated, the system automatically generate
 - Validation errors (missing fields, invalid dates, etc.)
 - Invalid time formats
 - End time before start time
+- **Bi-weekly recurrence with more or less than 2 days selected** (error message: "Bi-weekly recurrence requires exactly 2 days to be selected")
 
 ### 404 Not Found
 - Instructor not found
@@ -251,9 +294,13 @@ curl -X POST /scheduled-courses \
         "startTime": "10:00",
         "endTime": "12:00"
       }
-    }
+    },
+    "registrationStartDate": "2024-01-15T09:00:00Z",
+    "registrationEndDate": "2024-01-25T17:00:00Z",
+    "totalCourseDurationWeeks": 8
   }'
 ```
+**Important**: `daySchedules` is **REQUIRED** for weekly recurrence. You must include at least one day with `startTime` and `endTime`. The `daySchedules` object cannot be empty `{}`.
 
 ### Creating a Bi-Weekly Course
 ```bash
@@ -270,10 +317,203 @@ curl -X POST /scheduled-courses \
       "monday": {
         "startTime": "14:00",
         "endTime": "18:00"
+      },
+      "wednesday": {
+        "startTime": "14:00",
+        "endTime": "18:00"
       }
-    }
+    },
+    "registrationStartDate": "2024-01-15T09:00:00Z",
+    "registrationEndDate": "2024-01-25T17:00:00Z",
+    "totalCourseDurationWeeks": 12
   }'
 ```
+**Note**: Bi-weekly requires exactly 2 days. Both days can have the same start/end times (as shown) or different times.
+
+### Creating a Custom Recurrence Course
+```bash
+curl -X POST /scheduled-courses \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <token>" \
+  -d '{
+    "courseName": "Custom Schedule Course",
+    "instructorId": "instructor-uuid",
+    "startDate": "2024-02-01",
+    "endDate": "2024-06-01",
+    "recurrence": "custom",
+    "daySchedules": {
+      "monday": {
+        "startTime": "09:00",
+        "endTime": "11:00"
+      },
+      "wednesday": {
+        "startTime": "14:00",
+        "endTime": "16:00"
+      },
+      "friday": {
+        "startTime": "10:00",
+        "endTime": "12:00"
+      }
+    },
+    "customRecurrenceConfig": {
+      "interval": 2
+    },
+    "registrationStartDate": "2024-01-15T09:00:00Z",
+    "registrationEndDate": "2024-01-25T17:00:00Z",
+    "totalCourseDurationWeeks": 16
+  }'
+```
+
+## Frontend Implementation Guide
+
+### Form Field Requirements by Recurrence Type
+
+#### Weekly Recurrence
+**Visible Fields:**
+1. Course Name (text input)
+2. Instructor (text input / dropdown)
+3. Start Date (date picker) - Main Course Dates section
+4. End Date (date picker) - Main Course Dates section
+5. Weekly Duration Start Date (date picker) - Weekly Duration section
+6. Weekly Duration End Date (date picker) - Weekly Duration section
+7. **Day Selection Section** (REQUIRED):
+   - Day checkboxes (Mon, Tue, Wed, Thu, Fri, Sat, Sun) - at least one must be selected
+   - Start Time (time picker) - can be same for all selected days or individual per day
+   - End Time (time picker) - can be same for all selected days or individual per day
+8. Registration Start Date & Time (datetime picker)
+9. Registration End Date & Time (datetime picker)
+10. Total Course Duration (In weeks) (number input)
+
+**API Mapping:**
+- Weekly Duration dates map to `startDate` and `endDate`
+- Selected days with their times map to `daySchedules` object
+- Example: If Mon, Wed selected with 09:00-17:00:
+  ```json
+  "daySchedules": {
+    "monday": { "startTime": "09:00", "endTime": "17:00" },
+    "wednesday": { "startTime": "09:00", "endTime": "17:00" }
+  }
+  ```
+- All other fields map directly to their respective API fields
+
+#### Bi-Weekly Recurrence
+**Visible Fields:**
+1. Course Name (text input)
+2. Instructor (text input / dropdown)
+3. Start Date (date picker) - Main Course Dates section
+4. End Date (date picker) - Main Course Dates section
+5. "Bi-Weekly On" section with day checkboxes (Mon, Tue, Wed, Thu, Fri, Sat, Sun)
+   - **Validation**: Exactly 2 days must be selected (enforce in frontend before submission)
+   - **UI Hint**: Show error if user tries to select more than 2 days
+6. Start Time (time picker) - Single field that applies to both selected days
+7. End Time (time picker) - Single field that applies to both selected days
+8. Registration Start Date & Time (datetime picker)
+9. Registration End Date & Time (datetime picker)
+10. Total Course Duration (In weeks) (number input)
+
+**Hidden/Not Shown:**
+- Individual day time fields (use single Start/End Time for both days)
+- Weekly Duration section
+
+**API Mapping:**
+- Selected 2 days go into `daySchedules` with the same `startTime` and `endTime` for both
+- Example: If Mon and Wed selected with 14:00-18:00, send:
+  ```json
+  "daySchedules": {
+    "monday": { "startTime": "14:00", "endTime": "18:00" },
+    "wednesday": { "startTime": "14:00", "endTime": "18:00" }
+  }
+  ```
+
+#### Custom Recurrence
+**Visible Fields:**
+1. Course Name (text input)
+2. Instructor (text input / dropdown)
+3. Start Date (date picker) - Main Course Dates section
+4. End Date (date picker) - Main Course Dates section
+5. "Days of the Week" section with:
+   - Checkbox for each day (Mon, Tue, Wed, Thu, Fri, Sat, Sun)
+   - For each checked day, show:
+     - Start Time (time picker)
+     - End Time (time picker)
+6. Registration Start Date & Time (datetime picker)
+7. Registration End Date & Time (datetime picker)
+8. Total Course Duration (In weeks) (number input)
+
+**Hidden/Not Shown:**
+- Weekly Duration section
+- Single Start/End Time fields
+- "Bi-Weekly On" section
+
+**API Mapping:**
+- Each selected day in `daySchedules` can have different times
+- Only include days that are checked in the `daySchedules` object
+
+### Frontend Validation Rules
+
+1. **Weekly Day Selection:**
+   - Must select at least 1 day
+   - Show error message if no days selected: "Weekly recurrence requires at least one day to be selected"
+   - Can select multiple days with same or different times
+
+2. **Bi-Weekly Day Selection:**
+   - Must select exactly 2 days
+   - Show error message if user tries to select a third day: "Bi-weekly recurrence allows only 2 days"
+   - Disable other checkboxes once 2 are selected (or allow deselecting to select different days)
+
+2. **Time Format:**
+   - Convert frontend time format (e.g., "09:00 AM") to API format ("09:00" - 24-hour format)
+   - Ensure end time is after start time for each day
+
+3. **Date Format:**
+   - Dates: Send as "YYYY-MM-DD" (e.g., "2024-01-15")
+   - DateTimes: Send as ISO 8601 format (e.g., "2024-01-01T09:00:00Z")
+
+4. **Required Fields:**
+   - All recurrence types: courseName, instructorId, startDate, endDate
+   - Bi-Weekly: Must have exactly 2 days selected
+   - Custom: Must have at least 1 day selected
+   - Weekly: No day selection required (handled differently)
+
+### Error Handling
+
+**Backend Error Responses:**
+```json
+{
+  "statusCode": 400,
+  "message": "Bi-weekly recurrence requires exactly 2 days to be selected",
+  "error": "Bad Request"
+}
+```
+
+**Frontend Error Handling:**
+- Display backend error messages to users
+- Validate bi-weekly day selection before API call
+- Show field-level validation errors
+- Highlight invalid fields
+
+### UI/UX Recommendations
+
+1. **Recurrence Type Selection:**
+   - Use toggle buttons or radio buttons for recurrence type
+   - Show/hide relevant fields based on selected recurrence type
+   - Clear form sections when switching recurrence types
+
+2. **Bi-Weekly Day Selection:**
+   - Show visual indicator when 2 days are selected
+   - Disable remaining checkboxes (or show warning) when 2 are selected
+   - Allow deselecting to choose different days
+
+3. **Custom Day Selection:**
+   - Show time fields inline with each day checkbox
+   - Only show time fields for checked days
+   - Allow different times for each day
+
+4. **Form Layout:**
+   - Group related fields in sections
+   - Use clear labels and placeholders
+   - Show validation errors inline
+   - Provide helpful hints/instructions
 
 ## Integration with Course Creation
 
