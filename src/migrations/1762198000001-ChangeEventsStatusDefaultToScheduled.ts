@@ -21,3 +21,4 @@ export class ChangeEventsStatusDefaultToScheduled1762198000001 implements Migrat
     }
 }
 
+

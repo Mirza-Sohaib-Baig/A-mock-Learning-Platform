@@ -107,8 +107,8 @@ export class ExamReviewResponseDto {
       title: 'Python Fundamentals Quiz',
       description: 'Test your knowledge of Python basics',
       passingScore: 70,
-      examType: 'proctored',
-      examCategory: 'quiz',
+      examCategory: 'proctored',
+      examSubtype: 'quiz',
     },
   })
   exam: {
@@ -116,8 +116,8 @@ export class ExamReviewResponseDto {
     title: string;
     description?: string;
     passingScore: number;
-    examType: string;
     examCategory: string;
+    examSubtype?: string | null;
   };
 
   @ApiProperty({

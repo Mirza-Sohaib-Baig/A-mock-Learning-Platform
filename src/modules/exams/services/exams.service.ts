@@ -8,7 +8,12 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, Not, In } from 'typeorm';
-import { Exam, ExamStatus, ExamType, ExamCategory } from '../entities/exam.entity';
+import {
+  Exam,
+  ExamStatus,
+  ExamCategory,
+  ExamSubtype,
+} from '../entities/exam.entity';
 import { ExamQuestion } from '../entities/exam-question.entity';
 import { ExamRubric } from '../entities/exam-rubric.entity';
 import { ExamTimeslot, TimeslotStatus } from '../entities/exam-timeslot.entity';
@@ -73,7 +78,7 @@ export class ExamsService {
     private readonly courseEnrollmentRepository: Repository<CourseEnrollment>,
     private readonly dataSource: DataSource,
     private readonly questionLibraryService: QuestionLibraryService,
-  ) { }
+  ) {}
 
   // Helper method to safely convert date to string format
   private formatDateForResponse(date: any): string {
@@ -94,8 +99,9 @@ export class ExamsService {
 
   // Apply safe defaults for pre/post assessments
   private applyAssessmentDefaults(createExamDto: CreateExamDto): CreateExamDto {
-    const isAssessment = createExamDto.examCategory === 'pre_assessment' ||
-      createExamDto.examCategory === 'post_assessment';
+    const isAssessment =
+      createExamDto.examCategory === ExamCategory.PRE_ASSESSMENT ||
+      createExamDto.examCategory === ExamCategory.POST_ASSESSMENT;
 
     if (!isAssessment) {
       return createExamDto;
@@ -103,7 +109,7 @@ export class ExamsService {
 
     // Safe defaults for assessments
     const assessmentDefaults = {
-      examType: ExamType.PROCTORED,
+      examSubtype: null, // Pre/Post assessments don't have subtypes
       maxAttempts: 1,
       passingScore: 0, // 0% means no passing score required
       examScore: 100, // Standard total score
@@ -137,13 +143,18 @@ export class ExamsService {
         ...processedDto,
         createdBy: createdByUserId,
         instructorId: instructorId || createdByUserId, // Use provided instructorId or default to creator
-        examDate: processedDto.examDate ? new Date(processedDto.examDate) : new Date(),
+        examDate: processedDto.examDate
+          ? new Date(processedDto.examDate)
+          : new Date(),
       });
 
       return await this.examRepository.save(exam);
     } catch (error) {
       this.logger.error(`Failed to create exam: ${error.message}`, error.stack);
-      if (error instanceof BadRequestException || error instanceof ConflictException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof ConflictException
+      ) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to create exam');
@@ -156,8 +167,8 @@ export class ExamsService {
       limit?: number;
       search?: string;
       status?: ExamStatus;
-      examType?: ExamType;
       examCategory?: ExamCategory;
+      examSubtype?: ExamSubtype;
       courseId?: string;
       instructorId?: string;
       hasValidTimeslots?: boolean;
@@ -170,8 +181,8 @@ export class ExamsService {
         limit = 10,
         search = '',
         status,
-        examType,
         examCategory,
+        examSubtype,
         courseId,
         instructorId,
         hasValidTimeslots,
@@ -202,12 +213,16 @@ export class ExamsService {
         queryBuilder.andWhere('exam.status = :status', { status });
       }
 
-      if (examType) {
-        queryBuilder.andWhere('exam.examType = :examType', { examType });
+      if (examCategory) {
+        queryBuilder.andWhere('exam.examCategory = :examCategory', {
+          examCategory,
+        });
       }
 
-      if (examCategory) {
-        queryBuilder.andWhere('exam.examCategory = :examCategory', { examCategory });
+      if (examSubtype) {
+        queryBuilder.andWhere('exam.examSubtype = :examSubtype', {
+          examSubtype,
+        });
       }
 
       if (courseId) {
@@ -226,11 +241,11 @@ export class ExamsService {
           .leftJoin('exam.timeslots', 'timeslot')
           .andWhere('timeslot.examId IS NOT NULL')
           .andWhere('timeslot.status = :timeslotStatus', {
-            timeslotStatus: TimeslotStatus.AVAILABLE
+            timeslotStatus: TimeslotStatus.AVAILABLE,
           })
           .andWhere('timeslot.currentBookings < timeslot.maxCapacity')
           .andWhere('timeslot.date > :currentDate', {
-            currentDate: new Date().toISOString().split('T')[0]
+            currentDate: new Date().toISOString().split('T')[0],
           })
           .groupBy('exam.examId');
       }
@@ -240,6 +255,43 @@ export class ExamsService {
         .take(limit)
         .orderBy('exam.createdAt', 'DESC')
         .getManyAndCount();
+
+      // Check for existing post-assessments for pre-assessment exams
+      const preAssessmentExams = items.filter(
+        (exam) => exam.examCategory === ExamCategory.PRE_ASSESSMENT,
+      );
+
+      if (preAssessmentExams.length > 0) {
+        const courseIds = preAssessmentExams.map((exam) => exam.courseId);
+
+        // Find all post-assessments for these courses
+        const postAssessments = await this.examRepository.find({
+          where: {
+            courseId: In(courseIds),
+            examCategory: ExamCategory.POST_ASSESSMENT,
+          },
+          select: ['courseId'],
+        });
+
+        const coursesWithPostAssessment = new Set(
+          postAssessments.map((exam) => exam.courseId),
+        );
+
+        // Attach flag to items
+        items.forEach((exam) => {
+          if (exam.examCategory === ExamCategory.PRE_ASSESSMENT) {
+            (exam as any).canGeneratePostAssessment =
+              !coursesWithPostAssessment.has(exam.courseId);
+          } else {
+            (exam as any).canGeneratePostAssessment = false;
+          }
+        });
+      } else {
+        // Ensure consistent response structure even if no pre-assessments
+        items.forEach((exam) => {
+          (exam as any).canGeneratePostAssessment = false;
+        });
+      }
 
       return { items, total };
     } catch (error) {
@@ -349,14 +401,17 @@ export class ExamsService {
         }
       }
 
-      // Validate exam type specific requirements if exam type is being updated
-      if (updateExamDto.examType) {
+      // Validate exam type specific requirements if exam category is being updated
+      if (updateExamDto.examCategory) {
         this.validateExamTypeRequirements({ ...exam, ...updateExamDto });
       }
 
       // Validate pre/post assessment constraints if exam category is being updated
       if (updateExamDto.examCategory || updateExamDto.courseId) {
-        await this.validateAssessmentConstraints({ ...exam, ...updateExamDto }, examId);
+        await this.validateAssessmentConstraints(
+          { ...exam, ...updateExamDto },
+          examId,
+        );
       }
 
       Object.assign(exam, updateExamDto);
@@ -461,8 +516,12 @@ export class ExamsService {
         );
       }
 
-      // Validate question based on exam type
-      this.validateQuestionForExamType(exam.examType, createQuestionDto, exam.examCategory);
+      // Validate question based on exam category
+      this.validateQuestionForExamType(
+        exam.examCategory,
+        createQuestionDto,
+        exam.examSubtype,
+      );
 
       // For the new structure, we need to create the question in the library first
       // Then link it to the exam
@@ -511,12 +570,16 @@ export class ExamsService {
       //   throw new BadRequestException('Cannot update questions in a published exam');
       // }
 
-      // Validate question based on exam type if question type is being updated
+      // Validate question based on exam category if question type is being updated
       if (updateQuestionDto.questionType) {
-        this.validateQuestionForExamType(question.exam.examType, {
-          ...question,
-          ...updateQuestionDto,
-        }, question.exam.examCategory);
+        this.validateQuestionForExamType(
+          question.exam.examCategory,
+          {
+            ...question,
+            ...updateQuestionDto,
+          },
+          question.exam.examSubtype,
+        );
       }
 
       Object.assign(question, updateQuestionDto);
@@ -577,7 +640,7 @@ export class ExamsService {
       const exam = await this.findOne(examId);
 
       // Only allow rubrics for Practicum exams
-      if (exam.examType !== ExamType.PRACTICUM) {
+      if (exam.examCategory !== ExamCategory.PRACTICUM) {
         throw new BadRequestException(
           'Rubrics are only allowed for Practicum exams',
         );
@@ -619,7 +682,7 @@ export class ExamsService {
         throw new NotFoundException(`Rubric with ID ${rubricId} not found`);
       }
 
-      if (rubric.exam.examType !== ExamType.PRACTICUM) {
+      if (rubric.exam.examCategory !== ExamCategory.PRACTICUM) {
         throw new BadRequestException(
           'Rubrics are only allowed for Practicum exams',
         );
@@ -658,7 +721,7 @@ export class ExamsService {
         throw new NotFoundException(`Rubric with ID ${rubricId} not found`);
       }
 
-      if (rubric.exam.examType !== ExamType.PRACTICUM) {
+      if (rubric.exam.examCategory !== ExamCategory.PRACTICUM) {
         throw new BadRequestException(
           'Rubrics are only allowed for Practicum exams',
         );
@@ -704,8 +767,8 @@ export class ExamsService {
         throw new NotFoundException('Exam not found');
       }
 
-      // Validate exam based on exam type
-      if (exam.examType === ExamType.PRACTICUM) {
+      // Validate exam based on exam category
+      if (exam.examCategory === ExamCategory.PRACTICUM) {
         // For practicum exams, check for problem and rubric data
         if (!exam.problem) {
           throw new BadRequestException(
@@ -779,15 +842,62 @@ export class ExamsService {
 
   // Helper methods for validation
   private validateExamTypeRequirements(examData: any): void {
-    // Add any exam type specific validation here
-    // For now, all exam types have the same basic requirements
+    const { examCategory, examSubtype } = examData;
+
+    // Pre-Assessment and Post-Assessment should not have subtypes
+    if (
+      examCategory === ExamCategory.PRE_ASSESSMENT ||
+      examCategory === ExamCategory.POST_ASSESSMENT
+    ) {
+      if (examSubtype) {
+        throw new BadRequestException(
+          `${examCategory === ExamCategory.PRE_ASSESSMENT ? 'Pre-Assessment' : 'Post-Assessment'} exams cannot have a subtype. They are standalone assessment types.`,
+        );
+      }
+    }
+
+    // Practicum, Proctored, and Practice Assignment must have valid subtypes
+    if (
+      examCategory === ExamCategory.PRACTICUM ||
+      examCategory === ExamCategory.PROCTORED ||
+      examCategory === ExamCategory.PRACTICE_ASSIGNMENT
+    ) {
+      if (!examSubtype) {
+        throw new BadRequestException(
+          `${examCategory} exams must have a subtype (final, midterm, quiz, assignment, practical, project, or homework).`,
+        );
+      }
+
+      // Validate subtype is one of the allowed values
+      const validSubtypes = [
+        ExamSubtype.FINAL,
+        ExamSubtype.MIDTERM,
+        ExamSubtype.QUIZ,
+        ExamSubtype.ASSIGNMENT,
+        ExamSubtype.PRACTICAL,
+        ExamSubtype.PROJECT,
+        ExamSubtype.HOMEWORK,
+      ];
+
+      if (!validSubtypes.includes(examSubtype)) {
+        throw new BadRequestException(
+          `Invalid subtype for ${examCategory} exam. Allowed subtypes are: final, midterm, quiz, assignment, practical, project, homework.`,
+        );
+      }
+    }
   }
 
-  private async validateAssessmentConstraints(examData: any, examId?: string): Promise<void> {
+  private async validateAssessmentConstraints(
+    examData: any,
+    examId?: string,
+  ): Promise<void> {
     const { examCategory, courseId } = examData;
 
     // Check if this is a pre or post assessment
-    if (examCategory === 'pre_assessment' || examCategory === 'post_assessment') {
+    if (
+      examCategory === ExamCategory.PRE_ASSESSMENT ||
+      examCategory === ExamCategory.POST_ASSESSMENT
+    ) {
       // Check if one already exists for this course
       const existingAssessment = await this.examRepository.findOne({
         where: {
@@ -798,36 +908,41 @@ export class ExamsService {
       });
 
       if (existingAssessment) {
-        const assessmentType = examCategory === 'pre_assessment' ? 'Pre-assessment' : 'Post-assessment';
+        const assessmentType =
+          examCategory === ExamCategory.PRE_ASSESSMENT
+            ? 'Pre-assessment'
+            : 'Post-assessment';
         throw new ConflictException(
-          `A ${assessmentType} already exists for this course. Only one ${assessmentType.toLowerCase()} is allowed per course.`
+          `A ${assessmentType} already exists for this course. Only one ${assessmentType.toLowerCase()} is allowed per course.`,
         );
       }
     }
   }
 
   private validateQuestionForExamType(
-    examType: ExamType,
+    examCategory: ExamCategory,
     questionData: any,
-    examCategory?: string,
+    examSubtype?: ExamSubtype | null,
   ): void {
-    // For Proctored, Practice Assignment, and Assessment exams, ensure difficulty level is set
+    // For Proctored, Practice Assignment, Pre-Assessment, and Post-Assessment exams, ensure difficulty level is set
     if (
-      (examType === ExamType.PROCTORED ||
-        examType === ExamType.PRACTICE_ASSIGNMENT ||
-        examType === ExamType.ASSESSMENT) &&
+      (examCategory === ExamCategory.PROCTORED ||
+        examCategory === ExamCategory.PRACTICE_ASSIGNMENT ||
+        examCategory === ExamCategory.PRE_ASSESSMENT ||
+        examCategory === ExamCategory.POST_ASSESSMENT) &&
       !questionData.difficultyLevel
     ) {
       throw new BadRequestException(
-        'Difficulty level is required for Proctored, Practice Assignment, and Assessment exams',
+        'Difficulty level is required for Proctored, Practice Assignment, Pre-Assessment, and Post-Assessment exams',
       );
     }
 
-    // Validate question types based on exam type
+    // Validate question types based on exam category
     if (
-      examType === ExamType.PROCTORED ||
-      examType === ExamType.PRACTICE_ASSIGNMENT ||
-      examType === ExamType.ASSESSMENT
+      examCategory === ExamCategory.PROCTORED ||
+      examCategory === ExamCategory.PRACTICE_ASSIGNMENT ||
+      examCategory === ExamCategory.PRE_ASSESSMENT ||
+      examCategory === ExamCategory.POST_ASSESSMENT
     ) {
       // Base allowed types for regular exams
       const baseAllowedTypes = [
@@ -838,7 +953,7 @@ export class ExamsService {
         'numerical',
       ];
 
-      // Additional allowed types for assessments
+      // Additional allowed types for pre/post assessments
       const assessmentAllowedTypes = [
         'likert_scale',
         'ranking',
@@ -849,26 +964,31 @@ export class ExamsService {
       ];
 
       // Determine allowed types based on exam category
-      const isAssessment = examCategory === 'pre_assessment' || examCategory === 'post_assessment';
+      const isAssessment =
+        examCategory === ExamCategory.PRE_ASSESSMENT ||
+        examCategory === ExamCategory.POST_ASSESSMENT;
       const allowedTypes = isAssessment
         ? [...baseAllowedTypes, ...assessmentAllowedTypes]
         : baseAllowedTypes;
 
       if (!allowedTypes.includes(questionData.questionType)) {
-        const categoryInfo = isAssessment ? ' (assessments support advanced question types)' : '';
+        const categoryInfo = isAssessment
+          ? ' (assessments support advanced question types)'
+          : '';
         throw new BadRequestException(
-          `Question type ${questionData.questionType} is not allowed for ${examType} exams${categoryInfo}`,
+          `Question type ${questionData.questionType} is not allowed for ${examCategory} exams${categoryInfo}`,
         );
       }
     }
   }
 
   private async validateExamForPublishing(exam: Exam): Promise<void> {
-    // For Proctored, Practice Assignment, and Assessment exams, ensure questions exist
+    // For Proctored, Practice Assignment, Pre-Assessment, and Post-Assessment exams, ensure questions exist
     if (
-      exam.examType === ExamType.PROCTORED ||
-      exam.examType === ExamType.PRACTICE_ASSIGNMENT ||
-      exam.examType === ExamType.ASSESSMENT
+      exam.examCategory === ExamCategory.PROCTORED ||
+      exam.examCategory === ExamCategory.PRACTICE_ASSIGNMENT ||
+      exam.examCategory === ExamCategory.PRE_ASSESSMENT ||
+      exam.examCategory === ExamCategory.POST_ASSESSMENT
     ) {
       const questions = await this.getQuestions(exam.examId);
       if (questions.length === 0) {
@@ -887,7 +1007,7 @@ export class ExamsService {
 
       const exam = await this.findOne(examId);
 
-      if (exam.examType !== ExamType.PRACTICUM) {
+      if (exam.examCategory !== ExamCategory.PRACTICUM) {
         throw new BadRequestException(
           'This endpoint is only for practicum exams',
         );
@@ -932,7 +1052,7 @@ export class ExamsService {
     try {
       const exam = await this.findOne(examId);
 
-      if (exam.examType !== ExamType.PRACTICUM) {
+      if (exam.examCategory !== ExamCategory.PRACTICUM) {
         throw new BadRequestException(
           'This endpoint is only for practicum exams',
         );
@@ -967,7 +1087,7 @@ export class ExamsService {
     try {
       const exam = await this.findOne(examId);
 
-      if (exam.examType !== ExamType.PRACTICUM) {
+      if (exam.examCategory !== ExamCategory.PRACTICUM) {
         throw new BadRequestException(
           'This endpoint is only for practicum exams',
         );
@@ -984,9 +1104,9 @@ export class ExamsService {
 
       const problemDetails = exam.problem
         ? {
-          title: exam.problem.title,
-          description: exam.problem.description,
-        }
+            title: exam.problem.title,
+            description: exam.problem.description,
+          }
         : null;
 
       const missingFields: string[] = [];
@@ -1027,7 +1147,7 @@ export class ExamsService {
     try {
       const exam = await this.findOne(examId);
 
-      if (exam.examType !== ExamType.PRACTICUM) {
+      if (exam.examCategory !== ExamCategory.PRACTICUM) {
         throw new BadRequestException(
           'This endpoint is only for practicum exams',
         );
@@ -1161,7 +1281,7 @@ export class ExamsService {
     try {
       const exam = await this.findOne(examId);
 
-      if (exam.examType !== ExamType.PRACTICUM) {
+      if (exam.examCategory !== ExamCategory.PRACTICUM) {
         throw new BadRequestException(
           'This endpoint is only for practicum exams',
         );
@@ -1180,11 +1300,11 @@ export class ExamsService {
         status: exam.status,
         rubricBreakdown: exam.rubric
           ? {
-            functionality: { averageScore: 32.5, maxPoints: 40 },
-            codeQuality: { averageScore: 24.2, maxPoints: 30 },
-            documentation: { averageScore: 15.8, maxPoints: 20 },
-            efficiency: { averageScore: 8.0, maxPoints: 10 },
-          }
+              functionality: { averageScore: 32.5, maxPoints: 40 },
+              codeQuality: { averageScore: 24.2, maxPoints: 30 },
+              documentation: { averageScore: 15.8, maxPoints: 20 },
+              efficiency: { averageScore: 8.0, maxPoints: 10 },
+            }
           : null,
       };
     } catch (error) {
@@ -1231,7 +1351,7 @@ export class ExamsService {
     try {
       const exam = await this.findOne(examId);
 
-      if (exam.examType !== ExamType.PRACTICUM) {
+      if (exam.examCategory !== ExamCategory.PRACTICUM) {
         throw new BadRequestException(
           'This endpoint is only for practicum exams',
         );
@@ -1293,8 +1413,8 @@ export class ExamsService {
         description: exam.description,
         courseId: exam.courseId,
         duration: exam.duration,
-        examType: exam.examType,
         examCategory: exam.examCategory,
+        examSubtype: exam.examSubtype,
         examScore: exam.examScore,
         passingScore: exam.passingScore,
         examDate: exam.examDate,
@@ -1348,7 +1468,7 @@ export class ExamsService {
     try {
       const exam = await this.findOne(examId);
 
-      if (exam.examType === ExamType.PRACTICUM) {
+      if (exam.examCategory === ExamCategory.PRACTICUM) {
         throw new BadRequestException(
           'This endpoint is only for proctored or practice assignment exams',
         );
@@ -1404,7 +1524,7 @@ export class ExamsService {
     try {
       const exam = await this.findOne(examId);
 
-      if (exam.examType !== ExamType.PROCTORED) {
+      if (exam.examCategory !== ExamCategory.PROCTORED) {
         throw new BadRequestException(
           'This endpoint is only for proctored exams',
         );
@@ -1648,8 +1768,8 @@ export class ExamsService {
       const duplicatedExam = queryRunner.manager.create(Exam, {
         title: newTitle || `${originalExam.title} (Copy)`,
         description: originalExam.description,
-        examType: originalExam.examType,
         examCategory: originalExam.examCategory,
+        examSubtype: originalExam.examSubtype,
         maxAttempts: originalExam.maxAttempts,
         courseId: originalExam.courseId,
         passingScore: originalExam.passingScore,
@@ -1659,6 +1779,7 @@ export class ExamsService {
         status: ExamStatus.DRAFT, // Always start as draft
         isActive: false, // Always start as inactive
         createdBy: originalExam.createdBy, // Copy the creator
+        instructorId: originalExam.instructorId, // Copy the instructor (required field)
         problem: originalExam.problem, // Copy practicum problem
         rubric: originalExam.rubric, // Copy practicum rubric
         examScore: originalExam.examScore, // Copy exam score
@@ -2486,7 +2607,8 @@ export class ExamsService {
 
       // Check if this is a pre-assessment or post-assessment
       const isPreAssessment = exam.examCategory === ExamCategory.PRE_ASSESSMENT;
-      const isPostAssessment = exam.examCategory === ExamCategory.POST_ASSESSMENT;
+      const isPostAssessment =
+        exam.examCategory === ExamCategory.POST_ASSESSMENT;
       const isAssessment = isPreAssessment || isPostAssessment;
 
       // For assessments, allow booking regardless of status or isActive flag
@@ -2605,7 +2727,11 @@ export class ExamsService {
 
       // For assessments, if a booking already exists, return it instead of throwing an error
       // This allows users to click "Begin" multiple times and just start the exam
-      if (isAssessment && existingExamBooking && existingExamBooking.status !== BookingStatus.CANCELLED) {
+      if (
+        isAssessment &&
+        existingExamBooking &&
+        existingExamBooking.status !== BookingStatus.CANCELLED
+      ) {
         await queryRunner.rollbackTransaction();
         this.logger.log(
           `User ${userId} already has a booking for assessment ${examId}, returning existing booking`,
@@ -2614,7 +2740,11 @@ export class ExamsService {
       }
 
       // For regular exams, prevent multiple bookings
-      if (!isAssessment && existingExamBooking && existingExamBooking.status !== BookingStatus.CANCELLED) {
+      if (
+        !isAssessment &&
+        existingExamBooking &&
+        existingExamBooking.status !== BookingStatus.CANCELLED
+      ) {
         throw new ConflictException(
           'User already has an active booking for this exam',
         );
@@ -2682,7 +2812,7 @@ export class ExamsService {
             ) {
               throw new ConflictException(
                 `You already have a booking at ${existingStart}-${existingEnd} on ${existingTimeslotDate.toDateString()}. ` +
-                `Cannot book overlapping timeslot ${newStart}-${newEnd}.`,
+                  `Cannot book overlapping timeslot ${newStart}-${newEnd}.`,
               );
             }
           }
@@ -2716,10 +2846,9 @@ export class ExamsService {
           userId,
           courseId,
           examId,
-          timeslotId: timeslotId && timeslotId.trim() !== '' ? timeslotId : null,
-          status: isAssessment
-            ? BookingStatus.BOOKED
-            : BookingStatus.BOOKED, // Assessments are immediately available
+          timeslotId:
+            timeslotId && timeslotId.trim() !== '' ? timeslotId : null,
+          status: isAssessment ? BookingStatus.BOOKED : BookingStatus.BOOKED, // Assessments are immediately available
           bookingDate: new Date(),
           bookingDetails: bookingDetails || null,
         });
@@ -2874,7 +3003,7 @@ export class ExamsService {
           ) {
             throw new ConflictException(
               `You already have a booking at ${otherStart}-${otherEnd} on ${otherDate.toDateString()}. ` +
-              `Cannot reschedule to overlapping timeslot ${newStart}-${newEnd}.`,
+                `Cannot reschedule to overlapping timeslot ${newStart}-${newEnd}.`,
             );
           }
         }
@@ -3126,12 +3255,14 @@ export class ExamsService {
         try {
           // If both have timeslots, sort by timeslot date and time
           if (a.timeslot && b.timeslot && a.timeslot.date && b.timeslot.date) {
-            const dateA = a.timeslot.date instanceof Date
-              ? a.timeslot.date.getTime()
-              : new Date(a.timeslot.date).getTime();
-            const dateB = b.timeslot.date instanceof Date
-              ? b.timeslot.date.getTime()
-              : new Date(b.timeslot.date).getTime();
+            const dateA =
+              a.timeslot.date instanceof Date
+                ? a.timeslot.date.getTime()
+                : new Date(a.timeslot.date).getTime();
+            const dateB =
+              b.timeslot.date instanceof Date
+                ? b.timeslot.date.getTime()
+                : new Date(b.timeslot.date).getTime();
 
             if (dateA !== dateB) {
               return dateA - dateB;
@@ -3148,12 +3279,14 @@ export class ExamsService {
           if (!a.timeslot && b.timeslot) return 1;
 
           // Both are pre-assessments or missing timeslot data, sort by booking date (newest first)
-          const dateA = a.bookingDate instanceof Date
-            ? a.bookingDate.getTime()
-            : new Date(a.bookingDate).getTime();
-          const dateB = b.bookingDate instanceof Date
-            ? b.bookingDate.getTime()
-            : new Date(b.bookingDate).getTime();
+          const dateA =
+            a.bookingDate instanceof Date
+              ? a.bookingDate.getTime()
+              : new Date(a.bookingDate).getTime();
+          const dateB =
+            b.bookingDate instanceof Date
+              ? b.bookingDate.getTime()
+              : new Date(b.bookingDate).getTime();
           return dateB - dateA;
         } catch (error) {
           // If sorting fails, just return 0 (maintain order)
@@ -3316,7 +3449,7 @@ export class ExamsService {
         .andWhere('exam.status = :status', { status: ExamStatus.PUBLISHED })
         .andWhere('exam.isActive = :isActive', { isActive: true })
         .andWhere('exam.examDate >= :today', {
-          today: new Date().toISOString().split('T')[0]
+          today: new Date().toISOString().split('T')[0],
         });
 
       // Exclude exams with active bookings (allow cancelled bookings to be rebooked)
@@ -3505,8 +3638,8 @@ export class ExamsService {
               examId: booking.exam.examId,
               title: booking.exam.title,
               description: booking.exam.description || undefined,
-              examType: booking.exam.examType,
               examCategory: booking.exam.examCategory,
+              examSubtype: booking.exam.examSubtype,
               duration: booking.exam.duration,
               maxAttempts: booking.exam.maxAttempts,
               instructions: booking.exam.instructions || undefined,
@@ -3659,8 +3792,8 @@ export class ExamsService {
               examId: booking.exam.examId,
               title: booking.exam.title,
               description: booking.exam.description || undefined,
-              examType: booking.exam.examType,
               examCategory: booking.exam.examCategory,
+              examSubtype: booking.exam.examSubtype,
               duration: booking.exam.duration,
               maxAttempts: booking.exam.maxAttempts,
               instructions: booking.exam.instructions || undefined,
@@ -3692,7 +3825,7 @@ export class ExamsService {
         `Found ${pastExams.length} past exams for user ${userId}`,
       );
 
-      return pastExams as PastExamResponseDto[];
+      return pastExams;
     } catch (error) {
       this.logger.error(
         `Failed to get past exams for user ${userId}: ${error.message}`,
@@ -4371,7 +4504,7 @@ export class ExamsService {
 
       const timeSpent = Math.floor(
         (instance.submittedAt.getTime() - instance.startedAt.getTime()) /
-        (1000 * 60),
+          (1000 * 60),
       );
       instance.timeSpent = timeSpent;
 
@@ -4704,8 +4837,8 @@ export class ExamsService {
           title: instance.exam.title,
           description: instance.exam.description,
           passingScore: Number(instance.exam.passingScore),
-          examType: instance.exam.examType,
           examCategory: instance.exam.examCategory,
+          examSubtype: instance.exam.examSubtype,
         },
         course: {
           courseId: instance.exam.course?.courseId || '',
@@ -4759,9 +4892,7 @@ export class ExamsService {
   /**
    * Assign multiple exams to multiple students
    */
-  async bulkAssignExams(
-    bulkAssignDto: any,
-  ): Promise<any> {
+  async bulkAssignExams(bulkAssignDto: any): Promise<any> {
     const { studentIds, exams, courseId, notes } = bulkAssignDto;
 
     const queryRunner = this.dataSource.createQueryRunner();
@@ -4783,30 +4914,38 @@ export class ExamsService {
           studentId: string;
           examId: string;
           error: string;
-        }>
+        }>,
       };
 
       // Validate all students exist
       const students = await queryRunner.manager.find(User, {
-        where: { userId: In(studentIds) }
+        where: { userId: In(studentIds) },
       });
 
       if (students.length !== studentIds.length) {
-        const foundUserIds = students.map(u => u.userId);
-        const missingUserIds = studentIds.filter(id => !foundUserIds.includes(id));
-        throw new BadRequestException(`Students not found: ${missingUserIds.join(', ')}`);
+        const foundUserIds = students.map((u) => u.userId);
+        const missingUserIds = studentIds.filter(
+          (id) => !foundUserIds.includes(id),
+        );
+        throw new BadRequestException(
+          `Students not found: ${missingUserIds.join(', ')}`,
+        );
       }
 
       // Validate all exams exist
-      const examIds = exams.map(e => e.examId);
+      const examIds = exams.map((e) => e.examId);
       const examEntities = await queryRunner.manager.find(Exam, {
-        where: { examId: In(examIds) }
+        where: { examId: In(examIds) },
       });
 
       if (examEntities.length !== examIds.length) {
-        const foundExamIds = examEntities.map(e => e.examId);
-        const missingExamIds = examIds.filter(id => !foundExamIds.includes(id));
-        throw new BadRequestException(`Exams not found: ${missingExamIds.join(', ')}`);
+        const foundExamIds = examEntities.map((e) => e.examId);
+        const missingExamIds = examIds.filter(
+          (id) => !foundExamIds.includes(id),
+        );
+        throw new BadRequestException(
+          `Exams not found: ${missingExamIds.join(', ')}`,
+        );
       }
 
       // If courseId provided, validate students are enrolled
@@ -4815,14 +4954,18 @@ export class ExamsService {
           where: {
             courseId,
             userId: In(studentIds),
-            enrollmentStatus: EnrollmentStatus.ENROLLED
-          }
+            enrollmentStatus: EnrollmentStatus.ENROLLED,
+          },
         });
 
         if (enrollments.length !== studentIds.length) {
-          const enrolledUserIds = enrollments.map(e => e.userId);
-          const notEnrolledIds = studentIds.filter(id => !enrolledUserIds.includes(id));
-          throw new BadRequestException(`Students not enrolled in course: ${notEnrolledIds.join(', ')}`);
+          const enrolledUserIds = enrollments.map((e) => e.userId);
+          const notEnrolledIds = studentIds.filter(
+            (id) => !enrolledUserIds.includes(id),
+          );
+          throw new BadRequestException(
+            `Students not enrolled in course: ${notEnrolledIds.join(', ')}`,
+          );
         }
       }
 
@@ -4838,7 +4981,7 @@ export class ExamsService {
               examAssignment.examId,
               examAssignment.timeslotId,
               courseId,
-              examAssignment.notes || notes
+              examAssignment.notes || notes,
             );
 
             results.successfulAssignments++;
@@ -4846,14 +4989,14 @@ export class ExamsService {
               studentId,
               examId: examAssignment.examId,
               timeslotId: booking.timeslotId,
-              bookingId: booking.bookingId
+              bookingId: booking.bookingId,
             });
           } catch (error) {
             results.failedAssignments++;
             results.failed.push({
               studentId,
               examId: examAssignment.examId,
-              error: error.message
+              error: error.message,
             });
           }
         }
@@ -4861,7 +5004,6 @@ export class ExamsService {
 
       await queryRunner.commitTransaction();
       return results;
-
     } catch (error) {
       await queryRunner.rollbackTransaction();
 
@@ -4869,7 +5011,10 @@ export class ExamsService {
         throw error;
       }
 
-      this.logger.error(`Failed to bulk assign exams: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to bulk assign exams: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to bulk assign exams');
     } finally {
       await queryRunner.release();
@@ -4879,9 +5024,7 @@ export class ExamsService {
   /**
    * Assign multiple students to a single exam
    */
-  async assignStudentsToExam(
-    assignDto: any,
-  ): Promise<any> {
+  async assignStudentsToExam(assignDto: any): Promise<any> {
     const { examId, studentIds, timeslotId, courseId, notes } = assignDto;
 
     const queryRunner = this.dataSource.createQueryRunner();
@@ -4903,12 +5046,12 @@ export class ExamsService {
           studentId: string;
           examId: string;
           error: string;
-        }>
+        }>,
       };
 
       // Validate exam exists
       const exam = await queryRunner.manager.findOne(Exam, {
-        where: { examId }
+        where: { examId },
       });
 
       if (!exam) {
@@ -4917,13 +5060,17 @@ export class ExamsService {
 
       // Validate all students exist
       const students = await queryRunner.manager.find(User, {
-        where: { userId: In(studentIds) }
+        where: { userId: In(studentIds) },
       });
 
       if (students.length !== studentIds.length) {
-        const foundUserIds = students.map(u => u.userId);
-        const missingUserIds = studentIds.filter(id => !foundUserIds.includes(id));
-        throw new BadRequestException(`Students not found: ${missingUserIds.join(', ')}`);
+        const foundUserIds = students.map((u) => u.userId);
+        const missingUserIds = studentIds.filter(
+          (id) => !foundUserIds.includes(id),
+        );
+        throw new BadRequestException(
+          `Students not found: ${missingUserIds.join(', ')}`,
+        );
       }
 
       // If courseId provided, validate students are enrolled
@@ -4932,14 +5079,18 @@ export class ExamsService {
           where: {
             courseId,
             userId: In(studentIds),
-            enrollmentStatus: EnrollmentStatus.ENROLLED
-          }
+            enrollmentStatus: EnrollmentStatus.ENROLLED,
+          },
         });
 
         if (enrollments.length !== studentIds.length) {
-          const enrolledUserIds = enrollments.map(e => e.userId);
-          const notEnrolledIds = studentIds.filter(id => !enrolledUserIds.includes(id));
-          throw new BadRequestException(`Students not enrolled in course: ${notEnrolledIds.join(', ')}`);
+          const enrolledUserIds = enrollments.map((e) => e.userId);
+          const notEnrolledIds = studentIds.filter(
+            (id) => !enrolledUserIds.includes(id),
+          );
+          throw new BadRequestException(
+            `Students not enrolled in course: ${notEnrolledIds.join(', ')}`,
+          );
         }
       }
 
@@ -4952,7 +5103,7 @@ export class ExamsService {
             examId,
             timeslotId,
             courseId,
-            notes
+            notes,
           );
 
           results.successfulAssignments++;
@@ -4960,30 +5111,37 @@ export class ExamsService {
             studentId,
             examId,
             timeslotId: booking.timeslotId,
-            bookingId: booking.bookingId
+            bookingId: booking.bookingId,
           });
         } catch (error) {
           results.failedAssignments++;
           results.failed.push({
             studentId,
             examId,
-            error: error.message
+            error: error.message,
           });
         }
       }
 
       await queryRunner.commitTransaction();
       return results;
-
     } catch (error) {
       await queryRunner.rollbackTransaction();
 
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
 
-      this.logger.error(`Failed to assign students to exam: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to assign students to exam');
+      this.logger.error(
+        `Failed to assign students to exam: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to assign students to exam',
+      );
     } finally {
       await queryRunner.release();
     }
@@ -4992,9 +5150,7 @@ export class ExamsService {
   /**
    * Assign multiple exams to a single student
    */
-  async assignExamsToStudent(
-    assignDto: any,
-  ): Promise<any> {
+  async assignExamsToStudent(assignDto: any): Promise<any> {
     const { studentId, exams, courseId, notes } = assignDto;
 
     const queryRunner = this.dataSource.createQueryRunner();
@@ -5016,12 +5172,12 @@ export class ExamsService {
           studentId: string;
           examId: string;
           error: string;
-        }>
+        }>,
       };
 
       // Validate student exists
       const student = await queryRunner.manager.findOne(User, {
-        where: { userId: studentId }
+        where: { userId: studentId },
       });
 
       if (!student) {
@@ -5029,15 +5185,19 @@ export class ExamsService {
       }
 
       // Validate all exams exist
-      const examIds = exams.map(e => e.examId);
+      const examIds = exams.map((e) => e.examId);
       const examEntities = await queryRunner.manager.find(Exam, {
-        where: { examId: In(examIds) }
+        where: { examId: In(examIds) },
       });
 
       if (examEntities.length !== examIds.length) {
-        const foundExamIds = examEntities.map(e => e.examId);
-        const missingExamIds = examIds.filter(id => !foundExamIds.includes(id));
-        throw new BadRequestException(`Exams not found: ${missingExamIds.join(', ')}`);
+        const foundExamIds = examEntities.map((e) => e.examId);
+        const missingExamIds = examIds.filter(
+          (id) => !foundExamIds.includes(id),
+        );
+        throw new BadRequestException(
+          `Exams not found: ${missingExamIds.join(', ')}`,
+        );
       }
 
       // If courseId provided, validate student is enrolled
@@ -5046,8 +5206,8 @@ export class ExamsService {
           where: {
             courseId,
             userId: studentId,
-            enrollmentStatus: EnrollmentStatus.ENROLLED
-          }
+            enrollmentStatus: EnrollmentStatus.ENROLLED,
+          },
         });
 
         if (!enrollment) {
@@ -5064,7 +5224,7 @@ export class ExamsService {
             examAssignment.examId,
             examAssignment.timeslotId,
             courseId,
-            examAssignment.notes || notes
+            examAssignment.notes || notes,
           );
 
           results.successfulAssignments++;
@@ -5072,30 +5232,37 @@ export class ExamsService {
             studentId,
             examId: examAssignment.examId,
             timeslotId: booking.timeslotId,
-            bookingId: booking.bookingId
+            bookingId: booking.bookingId,
           });
         } catch (error) {
           results.failedAssignments++;
           results.failed.push({
             studentId,
             examId: examAssignment.examId,
-            error: error.message
+            error: error.message,
           });
         }
       }
 
       await queryRunner.commitTransaction();
       return results;
-
     } catch (error) {
       await queryRunner.rollbackTransaction();
 
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
 
-      this.logger.error(`Failed to assign exams to student: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to assign exams to student');
+      this.logger.error(
+        `Failed to assign exams to student: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to assign exams to student',
+      );
     } finally {
       await queryRunner.release();
     }
@@ -5110,11 +5277,11 @@ export class ExamsService {
     examId: string,
     timeslotId?: string,
     courseId?: string,
-    notes?: string
+    notes?: string,
   ): Promise<ExamBooking> {
     // Get exam details
     const exam = await queryRunner.manager.findOne(Exam, {
-      where: { examId }
+      where: { examId },
     });
 
     if (!exam) {
@@ -5129,12 +5296,14 @@ export class ExamsService {
       where: {
         courseId: targetCourseId,
         userId,
-        enrollmentStatus: EnrollmentStatus.ENROLLED
-      }
+        enrollmentStatus: EnrollmentStatus.ENROLLED,
+      },
     });
 
     if (!enrollment) {
-      throw new BadRequestException(`User not enrolled in course ${targetCourseId}`);
+      throw new BadRequestException(
+        `User not enrolled in course ${targetCourseId}`,
+      );
     }
 
     // Find available timeslot
@@ -5143,30 +5312,36 @@ export class ExamsService {
     if (timeslotId) {
       // Use specific timeslot
       timeslot = await queryRunner.manager.findOne(ExamTimeslot, {
-        where: { timeslotId, examId }
+        where: { timeslotId, examId },
       });
 
       if (!timeslot) {
-        throw new NotFoundException(`Timeslot ${timeslotId} not found for exam ${examId}`);
+        throw new NotFoundException(
+          `Timeslot ${timeslotId} not found for exam ${examId}`,
+        );
       }
     } else {
       // Find first available timeslot
       timeslot = await queryRunner.manager.findOne(ExamTimeslot, {
         where: {
           examId,
-          status: TimeslotStatus.AVAILABLE
+          status: TimeslotStatus.AVAILABLE,
         },
-        order: { date: 'ASC', startTime: 'ASC' }
+        order: { date: 'ASC', startTime: 'ASC' },
       });
 
       if (!timeslot) {
-        throw new BadRequestException(`No available timeslots found for exam ${examId}`);
+        throw new BadRequestException(
+          `No available timeslots found for exam ${examId}`,
+        );
       }
     }
 
     // Check if timeslot is available
     if (!timeslot.isAvailable) {
-      throw new BadRequestException(`Timeslot ${timeslot.timeslotId} is not available`);
+      throw new BadRequestException(
+        `Timeslot ${timeslot.timeslotId} is not available`,
+      );
     }
 
     // Check for existing booking conflicts
@@ -5174,25 +5349,32 @@ export class ExamsService {
       where: {
         userId,
         examId,
-        status: Not(BookingStatus.CANCELLED)
-      }
+        status: Not(BookingStatus.CANCELLED),
+      },
     });
 
     if (existingBooking) {
-      throw new ConflictException(`User already has an active booking for exam ${examId}`);
+      throw new ConflictException(
+        `User already has an active booking for exam ${examId}`,
+      );
     }
 
     // Check for timeslot conflicts
-    const existingTimeslotBooking = await queryRunner.manager.findOne(ExamBooking, {
-      where: {
-        userId,
-        timeslotId: timeslot.timeslotId,
-        status: Not(BookingStatus.CANCELLED)
-      }
-    });
+    const existingTimeslotBooking = await queryRunner.manager.findOne(
+      ExamBooking,
+      {
+        where: {
+          userId,
+          timeslotId: timeslot.timeslotId,
+          status: Not(BookingStatus.CANCELLED),
+        },
+      },
+    );
 
     if (existingTimeslotBooking) {
-      throw new ConflictException(`User already has a booking for timeslot ${timeslot.timeslotId}`);
+      throw new ConflictException(
+        `User already has a booking for timeslot ${timeslot.timeslotId}`,
+      );
     }
 
     // Create the booking
@@ -5203,15 +5385,16 @@ export class ExamsService {
       timeslotId: timeslot.timeslotId,
       status: BookingStatus.BOOKED,
       bookingDate: new Date(),
-      notes: notes || null
+      notes: notes || null,
     });
 
     const savedBooking = await queryRunner.manager.save(booking);
 
     // Update timeslot current bookings count
-    await queryRunner.manager.update(ExamTimeslot,
+    await queryRunner.manager.update(
+      ExamTimeslot,
       { timeslotId: timeslot.timeslotId },
-      { currentBookings: () => 'currentBookings + 1' }
+      { currentBookings: () => 'currentBookings + 1' },
     );
 
     return savedBooking;
@@ -5224,7 +5407,7 @@ export class ExamsService {
     examIds: string[],
     search?: string,
     page: number = 1,
-    limit: number = 10
+    limit: number = 10,
   ): Promise<any> {
     try {
       // Validate input
@@ -5237,13 +5420,17 @@ export class ExamsService {
       // First, validate all exams exist
       const allExams = await this.dataSource.getRepository(Exam).find({
         where: { examId: In(examIds) },
-        relations: ['course']
+        relations: ['course'],
       });
 
       if (allExams.length !== examIds.length) {
-        const foundExamIds = allExams.map(e => e.examId);
-        const missingExamIds = examIds.filter(id => !foundExamIds.includes(id));
-        throw new BadRequestException(`Exams not found: ${missingExamIds.join(', ')}`);
+        const foundExamIds = allExams.map((e) => e.examId);
+        const missingExamIds = examIds.filter(
+          (id) => !foundExamIds.includes(id),
+        );
+        throw new BadRequestException(
+          `Exams not found: ${missingExamIds.join(', ')}`,
+        );
       }
 
       // Then filter exams that have valid timeslots
@@ -5253,10 +5440,12 @@ export class ExamsService {
           .getRepository(ExamTimeslot)
           .createQueryBuilder('timeslot')
           .where('timeslot.examId = :examId', { examId: exam.examId })
-          .andWhere('timeslot.status = :status', { status: TimeslotStatus.AVAILABLE })
+          .andWhere('timeslot.status = :status', {
+            status: TimeslotStatus.AVAILABLE,
+          })
           .andWhere('timeslot.currentBookings < timeslot.maxCapacity')
           .andWhere('timeslot.date > :currentDate', {
-            currentDate: new Date().toISOString().split('T')[0]
+            currentDate: new Date().toISOString().split('T')[0],
           })
           .getCount();
 
@@ -5272,26 +5461,29 @@ export class ExamsService {
       const exams = examsWithValidTimeslots;
 
       // Get unique course IDs from exams
-      const courseIds = [...new Set(exams.map(exam => exam.courseId))];
+      const courseIds = [...new Set(exams.map((exam) => exam.courseId))];
 
       // Find all students enrolled in these courses
       const queryBuilder = this.dataSource
         .getRepository(User)
         .createQueryBuilder('user')
         .leftJoinAndSelect('user.roles', 'roles')
-        .where('user.userId IN (SELECT enrollment.user_id FROM course_enrollments enrollment WHERE enrollment.course_id IN (:...courseIds) AND enrollment.enrollment_status = :status)', {
-          courseIds,
-          status: EnrollmentStatus.ENROLLED
-        })
+        .where(
+          'user.userId IN (SELECT enrollment.user_id FROM course_enrollments enrollment WHERE enrollment.course_id IN (:...courseIds) AND enrollment.enrollment_status = :status)',
+          {
+            courseIds,
+            status: EnrollmentStatus.ENROLLED,
+          },
+        )
         .andWhere('LOWER(roles.name) IN (:...roles)', {
-          roles: ['student', 'learner', 'Student']
+          roles: ['student', 'learner', 'Student'],
         });
 
       // Apply search filter
       if (search) {
         queryBuilder.andWhere(
           '(user.firstName ILIKE :search OR user.lastName ILIKE :search OR user.email ILIKE :search)',
-          { search: `%${search}%` }
+          { search: `%${search}%` },
         );
       }
 
@@ -5310,38 +5502,45 @@ export class ExamsService {
         .createQueryBuilder('enrollment')
         .leftJoinAndSelect('enrollment.course', 'course')
         .where('enrollment.user_id IN (:...userIds)', {
-          userIds: students.map(s => s.userId)
+          userIds: students.map((s) => s.userId),
         })
         .andWhere('enrollment.course_id IN (:...courseIds)', { courseIds })
         .andWhere('enrollment.enrollment_status = :status', {
-          status: EnrollmentStatus.ENROLLED
+          status: EnrollmentStatus.ENROLLED,
         })
         .getMany();
 
       // Get timeslot information for each exam
-      const timeslots = await this.dataSource
-        .getRepository(ExamTimeslot)
-        .find({
-          where: { examId: In(examIds) }
-        });
+      const timeslots = await this.dataSource.getRepository(ExamTimeslot).find({
+        where: { examId: In(examIds) },
+      });
 
       // Build response
-      const eligibleStudents = students.map(student => {
-        const studentEnrollments = enrollments.filter(e => e.userId === student.userId);
+      const eligibleStudents = students.map((student) => {
+        const studentEnrollments = enrollments.filter(
+          (e) => e.userId === student.userId,
+        );
 
-        const enrolledCourses = studentEnrollments.map(enrollment => {
-          const courseExams = exams.filter(exam => exam.courseId === enrollment.courseId);
+        const enrolledCourses = studentEnrollments.map((enrollment) => {
+          const courseExams = exams.filter(
+            (exam) => exam.courseId === enrollment.courseId,
+          );
 
-          const eligibleExams = courseExams.map(exam => {
-            const examTimeslots = timeslots.filter(ts => ts.examId === exam.examId);
-            const availableTimeslots = examTimeslots.filter(ts => ts.isAvailable).length;
+          const eligibleExams = courseExams.map((exam) => {
+            const examTimeslots = timeslots.filter(
+              (ts) => ts.examId === exam.examId,
+            );
+            const availableTimeslots = examTimeslots.filter(
+              (ts) => ts.isAvailable,
+            ).length;
 
             return {
               examId: exam.examId,
               examTitle: exam.title,
-              examType: exam.examType,
+              examCategory: exam.examCategory,
+              examSubtype: exam.examSubtype,
               availableTimeslots,
-              totalTimeslots: examTimeslots.length
+              totalTimeslots: examTimeslots.length,
             };
           });
 
@@ -5350,13 +5549,13 @@ export class ExamsService {
             courseTitle: enrollment.course.title,
             enrollmentStatus: enrollment.enrollmentStatus,
             enrollmentDate: enrollment.enrollmentDate,
-            eligibleExams
+            eligibleExams,
           };
         });
 
         const totalEligibleExams = enrolledCourses.reduce(
           (total, course) => total + course.eligibleExams.length,
-          0
+          0,
         );
 
         return {
@@ -5366,7 +5565,7 @@ export class ExamsService {
           email: student.email,
           username: student.username,
           enrolledCourses,
-          totalEligibleExams
+          totalEligibleExams,
         };
       });
 
@@ -5375,28 +5574,30 @@ export class ExamsService {
         totalEligibleStudents: totalStudents,
         coursesInvolved: courseIds.length,
         examsInvolved: examIds.length,
-        totalPossibleAssignments: totalStudents * examIds.length
+        totalPossibleAssignments: totalStudents * examIds.length,
       };
 
       const pagination = {
         page,
         limit,
         total: totalStudents,
-        totalPages: Math.ceil(totalStudents / limit)
+        totalPages: Math.ceil(totalStudents / limit),
       };
 
       return {
         eligibleStudents,
         summary,
-        pagination
+        pagination,
       };
-
     } catch (error) {
       if (error instanceof BadRequestException) {
         throw error;
       }
 
-      this.logger.error(`Failed to get eligible students: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to get eligible students: ${error.message}`,
+        error.stack,
+      );
       this.logger.error(`Exam IDs: ${examIds.join(', ')}`);
       throw new InternalServerErrorException('Failed to get eligible students');
     }
@@ -5445,10 +5646,7 @@ export class ExamsService {
         where: {
           userId,
           examId: preAssessment.examId,
-          status: In([
-            ExamInstanceStatus.SUBMITTED,
-            ExamInstanceStatus.GRADED,
-          ]),
+          status: In([ExamInstanceStatus.SUBMITTED, ExamInstanceStatus.GRADED]),
         },
       });
 
@@ -5506,10 +5704,7 @@ export class ExamsService {
         where: {
           userId,
           examId: postAssessment.examId,
-          status: In([
-            ExamInstanceStatus.SUBMITTED,
-            ExamInstanceStatus.GRADED,
-          ]),
+          status: In([ExamInstanceStatus.SUBMITTED, ExamInstanceStatus.GRADED]),
         },
       });
 
@@ -5521,6 +5716,107 @@ export class ExamsService {
       );
       // On error, return false to be safe (course won't be marked complete)
       return false;
+    }
+  }
+
+  /**
+   * Duplicate a Pre-Assessment as a Post-Assessment
+   */
+  async duplicateAsPostAssessment(examId: string): Promise<Exam> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // 1. Fetch the source exam (Pre-Assessment) with relations
+      const sourceExam = await queryRunner.manager.findOne(Exam, {
+        where: { examId },
+        relations: ['questions'],
+      });
+
+      if (!sourceExam) {
+        throw new NotFoundException(`Exam with ID ${examId} not found`);
+      }
+
+      // 2. Validate that the source exam is a Pre-Assessment
+      if (sourceExam.examCategory !== ExamCategory.PRE_ASSESSMENT) {
+        throw new BadRequestException(
+          'Only Pre-Assessment exams can be duplicated as Post-Assessments',
+        );
+      }
+
+      // 3. Check if a Post-Assessment already exists for the course
+      const existingPostAssessment = await queryRunner.manager.findOne(Exam, {
+        where: {
+          courseId: sourceExam.courseId,
+          examCategory: ExamCategory.POST_ASSESSMENT,
+        },
+      });
+
+      if (existingPostAssessment) {
+        throw new ConflictException(
+          'A Post-Assessment already exists for this course',
+        );
+      }
+
+      // 4. Create a new Exam entity
+      const newExam = queryRunner.manager.create(Exam, {
+        title: `${sourceExam.title} - Post Assessment`,
+        description: sourceExam.description,
+        courseId: sourceExam.courseId,
+        duration: sourceExam.duration,
+        passingScore: sourceExam.passingScore,
+        maxAttempts: sourceExam.maxAttempts,
+        examCategory: ExamCategory.POST_ASSESSMENT,
+        status: ExamStatus.DRAFT,
+        createdBy: sourceExam.createdBy,
+        instructorId: sourceExam.instructorId,
+        isActive: true,
+        examDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000), // Default 1 year from now
+      });
+
+      const savedExam = await queryRunner.manager.save(Exam, newExam);
+
+      // 5. Duplicate questions
+      if (sourceExam.questions && sourceExam.questions.length > 0) {
+        const newQuestions = sourceExam.questions.map((sourceQuestion) => {
+          return queryRunner.manager.create(ExamQuestion, {
+            examId: savedExam.examId,
+            questionLibraryId: sourceQuestion.questionLibraryId,
+            order: sourceQuestion.order,
+            points: sourceQuestion.points,
+          });
+        });
+
+        await queryRunner.manager.save(ExamQuestion, newQuestions);
+      }
+
+      await queryRunner.commitTransaction();
+      this.logger.log(
+        `Successfully duplicated Pre-Assessment ${examId} as Post-Assessment ${savedExam.examId}`,
+      );
+
+      return savedExam;
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      this.logger.error(
+        `Failed to duplicate exam as post-assessment: ${error.message}`,
+        error.stack,
+      );
+
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException ||
+        error instanceof ConflictException
+      ) {
+        throw error;
+      }
+
+      throw new InternalServerErrorException(
+        'Failed to duplicate exam as post-assessment',
+      );
+    } finally {
+      await queryRunner.release();
     }
   }
 }

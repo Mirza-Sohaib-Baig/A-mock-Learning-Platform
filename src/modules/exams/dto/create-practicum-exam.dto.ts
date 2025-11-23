@@ -10,7 +10,7 @@ import {
   Max,
   IsEnum,
 } from 'class-validator';
-import { ExamType } from '../entities/exam.entity';
+import { ExamCategory } from '../entities/exam.entity';
 
 export class CreatePracticumExamDto {
   @ApiProperty({
@@ -38,12 +38,12 @@ export class CreatePracticumExamDto {
   duration: number;
 
   @ApiProperty({
-    description: 'Type of exam (always practicum)',
-    enum: ExamType,
-    example: ExamType.PRACTICUM,
+    description: 'Category of exam (always practicum)',
+    enum: ExamCategory,
+    example: ExamCategory.PRACTICUM,
   })
-  @IsEnum(ExamType)
-  examType: ExamType = ExamType.PRACTICUM;
+  @IsEnum(ExamCategory)
+  examCategory: ExamCategory = ExamCategory.PRACTICUM;
 
   @ApiProperty({
     description: 'Maximum score for the exam',
@@ -96,4 +96,4 @@ export class CreatePracticumExamDto {
   @IsString()
   @IsOptional()
   description?: string;
-} 
+}

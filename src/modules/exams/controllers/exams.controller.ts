@@ -30,7 +30,7 @@ import { UpdateExamDto } from '../dto/update-exam.dto';
 import { CreateQuestionDto } from '../dto/create-question.dto';
 import { CreateRubricDto } from '../dto/create-rubric.dto';
 import { PublishExamDto } from '../dto/publish-exam.dto';
-import { Exam, ExamType } from '../entities/exam.entity';
+import { Exam, ExamCategory, ExamSubtype } from '../entities/exam.entity';
 import { ExamQuestion } from '../entities/exam-question.entity';
 import { ExamRubric } from '../entities/exam-rubric.entity';
 import { ExamStatus } from '../entities/exam.entity';
@@ -198,8 +198,8 @@ export class ExamsController {
     @Body() createExamDto: CreateExamDto,
     @Request() req,
   ): Promise<Exam> {
-    // Ensure exam type is proctored
-    // createExamDto.examType = ExamType.PROCTORED;
+    // Ensure exam category is proctored
+    // createExamDto.examCategory = ExamCategory.PROCTORED;
     return this.examsService.create(createExamDto, req.user.userId);
   }
 
@@ -283,7 +283,7 @@ export class ExamsController {
       {
         page,
         limit,
-        examType: ExamType.PROCTORED,
+        examCategory: ExamCategory.PROCTORED,
         status: ExamStatus.PUBLISHED,
         courseId,
       },
@@ -356,8 +356,8 @@ export class ExamsController {
     @Body() createExamDto: CreateExamDto,
     @Request() req,
   ): Promise<Exam> {
-    // Ensure exam type is practicum
-    createExamDto.examType = ExamType.PRACTICUM;
+    // Ensure exam category is practicum
+    createExamDto.examCategory = ExamCategory.PRACTICUM;
     return this.examsService.create(
       createExamDto,
       req.user.userId,
@@ -500,7 +500,7 @@ export class ExamsController {
       {
         page,
         limit,
-        examType: ExamType.PRACTICUM,
+        examCategory: ExamCategory.PRACTICUM,
         status: 'published' as any,
         courseId,
       },
@@ -603,14 +603,28 @@ export class ExamsController {
     enum: ['draft', 'published', 'scheduled', 'archived'],
   })
   @ApiQuery({
-    name: 'examType',
-    required: false,
-    enum: ['practicum', 'proctored', 'practice_assignment', 'assessment'],
-  })
-  @ApiQuery({
     name: 'examCategory',
     required: false,
-    enum: ['pre_assessment', 'post_assessment'],
+    enum: [
+      'practicum',
+      'proctored',
+      'practice_assignment',
+      'pre_assessment',
+      'post_assessment',
+    ],
+  })
+  @ApiQuery({
+    name: 'examSubtype',
+    required: false,
+    enum: [
+      'final',
+      'midterm',
+      'quiz',
+      'assignment',
+      'practical',
+      'project',
+      'homework',
+    ],
   })
   @ApiQuery({ name: 'courseId', required: false, type: String })
   @ApiQuery({
@@ -626,8 +640,8 @@ export class ExamsController {
     @Query('limit') limit = 10,
     @Query('search') search = '',
     @Query('status') status?: string,
-    @Query('examType') examType?: string,
     @Query('examCategory') examCategory?: string,
+    @Query('examSubtype') examSubtype?: string,
     @Query('courseId') courseId?: string,
     @Query('hasValidTimeslots') hasValidTimeslots?: boolean,
   ): Promise<{ items: Exam[]; total: number }> {
@@ -637,8 +651,8 @@ export class ExamsController {
         limit,
         search,
         status: status as any,
-        examType: examType as ExamType,
         examCategory: examCategory as any,
+        examSubtype: examSubtype as any,
         courseId,
         hasValidTimeslots,
         instructorId: req.user.role === 'editor' ? req.user.userId : undefined,
@@ -756,6 +770,32 @@ export class ExamsController {
     @Body() body?: DuplicateExamDto,
   ): Promise<Exam> {
     return this.examsService.duplicateExam(examId, body?.newTitle);
+  }
+
+  @Post(':id/duplicate-as-post-assessment')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Admin, Role.Editor)
+  @ApiOperation({
+    summary: 'Duplicate Pre-Assessment as Post-Assessment',
+    description:
+      'Create a Post-Assessment copy of a Pre-Assessment. The new exam will have the same questions but will be marked as Post-Assessment.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Exam duplicated successfully as Post-Assessment',
+    type: Exam,
+  })
+  @ApiResponse({ status: 404, description: 'Exam not found' })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - Source exam is not a Pre-Assessment',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Conflict - Post-Assessment already exists',
+  })
+  async duplicateAsPostAssessment(@Param('id') examId: string): Promise<Exam> {
+    return this.examsService.duplicateAsPostAssessment(examId);
   }
 
   // Questions Tab - Question Management (Proctored/Practice exams)
@@ -1355,7 +1395,9 @@ export class ExamsController {
   ): Promise<any> {
     // Handle empty string or undefined timeslotId - convert to null for pre-assessments
     const timeslotId = createBookingDto.timeslotId
-      ? (createBookingDto.timeslotId.trim() === '' ? null : createBookingDto.timeslotId)
+      ? createBookingDto.timeslotId.trim() === ''
+        ? null
+        : createBookingDto.timeslotId
       : null;
 
     return this.examsService.bookExamTimeslot(
@@ -2026,9 +2068,8 @@ export class ExamsController {
       throw new BadRequestException('User not authenticated');
     }
 
-    const preAssessment = await this.examsService.getPreAssessmentForCourse(
-      courseId,
-    );
+    const preAssessment =
+      await this.examsService.getPreAssessmentForCourse(courseId);
 
     if (!preAssessment) {
       return {
@@ -2037,8 +2078,10 @@ export class ExamsController {
       };
     }
 
-    const isCompleted =
-      await this.examsService.hasCompletedPreAssessment(userId, courseId);
+    const isCompleted = await this.examsService.hasCompletedPreAssessment(
+      userId,
+      courseId,
+    );
 
     return {
       hasPreAssessment: true,
@@ -2083,9 +2126,8 @@ export class ExamsController {
       throw new BadRequestException('User not authenticated');
     }
 
-    const postAssessment = await this.examsService.getPostAssessmentForCourse(
-      courseId,
-    );
+    const postAssessment =
+      await this.examsService.getPostAssessmentForCourse(courseId);
 
     if (!postAssessment) {
       return {
@@ -2094,8 +2136,10 @@ export class ExamsController {
       };
     }
 
-    const isCompleted =
-      await this.examsService.hasCompletedPostAssessment(userId, courseId);
+    const isCompleted = await this.examsService.hasCompletedPostAssessment(
+      userId,
+      courseId,
+    );
 
     return {
       hasPostAssessment: true,

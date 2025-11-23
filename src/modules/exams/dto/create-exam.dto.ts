@@ -11,7 +11,7 @@ import {
   Max,
   IsBoolean,
 } from 'class-validator';
-import { ExamType, ExamCategory } from '../entities/exam.entity';
+import { ExamCategory, ExamSubtype } from '../entities/exam.entity';
 
 export class CreateExamDto {
   @ApiProperty({
@@ -32,24 +32,24 @@ export class CreateExamDto {
   description?: string;
 
   @ApiProperty({
-    description: 'Type of exam (practicum, proctored, practice_assignment, assessment)',
-    enum: ExamType,
-    example: ExamType.PRACTICUM,
-    required: false,
-  })
-  @IsEnum(ExamType)
-  @IsOptional()
-  examType?: ExamType;
-
-  @ApiProperty({
-    description: 'Category of exam (final, midterm, quiz, etc.)',
+    description: 'Category of exam (practicum, proctored, practice_assignment, pre_assessment, post_assessment). Pre/Post assessments do not require a subtype.',
     enum: ExamCategory,
-    example: ExamCategory.FINAL,
+    example: ExamCategory.PRACTICUM,
     required: false,
   })
   @IsEnum(ExamCategory)
   @IsOptional()
   examCategory?: ExamCategory;
+
+  @ApiProperty({
+    description: 'Subtype of exam (final, midterm, quiz, assignment, practical, project, homework). Required for practicum, proctored, and practice_assignment categories. Not used for pre_assessment or post_assessment.',
+    enum: ExamSubtype,
+    example: ExamSubtype.FINAL,
+    required: false,
+  })
+  @IsEnum(ExamSubtype)
+  @IsOptional()
+  examSubtype?: ExamSubtype | null;
 
   @ApiProperty({
     description: 'Maximum number of attempts allowed',

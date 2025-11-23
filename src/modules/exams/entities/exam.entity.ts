@@ -15,14 +15,18 @@ import { ExamTimeslot } from './exam-timeslot.entity';
 import { Course } from '../../courses/entities/course.entity';
 import { User } from '../../users/entities/user.entity';
 
-export enum ExamType {
+// Exam Categories: Practicum, Proctored, Practice Assessment, Pre-Assessment, Post-Assessment
+export enum ExamCategory {
   PRACTICUM = 'practicum',
   PROCTORED = 'proctored',
   PRACTICE_ASSIGNMENT = 'practice_assignment',
-  ASSESSMENT = 'assessment',
+  PRE_ASSESSMENT = 'pre_assessment',
+  POST_ASSESSMENT = 'post_assessment',
 }
 
-export enum ExamCategory {
+// Exam Subtypes: Final, Midterm, Quiz, Assignment, Practical, Project, Homework
+// Only used for Practicum, Proctored, and Practice Assessment categories
+export enum ExamSubtype {
   FINAL = 'final',
   MIDTERM = 'midterm',
   QUIZ = 'quiz',
@@ -30,8 +34,6 @@ export enum ExamCategory {
   PRACTICAL = 'practical',
   PROJECT = 'project',
   HOMEWORK = 'homework',
-  PRE_ASSESSMENT = 'pre_assessment',
-  POST_ASSESSMENT = 'post_assessment',
 }
 
 export enum ExamStatus {
@@ -44,7 +46,8 @@ export enum ExamStatus {
 @Entity('exams')
 @Index(['courseId'])
 @Index(['status'])
-@Index(['examType'])
+@Index(['examCategory'])
+@Index(['examSubtype'])
 @Index(['instructorId'])
 export class Exam {
   @PrimaryGeneratedColumn('uuid')
@@ -58,17 +61,18 @@ export class Exam {
 
   @Column({
     type: 'enum',
-    enum: ExamType,
-    default: ExamType.PRACTICUM,
+    enum: ExamCategory,
+    default: ExamCategory.PRACTICUM,
   })
-  examType: ExamType;
+  examCategory: ExamCategory;
 
   @Column({
     type: 'enum',
-    enum: ExamCategory,
-    default: ExamCategory.QUIZ,
+    enum: ExamSubtype,
+    nullable: true,
+    default: null,
   })
-  examCategory: ExamCategory;
+  examSubtype: ExamSubtype | null;
 
   @Column({ type: 'int', default: 1 })
   maxAttempts: number;

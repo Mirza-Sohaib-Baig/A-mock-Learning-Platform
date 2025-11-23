@@ -38,7 +38,7 @@ export class PastExamResponseDto {
     example: {
       examId: 'd8b7f828-20cb-4370-8a45-18a28d1e89d1',
       title: 'Entity relationship diagram',
-      examType: 'proctored',
+      examCategory: 'proctored',
       duration: 120,
       maxAttempts: 3,
       instructions: 'Read all questions carefully',
@@ -48,8 +48,8 @@ export class PastExamResponseDto {
     examId: string;
     title: string;
     description?: string;
-    examType: string;
     examCategory: string;
+    examSubtype?: string | null;
     duration: number;
     maxAttempts: number;
     instructions?: string;
