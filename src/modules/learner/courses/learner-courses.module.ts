@@ -8,6 +8,8 @@ import { UserCourseInteraction } from './entities/user-course-interaction.entity
 import { CourseEnrollment } from '../../courses/entities/course-enrollment.entity';
 import { CoursesModule } from '../../courses/courses.module';
 import { ExamsModule } from '../../exams/exams.module';
+import { ScormProgressModule } from '../../scorm-progress/scorm-progress.module';
+import { UnifiedCourseProgress } from '../../scorm-progress/entities/unified-course-progress.entity';
 
 @Module({
   imports: [
@@ -16,9 +18,11 @@ import { ExamsModule } from '../../exams/exams.module';
       User,
       UserCourseInteraction,
       CourseEnrollment,
+      UnifiedCourseProgress,
     ]),
     CoursesModule,
     ExamsModule,
+    ScormProgressModule,
   ],
   controllers: [LearnerCoursesController],
   providers: [LearnerCoursesService],

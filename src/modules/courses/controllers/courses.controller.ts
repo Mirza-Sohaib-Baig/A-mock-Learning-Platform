@@ -452,7 +452,7 @@ export class CoursesController {
   @ApiResponse({
     status: 200,
     description: 'Course progress retrieved successfully',
-    type: CourseProgressSummaryDto,
+    type: CourseProgressResponseDto,
   })
   @ApiResponse({
     status: 404,
@@ -462,12 +462,36 @@ export class CoursesController {
   async getCourseProgress(
     @Param('id') courseId: string,
     @Request() req,
-  ): Promise<CourseProgressSummaryDto> {
+  ): Promise<CourseProgressResponseDto> {
     const userId = req.user.userId;
     console.log('=== CONTROLLER: getCourseProgress called ===');
     console.log('courseId:', courseId);
     console.log('userId:', userId);
 
-    return this.coursesService.getCourseProgress(courseId, userId);
+    const progressData = await this.coursesService.getCourseProgress(
+      courseId,
+      userId,
+    );
+
+    console.log('=== CONTROLLER: Progress data retrieved ===');
+    console.log('Progress data keys:', Object.keys(progressData || {}));
+    console.log('currentLessonSlug:', progressData?.currentLessonSlug);
+    console.log('currentModuleSlug:', progressData?.currentModuleSlug);
+    console.log('currentFilePath:', progressData?.currentFilePath);
+
+    const response = {
+      success: true,
+      message: 'Course progress retrieved successfully',
+      data: progressData,
+    };
+
+    console.log('=== CONTROLLER: Returning response ===');
+    console.log('Response structure:', {
+      success: response.success,
+      hasData: !!response.data,
+      dataKeys: response.data ? Object.keys(response.data) : [],
+    });
+
+    return response;
   }
 }

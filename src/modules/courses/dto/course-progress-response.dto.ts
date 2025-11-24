@@ -374,6 +374,30 @@ export class CourseProgressSummaryDto {
   completedAt?: Date | null;
 
   @ApiProperty({
+    description: 'Current lesson slug the user is viewing',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  currentLessonSlug?: string | null;
+
+  @ApiProperty({
+    description: 'Current module slug the user is viewing',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  currentModuleSlug?: string | null;
+
+  @ApiProperty({
+    description: 'Current file path the user was last viewing',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  currentFilePath?: string | null;
+
+  @ApiProperty({
     description: 'Modules with their progress details',
     type: [ModuleProgressDto],
   })

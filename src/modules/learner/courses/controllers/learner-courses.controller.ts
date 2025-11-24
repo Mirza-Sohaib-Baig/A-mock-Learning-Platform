@@ -291,8 +291,10 @@ export class LearnerCoursesController {
   })
   async getCourseById(
     @Param('courseId') courseId: string,
+    @Req() req: AuthenticatedRequest,
   ): Promise<LearnerCourseResponseDto> {
-    return this.learnerCoursesService.findCourseById(courseId);
+    const userId = req.user?.userId;
+    return this.learnerCoursesService.findCourseById(courseId, userId);
   }
 
   @Get('instructor/:instructorId')

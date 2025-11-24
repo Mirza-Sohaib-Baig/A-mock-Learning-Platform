@@ -794,6 +794,94 @@ export class UnifiedProgressService {
   }
 
   /**
+   * Reset course progress for a user
+   */
+  async resetCourseProgress(
+    userId: string,
+    courseId: string,
+  ): Promise<UnifiedCourseProgress> {
+    // Verify course exists
+    const course = await this.courseRepository.findOne({
+      where: { courseId },
+    });
+
+    if (!course) {
+      throw new NotFoundException('Course not found');
+    }
+
+    // Get or create progress record
+    const progress = await this.unifiedProgressRepository.findOne({
+      where: { userId, courseId },
+    });
+
+    if (!progress) {
+      throw new NotFoundException(
+        'Course progress not found - user may not have started this course',
+      );
+    }
+
+    // Calculate total lessons from manifest
+    const totalLessons = this.calculateTotalLessonsFromManifest(
+      course.manifest,
+    );
+
+    // Reset all lesson progress to not_started
+    const resetLessonProgress: any = {};
+    if (course.manifest?.modules) {
+      for (const module of course.manifest.modules) {
+        if (module.lessons) {
+          for (const lesson of module.lessons) {
+            // Use moduleSlug:lessonSlug as key if moduleSlug exists
+            const key = module.slug
+              ? `${module.slug}:${lesson.slug}`
+              : lesson.slug;
+            resetLessonProgress[key] = {
+              completionStatus: UnifiedCompletionStatus.NOT_STARTED,
+              progressPercentage: 0,
+              timeSpent: 0,
+              contentProgress: {},
+              scormData: {},
+              metadata: {},
+            };
+          }
+        }
+      }
+    }
+
+    // Reset all course-level fields
+    progress.overallProgressPercentage = 0;
+    progress.overallCompletionStatus = UnifiedCompletionStatus.NOT_STARTED;
+    progress.overallSuccessStatus = UnifiedSuccessStatus.UNKNOWN;
+    progress.totalLessons = totalLessons;
+    progress.completedLessons = 0;
+    progress.inProgressLessons = 0;
+    progress.notStartedLessons = totalLessons;
+    progress.totalTimeSpent = 0;
+    progress.overallScore = undefined as any;
+    progress.passingScore = undefined as any;
+    progress.passed = undefined as any;
+    progress.scormProgressMeasure = 0;
+    progress.lessonProgress = resetLessonProgress;
+    progress.contentProgress = {};
+    progress.scormSessions = {};
+    progress.currentLessonSlug = undefined as any;
+    progress.currentModuleSlug = undefined as any;
+    progress.suspendData = undefined as any;
+    progress.bookmark = undefined as any;
+    progress.firstAccessed = undefined as any;
+    progress.lastAccessed = undefined as any;
+    progress.completedAt = undefined as any;
+    progress.metadata = {};
+
+    const savedProgress = await this.unifiedProgressRepository.save(progress);
+    this.logger.log(
+      `Reset course progress for user ${userId}, course ${courseId}`,
+    );
+
+    return savedProgress;
+  }
+
+  /**
    * Validate user enrollment
    */
   private async validateUserEnrollment(
