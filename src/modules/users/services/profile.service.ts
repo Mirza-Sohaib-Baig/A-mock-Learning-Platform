@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { UserProfile } from '../entities/user-profile.entity';
@@ -189,11 +189,54 @@ export class ProfileService {
 
   /**
    * Update user's basic profile
+   * Also handles updating email and username in the user table
    */
   async updateUserProfile(
     userId: string,
     updateProfileDto: UpdateUserProfileDto,
   ): Promise<UserProfile> {
+    // Extract email and username from DTO (these go to user table, not profile table)
+    const { email, username, ...profileData } = updateProfileDto;
+
+    // Check uniqueness for email and username if provided
+    if (email || username) {
+      const user = await this.userRepository.findOne({
+        where: { userId },
+      });
+
+      if (!user) {
+        throw new NotFoundException('User not found');
+      }
+
+      // Check email uniqueness
+      if (email && email !== user.email) {
+        const existingEmail = await this.userRepository.findOne({
+          where: { email },
+        });
+        if (existingEmail && existingEmail.userId !== userId) {
+          throw new ConflictException('Email already in use');
+        }
+        user.email = email;
+      }
+
+      // Check username uniqueness
+      if (username && username !== user.username) {
+        const existingUsername = await this.userRepository.findOne({
+          where: { username },
+        });
+        if (existingUsername && existingUsername.userId !== userId) {
+          throw new ConflictException('Username already taken');
+        }
+        user.username = username;
+      }
+
+      // Save user updates if any were made
+      if (email || username) {
+        await this.userRepository.save(user);
+      }
+    }
+
+    // Handle profile updates (everything except email/username)
     let profile = await this.userProfileRepository.findOne({
       where: { user: { userId } },
     });
@@ -202,14 +245,45 @@ export class ProfileService {
       // Create new profile if it doesn't exist
       profile = this.userProfileRepository.create({
         user: { userId },
-        ...updateProfileDto,
+        ...profileData,
       });
     } else {
       // Update existing profile
-      Object.assign(profile, updateProfileDto);
+      Object.assign(profile, profileData);
     }
 
-    return this.userProfileRepository.save(profile);
+    // Save the profile
+    await this.userProfileRepository.save(profile);
+
+    // Clear timezone cache if timezone was updated
+    if (profileData.timezone !== undefined) {
+      const { TimezoneInterceptor } = await import('../../../common/interceptors/timezone.interceptor');
+      TimezoneInterceptor.clearTimezoneCache(userId);
+    }
+
+    // Reload profile with user relation to include updated username/email
+    const updatedProfile = await this.userProfileRepository.findOne({
+      where: { user: { userId } },
+      relations: ['user'],
+      select: {
+        user: {
+          userId: true,
+          email: true,
+          username: true,
+          firstName: true,
+          lastName: true,
+          imageUrl: true,
+          roles: true,
+          bannerUrl: true,
+        },
+      },
+    });
+
+    if (!updatedProfile) {
+      throw new NotFoundException('Profile not found after update');
+    }
+
+    return updatedProfile;
   }
 
   /**
@@ -223,6 +297,7 @@ export class ProfileService {
         user: {
           userId: true,
           email: true,
+          username: true,
           firstName: true,
           lastName: true,
           imageUrl: true,
@@ -240,6 +315,30 @@ export class ProfileService {
         skillsAndInterests: [],
       });
       profile = await this.userProfileRepository.save(profile);
+      
+      // Reload with user relation after creation
+      const reloadedProfile = await this.userProfileRepository.findOne({
+        where: { user: { userId } },
+        relations: ['user'],
+        select: {
+          user: {
+            userId: true,
+            email: true,
+            username: true,
+            firstName: true,
+            lastName: true,
+            imageUrl: true,
+            roles: true,
+            bannerUrl: true,
+          },
+        },
+      });
+      
+      if (!reloadedProfile) {
+        throw new NotFoundException('Profile not found after creation');
+      }
+      
+      profile = reloadedProfile;
     }
 
     return profile;

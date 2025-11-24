@@ -5,6 +5,7 @@ import {
   IsArray,
   IsEnum,
   IsBoolean,
+  IsEmail,
 } from 'class-validator';
 
 export enum CareerStage {
@@ -15,6 +16,24 @@ export enum CareerStage {
 }
 
 export class UpdateUserProfileDto {
+  @ApiProperty({ 
+    description: 'User email address', 
+    required: false,
+    example: 'user@example.com',
+  })
+  @IsOptional()
+  @IsEmail()
+  email?: string;
+
+  @ApiProperty({ 
+    description: 'Username', 
+    required: false,
+    example: 'johndoe',
+  })
+  @IsOptional()
+  @IsString()
+  username?: string;
+
   @ApiProperty({ description: 'User bio', required: false })
   @IsOptional()
   @IsString()

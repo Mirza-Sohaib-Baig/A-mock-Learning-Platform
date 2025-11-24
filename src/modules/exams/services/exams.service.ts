@@ -3179,7 +3179,9 @@ export class ExamsService {
         return {
           bookingId: booking.bookingId,
           status: booking.status,
-          bookingDate: booking.bookingDate.toISOString(),
+          bookingDate: booking.bookingDate instanceof Date
+            ? booking.bookingDate.toISOString()
+            : booking.bookingDate, // Will be converted by TimezoneInterceptor
           questionCount,
           canStart,
           canCancel,
@@ -3205,10 +3207,9 @@ export class ExamsService {
           timeslot: booking.timeslot
             ? {
                 timeslotId: booking.timeslot.timeslotId,
-                date:
-                  typeof booking.timeslot.date === 'string'
-                    ? booking.timeslot.date
-                    : booking.timeslot.date.toISOString().split('T')[0],
+                date: typeof booking.timeslot.date === 'string'
+                  ? booking.timeslot.date
+                  : booking.timeslot.date.toISOString().split('T')[0], // Will be converted by TimezoneInterceptor
                 startTime: booking.timeslot.startTime,
                 endTime: booking.timeslot.endTime,
                 status: booking.timeslot.status,
@@ -3583,7 +3584,9 @@ export class ExamsService {
           return {
             bookingId: booking.bookingId,
             status: booking.status,
-            bookingDate: booking.bookingDate,
+            bookingDate: booking.bookingDate instanceof Date
+              ? booking.bookingDate.toISOString()
+              : booking.bookingDate, // Will be converted by TimezoneInterceptor
             course: {
               courseId: booking.course.courseId,
               title: booking.course.title || 'Untitled Course',
@@ -3602,10 +3605,9 @@ export class ExamsService {
             },
             timeslot: {
               timeslotId: booking.timeslotId, // Use the booking's timeslotId directly
-              date:
-                typeof timeslot.date === 'string'
-                  ? timeslot.date
-                  : timeslot.date.toISOString().split('T')[0], // Handle both string and Date types
+              date: typeof timeslot.date === 'string'
+                ? timeslot.date
+                : timeslot.date.toISOString().split('T')[0], // Will be converted by TimezoneInterceptor
               startTime: timeslot.startTime,
               endTime: timeslot.endTime,
               status: timeslot.status,
@@ -3625,7 +3627,7 @@ export class ExamsService {
         `Found ${upcomingExams.length} upcoming exams for user ${userId}`,
       );
 
-      return upcomingExams as UpcomingExamResponseDto[];
+      return upcomingExams as unknown as UpcomingExamResponseDto[];
     } catch (error) {
       this.logger.error(
         `Failed to get upcoming exams for user ${userId}: ${error.message}`,
