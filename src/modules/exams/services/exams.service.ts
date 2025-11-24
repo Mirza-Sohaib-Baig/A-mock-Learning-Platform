@@ -3311,8 +3311,8 @@ export class ExamsService {
           canReschedule = booking.status === BookingStatus.BOOKED;
         }
 
-        // requiresOnlinePresence: true if exam.examType === "proctored"
-        const requiresOnlinePresence = booking.exam.examType === 'proctored';
+        // requiresOnlinePresence: true if exam.examCategory === "proctored"
+        const requiresOnlinePresence = booking.exam.examCategory === ExamCategory.PROCTORED;
 
         return {
           bookingId: booking.bookingId,
@@ -3333,7 +3333,7 @@ export class ExamsService {
             examId: booking.exam.examId,
             title: booking.exam.title,
             description: booking.exam.description || undefined,
-            examType: booking.exam.examType,
+            examType: booking.exam.examCategory,
             examCategory: booking.exam.examCategory,
             duration: booking.exam.duration,
             maxAttempts: booking.exam.maxAttempts,
@@ -3360,12 +3360,8 @@ export class ExamsService {
         try {
           // If both have timeslots, sort by timeslot date and time
           if (a.timeslot && b.timeslot && a.timeslot.date && b.timeslot.date) {
-            const dateA = a.timeslot.date instanceof Date
-              ? a.timeslot.date.getTime()
-              : new Date(a.timeslot.date).getTime();
-            const dateB = b.timeslot.date instanceof Date
-              ? b.timeslot.date.getTime()
-              : new Date(b.timeslot.date).getTime();
+            const dateA = new Date(a.timeslot.date).getTime();
+            const dateB = new Date(b.timeslot.date).getTime();
 
             if (dateA !== dateB) {
               return dateA - dateB;
@@ -3382,12 +3378,8 @@ export class ExamsService {
           if (!a.timeslot && b.timeslot) return 1;
 
           // Both are pre-assessments or missing timeslot data, sort by booking date (newest first)
-          const dateA = a.bookingDate instanceof Date
-            ? a.bookingDate.getTime()
-            : new Date(a.bookingDate).getTime();
-          const dateB = b.bookingDate instanceof Date
-            ? b.bookingDate.getTime()
-            : new Date(b.bookingDate).getTime();
+          const dateA = new Date(a.bookingDate).getTime();
+          const dateB = new Date(b.bookingDate).getTime();
           return dateB - dateA;
         } catch (error) {
           // If sorting fails, just return 0 (maintain order)
