@@ -164,10 +164,24 @@ export class ScheduledCourseService {
       throw new BadRequestException('End date must be after start date');
     }
 
-    // Validate at least one day is selected
+    // Validate day selection based on recurrence type
     const selectedDays = Object.keys(createDto.daySchedules);
-    if (selectedDays.length === 0) {
-      throw new BadRequestException('At least one day must be selected');
+    
+    if (createDto.recurrence === RecurrenceType.BI_WEEKLY) {
+      // Bi-weekly: exactly 2 days must be selected
+      if (selectedDays.length !== 2) {
+        throw new BadRequestException('Bi-weekly recurrence requires exactly 2 days to be selected');
+      }
+    } else if (createDto.recurrence === RecurrenceType.CUSTOM) {
+      // Custom: at least one day must be selected
+      if (selectedDays.length === 0) {
+        throw new BadRequestException('Custom recurrence requires at least one day to be selected');
+      }
+    } else if (createDto.recurrence === RecurrenceType.WEEKLY) {
+      // Weekly: at least one day must be selected
+      if (selectedDays.length === 0) {
+        throw new BadRequestException('Weekly recurrence requires at least one day to be selected in daySchedules');
+      }
     }
 
     // Validate time format and end time > start time for each day

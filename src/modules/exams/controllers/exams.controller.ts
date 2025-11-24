@@ -47,6 +47,7 @@ import { TimeslotPaginationDto } from '../dto/timeslot-pagination.dto';
 import { PaginatedTimeslotsResponseDto } from '../dto/paginated-timeslots-response.dto';
 import { UpcomingExamResponseDto } from '../dto/upcoming-exams-response.dto';
 import { PastExamResponseDto } from '../dto/past-exams-response.dto';
+import { UserBookingResponseDto } from '../dto/user-booking-response.dto';
 import { StartExamDto } from '../dto/start-exam.dto';
 import { SubmitAnswerDto } from '../dto/submit-answer.dto';
 import { NavigateExamDto } from '../dto/navigate-exam.dto';
@@ -1414,7 +1415,7 @@ export class ExamsController {
   @Roles(Role.Learner, Role.Student, Role.StudentUpper)
   @ApiOperation({
     summary: "Get user's exam bookings",
-    description: 'Get all exam bookings for the authenticated user',
+    description: 'Get all exam bookings for the authenticated user with computed fields',
   })
   @ApiQuery({
     name: 'courseId',
@@ -1425,45 +1426,12 @@ export class ExamsController {
   @ApiResponse({
     status: 200,
     description: 'User exam bookings retrieved successfully',
-    schema: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          bookingId: { type: 'string' },
-          status: { type: 'string' },
-          bookingDate: { type: 'string', format: 'date-time' },
-          exam: {
-            type: 'object',
-            properties: {
-              examId: { type: 'string' },
-              title: { type: 'string' },
-              examType: { type: 'string' },
-            },
-          },
-          timeslot: {
-            type: 'object',
-            properties: {
-              timeslotId: { type: 'string' },
-              startTime: { type: 'string', format: 'date-time' },
-              endTime: { type: 'string', format: 'date-time' },
-            },
-          },
-          course: {
-            type: 'object',
-            properties: {
-              courseId: { type: 'string' },
-              title: { type: 'string' },
-            },
-          },
-        },
-      },
-    },
+    type: [UserBookingResponseDto],
   })
   async getUserBookings(
     @Request() req: any,
     @Query('courseId') courseId?: string,
-  ): Promise<any> {
+  ): Promise<UserBookingResponseDto[]> {
     return this.examsService.getUserExamBookings(req.user.userId, courseId);
   }
 

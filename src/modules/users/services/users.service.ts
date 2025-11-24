@@ -795,14 +795,8 @@ export class UsersService {
       'Department',
       'Join Date',
       'Status',
-      'Roles',
-      'Permissions',
-      'Last Active',
       'Date Created',
-      'Subscription Product Names',
-      'Stripe Customer ID',
-      'Stripe Subscription ID',
-      'Stripe Subscription Expiration'
+      'Subscription Product Names'
     ];
 
     // Generate CSV rows
@@ -816,14 +810,8 @@ export class UsersService {
       user.department || '',
       user.joinDate ? user.joinDate.toISOString().split('T')[0] : '',
       user.status,
-      user.roles?.map(role => role.name).join('; ') || '',
-      user.permissions?.map(permission => permission.name).join('; ') || '',
-      user.lastActive ? user.lastActive.toISOString().split('T')[0] : '',
       user.dateCreated ? user.dateCreated.toISOString().split('T')[0] : '',
-      user.subscriptionProductNames?.join('; ') || '',
-      user.stripeCustomerId || '',
-      user.stripeSubId || '',
-      user.stripeSubExpirationDate ? user.stripeSubExpirationDate.toISOString().split('T')[0] : ''
+      user.subscriptionProductNames?.join('; ') || ''
     ]);
 
     // Escape CSV values (handle commas, quotes, and newlines)
