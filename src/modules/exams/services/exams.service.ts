@@ -257,57 +257,88 @@ export class ExamsService {
         .orderBy('exam.createdAt', 'DESC')
         .getManyAndCount();
 
+      // Get question counts and students taken counts for all exams in one query
+      const questionCountMap = new Map<string, number>();
+      const studentsTakenMap = new Map<string, number>();
+
+      if (items.length > 0) {
+        const examIds = items.map((exam) => exam.examId);
+
+        // Get question counts
+        const questionCounts = await this.questionRepository
+          .createQueryBuilder('question')
+          .select('question.examId', 'examId')
+          .addSelect('COUNT(question.questionId)', 'count')
+          .where('question.examId IN (:...examIds)', { examIds })
+          .groupBy('question.examId')
+          .getRawMany();
+
+        // Get students assigned counts (distinct students who have been assigned/booked for each exam)
+        // Count from ExamBooking, excluding cancelled bookings
+        const studentsTakenCounts = await this.bookingRepository
+          .createQueryBuilder('booking')
+          .select('booking.examId', 'examId')
+          .addSelect('COUNT(DISTINCT booking.userId)', 'count')
+          .where('booking.examId IN (:...examIds)', { examIds })
+          .andWhere('booking.status != :cancelledStatus', {
+            cancelledStatus: BookingStatus.CANCELLED,
+          })
+          .groupBy('booking.examId')
+          .getRawMany();
+
+        // Populate maps
+        questionCounts.forEach((item: any) => {
+          questionCountMap.set(item.examId, parseInt(item.count, 10));
+        });
+
+        studentsTakenCounts.forEach((item: any) => {
+          studentsTakenMap.set(item.examId, parseInt(item.count, 10));
+        });
+      }
+
       // Check for existing post-assessments for pre-assessment exams
       const preAssessmentExams = items.filter(
         (exam) => exam.examCategory === ExamCategory.PRE_ASSESSMENT,
       );
 
-        let coursesWithPostAssessment = new Set<string>();
-        if (preAssessmentExams.length > 0) {
-          const courseIds = preAssessmentExams.map((exam) => exam.courseId);
+      let coursesWithPostAssessment = new Set<string>();
+      if (preAssessmentExams.length > 0) {
+        const courseIds = preAssessmentExams.map((exam) => exam.courseId);
 
-          // Find all post-assessments for these courses
-          const postAssessments = await this.examRepository.find({
-            where: {
-              courseId: In(courseIds),
-              examCategory: ExamCategory.POST_ASSESSMENT,
-            },
-            select: ['courseId'],
-          });
-
-          coursesWithPostAssessment = new Set(
-            postAssessments.map((exam) => exam.courseId),
-          );
-        }
-
-        // Add questionCount, studentsTaken, and canGeneratePostAssessment to each exam
-        const examsWithCounts = items.map(exam => {
-          const examWithCounts: any = {
-            ...exam,
-            questionCount: questionCountMap.get(exam.examId) || 0,
-            studentsTaken: studentsTakenMap.get(exam.examId) || 0,
-          };
-
-          // Add canGeneratePostAssessment flag for pre-assessments
-          if (exam.examCategory === ExamCategory.PRE_ASSESSMENT) {
-            examWithCounts.canGeneratePostAssessment =
-              !coursesWithPostAssessment.has(exam.courseId);
-          } else {
-            examWithCounts.canGeneratePostAssessment = false;
-          }
-
-          return examWithCounts;
+        // Find all post-assessments for these courses
+        const postAssessments = await this.examRepository.find({
+          where: {
+            courseId: In(courseIds),
+            examCategory: ExamCategory.POST_ASSESSMENT,
+          },
+          select: ['courseId'],
         });
 
-        return { items: examsWithCounts, total };
+        coursesWithPostAssessment = new Set(
+          postAssessments.map((exam) => exam.courseId),
+        );
       }
 
-      // Ensure consistent response structure even if no items
-      items.forEach((exam) => {
-        (exam as any).canGeneratePostAssessment = false;
+      // Add questionCount, studentsTaken, and canGeneratePostAssessment to each exam
+      const examsWithCounts = items.map((exam) => {
+        const examWithCounts: any = {
+          ...exam,
+          questionCount: questionCountMap.get(exam.examId) || 0,
+          studentsTaken: studentsTakenMap.get(exam.examId) || 0,
+        };
+
+        // Add canGeneratePostAssessment flag for pre-assessments
+        if (exam.examCategory === ExamCategory.PRE_ASSESSMENT) {
+          examWithCounts.canGeneratePostAssessment =
+            !coursesWithPostAssessment.has(exam.courseId);
+        } else {
+          examWithCounts.canGeneratePostAssessment = false;
+        }
+
+        return examWithCounts;
       });
 
-      return { items, total };
+      return { items: examsWithCounts, total };
     } catch (error) {
       this.logger.error(`Failed to fetch exams: ${error.message}`, error.stack);
       throw new InternalServerErrorException('Failed to fetch exams');
@@ -3325,7 +3356,8 @@ export class ExamsService {
         }
 
         // requiresOnlinePresence: true if exam.examCategory === "proctored"
-        const requiresOnlinePresence = booking.exam.examCategory === ExamCategory.PROCTORED;
+        const requiresOnlinePresence =
+          booking.exam.examCategory === ExamCategory.PROCTORED;
 
         return {
           bookingId: booking.bookingId,
@@ -5575,7 +5607,9 @@ export class ExamsService {
         .select('booking.userId', 'userId')
         .addSelect('booking.examId', 'examId')
         .where('booking.examId IN (:...examIds)', { examIds })
-        .andWhere('booking.status != :cancelledStatus', { cancelledStatus: BookingStatus.CANCELLED })
+        .andWhere('booking.status != :cancelledStatus', {
+          cancelledStatus: BookingStatus.CANCELLED,
+        })
         .getRawMany();
 
       // Create a map of userId -> Set of examIds they're booked for
@@ -5647,7 +5681,9 @@ export class ExamsService {
         .select('booking.examId', 'examId')
         .addSelect('COUNT(DISTINCT booking.userId)', 'count')
         .where('booking.examId IN (:...examIds)', { examIds })
-        .andWhere('booking.status != :cancelledStatus', { cancelledStatus: BookingStatus.CANCELLED })
+        .andWhere('booking.status != :cancelledStatus', {
+          cancelledStatus: BookingStatus.CANCELLED,
+        })
         .groupBy('booking.examId')
         .getRawMany();
 
@@ -5658,64 +5694,74 @@ export class ExamsService {
       });
 
       // Build response
-      const eligibleStudents = students.map(student => {
-        const studentEnrollments = enrollments.filter(e => e.userId === student.userId);
-
-        // Get exams this student is already booked for
-        const studentBookedExams = studentBookingsMap.get(student.userId) || new Set<string>();
-
-        const enrolledCourses = studentEnrollments.map((enrollment) => {
-          const courseExams = exams.filter(
-            (exam) => exam.courseId === enrollment.courseId,
+      const eligibleStudents = students
+        .map((student) => {
+          const studentEnrollments = enrollments.filter(
+            (e) => e.userId === student.userId,
           );
 
-          // Filter out exams the student is already booked for
-          const eligibleExams = courseExams
-            .filter(exam => !studentBookedExams.has(exam.examId))
-            .map(exam => {
-              const examTimeslots = timeslots.filter(ts => ts.examId === exam.examId);
-              const availableTimeslots = examTimeslots.filter(ts => ts.isAvailable).length;
+          // Get exams this student is already booked for
+          const studentBookedExams =
+            studentBookingsMap.get(student.userId) || new Set<string>();
 
-              return {
-                examId: exam.examId,
-                examTitle: exam.title,
-                examCategory: exam.examCategory,
-                examSubtype: exam.examSubtype,
-                examDate: exam.examDate,
-                studentsTaken: studentsTakenMap.get(exam.examId) || 0,
-                availableTimeslots,
-                totalTimeslots: examTimeslots.length
-              };
-            });
+          const enrolledCourses = studentEnrollments.map((enrollment) => {
+            const courseExams = exams.filter(
+              (exam) => exam.courseId === enrollment.courseId,
+            );
+
+            // Filter out exams the student is already booked for
+            const eligibleExams = courseExams
+              .filter((exam) => !studentBookedExams.has(exam.examId))
+              .map((exam) => {
+                const examTimeslots = timeslots.filter(
+                  (ts) => ts.examId === exam.examId,
+                );
+                const availableTimeslots = examTimeslots.filter(
+                  (ts) => ts.isAvailable,
+                ).length;
+
+                return {
+                  examId: exam.examId,
+                  examTitle: exam.title,
+                  examCategory: exam.examCategory,
+                  examSubtype: exam.examSubtype,
+                  examDate: exam.examDate,
+                  studentsTaken: studentsTakenMap.get(exam.examId) || 0,
+                  availableTimeslots,
+                  totalTimeslots: examTimeslots.length,
+                };
+              });
+
+            return {
+              courseId: enrollment.courseId,
+              courseTitle: enrollment.course.title,
+              enrollmentStatus: enrollment.enrollmentStatus,
+              enrollmentDate: enrollment.enrollmentDate,
+              eligibleExams,
+            };
+          });
+
+          // Filter out courses with no eligible exams
+          const coursesWithEligibleExams = enrolledCourses.filter(
+            (course) => course.eligibleExams.length > 0,
+          );
+
+          const totalEligibleExams = coursesWithEligibleExams.reduce(
+            (total, course) => total + course.eligibleExams.length,
+            0,
+          );
 
           return {
-            courseId: enrollment.courseId,
-            courseTitle: enrollment.course.title,
-            enrollmentStatus: enrollment.enrollmentStatus,
-            enrollmentDate: enrollment.enrollmentDate,
-            eligibleExams,
+            userId: student.userId,
+            firstName: student.firstName,
+            lastName: student.lastName,
+            email: student.email,
+            username: student.username,
+            enrolledCourses: coursesWithEligibleExams,
+            totalEligibleExams,
           };
-        });
-
-        // Filter out courses with no eligible exams
-        const coursesWithEligibleExams = enrolledCourses.filter(course => course.eligibleExams.length > 0);
-
-        const totalEligibleExams = coursesWithEligibleExams.reduce(
-          (total, course) => total + course.eligibleExams.length,
-          0,
-        );
-
-        return {
-          userId: student.userId,
-          firstName: student.firstName,
-          lastName: student.lastName,
-          email: student.email,
-          username: student.username,
-          enrolledCourses: coursesWithEligibleExams,
-          totalEligibleExams
-        };
-      })
-      .filter(student => student.totalEligibleExams > 0); // Only include students with at least one eligible exam
+        })
+        .filter((student) => student.totalEligibleExams > 0); // Only include students with at least one eligible exam
 
       // Calculate summary
       const summary = {
