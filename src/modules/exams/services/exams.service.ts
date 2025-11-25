@@ -257,6 +257,29 @@ export class ExamsService {
         .orderBy('exam.createdAt', 'DESC')
         .getManyAndCount();
 
+      // Get question counts for all exams in a single query
+      if (items.length > 0) {
+        const examIds = items.map((exam) => exam.examId);
+        const questionCounts = await this.questionRepository
+          .createQueryBuilder('question')
+          .select('question.examId', 'examId')
+          .addSelect('COUNT(question.questionId)', 'count')
+          .where('question.examId IN (:...examIds)', { examIds })
+          .groupBy('question.examId')
+          .getRawMany();
+
+        // Create a map of examId -> questionCount
+        const questionCountMap = new Map<string, number>();
+        questionCounts.forEach((item) => {
+          questionCountMap.set(item.examId, parseInt(item.count, 10));
+        });
+
+        // Attach question count to each exam
+        items.forEach((exam) => {
+          (exam as any).questionCount = questionCountMap.get(exam.examId) || 0;
+        });
+      }
+
       // Check for existing post-assessments for pre-assessment exams
       const preAssessmentExams = items.filter(
         (exam) => exam.examCategory === ExamCategory.PRE_ASSESSMENT,
