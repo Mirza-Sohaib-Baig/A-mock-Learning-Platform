@@ -16,6 +16,8 @@ import {
   EventFormat,
   MeetingPlatform,
   EventStatus,
+  EventVisibility,
+  EventAccessType,
 } from '../entities/event.entity';
 import {
   EventRegistration,
@@ -30,6 +32,7 @@ import {
 import { ZoomService } from '../../meetings/services/zoom.service';
 import { MicrosoftTeamsService } from '../../meetings/services/microsoft-teams.service';
 import { SpacesService } from '../../courses/services/spaces.service';
+import { UserOrganization } from '../../organizations/entities/user-organization.entity';
 
 @Injectable()
 export class EventsService implements OnModuleInit, OnModuleDestroy {
@@ -41,6 +44,8 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     private readonly repo: Repository<Event>,
     @InjectRepository(EventRegistration)
     private readonly regRepo: Repository<EventRegistration>,
+    @InjectRepository(UserOrganization)
+    private readonly userOrgRepo: Repository<UserOrganization>,
     private readonly zoomService: ZoomService,
     private readonly microsoftTeamsService: MicrosoftTeamsService,
     private readonly spacesService: SpacesService,
@@ -103,6 +108,8 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     dto: CreateEventDto,
     userId?: string,
     imageFile?: Express.Multer.File,
+    organizationId?: string,
+    isSuperadmin?: boolean,
   ): Promise<EventResponseDto> {
     let meetingLink: string | null = dto.meetingLink || null;
     let meetingId: string | null = null;
@@ -240,6 +247,27 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
 
     this.logger.log(`Creating event with imageUrl: ${imageUrl || 'null'}`);
 
+    // Use organizationId passed from controller
+    // For superadmins: comes from DTO (user selected from dropdown)
+    // For regular users: extracted from their userOrganizations
+    const finalOrganizationId: string | null = organizationId || null;
+
+    // Organization ID is required for all events
+    if (!finalOrganizationId) {
+      throw new BadRequestException(
+        'Organization ID is required. User must belong to an organization or select one (for superadmins).',
+      );
+    }
+
+    // If event is private, organizationId must be provided
+    if (dto.visibility === EventVisibility.PRIVATE && !finalOrganizationId) {
+      throw new BadRequestException(
+        'Organization ID is required for private events.',
+      );
+    }
+
+    this.logger.log(`Setting organizationId for event: ${finalOrganizationId}`);
+
     const entity = this.repo.create({
       ...dtoWithoutStatus,
       startTime: new Date(dto.startTime),
@@ -256,6 +284,9 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
         dto.meetingPlatform ||
         (dto.meetingLink ? MeetingPlatform.CUSTOM : null),
       stripePriceId: dto.stripePriceId ?? null,
+      organizationId: finalOrganizationId, // Set organizationId from authenticated user
+      visibility: dto.visibility ?? EventVisibility.PUBLIC, // Default to public if not specified
+      accessType: dto.accessType ?? EventAccessType.FREE, // Default to free if not specified
     });
     const saved = await this.repo.save(entity);
     this.logger.log(
@@ -264,10 +295,30 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     return this.map(saved, 0); // New events have no registrations
   }
 
-  async register(eventId: string, userId: string): Promise<EventResponseDto> {
+  async register(
+    eventId: string,
+    userId: string,
+    userOrganizationIds?: string[],
+    isSuperadmin?: boolean,
+  ): Promise<EventResponseDto> {
     const event = await this.repo.findOne({ where: { id: eventId } });
     if (!event) {
       throw new NotFoundException('Event not found');
+    }
+
+    // Check if user can access this private event (unless superadmin)
+    if (event.visibility === EventVisibility.PRIVATE && !isSuperadmin) {
+      if (!userOrganizationIds || userOrganizationIds.length === 0) {
+        throw new NotFoundException('Event not found');
+      }
+
+      if (!event.organizationId) {
+        throw new NotFoundException('Event not found');
+      }
+
+      if (!userOrganizationIds.includes(event.organizationId)) {
+        throw new NotFoundException('Event not found');
+      }
     }
 
     if (event.status === EventStatus.CANCELLED) {
@@ -312,15 +363,39 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       await this.regRepo.save(registration);
     }
 
-    return this.findOne(eventId, userId);
+    // Check if user can access this event before allowing registration
+    // This ensures users can't register for private events from other organizations
+    return this.findOne(eventId, userId, userOrganizationIds, isSuperadmin);
   }
 
-  async findOne(id: string, userId?: string): Promise<EventResponseDto> {
+  async findOne(
+    id: string,
+    userId?: string,
+    userOrganizationIds?: string[],
+    isSuperadmin?: boolean,
+  ): Promise<EventResponseDto> {
     // Check and update status before fetching
     await this.updateEventStatusIfNeeded(id);
 
     const entity = await this.repo.findOne({ where: { id } });
     if (!entity) throw new NotFoundException('Event not found');
+
+    // If event is private, check if user belongs to the same organization
+    // Superadmins can view all events regardless of organization
+    if (entity.visibility === EventVisibility.PRIVATE && !isSuperadmin) {
+      if (!userOrganizationIds || userOrganizationIds.length === 0) {
+        throw new NotFoundException('Event not found'); // Don't reveal private events exist
+      }
+
+      if (!entity.organizationId) {
+        // Private event without organization - should not happen, but handle gracefully
+        throw new NotFoundException('Event not found');
+      }
+
+      if (!userOrganizationIds.includes(entity.organizationId)) {
+        throw new NotFoundException('Event not found'); // Don't reveal private events exist
+      }
+    }
 
     // Count registered users
     const registeredCount = await this.regRepo.count({
@@ -382,13 +457,50 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     offset?: number;
     userId?: string;
     upcoming?: boolean;
+    accessType?: string;
+    userOrganizationIds?: string[];
+    isSuperadmin?: boolean;
+    orderByCreationDate?: boolean;
   }): Promise<EventResponseDto[]> {
     // Update statuses for events that have passed (runs in background, doesn't block)
     this.updateEventStatuses().catch((err) => {
       this.logger.error('Background status update failed:', err);
     });
 
-    const qb = this.repo.createQueryBuilder('e').orderBy('e.start_time', 'ASC');
+    // Order by creation date for admin/superadmin/instructor, by start time for learners
+    const qb = this.repo.createQueryBuilder('e');
+    if (params.orderByCreationDate) {
+      qb.orderBy('e.created_at', 'DESC');
+    } else {
+      qb.orderBy('e.start_time', 'ASC');
+    }
+
+    // Filter events by visibility and organization
+    // - Public events: visible to everyone
+    // - Private events: only visible to users in the same organization
+    // - Superadmins: can see all events regardless of organization
+    if (params.isSuperadmin) {
+      // Superadmins can see all events (public, private, org) - no filtering needed
+      this.logger.debug('Superadmin viewing events - showing all events');
+    } else if (
+      params.userOrganizationIds &&
+      params.userOrganizationIds.length > 0
+    ) {
+      // Users with organizations: show public events OR private events from their organizations
+      qb.andWhere(
+        '(e.visibility = :publicVisibility OR (e.visibility = :privateVisibility AND e.organization_id IN (:...orgIds)))',
+        {
+          publicVisibility: EventVisibility.PUBLIC,
+          privateVisibility: EventVisibility.PRIVATE,
+          orgIds: params.userOrganizationIds,
+        },
+      );
+    } else {
+      // If user has no organizations, only show public events
+      qb.andWhere('e.visibility = :publicVisibility', {
+        publicVisibility: EventVisibility.PUBLIC,
+      });
+    }
 
     // Filter by event type (coach, webinar, group_coaching)
     if (params.type) {
@@ -403,6 +515,13 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     // Filter by status (scheduled, completed, cancelled, published)
     if (params.status) {
       qb.andWhere('e.status = :status', { status: params.status });
+    }
+
+    // Filter by access type (free, paid)
+    if (params.accessType) {
+      qb.andWhere('e.access_type = :accessType', {
+        accessType: params.accessType,
+      });
     }
 
     // Search query - searches in title and description
@@ -580,12 +699,25 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
+    // Validate organizationId if visibility is being changed to private
+    if (dto.visibility === EventVisibility.PRIVATE) {
+      if (!dto.organizationId && !entity.organizationId) {
+        throw new BadRequestException(
+          'Organization ID is required for private events',
+        );
+      }
+    }
+
     // Update entity with new data
     Object.assign(entity, {
       ...dto,
       startTime: dto.startTime ? new Date(dto.startTime) : entity.startTime,
       endTime: dto.endTime ? new Date(dto.endTime) : entity.endTime,
       imageUrl, // Use the new uploaded image URL or keep existing one
+      // Only update organizationId if explicitly provided in DTO
+      ...(dto.organizationId !== undefined && {
+        organizationId: dto.organizationId,
+      }),
     });
 
     const saved = await this.repo.save(entity);
@@ -643,6 +775,9 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       e.capacity != null ? Math.max(0, e.capacity - registeredCount) : null;
     const isFull = e.capacity != null ? seatsRemaining === 0 : false;
 
+    // Convert priceCents to price (decimal)
+    const price = e.priceCents != null ? e.priceCents / 100 : null;
+
     return {
       id: e.id,
       title: e.title,
@@ -663,11 +798,14 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       seatsRemaining,
       isFull,
       priceCents: e.priceCents ?? null,
+      price, // Add price field (converted from priceCents)
       currency: e.currency,
       registrationRequired: e.registrationRequired,
       visibility: e.visibility,
       status: e.status,
       format: e.format,
+      accessType: e.accessType,
+      organizationId: e.organizationId ?? null, // Add organizationId
       participants: participants,
       createdAt: e.createdAt.toISOString(),
       updatedAt: e.updatedAt.toISOString(),

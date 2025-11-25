@@ -23,7 +23,10 @@ import { OrganizationsService } from '../services/organizations.service';
 import { CreateOrganizationDto } from '../dto/create-organization.dto';
 import { UpdateOrganizationDto } from '../dto/update-organization.dto';
 import { CreateOrganizationAdminDto } from '../dto/create-organization-admin.dto';
-import { OrganizationAdminResponseDto, OrganizationAdminsListResponseDto } from '../dto/organization-admin-response.dto';
+import {
+  OrganizationAdminResponseDto,
+  OrganizationAdminsListResponseDto,
+} from '../dto/organization-admin-response.dto';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { SuperadminGuard } from '../../../common/guards/superadmin.guard';
 import { Superadmin } from '../../../common/decorators/superadmin.decorator';
@@ -52,7 +55,9 @@ export class OrganizationsController {
     status: HttpStatus.CONFLICT,
     description: 'Organization with this name already exists',
   })
-  async create(@Body() createOrganizationDto: CreateOrganizationDto): Promise<Organization> {
+  async create(
+    @Body() createOrganizationDto: CreateOrganizationDto,
+  ): Promise<Organization> {
     return this.organizationsService.create(createOrganizationDto);
   }
 
@@ -61,10 +66,21 @@ export class OrganizationsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get all organizations',
-    description: 'Retrieve all organizations with pagination and search (SuperAdmin only)',
+    description:
+      'Retrieve all organizations with pagination and search (SuperAdmin only)',
   })
-  @ApiQuery({ name: 'page', required: false, description: 'Page number', example: 1 })
-  @ApiQuery({ name: 'limit', required: false, description: 'Items per page', example: 10 })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Items per page',
+    example: 10,
+  })
   @ApiQuery({ name: 'search', required: false, description: 'Search term' })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -78,12 +94,39 @@ export class OrganizationsController {
     return this.organizationsService.findAll(page, limit, search);
   }
 
+  @Get('all')
+  @Superadmin()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get all organizations (simple list)',
+    description:
+      'Retrieve all active organizations as a simple list for dropdowns (SuperAdmin only)',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Organizations retrieved successfully',
+    schema: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          organizationId: { type: 'string' },
+          name: { type: 'string' },
+        },
+      },
+    },
+  })
+  async findAllSimple() {
+    return this.organizationsService.findAllSimple();
+  }
+
   @Post('admins')
   @Superadmin()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: 'Create organization admin',
-    description: 'Create a new admin user for an organization (SuperAdmin only)',
+    description:
+      'Create a new admin user for an organization (SuperAdmin only)',
   })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -97,7 +140,9 @@ export class OrganizationsController {
     status: HttpStatus.NOT_FOUND,
     description: 'Organization not found',
   })
-  async createOrganizationAdmin(@Body() createAdminDto: CreateOrganizationAdminDto) {
+  async createOrganizationAdmin(
+    @Body() createAdminDto: CreateOrganizationAdminDto,
+  ) {
     return this.organizationsService.createOrganizationAdmin(createAdminDto);
   }
 
@@ -106,12 +151,27 @@ export class OrganizationsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get all organization admins',
-    description: 'Retrieve all organization admins with pagination and search (SuperAdmin only)',
+    description:
+      'Retrieve all organization admins with pagination and search (SuperAdmin only)',
   })
-  @ApiQuery({ name: 'page', required: false, description: 'Page number', example: 1 })
-  @ApiQuery({ name: 'limit', required: false, description: 'Items per page', example: 10 })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Items per page',
+    example: 10,
+  })
   @ApiQuery({ name: 'search', required: false, description: 'Search term' })
-  @ApiQuery({ name: 'organizationId', required: false, description: 'Filter by organization ID' })
+  @ApiQuery({
+    name: 'organizationId',
+    required: false,
+    description: 'Filter by organization ID',
+  })
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Organization admins retrieved successfully',
@@ -123,7 +183,12 @@ export class OrganizationsController {
     @Query('search') search?: string,
     @Query('organizationId') organizationId?: string,
   ): Promise<OrganizationAdminsListResponseDto> {
-    return this.organizationsService.getOrganizationAdmins(page, limit, search, organizationId);
+    return this.organizationsService.getOrganizationAdmins(
+      page,
+      limit,
+      search,
+      organizationId,
+    );
   }
 
   @Patch('admins/:userId/:organizationId')
@@ -148,7 +213,11 @@ export class OrganizationsController {
     @Param('organizationId') organizationId: string,
     @Body() updateData: any,
   ) {
-    return this.organizationsService.updateOrganizationAdmin(userId, organizationId, updateData);
+    return this.organizationsService.updateOrganizationAdmin(
+      userId,
+      organizationId,
+      updateData,
+    );
   }
 
   @Delete('admins/:userId/:organizationId')
@@ -172,7 +241,10 @@ export class OrganizationsController {
     @Param('userId') userId: string,
     @Param('organizationId') organizationId: string,
   ): Promise<void> {
-    return this.organizationsService.removeOrganizationAdmin(userId, organizationId);
+    return this.organizationsService.removeOrganizationAdmin(
+      userId,
+      organizationId,
+    );
   }
 
   @Get(':id')
@@ -240,4 +312,3 @@ export class OrganizationsController {
     return this.organizationsService.remove(id);
   }
 }
-

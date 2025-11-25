@@ -1,4 +1,10 @@
-import { Injectable, NotFoundException, ConflictException, BadRequestException, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+  BadRequestException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Organization } from '../entities/organization.entity';
@@ -8,7 +14,10 @@ import { Role } from '../../roles/entities/role.entity';
 import { CreateOrganizationDto } from '../dto/create-organization.dto';
 import { UpdateOrganizationDto } from '../dto/update-organization.dto';
 import { CreateOrganizationAdminDto } from '../dto/create-organization-admin.dto';
-import { OrganizationAdminResponseDto, OrganizationAdminsListResponseDto } from '../dto/organization-admin-response.dto';
+import {
+  OrganizationAdminResponseDto,
+  OrganizationAdminsListResponseDto,
+} from '../dto/organization-admin-response.dto';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
@@ -24,7 +33,9 @@ export class OrganizationsService {
     private roleRepository: Repository<Role>,
   ) {}
 
-  async create(createOrganizationDto: CreateOrganizationDto): Promise<Organization> {
+  async create(
+    createOrganizationDto: CreateOrganizationDto,
+  ): Promise<Organization> {
     try {
       const organization = this.organizationRepository.create({
         ...createOrganizationDto,
@@ -32,26 +43,34 @@ export class OrganizationsService {
       });
       return await this.organizationRepository.save(organization);
     } catch (error) {
-      if (error.code === '23505') { // Unique constraint violation
-        throw new ConflictException('Organization with this name already exists');
+      if (error.code === '23505') {
+        // Unique constraint violation
+        throw new ConflictException(
+          'Organization with this name already exists',
+        );
       }
       throw error;
     }
   }
 
-  async findAll(page: number = 1, limit: number = 10, search?: string): Promise<{
+  async findAll(
+    page: number = 1,
+    limit: number = 10,
+    search?: string,
+  ): Promise<{
     organizations: Organization[];
     total: number;
     page: number;
     limit: number;
     totalPages: number;
   }> {
-    const queryBuilder = this.organizationRepository.createQueryBuilder('organization');
+    const queryBuilder =
+      this.organizationRepository.createQueryBuilder('organization');
 
     if (search) {
       queryBuilder.where(
         'organization.name ILIKE :search OR organization.email ILIKE :search',
-        { search: `%${search}%` }
+        { search: `%${search}%` },
       );
     }
 
@@ -70,6 +89,25 @@ export class OrganizationsService {
     };
   }
 
+  /**
+   * Get all organizations as a simple list (for dropdowns)
+   * Returns only id and name for simplicity
+   */
+  async findAllSimple(): Promise<
+    Array<{ organizationId: string; name: string }>
+  > {
+    const organizations = await this.organizationRepository.find({
+      select: ['organizationId', 'name'],
+      where: { status: 'active' },
+      order: { name: 'ASC' },
+    });
+
+    return organizations.map((org) => ({
+      organizationId: org.organizationId,
+      name: org.name,
+    }));
+  }
+
   async findOne(id: string): Promise<Organization> {
     const organization = await this.organizationRepository.findOne({
       where: { organizationId: id },
@@ -83,9 +121,12 @@ export class OrganizationsService {
     return organization;
   }
 
-  async update(id: string, updateOrganizationDto: UpdateOrganizationDto): Promise<Organization> {
+  async update(
+    id: string,
+    updateOrganizationDto: UpdateOrganizationDto,
+  ): Promise<Organization> {
     const organization = await this.findOne(id);
-    
+
     Object.assign(organization, updateOrganizationDto);
     return await this.organizationRepository.save(organization);
   }
@@ -95,7 +136,9 @@ export class OrganizationsService {
     await this.organizationRepository.remove(organization);
   }
 
-  async createOrganizationAdmin(createAdminDto: CreateOrganizationAdminDto): Promise<{
+  async createOrganizationAdmin(
+    createAdminDto: CreateOrganizationAdminDto,
+  ): Promise<{
     user: User;
     userOrganization: UserOrganization;
     password: string;
@@ -107,12 +150,14 @@ export class OrganizationsService {
     const existingUser = await this.userRepository.findOne({
       where: [
         { email: createAdminDto.email },
-        { username: createAdminDto.username }
-      ]
+        { username: createAdminDto.username },
+      ],
     });
 
     if (existingUser) {
-      throw new ConflictException('User with this email or username already exists');
+      throw new ConflictException(
+        'User with this email or username already exists',
+      );
     }
 
     // Create user
@@ -130,14 +175,14 @@ export class OrganizationsService {
     // Assign roles to the user based on the role specified
     const roleName = createAdminDto.role ?? 'admin';
     const role = await this.roleRepository.findOne({
-      where: { name: roleName }
+      where: { name: roleName },
     });
 
     if (role) {
       // Load user with roles to update the relationship
       const userWithRoles = await this.userRepository.findOne({
         where: { userId: savedUser.userId },
-        relations: ['roles']
+        relations: ['roles'],
       });
 
       if (userWithRoles) {
@@ -146,7 +191,9 @@ export class OrganizationsService {
         console.log(`✅ Assigned ${roleName} role to user ${savedUser.email}`);
       }
     } else {
-      console.warn(`⚠️  Role '${roleName}' not found, user created without role assignment`);
+      console.warn(
+        `⚠️  Role '${roleName}' not found, user created without role assignment`,
+      );
     }
 
     // Create user-organization relationship
@@ -158,7 +205,8 @@ export class OrganizationsService {
       status: 'active',
     });
 
-    const savedUserOrganization = await this.userOrganizationRepository.save(userOrganization);
+    const savedUserOrganization =
+      await this.userOrganizationRepository.save(userOrganization);
 
     return {
       user: savedUser,
@@ -171,7 +219,7 @@ export class OrganizationsService {
     page: number = 1,
     limit: number = 10,
     search?: string,
-    organizationId?: string
+    organizationId?: string,
   ): Promise<OrganizationAdminsListResponseDto> {
     try {
       const queryBuilder = this.userOrganizationRepository
@@ -180,37 +228,41 @@ export class OrganizationsService {
         .leftJoinAndSelect('userOrg.organization', 'organization')
         .where('userOrg.isAdmin = :isAdmin', { isAdmin: true });
 
-    if (organizationId) {
-      queryBuilder.andWhere('userOrg.organizationId = :organizationId', { organizationId });
-    }
+      if (organizationId) {
+        queryBuilder.andWhere('userOrg.organizationId = :organizationId', {
+          organizationId,
+        });
+      }
 
-    if (search) {
-      queryBuilder.andWhere(
-        '(user.firstName ILIKE :search OR user.lastName ILIKE :search OR user.email ILIKE :search OR organization.name ILIKE :search)',
-        { search: `%${search}%` }
+      if (search) {
+        queryBuilder.andWhere(
+          '(user.firstName ILIKE :search OR user.lastName ILIKE :search OR user.email ILIKE :search OR organization.name ILIKE :search)',
+          { search: `%${search}%` },
+        );
+      }
+
+      const [userOrganizations, total] = await queryBuilder
+        .orderBy('userOrg.userOrgId', 'DESC')
+        .skip((page - 1) * limit)
+        .take(limit)
+        .getManyAndCount();
+
+      const admins: OrganizationAdminResponseDto[] = userOrganizations.map(
+        (userOrg) => ({
+          userId: userOrg.user?.userId || '',
+          firstName: userOrg.user?.firstName || '',
+          lastName: userOrg.user?.lastName || '',
+          email: userOrg.user?.email || '',
+          username: userOrg.user?.username || '',
+          organizationId: userOrg.organization?.organizationId || '',
+          organizationName: userOrg.organization?.name || '',
+          role: userOrg.role,
+          isAdmin: userOrg.isAdmin,
+          status: userOrg.status,
+          createdAt: userOrg.createdAt,
+          updatedAt: userOrg.updatedAt,
+        }),
       );
-    }
-
-    const [userOrganizations, total] = await queryBuilder
-      .orderBy('userOrg.userOrgId', 'DESC')
-      .skip((page - 1) * limit)
-      .take(limit)
-      .getManyAndCount();
-
-    const admins: OrganizationAdminResponseDto[] = userOrganizations.map(userOrg => ({
-      userId: userOrg.user?.userId || '',
-      firstName: userOrg.user?.firstName || '',
-      lastName: userOrg.user?.lastName || '',
-      email: userOrg.user?.email || '',
-      username: userOrg.user?.username || '',
-      organizationId: userOrg.organization?.organizationId || '',
-      organizationName: userOrg.organization?.name || '',
-      role: userOrg.role,
-      isAdmin: userOrg.isAdmin,
-      status: userOrg.status,
-      createdAt: userOrg.createdAt,
-      updatedAt: userOrg.updatedAt,
-    }));
 
       return {
         admins,
@@ -221,7 +273,9 @@ export class OrganizationsService {
       };
     } catch (error) {
       console.error('Error in getOrganizationAdmins:', error);
-      throw new InternalServerErrorException('Failed to retrieve organization admins');
+      throw new InternalServerErrorException(
+        'Failed to retrieve organization admins',
+      );
     }
   }
 
@@ -232,9 +286,11 @@ export class OrganizationsService {
   async updateOrganizationAdmin(
     userId: string,
     organizationId: string,
-    updateData: any
+    updateData: any,
   ): Promise<{ user: any; userOrganization: any }> {
-    console.log(`🔄 Updating organization admin: ${userId} for org: ${organizationId}`);
+    console.log(
+      `🔄 Updating organization admin: ${userId} for org: ${organizationId}`,
+    );
     console.log('📝 Update data received:', updateData);
 
     // Find the user-organization relationship
@@ -251,26 +307,30 @@ export class OrganizationsService {
       firstName: userOrganization.user.firstName,
       lastName: userOrganization.user.lastName,
       email: userOrganization.user.email,
-      username: userOrganization.user.username
+      username: userOrganization.user.username,
     });
 
     // Update user information if provided
     const userUpdateData: any = {};
-    if (updateData.firstName !== undefined) userUpdateData.firstName = updateData.firstName;
-    if (updateData.lastName !== undefined) userUpdateData.lastName = updateData.lastName;
+    if (updateData.firstName !== undefined)
+      userUpdateData.firstName = updateData.firstName;
+    if (updateData.lastName !== undefined)
+      userUpdateData.lastName = updateData.lastName;
     if (updateData.email !== undefined) userUpdateData.email = updateData.email;
-    if (updateData.username !== undefined) userUpdateData.username = updateData.username;
-    if (updateData.password !== undefined) userUpdateData.password = updateData.password;
+    if (updateData.username !== undefined)
+      userUpdateData.username = updateData.username;
+    if (updateData.password !== undefined)
+      userUpdateData.password = updateData.password;
 
     // Update user if there are user fields to update
     if (Object.keys(userUpdateData).length > 0) {
       console.log('🔧 User update data:', userUpdateData);
-      
+
       // Get the user first
       const userToUpdate = await this.userRepository.findOne({
-        where: { userId }
+        where: { userId },
       });
-      
+
       if (userToUpdate) {
         // Update the user object
         Object.assign(userToUpdate, userUpdateData);
@@ -286,8 +346,10 @@ export class OrganizationsService {
     // Update user-organization relationship
     const userOrgUpdateData: any = {};
     if (updateData.role !== undefined) userOrgUpdateData.role = updateData.role;
-    if (updateData.isAdmin !== undefined) userOrgUpdateData.isAdmin = updateData.isAdmin;
-    if (updateData.status !== undefined) userOrgUpdateData.status = updateData.status;
+    if (updateData.isAdmin !== undefined)
+      userOrgUpdateData.isAdmin = updateData.isAdmin;
+    if (updateData.status !== undefined)
+      userOrgUpdateData.status = updateData.status;
 
     // Update user-organization if there are relationship fields to update
     if (Object.keys(userOrgUpdateData).length > 0) {
@@ -299,32 +361,37 @@ export class OrganizationsService {
     // If role is being updated, also update the user's roles
     if (updateData.role !== undefined) {
       const role = await this.roleRepository.findOne({
-        where: { name: updateData.role }
+        where: { name: updateData.role },
       });
 
       if (role) {
         // Get current user with roles
         const userWithRoles = await this.userRepository.findOne({
           where: { userId },
-          relations: ['roles']
+          relations: ['roles'],
         });
 
         if (userWithRoles) {
           // Remove old roles and add new role
           userWithRoles.roles = [role];
           await this.userRepository.save(userWithRoles);
-          console.log(`✅ Updated user role to ${updateData.role} for ${userId}`);
+          console.log(
+            `✅ Updated user role to ${updateData.role} for ${userId}`,
+          );
         }
       } else {
-        console.warn(`⚠️  Role '${updateData.role}' not found, user role not updated`);
+        console.warn(
+          `⚠️  Role '${updateData.role}' not found, user role not updated`,
+        );
       }
     }
 
     // Return updated data
-    const updatedUserOrganization = await this.userOrganizationRepository.findOne({
-      where: { userId, organizationId },
-      relations: ['user', 'organization'],
-    });
+    const updatedUserOrganization =
+      await this.userOrganizationRepository.findOne({
+        where: { userId, organizationId },
+        relations: ['user', 'organization'],
+      });
 
     if (!updatedUserOrganization) {
       throw new NotFoundException('Updated organization admin not found');
@@ -334,16 +401,19 @@ export class OrganizationsService {
       firstName: updatedUserOrganization.user.firstName,
       lastName: updatedUserOrganization.user.lastName,
       email: updatedUserOrganization.user.email,
-      username: updatedUserOrganization.user.username
+      username: updatedUserOrganization.user.username,
     });
 
     return {
       user: updatedUserOrganization.user,
-      userOrganization: updatedUserOrganization
+      userOrganization: updatedUserOrganization,
     };
   }
 
-  async removeOrganizationAdmin(userId: string, organizationId: string): Promise<void> {
+  async removeOrganizationAdmin(
+    userId: string,
+    organizationId: string,
+  ): Promise<void> {
     const userOrganization = await this.userOrganizationRepository.findOne({
       where: { userId, organizationId },
     });
@@ -355,4 +425,3 @@ export class OrganizationsService {
     await this.userOrganizationRepository.remove(userOrganization);
   }
 }
-

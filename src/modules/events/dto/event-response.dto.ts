@@ -1,4 +1,12 @@
-import { EventType, HostRole, EventStatus, EventVisibility, EventFormat, MeetingPlatform } from '../entities/event.entity';
+import {
+  EventType,
+  HostRole,
+  EventStatus,
+  EventVisibility,
+  EventFormat,
+  MeetingPlatform,
+  EventAccessType,
+} from '../entities/event.entity';
 
 export class EventParticipantDto {
   userId: string;
@@ -30,16 +38,23 @@ export class EventResponseDto {
   seatsRemaining: number | null;
   isFull: boolean;
   priceCents: number | null;
+  price: number | null; // Price in decimal format (e.g., 29.99)
   currency: string;
   registrationRequired: boolean;
   visibility: EventVisibility;
   status: EventStatus;
   format: EventFormat;
-  registrationStatus?: 'registered' | 'waitlisted' | 'cancelled' | 'attended' | 'no_show' | null;
+  accessType: EventAccessType;
+  organizationId: string | null;
+  registrationStatus?:
+    | 'registered'
+    | 'waitlisted'
+    | 'cancelled'
+    | 'attended'
+    | 'no_show'
+    | null;
   isRegistered?: boolean;
   participants?: EventParticipantDto[];
   createdAt: string;
   updatedAt: string;
 }
-
-

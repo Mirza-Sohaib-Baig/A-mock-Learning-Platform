@@ -12,6 +12,8 @@ import {
   UseInterceptors,
   UploadedFile,
   UnauthorizedException,
+  BadRequestException,
+  Logger
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
@@ -93,6 +95,35 @@ export class EventsController {
     @Request() req: any,
   ) {
     const userId = req?.user?.userId;
+    const userOrganizations = req?.user?.userOrganizations || [];
+
+    // Check if user is superadmin
+    const isSuperadmin = req?.user?.roles?.includes('superadmin') || false;
+
+    // Extract organization IDs from user's organizations
+    const userOrganizationIds = userOrganizations.map(
+      (org: any) => org.organizationId,
+    );
+
+    // Get the organization ID based on user role
+    let organizationId: string | undefined = undefined;
+
+    if (isSuperadmin) {
+      // Superadmins: Accept organizationId from request body (from dropdown selection)
+      // Organization ID is required for superadmins - they must select one
+      if (!dto.organizationId) {
+        throw new BadRequestException(
+          'Organization ID is required. Please select an organization from the dropdown.',
+        );
+      }
+      organizationId = dto.organizationId;
+    } else {
+      // Regular users: Extract organizationId from authenticated user's organizations
+      // Ignore any organizationId in DTO (security: prevent users from creating events for other orgs)
+      organizationId =
+        userOrganizationIds.length > 0 ? userOrganizationIds[0] : undefined;
+    }
+
     // Log file upload info for debugging
     if (imageFile) {
       console.log('Image file received:', {
@@ -104,7 +135,13 @@ export class EventsController {
     } else {
       console.log('No image file received in request');
     }
-    return this.eventsService.create(dto, userId, imageFile);
+    return this.eventsService.create(
+      dto,
+      userId,
+      imageFile,
+      organizationId,
+      isSuperadmin,
+    );
   }
 
   @Post(':id/registrations')
@@ -113,13 +150,33 @@ export class EventsController {
     if (!userId) {
       throw new UnauthorizedException('Authentication required');
     }
-    return this.eventsService.register(id, userId);
+    const isSuperadmin = req?.user?.roles?.includes('superadmin') || false;
+    const userOrganizations = req?.user?.userOrganizations || [];
+    const userOrganizationIds = userOrganizations.map(
+      (org: any) => org.organizationId,
+    );
+    return this.eventsService.register(
+      id,
+      userId,
+      userOrganizationIds,
+      isSuperadmin,
+    );
   }
 
   @Get(':id')
   findOne(@Param('id') id: string, @Request() req?: any) {
     const userId = req?.user?.userId as string | undefined;
-    return this.eventsService.findOne(id, userId);
+    const isSuperadmin = req?.user?.roles?.includes('superadmin') || false;
+    const userOrganizations = req?.user?.userOrganizations || [];
+    const userOrganizationIds = userOrganizations.map(
+      (org: any) => org.organizationId,
+    );
+    return this.eventsService.findOne(
+      id,
+      userId,
+      userOrganizationIds,
+      isSuperadmin,
+    );
   }
 
   @Get()
@@ -131,10 +188,25 @@ export class EventsController {
     @Query('limit') limit?: number,
     @Query('offset') offset?: number,
     @Query('upcoming') upcoming?: string,
+    @Query('accessType') accessType?: string,
     @Request() req?: any,
   ) {
     const userId = req?.user?.userId as string | undefined;
+    const userRoles = req?.user?.roles || [];
+    const isSuperadmin = userRoles.includes('superadmin') || false;
+    const isAdmin = userRoles.includes('admin') || false;
+    const isInstructor = userRoles.includes('instructor') || false;
+
+    // Determine ordering: admin/superadmin/instructor -> by creation date, learner -> by start time
+    const orderByCreationDate = isSuperadmin || isAdmin || isInstructor;
+
+    const userOrganizations = req?.user?.userOrganizations || [];
+    const userOrganizationIds = userOrganizations.map(
+      (org: any) => org.organizationId,
+    );
     const upcomingFlag = upcoming === 'true';
+    const logger = new Logger('EventsController');
+    logger.log(`User roles: ${userRoles} ${isSuperadmin} ${isAdmin} ${orderByCreationDate}`);
     return this.eventsService.list({
       type,
       hostRole,
@@ -144,6 +216,10 @@ export class EventsController {
       offset: offset ? Number(offset) : undefined,
       userId,
       upcoming: upcomingFlag,
+      accessType,
+      userOrganizationIds,
+      isSuperadmin,
+      orderByCreationDate,
     });
   }
 

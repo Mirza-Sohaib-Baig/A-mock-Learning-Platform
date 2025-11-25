@@ -1,6 +1,25 @@
-import { IsUUID, IsOptional, IsString, IsEnum, IsBoolean, IsInt, IsPositive, IsISO8601, Length, MaxLength } from 'class-validator';
+import {
+  IsUUID,
+  IsOptional,
+  IsString,
+  IsEnum,
+  IsBoolean,
+  IsInt,
+  IsPositive,
+  IsISO8601,
+  Length,
+  MaxLength,
+} from 'class-validator';
 import { Transform } from 'class-transformer';
-import { EventType, HostRole, EventStatus, EventVisibility, EventFormat, MeetingPlatform } from '../entities/event.entity';
+import {
+  EventType,
+  HostRole,
+  EventStatus,
+  EventVisibility,
+  EventFormat,
+  MeetingPlatform,
+  EventAccessType,
+} from '../entities/event.entity';
 
 export class CreateEventDto {
   @IsString()
@@ -97,6 +116,12 @@ export class CreateEventDto {
   @IsOptional()
   @IsEnum(EventFormat)
   format?: EventFormat;
+
+  @IsOptional()
+  @IsEnum(EventAccessType)
+  accessType?: EventAccessType;
+
+  @IsOptional()
+  @IsUUID()
+  organizationId?: string;
 }
-
-

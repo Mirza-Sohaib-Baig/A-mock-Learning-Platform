@@ -1,4 +1,11 @@
-import { Entity, PrimaryColumn, Column, CreateDateColumn, UpdateDateColumn, Index } from 'typeorm';
+import {
+  Entity,
+  PrimaryColumn,
+  Column,
+  CreateDateColumn,
+  UpdateDateColumn,
+  Index,
+} from 'typeorm';
 
 export enum EventType {
   COACH = 'coach',
@@ -38,12 +45,23 @@ export enum MeetingPlatform {
   CUSTOM = 'custom',
 }
 
+export enum EventAccessType {
+  FREE = 'free',
+  PAID = 'paid',
+}
+
 @Entity('events')
 @Index(['startTime'])
 @Index(['type'])
 @Index(['hostRole'])
+@Index(['organizationId'])
+@Index(['visibility', 'organizationId'])
 export class Event {
-  @PrimaryColumn({ type: 'uuid', name: 'id', default: () => 'gen_random_uuid()' })
+  @PrimaryColumn({
+    type: 'uuid',
+    name: 'id',
+    default: () => 'gen_random_uuid()',
+  })
   id: string;
 
   @Column({ type: 'varchar', length: 200, name: 'title' })
@@ -64,22 +82,42 @@ export class Event {
   @Column({ type: 'enum', enum: HostRole, name: 'host_role' })
   hostRole: HostRole;
 
-  @Column({ type: 'varchar', length: 255, nullable: true, name: 'meeting_link' })
+  @Column({
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    name: 'meeting_link',
+  })
   meetingLink?: string | null;
 
   @Column({ type: 'varchar', length: 255, nullable: true, name: 'meeting_id' })
   meetingId?: string | null;
 
-  @Column({ type: 'varchar', length: 255, nullable: true, name: 'meeting_passcode' })
+  @Column({
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    name: 'meeting_passcode',
+  })
   meetingPasscode?: string | null;
 
-  @Column({ type: 'enum', enum: MeetingPlatform, nullable: true, name: 'meeting_platform' })
+  @Column({
+    type: 'enum',
+    enum: MeetingPlatform,
+    nullable: true,
+    name: 'meeting_platform',
+  })
   meetingPlatform?: MeetingPlatform | null;
 
   @Column({ type: 'varchar', length: 500, nullable: true, name: 'image_url' })
   imageUrl?: string | null;
 
-  @Column({ type: 'varchar', length: 120, nullable: true, name: 'stripe_price_id' })
+  @Column({
+    type: 'varchar',
+    length: 120,
+    nullable: true,
+    name: 'stripe_price_id',
+  })
   stripePriceId?: string | null;
 
   @Column({ type: 'timestamptz', name: 'start_time' })
@@ -100,14 +138,40 @@ export class Event {
   @Column({ type: 'boolean', default: true, name: 'registration_required' })
   registrationRequired: boolean;
 
-  @Column({ type: 'enum', enum: EventVisibility, default: EventVisibility.PUBLIC, name: 'visibility' })
+  @Column({
+    type: 'enum',
+    enum: EventVisibility,
+    default: EventVisibility.PUBLIC,
+    name: 'visibility',
+  })
   visibility: EventVisibility;
 
-  @Column({ type: 'enum', enum: EventStatus, default: EventStatus.SCHEDULED, name: 'status' })
+  @Column({
+    type: 'enum',
+    enum: EventStatus,
+    default: EventStatus.SCHEDULED,
+    name: 'status',
+  })
   status: EventStatus;
 
-  @Column({ type: 'enum', enum: EventFormat, default: EventFormat.ONLINE, name: 'format' })
+  @Column({
+    type: 'enum',
+    enum: EventFormat,
+    default: EventFormat.ONLINE,
+    name: 'format',
+  })
   format: EventFormat;
+
+  @Column({
+    type: 'enum',
+    enum: EventAccessType,
+    default: EventAccessType.FREE,
+    name: 'access_type',
+  })
+  accessType: EventAccessType;
+
+  @Column({ type: 'uuid', nullable: true, name: 'organization_id' })
+  organizationId?: string | null;
 
   @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
   createdAt: Date;
@@ -115,5 +179,3 @@ export class Event {
   @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
   updatedAt: Date;
 }
-
-
