@@ -13,7 +13,7 @@ import {
   UploadedFile,
   UnauthorizedException,
   BadRequestException,
-  Logger
+  Logger,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
@@ -206,7 +206,9 @@ export class EventsController {
     );
     const upcomingFlag = upcoming === 'true';
     const logger = new Logger('EventsController');
-    logger.log(`User roles: ${userRoles} ${isSuperadmin} ${isAdmin} ${orderByCreationDate}`);
+    logger.log(
+      `User roles: ${userRoles} ${isSuperadmin} ${isAdmin} ${orderByCreationDate}`,
+    );
     return this.eventsService.list({
       type,
       hostRole,
