@@ -44,6 +44,12 @@ export class EligibleExamDto {
   @ApiProperty({ description: 'Exam type' })
   examType: string;
 
+  @ApiProperty({ description: 'Exam date' })
+  examDate: Date;
+
+  @ApiProperty({ description: 'Number of students who have taken this exam' })
+  studentsTaken: number;
+
   @ApiProperty({ description: 'Available timeslots count' })
   availableTimeslots: number;
 
