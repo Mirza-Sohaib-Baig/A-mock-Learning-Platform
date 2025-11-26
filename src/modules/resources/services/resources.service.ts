@@ -62,14 +62,7 @@ export class ResourcesService {
         }
       }
 
-      // Check if resource with same title exists
-      const existingResource = await this.resourceRepository.findOne({
-        where: { title: createResourceDto.title }
-      });
-
-      if (existingResource) {
-        throw new ConflictException('Resource with this title already exists');
-      }
+      // Note: Removed title uniqueness constraint to allow multiple resources with same title
 
       const resource = this.resourceRepository.create({
         title: createResourceDto.title,
@@ -78,6 +71,8 @@ export class ResourcesService {
         courseId: createResourceDto.courseId === 'undefined' ? null : createResourceDto.courseId,
         content: createResourceDto.content,
         uploadedById,
+        bucketUrl: (createResourceDto as any).bucketUrl || null,
+        fileKey: (createResourceDto as any).fileKey || null,
       });
 
       const savedResource = await this.resourceRepository.save(resource);
@@ -243,16 +238,7 @@ export class ResourcesService {
         console.log('🔍 DEBUG: Category validation passed for:', updateResourceDto.categoryId);
       }
 
-      // Check for title conflict if title is being updated
-      if (updateResourceDto.title && updateResourceDto.title !== resourceToUpdate.title) {
-        const existingResource = await this.resourceRepository.findOne({
-          where: { title: updateResourceDto.title }
-        });
-
-        if (existingResource) {
-          throw new ConflictException('Resource with this title already exists');
-        }
-      }
+      // Note: Removed title uniqueness constraint to allow multiple resources with same title
 
       console.log('🔍 DEBUG: Before Object.assign - categoryId:', resourceToUpdate.categoryId);
       console.log('🔍 DEBUG: Object.assign with:', updateResourceDto);
@@ -265,6 +251,12 @@ export class ResourcesService {
       
       // Apply other updates
       Object.assign(resourceToUpdate, updateResourceDto);
+      
+      // 🔍 DEBUG: Log what we're about to save
+      console.log('🔍 DEBUG SERVICE: About to update with bucketUrl:', resourceToUpdate.bucketUrl);
+      console.log('🔍 DEBUG SERVICE: About to update with fileKey:', resourceToUpdate.fileKey);
+      console.log('🔍 DEBUG SERVICE: updateResourceDto bucketUrl:', updateResourceDto.bucketUrl);
+      console.log('🔍 DEBUG SERVICE: updateResourceDto fileKey:', updateResourceDto.fileKey);
       
       // Ensure isActive is not accidentally set to false during updates
       resourceToUpdate.isActive = true;
@@ -284,6 +276,8 @@ export class ResourcesService {
           format: resourceToUpdate.format,
           courseId: resourceToUpdate.courseId,
           content: resourceToUpdate.content,
+          bucketUrl: resourceToUpdate.bucketUrl,
+          fileKey: resourceToUpdate.fileKey,
           isActive: true,
           updatedAt: new Date(),
         })
@@ -294,10 +288,12 @@ export class ResourcesService {
 
       // Verify the update with a raw query
       const rawResult = await this.resourceRepository.query(
-        'SELECT resource_id, category_id, title, is_active FROM resources WHERE resource_id = $1',
+        'SELECT resource_id, category_id, title, is_active, bucket_url, file_key FROM resources WHERE resource_id = $1',
         [id]
       );
       console.log('🔍 DEBUG: Raw database query result after update:', rawResult);
+      console.log('🔍 DEBUG: Database bucketUrl after update:', rawResult[0]?.bucket_url);
+      console.log('🔍 DEBUG: Database fileKey after update:', rawResult[0]?.file_key);
 
       if (rawResult.length === 0) {
         throw new NotFoundException(`Resource with ID ${id} was deleted during update`);
@@ -651,6 +647,9 @@ export class ResourcesService {
       viewCount: resource.viewCount,
       createdAt: resource.createdAt,
       updatedAt: resource.updatedAt,
+      bucketUrl: resource.bucketUrl,
+      fileKey: resource.fileKey,
+      directUrl: resource.bucketUrl, // Use bucketUrl as directUrl for Digital Ocean files
       category: category ? {
         categoryId: category.categoryId,
         name: category.name,

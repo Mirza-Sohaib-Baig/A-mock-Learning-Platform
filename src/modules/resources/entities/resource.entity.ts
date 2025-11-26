@@ -70,6 +70,12 @@ export class Resource {
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
 
+  @Column({ type: 'varchar', length: 1000, nullable: true, name: 'bucket_url' })
+  bucketUrl?: string | null;
+
+  @Column({ type: 'varchar', length: 500, nullable: true, name: 'file_key' })
+  fileKey?: string | null;
+
   // Relations
   @ManyToOne(() => Course, { nullable: true })
   @JoinColumn({ name: 'course_id' })
