@@ -89,20 +89,33 @@ export class ResourcesService {
 
   async findAll(page: number = 1, limit: number = 10, categoryId?: string, search?: string, user?: User): Promise<{ items: ResourceResponseDto[]; total: number }> {
     try {
-      const isSuperadmin = user ? UserFilterUtils.isSuperadmin(user) : false;
-      const userId = user?.userId;
+      // Note: user parameter kept for future subscription-based access control
       
       const queryBuilder = this.resourceRepository
         .createQueryBuilder('resource')
+        .select([
+          'resource.resourceId',
+          'resource.title',
+          'resource.categoryId',
+          'resource.format',
+          'resource.courseId',
+          'resource.uploadedById',
+          'resource.content',
+          'resource.isActive',
+          'resource.downloadCount',
+          'resource.viewCount',
+          'resource.createdAt',
+          'resource.updatedAt',
+          'resource.bucketUrl',  // Explicitly select this
+          'resource.fileKey',    // Explicitly select this
+        ])
         .leftJoinAndSelect('resource.category', 'category')
         .leftJoinAndSelect('resource.course', 'course')
         .leftJoinAndSelect('resource.uploadedBy', 'uploadedBy')
         .where('resource.isActive = :isActive', { isActive: true });
 
-      // Apply user-based filtering
-      if (userId && !isSuperadmin) {
-        queryBuilder.andWhere('resource.uploaded_by_id = :userId', { userId });
-      }
+      // All authenticated users can view all active resources
+      // Future: Add subscription-based filtering here
 
       if (categoryId) {
         queryBuilder.andWhere('resource.categoryId = :categoryId', { categoryId });
@@ -140,21 +153,30 @@ export class ResourcesService {
       const resource = await this.resourceRepository.findOne({
         where: { resourceId: id, isActive: true },
         relations: ['category', 'course', 'uploadedBy'],
+        select: {
+          resourceId: true,
+          title: true,
+          categoryId: true,
+          format: true,
+          courseId: true,
+          uploadedById: true,
+          content: true,
+          isActive: true,
+          downloadCount: true,
+          viewCount: true,
+          createdAt: true,
+          updatedAt: true,
+          bucketUrl: true,  // Explicitly select this
+          fileKey: true,    // Explicitly select this
+        }
       });
 
       if (!resource) {
         throw new NotFoundException(`Resource with ID ${id} not found`);
       }
 
-      // Check if user has access to this resource
-      if (user) {
-        const isSuperadmin = UserFilterUtils.isSuperadmin(user);
-        const userId = user.userId;
-        
-        if (!isSuperadmin && resource.uploadedById !== userId) {
-          throw new NotFoundException(`Resource with ID ${id} not found`);
-        }
-      }
+      // All authenticated users can view all active resources
+      // Future: Add subscription-based access control here
 
       // Increment view count
       await this.incrementViewCount(id);
@@ -613,6 +635,12 @@ export class ResourcesService {
   }
 
   private async formatResourceResponse(resource: Resource): Promise<ResourceResponseDto> {
+    // DEBUG: Log the raw resource data
+    console.log(`🔍 DEBUG formatResourceResponse for ${resource.resourceId}:`);
+    console.log(`  - bucketUrl: ${resource.bucketUrl}`);
+    console.log(`  - fileKey: ${resource.fileKey}`);
+    console.log(`  - title: ${resource.title}`);
+    
     // Fetch attachments for this resource
     let attachments: any[] = [];
     try {
@@ -634,7 +662,7 @@ export class ResourcesService {
       }
     }
 
-    return {
+    const responseObj = {
       resourceId: resource.resourceId,
       title: resource.title,
       categoryId: resource.categoryId,
@@ -694,6 +722,14 @@ export class ResourcesService {
         staticUrl: `http://localhost:3000/uploads/resource/${attachment.fileName}`, // Static file access
       })),
     };
+
+    // DEBUG: Log the final response object
+    console.log(`🔍 DEBUG Final response object for ${resource.resourceId}:`);
+    console.log(`  - responseObj.bucketUrl: ${responseObj.bucketUrl}`);
+    console.log(`  - responseObj.fileKey: ${responseObj.fileKey}`);
+    console.log(`  - responseObj.directUrl: ${responseObj.directUrl}`);
+    
+    return responseObj;
   }
 
   async getResourceCategories(): Promise<Category[]> {

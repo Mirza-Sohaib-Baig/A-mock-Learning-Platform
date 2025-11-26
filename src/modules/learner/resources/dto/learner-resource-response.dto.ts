@@ -60,6 +60,27 @@ export class LearnerResourceResponseDto {
   updatedAt: Date;
 
   @ApiProperty({
+    description: 'Digital Ocean bucket URL for the resource file',
+    example: 'https://stellar-resources.nyc3.digitaloceanspaces.com/resources/123e4567-e89b-12d3-a456-426614174000/document.pdf',
+    nullable: true,
+  })
+  bucketUrl?: string | null;
+
+  @ApiProperty({
+    description: 'Digital Ocean file key for the resource file',
+    example: 'resources/123e4567-e89b-12d3-a456-426614174000/document.pdf',
+    nullable: true,
+  })
+  fileKey?: string | null;
+
+  @ApiProperty({
+    description: 'Direct access URL for the resource file',
+    example: 'https://stellar-resources.nyc3.digitaloceanspaces.com/resources/123e4567-e89b-12d3-a456-426614174000/document.pdf',
+    nullable: true,
+  })
+  directUrl?: string | null;
+
+  @ApiProperty({
     description: 'Category information',
     example: {
       categoryId: '123e4567-e89b-12d3-a456-426614174000',
