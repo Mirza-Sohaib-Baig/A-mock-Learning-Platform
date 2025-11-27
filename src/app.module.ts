@@ -29,9 +29,11 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { EventsModule } from './modules/events/events.module';
 import { SupportModule } from './modules/support/support.module';
 import { MeetingsModule } from './modules/meetings/meetings.module';
+import { CommonModule } from './common/common.module';
 
 @Module({
   imports: [
+    CommonModule,
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',

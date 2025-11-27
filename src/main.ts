@@ -5,6 +5,7 @@ import { GlobalExceptionFilter } from './common/filters/global-exception.filter'
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { Reflector } from '@nestjs/core';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
+import { TimezoneInterceptor } from './common/interceptors/timezone.interceptor';
 import { WinstonModule } from 'nest-winston';
 import { join } from 'path';
 import * as winston from 'winston';
@@ -102,6 +103,8 @@ async function bootstrap() {
   app.useGlobalFilters(new GlobalExceptionFilter()); // Enabled: Consistent error handling
   app.useGlobalGuards(new JwtAuthGuard(reflector));
   app.useGlobalInterceptors(new LoggingInterceptor());
+  // Register timezone interceptor - must be after other interceptors to convert dates in final response
+  app.useGlobalInterceptors(app.get(TimezoneInterceptor));
   app.enableCors();
   // ({
   //   origin: process.env.CORS_ORIGIN || '*',
