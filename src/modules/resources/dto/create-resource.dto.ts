@@ -51,4 +51,22 @@ export class CreateResourceDto {
   @IsString()
   @IsOptional()
   content?: string;
+
+  @ApiProperty({ 
+    description: 'Digital Ocean file key for uploaded resources', 
+    required: false,
+    example: 'resources/abc123/document.pdf'
+  })
+  @IsOptional()
+  @IsString()
+  fileKey?: string;
+
+  @ApiProperty({ 
+    description: 'Digital Ocean bucket URL for uploaded resources', 
+    required: false,
+    example: 'https://stellar-resources.nyc3.digitaloceanspaces.com/resources/abc123/document.pdf'
+  })
+  @IsOptional()
+  @IsString()
+  bucketUrl?: string;
 } 

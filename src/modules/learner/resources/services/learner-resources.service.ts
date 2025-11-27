@@ -54,6 +54,22 @@ export class LearnerResourcesService {
   }> {
     const queryBuilder = this.resourceRepository
       .createQueryBuilder('resource')
+      .select([
+        'resource.resourceId',
+        'resource.title',
+        'resource.categoryId',
+        'resource.format',
+        'resource.courseId',
+        'resource.uploadedById',
+        'resource.content',
+        'resource.isActive',
+        'resource.downloadCount',
+        'resource.viewCount',
+        'resource.createdAt',
+        'resource.updatedAt',
+        'resource.bucketUrl',  // Explicitly select this
+        'resource.fileKey',    // Explicitly select this
+      ])
       .leftJoinAndSelect('resource.category', 'category')
       .leftJoinAndSelect('resource.course', 'course')
       .leftJoinAndSelect('resource.uploadedBy', 'uploadedBy')
@@ -154,6 +170,22 @@ export class LearnerResourcesService {
     const resource = await this.resourceRepository.findOne({
       where: { resourceId, isActive: true },
       relations: ['category', 'course', 'uploadedBy'],
+      select: {
+        resourceId: true,
+        title: true,
+        categoryId: true,
+        format: true,
+        courseId: true,
+        uploadedById: true,
+        content: true,
+        isActive: true,
+        downloadCount: true,
+        viewCount: true,
+        createdAt: true,
+        updatedAt: true,
+        bucketUrl: true,  // Explicitly select this
+        fileKey: true,    // Explicitly select this
+      }
     });
 
     if (!resource) {
@@ -480,6 +512,9 @@ export class LearnerResourcesService {
         viewCount: resource.viewCount || 0,
         createdAt: resource.createdAt,
         updatedAt: resource.updatedAt,
+        bucketUrl: resource.bucketUrl,
+        fileKey: resource.fileKey,
+        directUrl: resource.bucketUrl, // Use bucketUrl as directUrl for Digital Ocean files
         category: resource.category
           ? {
               categoryId: resource.category.categoryId,

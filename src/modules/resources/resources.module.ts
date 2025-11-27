@@ -7,11 +7,13 @@ import { User } from '../users/entities/user.entity';
 import { Course } from '../courses/entities/course.entity';
 import { Category } from '../categories/entities/category.entity';
 import { AttachmentsModule } from '../attachments/attachments.module';
+import { CoursesModule } from '../courses/courses.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Resource, User, Course, Category]),
     AttachmentsModule,
+    CoursesModule,
   ],
   controllers: [ResourcesController],
   providers: [ResourcesService],

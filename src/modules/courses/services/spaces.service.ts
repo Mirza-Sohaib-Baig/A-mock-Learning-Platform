@@ -13,7 +13,8 @@ import {
   CreateMultipartUploadCommand,
   UploadPartCommand,
   CompleteMultipartUploadCommand,
-  AbortMultipartUploadCommand
+  AbortMultipartUploadCommand,
+  PutObjectAclCommand
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { ConfigService } from '@nestjs/config';
@@ -337,6 +338,25 @@ export class SpacesService {
     } catch (error) {
       this.logger.error(`Failed to copy file from ${sourcePath} to ${destinationPath}:`, error);
       throw new Error(`Failed to copy file: ${error.message}`);
+    }
+  }
+
+  /**
+   * Make a file public by setting its ACL
+   */
+  async makeFilePublic(bucketName: string, filePath: string): Promise<void> {
+    try {
+      const command = new PutObjectAclCommand({
+        Bucket: bucketName,
+        Key: filePath,
+        ACL: 'public-read',
+      });
+
+      await this.s3Client.send(command);
+      this.logger.log(`Made file public: ${filePath}`);
+    } catch (error) {
+      this.logger.error(`Failed to make file public ${filePath}:`, error);
+      throw new Error(`Failed to make file public: ${error.message}`);
     }
   }
 

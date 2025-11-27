@@ -118,6 +118,15 @@ export class ResourceResponseDto {
   @ApiProperty()
   updatedAt: Date;
 
+  @ApiProperty({ required: false })
+  bucketUrl?: string | null;
+
+  @ApiProperty({ required: false })
+  fileKey?: string | null;
+
+  @ApiProperty({ required: false })
+  directUrl?: string | null;
+
   @ApiProperty({ type: CategoryResponseDto })
   category: CategoryResponseDto;
 

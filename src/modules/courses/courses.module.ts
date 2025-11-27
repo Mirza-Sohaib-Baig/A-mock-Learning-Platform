@@ -73,6 +73,7 @@ import { ExamsModule } from '../exams/exams.module';
     CoursesService,
     CourseEnrollmentService,
     SpacesService,
+    MuxService,
     TypeOrmModule,
     AiCourseGenerationService,
     CourseCommentsService,
