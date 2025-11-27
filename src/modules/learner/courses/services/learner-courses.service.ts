@@ -23,6 +23,11 @@ import { CourseFavoriteResponseDto } from '../dto/course-favorite-response.dto';
 import { SpacesService } from '../../../courses/services/spaces.service';
 import { TenantFilterUtils } from '../../../../common/utils/tenant-filter.utils';
 import { ExamsService } from '../../../exams/services/exams.service';
+import { UnifiedProgressService } from '../../../scorm-progress/services/unified-progress.service';
+import {
+  UnifiedCourseProgress,
+  UnifiedCompletionStatus,
+} from '../../../scorm-progress/entities/unified-course-progress.entity';
 
 @Injectable()
 export class LearnerCoursesService {
@@ -35,8 +40,11 @@ export class LearnerCoursesService {
     private readonly userCourseInteractionRepository: Repository<UserCourseInteraction>,
     @InjectRepository(CourseEnrollment)
     private readonly courseEnrollmentRepository: Repository<CourseEnrollment>,
+    @InjectRepository(UnifiedCourseProgress)
+    private readonly unifiedProgressRepository: Repository<UnifiedCourseProgress>,
     private readonly spacesService: SpacesService,
     private readonly examsService: ExamsService,
+    private readonly unifiedProgressService: UnifiedProgressService,
   ) {}
 
   async findAllCourses(
@@ -141,7 +149,10 @@ export class LearnerCoursesService {
     }
   }
 
-  async findCourseById(courseId: string): Promise<LearnerCourseResponseDto> {
+  async findCourseById(
+    courseId: string,
+    userId?: string,
+  ): Promise<LearnerCourseResponseDto> {
     const course = await this.courseRepository
       .createQueryBuilder('course')
       .leftJoinAndSelect('course.instructor', 'instructor')
@@ -171,7 +182,159 @@ export class LearnerCoursesService {
       throw new NotFoundException(`Course with ID ${courseId} not found`);
     }
 
-    return this.transformToResponseDto(course);
+    const transformed = this.transformToResponseDto(course);
+
+    // Add isLocked to manifest if userId is provided
+    if (userId && transformed.manifest) {
+      transformed.manifest = await this.addLockStatusToManifest(
+        courseId,
+        userId,
+        transformed.manifest,
+      );
+    }
+
+    return transformed;
+  }
+
+  /**
+   * Calculate lock status for modules, lessons, and files
+   * Lock logic:
+   * - If pre-assessment not completed, everything is locked
+   * - If previous lesson not completed, current lesson is locked
+   * - If previous module not completed, current module is locked
+   */
+  private async calculateLockStatus(
+    courseId: string,
+    userId: string,
+    manifest: any,
+  ): Promise<{
+    moduleLocks: Map<string, boolean>;
+    lessonLocks: Map<string, boolean>;
+    fileLocks: Map<string, boolean>;
+  }> {
+    const moduleLocks = new Map<string, boolean>();
+    const lessonLocks = new Map<string, boolean>();
+    const fileLocks = new Map<string, boolean>();
+
+    // Check pre-assessment completion
+    const hasCompletedPreAssessment =
+      await this.examsService.hasCompletedPreAssessment(userId, courseId);
+
+    // If pre-assessment not completed, lock everything
+    if (!hasCompletedPreAssessment) {
+      manifest.modules?.forEach((module: any) => {
+        moduleLocks.set(module.slug, true);
+        module.lessons?.forEach((lesson: any) => {
+          lessonLocks.set(lesson.slug, true);
+          lesson.files?.forEach((file: any) => {
+            fileLocks.set(
+              file.path || `${module.slug}/${lesson.slug}/${file.title}`,
+              true,
+            );
+          });
+        });
+      });
+      return { moduleLocks, lessonLocks, fileLocks };
+    }
+
+    // Get user's progress
+    const unifiedProgress = await this.unifiedProgressRepository.findOne({
+      where: { courseId, userId },
+    });
+
+    // Process modules sequentially
+    let previousModuleCompleted = true;
+    for (const module of manifest.modules || []) {
+      // Lock module if previous module not completed
+      const isModuleLocked = !previousModuleCompleted;
+      moduleLocks.set(module.slug, isModuleLocked);
+
+      // Process lessons sequentially within module
+      let previousLessonCompleted = previousModuleCompleted;
+      for (const lesson of module.lessons || []) {
+        const lessonProgress = unifiedProgress?.getLessonProgress(
+          lesson.slug,
+          module.slug,
+        );
+
+        // Check if lesson is completed
+        const isLessonCompleted =
+          lessonProgress?.completionStatus === UnifiedCompletionStatus.COMPLETED;
+
+        // Lock lesson if previous lesson not completed or module is locked
+        const isLessonLocked = isModuleLocked || !previousLessonCompleted;
+        lessonLocks.set(lesson.slug, isLessonLocked);
+
+        // Lock all files in lesson if lesson is locked
+        for (const file of lesson.files || []) {
+          const fileKey =
+            file.path || `${module.slug}/${lesson.slug}/${file.title}`;
+          fileLocks.set(fileKey, isLessonLocked);
+        }
+
+        // Update previous lesson status
+        previousLessonCompleted = isLessonCompleted;
+      }
+
+      // Check if all lessons in module are completed
+      const allLessonsCompleted = (module.lessons || []).every(
+        (lesson: any) => {
+          const lessonProgress = unifiedProgress?.getLessonProgress(
+            lesson.slug,
+            module.slug,
+          );
+          return (
+            lessonProgress?.completionStatus ===
+            UnifiedCompletionStatus.COMPLETED
+          );
+        },
+      );
+
+      // Update previous module status
+      previousModuleCompleted = allLessonsCompleted;
+    }
+
+    return { moduleLocks, lessonLocks, fileLocks };
+  }
+
+  /**
+   * Add isLocked fields to manifest
+   */
+  private async addLockStatusToManifest(
+    courseId: string,
+    userId: string | undefined,
+    manifest: any,
+  ): Promise<any> {
+    if (!userId || !manifest || !manifest.modules) {
+      // If no user, don't add lock status (or lock everything if needed)
+      return manifest;
+    }
+
+    const { moduleLocks, lessonLocks, fileLocks } =
+      await this.calculateLockStatus(courseId, userId, manifest);
+
+    // Add isLocked to modules, lessons, and files
+    const manifestWithLocks = {
+      ...manifest,
+      modules: manifest.modules.map((module: any) => ({
+        ...module,
+        isLocked: moduleLocks.get(module.slug) || false,
+        lessons: module.lessons?.map((lesson: any) => ({
+          ...lesson,
+          isLocked: lessonLocks.get(lesson.slug) || false,
+          files: lesson.files?.map((file: any) => {
+            const fileKey =
+              file.path || `${module.slug}/${lesson.slug}/${file.title}`;
+            return {
+              ...file,
+              isLocked: fileLocks.get(fileKey) || false,
+            };
+          }) || [],
+        })) || [],
+      })),
+    };
+
+    return manifestWithLocks;
   }
 
   async findCoursesByInstructor(
@@ -1615,6 +1778,35 @@ export class LearnerCoursesService {
   }
 
   /**
+   * Check if a file is locked for a user
+   */
+  private async isFileLocked(
+    courseId: string,
+    filePath: string,
+    userId: string,
+  ): Promise<boolean> {
+    // Get course manifest
+    const course = await this.courseRepository.findOne({
+      where: { courseId },
+      select: ['courseId', 'manifest'],
+    });
+
+    if (!course?.manifest) {
+      return false; // No manifest, assume unlocked
+    }
+
+    // Calculate lock status
+    const { fileLocks } = await this.calculateLockStatus(
+      courseId,
+      userId,
+      course.manifest,
+    );
+
+    // Check if this specific file is locked
+    return fileLocks.get(filePath) || false;
+  }
+
+  /**
    * Get a file from a course's DigitalOcean bucket (learner access)
    * This method bypasses the restrictive access control of the main courses service
    */
@@ -1633,7 +1825,17 @@ export class LearnerCoursesService {
       throw new NotFoundException('Course not found');
     }
 
-    // Check pre-assessment completion if userId is provided
+    // Check if file is locked if userId is provided
+    if (userId) {
+      const isLocked = await this.isFileLocked(courseId, filePath, userId);
+      if (isLocked) {
+        throw new ForbiddenException(
+          'This content is locked. Complete all previous lessons to unlock it.',
+        );
+      }
+    }
+
+    // Check pre-assessment completion if userId is provided (fallback check)
     if (userId) {
       const hasCompletedPreAssessment =
         await this.examsService.hasCompletedPreAssessment(userId, courseId);
@@ -1678,7 +1880,17 @@ export class LearnerCoursesService {
     }
 
     try {
-      return await this.spacesService.getFile(bucketName, filePath);
+      const fileContent = await this.spacesService.getFile(bucketName, filePath);
+      
+      // Automatically track current position when a file is accessed (non-blocking)
+      if (userId) {
+        this.trackFileAccess(courseId, filePath, userId).catch((error) => {
+          // Silently fail - don't block file access if tracking fails
+          console.error('Failed to track file access:', error);
+        });
+      }
+      
+      return fileContent;
     } catch (error) {
       // Handle specific error types
       if (error.name === 'FileNotFound') {
@@ -1689,6 +1901,77 @@ export class LearnerCoursesService {
       }
       // Re-throw other errors
       throw error;
+    }
+  }
+
+  /**
+   * Track file access to update current position
+   */
+  private async trackFileAccess(
+    courseId: string,
+    filePath: string,
+    userId: string,
+  ): Promise<void> {
+    try {
+      // Parse file path: "module-slug/lesson-slug/filename"
+      const pathParts = filePath.split('/');
+      if (pathParts.length < 3) {
+        return; // Invalid path format, skip tracking
+      }
+
+      const moduleSlug = pathParts[0];
+      const lessonSlug = pathParts[1];
+      const fileName = pathParts[2];
+
+      // Get course to verify manifest
+      const course = await this.courseRepository.findOne({
+        where: { courseId },
+        select: ['courseId', 'manifest'],
+      });
+
+      if (!course?.manifest) {
+        return; // No manifest, skip tracking
+      }
+
+      // Verify module and lesson exist in manifest
+      const manifest = course.manifest;
+      const module = manifest.modules?.find((m: any) => m.slug === moduleSlug);
+      if (!module) {
+        return; // Module not found, skip tracking
+      }
+
+      const lesson = module.lessons?.find((l: any) => l.slug === lessonSlug);
+      if (!lesson) {
+        return; // Lesson not found, skip tracking
+      }
+
+      // Find file in lesson to get file type
+      const file = lesson.files?.find((f: any) => {
+        // Match by path or by filename
+        return f.path === filePath || f.path?.endsWith(fileName);
+      });
+
+      const fileType = file?.type || 'lecture';
+
+      // Update unified progress to track current position
+      await this.unifiedProgressService.updateLessonProgress(userId, {
+        courseId,
+        lessonSlug,
+        moduleSlug,
+        contentProgress: {
+          [filePath]: {
+            type: fileType,
+            completed: false,
+            progressPercentage: 0,
+            timeSpent: 0,
+            lastAccessed: new Date().toISOString(),
+            metadata: {},
+          },
+        },
+      });
+    } catch (error) {
+      // Silently fail - don't throw errors for tracking
+      console.error('Error tracking file access:', error);
     }
   }
 }

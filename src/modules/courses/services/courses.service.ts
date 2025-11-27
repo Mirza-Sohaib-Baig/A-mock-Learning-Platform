@@ -4,7 +4,12 @@ import { Repository, DataSource } from 'typeorm';
 import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
 import { UserOrganization } from '../../organizations/entities/user-organization.entity';
-import { UnifiedCourseProgress } from '../../scorm-progress/entities/unified-course-progress.entity';
+import {
+  UnifiedCourseProgress,
+  UnifiedCompletionStatus,
+  UnifiedSuccessStatus,
+  ProgressCalculationMethod,
+} from '../../scorm-progress/entities/unified-course-progress.entity';
 import { User } from '../../users/entities/user.entity';
 import {
   CourseOutlineDataDto,
@@ -297,9 +302,20 @@ export class CoursesService {
       }
     }
 
+    // Add isLocked to manifest if user is provided
+    let manifestWithLocks = course.manifest;
+    if (user?.userId && course.manifest) {
+      manifestWithLocks = await this.addLockStatusToManifest(
+        courseId,
+        user.userId,
+        course.manifest,
+      );
+    }
+
     // Add enrolled students array and scheduled courses to the course response
     const courseWithEnrolledStudents = {
       ...course,
+      manifest: manifestWithLocks,
       enrolledStudents: enrollments.map((enrollment) => ({
         userId: enrollment.userId,
         username: enrollment.user.username,
@@ -928,6 +944,142 @@ export class CoursesService {
   }
 
   /**
+   * Calculate lock status for modules, lessons, and files
+   * Lock logic:
+   * - If pre-assessment not completed, everything is locked
+   * - If previous lesson not completed, current lesson is locked
+   * - If previous module not completed, current module is locked
+   */
+  private async calculateLockStatus(
+    courseId: string,
+    userId: string,
+    manifest: any,
+  ): Promise<{
+    moduleLocks: Map<string, boolean>;
+    lessonLocks: Map<string, boolean>;
+    fileLocks: Map<string, boolean>;
+  }> {
+    const moduleLocks = new Map<string, boolean>();
+    const lessonLocks = new Map<string, boolean>();
+    const fileLocks = new Map<string, boolean>();
+
+    // Check pre-assessment completion
+    const hasCompletedPreAssessment =
+      await this.examsService.hasCompletedPreAssessment(userId, courseId);
+
+    // If pre-assessment not completed, lock everything
+    if (!hasCompletedPreAssessment) {
+      manifest.modules?.forEach((module: any) => {
+        moduleLocks.set(module.slug, true);
+        module.lessons?.forEach((lesson: any) => {
+          lessonLocks.set(lesson.slug, true);
+          lesson.files?.forEach((file: any) => {
+            fileLocks.set(file.path || `${module.slug}/${lesson.slug}/${file.title}`, true);
+          });
+        });
+      });
+      return { moduleLocks, lessonLocks, fileLocks };
+    }
+
+    // Get user's progress
+    const unifiedProgress = await this.unifiedProgressRepository.findOne({
+      where: { courseId, userId },
+    });
+
+    // Process modules sequentially
+    let previousModuleCompleted = true;
+    for (const module of manifest.modules || []) {
+      // Lock module if previous module not completed
+      const isModuleLocked = !previousModuleCompleted;
+      moduleLocks.set(module.slug, isModuleLocked);
+
+      // Process lessons sequentially within module
+      let previousLessonCompleted = previousModuleCompleted;
+      for (const lesson of module.lessons || []) {
+        const lessonKey = module.slug ? `${module.slug}:${lesson.slug}` : lesson.slug;
+        const lessonProgress = unifiedProgress?.getLessonProgress(
+          lesson.slug,
+          module.slug,
+        );
+
+        // Check if lesson is completed
+        const isLessonCompleted =
+          lessonProgress?.completionStatus === UnifiedCompletionStatus.COMPLETED;
+
+        // Lock lesson if previous lesson not completed or module is locked
+        const isLessonLocked =
+          isModuleLocked || !previousLessonCompleted;
+        lessonLocks.set(lesson.slug, isLessonLocked);
+
+        // Lock all files in lesson if lesson is locked
+        for (const file of lesson.files || []) {
+          const fileKey = file.path || `${module.slug}/${lesson.slug}/${file.title}`;
+          fileLocks.set(fileKey, isLessonLocked);
+        }
+
+        // Update previous lesson status
+        previousLessonCompleted = isLessonCompleted;
+      }
+
+      // Check if all lessons in module are completed
+      const allLessonsCompleted = (module.lessons || []).every((lesson: any) => {
+        const lessonKey = module.slug ? `${module.slug}:${lesson.slug}` : lesson.slug;
+        const lessonProgress = unifiedProgress?.getLessonProgress(
+          lesson.slug,
+          module.slug,
+        );
+        return (
+          lessonProgress?.completionStatus === UnifiedCompletionStatus.COMPLETED
+        );
+      });
+
+      // Update previous module status
+      previousModuleCompleted = allLessonsCompleted;
+    }
+
+    return { moduleLocks, lessonLocks, fileLocks };
+  }
+
+  /**
+   * Add isLocked fields to manifest
+   */
+  private async addLockStatusToManifest(
+    courseId: string,
+    userId: string | undefined,
+    manifest: any,
+  ): Promise<any> {
+    if (!userId || !manifest || !manifest.modules) {
+      // If no user, don't add lock status (or lock everything if needed)
+      return manifest;
+    }
+
+    const { moduleLocks, lessonLocks, fileLocks } =
+      await this.calculateLockStatus(courseId, userId, manifest);
+
+    // Add isLocked to modules, lessons, and files
+    const manifestWithLocks = {
+      ...manifest,
+      modules: manifest.modules.map((module: any) => ({
+        ...module,
+        isLocked: moduleLocks.get(module.slug) || false,
+        lessons: module.lessons?.map((lesson: any) => ({
+          ...lesson,
+          isLocked: lessonLocks.get(lesson.slug) || false,
+          files: lesson.files?.map((file: any) => {
+            const fileKey = file.path || `${module.slug}/${lesson.slug}/${file.title}`;
+            return {
+              ...file,
+              isLocked: fileLocks.get(fileKey) || false,
+            };
+          }) || [],
+        })) || [],
+      })),
+    };
+
+    return manifestWithLocks;
+  }
+
+  /**
    * Get course outline for AI processing
    * Creates an empty manifest if the course doesn't have one
    */
@@ -1057,22 +1209,72 @@ export class CoursesService {
         where: { courseId, userId },
       });
 
+      this.logger.log(
+        `Checking enrollment for user ${userId} in course ${courseId}. Enrollment found: ${!!enrollment}`,
+      );
+
       if (!enrollment) {
-        throw new NotFoundException('User is not enrolled in this course');
+        this.logger.warn(
+          `User ${userId} is not enrolled in course ${courseId}. Attempting to auto-enroll...`,
+        );
+        // Auto-enroll the user if they're trying to access the course
+        try {
+          const newEnrollment = await this.enrollmentService.enrollStudent(
+            courseId,
+            userId,
+          );
+          this.logger.log(
+            `Auto-enrolled user ${userId} in course ${courseId}. Enrollment ID: ${newEnrollment.enrollmentId}`,
+          );
+        } catch (enrollError) {
+          // If enrollment fails (e.g., already enrolled in another status), log and continue
+          this.logger.error(
+            `Failed to auto-enroll user ${userId} in course ${courseId}: ${enrollError.message}`,
+          );
+          throw new NotFoundException('User is not enrolled in this course');
+        }
       }
 
       // Get unified progress data
-      const unifiedProgress = await this.unifiedProgressRepository.findOne({
+      let unifiedProgress = await this.unifiedProgressRepository.findOne({
         where: { courseId, userId },
       });
 
-      // If no progress exists, create initial progress structure
+      // If no progress exists, create the unified progress record
       if (!unifiedProgress) {
-        const progressSummary = await this.createInitialProgressSummary(
-          course,
+        // Calculate total lessons from manifest
+        const manifest = course.manifest;
+        const totalLessons = manifest?.modules?.reduce(
+          (total, module) =>
+            total + (module.lessons?.length || 0),
+          0,
+        ) || 0;
+
+        // Create new unified progress record
+        unifiedProgress = this.unifiedProgressRepository.create({
           userId,
+          courseId,
+          overallProgressPercentage: 0,
+          overallCompletionStatus: UnifiedCompletionStatus.NOT_STARTED,
+          overallSuccessStatus: UnifiedSuccessStatus.UNKNOWN,
+          totalLessons,
+          completedLessons: 0,
+          inProgressLessons: 0,
+          notStartedLessons: totalLessons,
+          totalTimeSpent: 0,
+          calculationMethod: ProgressCalculationMethod.EQUAL_WEIGHTING,
+          lessonProgress: {},
+          contentProgress: {},
+          scormSessions: {},
+          metadata: {},
+        });
+
+        unifiedProgress = await this.unifiedProgressRepository.save(
+          unifiedProgress,
         );
-        return progressSummary;
+        this.logger.log(
+          `Created unified course progress for user ${userId}, course ${courseId}`,
+        );
       }
 
       // Build progress summary from existing data
@@ -1195,6 +1397,9 @@ export class CoursesService {
       inProgressLessons: 0,
       notStartedLessons: totalLessons,
       totalTimeSpent: 0,
+      currentLessonSlug: null,
+      currentModuleSlug: null,
+      currentFilePath: null,
       preAssessmentRequired: hasPreAssessment,
       preAssessmentCompleted: preAssessmentCompleted,
       preAssessmentExamId: preAssessment?.examId,
@@ -1502,6 +1707,39 @@ export class CoursesService {
       correctOverallCompletionStatus = CompletionStatus.IN_PROGRESS;
     }
 
+    // Determine the last accessed file from the current lesson's content progress
+    let currentFilePath: string | null = null;
+    if (unifiedProgress.currentLessonSlug) {
+      const currentLessonProgress = unifiedProgress.getLessonProgress(
+        unifiedProgress.currentLessonSlug,
+        unifiedProgress.currentModuleSlug,
+      );
+      if (currentLessonProgress?.contentProgress) {
+        // Find the file with the most recent lastAccessed timestamp
+        let mostRecentFile: { path: string; lastAccessed: Date } | null = null;
+        for (const [filePath, fileProgress] of Object.entries(
+          currentLessonProgress.contentProgress,
+        )) {
+          const fileLastAccessed = fileProgress?.lastAccessed
+            ? new Date(fileProgress.lastAccessed)
+            : null;
+          if (
+            fileLastAccessed &&
+            (!mostRecentFile ||
+              fileLastAccessed > mostRecentFile.lastAccessed)
+          ) {
+            mostRecentFile = {
+              path: filePath,
+              lastAccessed: fileLastAccessed,
+            };
+          }
+        }
+        if (mostRecentFile) {
+          currentFilePath = mostRecentFile.path;
+        }
+      }
+    }
+
     return {
       courseId: course.courseId,
       userId: unifiedProgress.userId,
@@ -1519,6 +1757,9 @@ export class CoursesService {
       firstAccessed: unifiedProgress.firstAccessed,
       lastAccessed: unifiedProgress.lastAccessed,
       completedAt: unifiedProgress.completedAt,
+      currentLessonSlug: unifiedProgress.currentLessonSlug || null,
+      currentModuleSlug: unifiedProgress.currentModuleSlug || null,
+      currentFilePath: currentFilePath,
       preAssessmentRequired: hasPreAssessment,
       preAssessmentCompleted: preAssessmentCompleted,
       preAssessmentExamId: preAssessment?.examId,

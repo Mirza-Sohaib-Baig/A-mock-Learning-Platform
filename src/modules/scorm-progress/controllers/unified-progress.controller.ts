@@ -3,6 +3,7 @@ import {
   Post,
   Get,
   Put,
+  Delete,
   Body,
   Param,
   Query,
@@ -12,6 +13,7 @@ import {
   UnauthorizedException,
   ParseUUIDPipe,
   BadRequestException,
+  NotFoundException,
 } from '@nestjs/common';
 import { IsString, IsOptional, IsNumber, IsBoolean } from 'class-validator';
 import {
@@ -234,6 +236,58 @@ export class UnifiedProgressController {
           ...lessonData,
         }),
       ),
+    };
+  }
+
+  @Delete('courses/:courseId/reset')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Reset course progress',
+    description:
+      'Reset all progress for a course for the authenticated user. This will reset all lesson progress, content progress, SCORM sessions, and course-level aggregates to their initial state.',
+  })
+  @ApiParam({
+    name: 'courseId',
+    description: 'Course ID',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Course progress reset successfully',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Course not found or no progress record exists',
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'Unauthorized - user not authenticated',
+  })
+  async resetCourseProgress(
+    @Param('courseId', ParseUUIDPipe) courseId: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('User not authenticated');
+    }
+
+    const progress = await this.unifiedProgressService.resetCourseProgress(
+      userId,
+      courseId,
+    );
+
+    // Count lessons that were reset
+    const lessonsReset = Object.keys(progress.lessonProgress).length;
+
+    return {
+      success: true,
+      message: 'Course progress reset successfully',
+      data: {
+        courseId: progress.courseId,
+        lessonsReset,
+        resetAt: new Date().toISOString(),
+      },
     };
   }
 
