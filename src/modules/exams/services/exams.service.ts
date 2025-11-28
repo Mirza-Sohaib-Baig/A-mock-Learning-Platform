@@ -4968,18 +4968,35 @@ export class ExamsService {
               let val: string | boolean | null = null;
               if (typeof raw === 'string') {
                 const s = raw.trim().toLowerCase();
-                val = s === 'true' || s === 't' || s === 'a' ? 'True' : s === 'false' || s === 'f' || s === 'b' ? 'False' : null;
+                val =
+                  s === 'true' || s === 't' || s === 'a'
+                    ? 'True'
+                    : s === 'false' || s === 'f' || s === 'b'
+                      ? 'False'
+                      : null;
               } else if (typeof raw === 'boolean') {
                 val = raw ? 'True' : 'False';
               } else if (Array.isArray(raw)) {
                 // Take first element and normalize
                 const first = (raw[0] ?? '').toString().trim().toLowerCase();
-                val = first === 'true' || first === 't' || first === 'a' ? 'True' : first === 'false' || first === 'f' || first === 'b' ? 'False' : null;
+                val =
+                  first === 'true' || first === 't' || first === 'a'
+                    ? 'True'
+                    : first === 'false' || first === 'f' || first === 'b'
+                      ? 'False'
+                      : null;
               } else if (raw && typeof raw === 'object' && 'answer' in raw) {
                 const ans = (raw.answer ?? '').toString().trim().toLowerCase();
-                val = ans === 'true' || ans === 't' || ans === 'a' ? 'True' : ans === 'false' || ans === 'f' || ans === 'b' ? 'False' : null;
+                val =
+                  ans === 'true' || ans === 't' || ans === 'a'
+                    ? 'True'
+                    : ans === 'false' || ans === 'f' || ans === 'b'
+                      ? 'False'
+                      : null;
               }
-              normalizedCorrectAnswer = val ? { answer: val, explanation: question.explanation || '' } : null;
+              normalizedCorrectAnswer = val
+                ? { answer: val, explanation: question.explanation || '' }
+                : null;
             } else if (question.questionType === 'multiple_choice') {
               // Keep existing structure (could be single or array)
               normalizedCorrectAnswer = question.correctAnswer;
@@ -4997,10 +5014,8 @@ export class ExamsService {
             options:
               question.questionType === 'true_false'
                 ? {
-                    A:
-                      (question.options?.A ?? 'True') || 'True',
-                    B:
-                      (question.options?.B ?? 'False') || 'False',
+                    A: (question.options?.A ?? 'True') || 'True',
+                    B: (question.options?.B ?? 'False') || 'False',
                   }
                 : question.options,
             maxPoints: examQuestion.points,
