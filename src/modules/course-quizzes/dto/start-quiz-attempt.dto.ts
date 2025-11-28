@@ -7,16 +7,16 @@ export class StartQuizAttemptDto {
   @IsUUID()
   quizId: string;
 
-  @ApiProperty({ 
+  @ApiProperty({
     example: {
-      browser: "Chrome",
-      version: "120.0.0.0",
-      platform: "Windows"
-    }, 
-    description: 'Additional metadata for the attempt', 
-    required: false 
+      browser: 'Chrome',
+      version: '120.0.0.0',
+      platform: 'Windows',
+    },
+    description: 'Additional metadata for the attempt',
+    required: false,
   })
   @IsOptional()
   @IsObject()
   metadata?: any;
-} 
+}

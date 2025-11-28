@@ -31,9 +31,9 @@ describe('CoursesService', () => {
     dateCreated: new Date(),
     updatedAt: new Date(),
     manifest: {
-      course_id: "test123",
-      title: "Test Course",
-      modules: []
+      course_id: 'test123',
+      title: 'Test Course',
+      modules: [],
     },
   };
 
@@ -85,7 +85,9 @@ describe('CoursesService', () => {
     }).compile();
 
     service = module.get<CoursesService>(CoursesService);
-    courseRepository = module.get<Repository<Course>>(getRepositoryToken(Course));
+    courseRepository = module.get<Repository<Course>>(
+      getRepositoryToken(Course),
+    );
     userRepository = module.get<Repository<User>>(getRepositoryToken(User));
     courseRepo = module.get<CourseRepository>(CourseRepository);
   });
@@ -104,8 +106,12 @@ describe('CoursesService', () => {
       const createdCourse = { ...mockCourse, ...createCourseDto };
       const savedCourse = { ...createdCourse, courseId: 'new-id' };
 
-      jest.spyOn(courseRepository, 'create').mockReturnValue(createdCourse as Course);
-      jest.spyOn(courseRepository, 'save').mockResolvedValue(savedCourse as Course);
+      jest
+        .spyOn(courseRepository, 'create')
+        .mockReturnValue(createdCourse as Course);
+      jest
+        .spyOn(courseRepository, 'save')
+        .mockResolvedValue(savedCourse as Course);
 
       const result = await service.create(createCourseDto);
 
@@ -121,17 +127,25 @@ describe('CoursesService', () => {
         instructorId: mockUser.userId,
       };
 
-      const createdCourse = { ...mockCourse, ...createCourseDto, instructor: mockUser };
+      const createdCourse = {
+        ...mockCourse,
+        ...createCourseDto,
+        instructor: mockUser,
+      };
       const savedCourse = { ...createdCourse, courseId: 'new-id' };
 
-      jest.spyOn(courseRepository, 'create').mockReturnValue(createdCourse as Course);
-      jest.spyOn(courseRepository, 'save').mockResolvedValue(savedCourse as Course);
+      jest
+        .spyOn(courseRepository, 'create')
+        .mockReturnValue(createdCourse as Course);
+      jest
+        .spyOn(courseRepository, 'save')
+        .mockResolvedValue(savedCourse as Course);
       jest.spyOn(userRepository, 'findOne').mockResolvedValue(mockUser as User);
 
       const result = await service.create(createCourseDto);
 
       expect(userRepository.findOne).toHaveBeenCalledWith({
-        where: { userId: mockUser.userId }
+        where: { userId: mockUser.userId },
       });
       expect(courseRepository.create).toHaveBeenCalledWith({
         title: 'Test Course',
@@ -150,10 +164,10 @@ describe('CoursesService', () => {
       jest.spyOn(userRepository, 'findOne').mockResolvedValue(null);
 
       await expect(service.create(createCourseDto)).rejects.toThrow(
-        NotFoundException
+        NotFoundException,
       );
       expect(userRepository.findOne).toHaveBeenCalledWith({
-        where: { userId: 'non-existent-id' }
+        where: { userId: 'non-existent-id' },
       });
     });
   });
@@ -207,7 +221,9 @@ describe('CoursesService', () => {
       const courseId = 'non-existent-id';
       jest.spyOn(courseRepo, 'findOne').mockResolvedValue(null);
 
-      await expect(service.findOne(courseId)).rejects.toThrow(NotFoundException);
+      await expect(service.findOne(courseId)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(courseRepo.findOne).toHaveBeenCalledWith(courseId);
     });
   });
@@ -222,7 +238,9 @@ describe('CoursesService', () => {
 
       const updatedCourse = { ...mockCourse, ...updateCourseDto };
       jest.spyOn(courseRepo, 'findOne').mockResolvedValue(mockCourse as Course);
-      jest.spyOn(courseRepo, 'update').mockResolvedValue(updatedCourse as Course);
+      jest
+        .spyOn(courseRepo, 'update')
+        .mockResolvedValue(updatedCourse as Course);
 
       const result = await service.update(courseId, updateCourseDto);
 
@@ -240,12 +258,14 @@ describe('CoursesService', () => {
       const updatedCourse = { ...mockCourse, instructor: mockUser };
       jest.spyOn(courseRepo, 'findOne').mockResolvedValue(mockCourse as Course);
       jest.spyOn(userRepository, 'findOne').mockResolvedValue(mockUser as User);
-      jest.spyOn(courseRepo, 'update').mockResolvedValue(updatedCourse as Course);
+      jest
+        .spyOn(courseRepo, 'update')
+        .mockResolvedValue(updatedCourse as Course);
 
       const result = await service.update(courseId, updateCourseDto);
 
       expect(userRepository.findOne).toHaveBeenCalledWith({
-        where: { userId: mockUser.userId }
+        where: { userId: mockUser.userId },
       });
       expect(courseRepo.update).toHaveBeenCalledWith(courseId, {
         instructor: mockUser,
@@ -260,7 +280,7 @@ describe('CoursesService', () => {
       jest.spyOn(courseRepo, 'findOne').mockResolvedValue(null);
 
       await expect(service.update(courseId, updateCourseDto)).rejects.toThrow(
-        NotFoundException
+        NotFoundException,
       );
     });
 
@@ -274,7 +294,7 @@ describe('CoursesService', () => {
       jest.spyOn(userRepository, 'findOne').mockResolvedValue(null);
 
       await expect(service.update(courseId, updateCourseDto)).rejects.toThrow(
-        NotFoundException
+        NotFoundException,
       );
     });
   });

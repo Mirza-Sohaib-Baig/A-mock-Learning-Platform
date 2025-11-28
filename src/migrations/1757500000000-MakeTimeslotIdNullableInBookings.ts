@@ -104,6 +104,3 @@ export class MakeTimeslotIdNullableInBookings1757500000000
     `);
   }
 }
-
-
-

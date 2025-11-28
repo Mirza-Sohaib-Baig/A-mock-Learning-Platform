@@ -9,7 +9,10 @@ import { UserProfile } from '../modules/users/entities/user-profile.entity';
 import { CareerObjective } from '../modules/users/entities/career-objective.entity';
 import { LearningGoal } from '../modules/users/entities/learning-goal.entity';
 import { EmploymentHistory } from '../modules/users/entities/employment-history.entity';
-import { ProfileQuestion, QuestionType } from '../modules/users/entities/profile-question.entity';
+import {
+  ProfileQuestion,
+  QuestionType,
+} from '../modules/users/entities/profile-question.entity';
 import { ProfileQuestionAnswer } from '../modules/users/entities/profile-question-answer.entity';
 
 const AppDataSource = new DataSource({
@@ -20,15 +23,15 @@ const AppDataSource = new DataSource({
   password: String(process.env.DB_PASSWORD || ''),
   database: process.env.DB_NAME,
   entities: [
-    User, 
-    Role, 
+    User,
+    Role,
     Permission,
     UserProfile,
     CareerObjective,
     LearningGoal,
     EmploymentHistory,
     ProfileQuestion,
-    ProfileQuestionAnswer
+    ProfileQuestionAnswer,
   ],
   synchronize: false,
   logging: false,
@@ -46,12 +49,13 @@ async function seedProfileQuestions() {
   try {
     // Initialize the data source
     await AppDataSource.initialize();
-    console.log("✅ Data Source has been initialized!");
+    console.log('✅ Data Source has been initialized!');
 
     // Get repository
-    const profileQuestionRepository = AppDataSource.getRepository(ProfileQuestion);
+    const profileQuestionRepository =
+      AppDataSource.getRepository(ProfileQuestion);
 
-    console.log("🚀 Starting profile questions seeding...");
+    console.log('🚀 Starting profile questions seeding...');
 
     // Define the onboarding questions data
     const profileQuestionsData = [
@@ -59,13 +63,14 @@ async function seedProfileQuestions() {
         id: 'd49920e4-d529-4ece-a9bc-7765e58578c9',
         questionText: 'Q1: Experience Level',
         label: 'Tell us about your experience level',
-        description: 'Please select your current level of experience in your field',
+        description:
+          'Please select your current level of experience in your field',
         questionType: QuestionType.SINGLE_CHOICE,
         options: [
           'Beginner (0-2 years)',
           'Intermediate (3-5 years)',
           'Advanced (5+years)',
-          'Expert (10+ years)'
+          'Expert (10+ years)',
         ],
         isActive: true,
         isRequired: true,
@@ -83,7 +88,7 @@ async function seedProfileQuestions() {
           'High School',
           'Associates Degree',
           'Bachelors Degree',
-          'Masters Degree'
+          'Masters Degree',
         ],
         isActive: true,
         isRequired: true,
@@ -101,7 +106,7 @@ async function seedProfileQuestions() {
           'Visual (videos, diagrams)',
           'Auditory (audio, podcasts)',
           'Kinesthetic (hands-on, physical)',
-          'Text-based (articles, books)'
+          'Text-based (articles, books)',
         ],
         isActive: true,
         isRequired: true,
@@ -113,13 +118,14 @@ async function seedProfileQuestions() {
         id: 'a7f3d412-8b94-4c6e-9821-45b7c8e9f123',
         questionText: 'Q4: Coding Comfort Level',
         label: 'How comfortable are you with writing code?',
-        description: 'Please select your current comfort level with coding and programming',
+        description:
+          'Please select your current comfort level with coding and programming',
         questionType: QuestionType.SINGLE_CHOICE,
         options: [
           "I've never written code before",
           "I've done a bit of coding in school or tutorials",
-          "I can build small projects with guidance",
-          "I'm confident in building complete applications"
+          'I can build small projects with guidance',
+          "I'm confident in building complete applications",
         ],
         isActive: true,
         isRequired: false,
@@ -131,13 +137,14 @@ async function seedProfileQuestions() {
         id: 'b2e5f789-1c3d-4e6f-a234-56789abcdef0',
         questionText: 'Q5: Area of Interest',
         label: 'Which area interests you the most?',
-        description: 'Select the technology area that most interests you for your learning journey',
+        description:
+          'Select the technology area that most interests you for your learning journey',
         questionType: QuestionType.SINGLE_CHOICE,
         options: [
           'Web Development',
           'Data Science & Analytics',
           'Cybersecurity',
-          'Project Management'
+          'Project Management',
         ],
         isActive: true,
         isRequired: false,
@@ -149,13 +156,14 @@ async function seedProfileQuestions() {
         id: 'c3f6a890-2d4e-5f7a-b345-6789bcdef012',
         questionText: 'Q6: Employment Status',
         label: "What's your current employment status?",
-        description: 'Please select your current employment situation to help us tailor your learning experience',
+        description:
+          'Please select your current employment situation to help us tailor your learning experience',
         questionType: QuestionType.SINGLE_CHOICE,
         options: [
           'Student',
           'Unemployed but seeking opportunities',
           'Working part-time or freelancing',
-          'Employed full-time'
+          'Employed full-time',
         ],
         isActive: true,
         isRequired: false,
@@ -167,13 +175,14 @@ async function seedProfileQuestions() {
         id: 'd4a7b901-3e5f-6a8b-c456-789cdef01234',
         questionText: 'Q7: Tool/Tech Familiarity',
         label: 'Which of these tools or technologies have you used before?',
-        description: 'Select your level of familiarity with common tools and technologies',
+        description:
+          'Select your level of familiarity with common tools and technologies',
         questionType: QuestionType.SINGLE_CHOICE,
         options: [
           'None',
           'Microsoft Excel or Google Sheets',
           'HTML/CSS or basic Python',
-          'Git, VS Code, or any programming frameworks'
+          'Git, VS Code, or any programming frameworks',
         ],
         isActive: true,
         isRequired: false,
@@ -185,13 +194,14 @@ async function seedProfileQuestions() {
         id: 'e5b8c012-4f6a-7b9c-d567-89def0123456',
         questionText: 'Q8: Learning Goal',
         label: 'What is your primary goal for joining this platform?',
-        description: 'Help us understand your main objective so we can provide the best learning path for you',
+        description:
+          'Help us understand your main objective so we can provide the best learning path for you',
         questionType: QuestionType.SINGLE_CHOICE,
         options: [
           'Learn a new skill or explore interests',
           'Get certified for career growth',
           'Upskill while working',
-          'Switch careers into tech'
+          'Switch careers into tech',
         ],
         isActive: true,
         isRequired: false,
@@ -205,11 +215,13 @@ async function seedProfileQuestions() {
     // Check if questions already exist
     for (const questionData of profileQuestionsData) {
       const existingQuestion = await profileQuestionRepository.findOne({
-        where: { id: questionData.id }
+        where: { id: questionData.id },
       });
 
       if (existingQuestion) {
-        console.log(`⚠️  Profile question "${questionData.questionText}" already exists. Skipping...`);
+        console.log(
+          `⚠️  Profile question "${questionData.questionText}" already exists. Skipping...`,
+        );
         continue;
       }
 
@@ -217,19 +229,20 @@ async function seedProfileQuestions() {
       const profileQuestion = profileQuestionRepository.create(questionData);
       await profileQuestionRepository.save(profileQuestion);
 
-      console.log(`✅ Created profile question: "${questionData.questionText}"`);
+      console.log(
+        `✅ Created profile question: "${questionData.questionText}"`,
+      );
     }
 
-    console.log("🎉 Profile questions seeding completed successfully!");
-    
+    console.log('🎉 Profile questions seeding completed successfully!');
   } catch (error) {
-    console.error("❌ Error during profile questions seeding:", error);
+    console.error('❌ Error during profile questions seeding:', error);
     throw error;
   } finally {
     // Clean up the data source
     if (AppDataSource.isInitialized) {
       await AppDataSource.destroy();
-      console.log("🔌 Data Source connection closed");
+      console.log('🔌 Data Source connection closed');
     }
   }
 }
@@ -237,10 +250,10 @@ async function seedProfileQuestions() {
 // Run the seeder
 seedProfileQuestions()
   .then(() => {
-    console.log("✨ Profile questions seeding process completed!");
+    console.log('✨ Profile questions seeding process completed!');
     process.exit(0);
   })
   .catch((error) => {
-    console.error("💥 Profile questions seeding failed:", error);
+    console.error('💥 Profile questions seeding failed:', error);
     process.exit(1);
-  }); 
+  });

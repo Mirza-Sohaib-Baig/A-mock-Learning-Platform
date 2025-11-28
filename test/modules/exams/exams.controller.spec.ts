@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  NotFoundException,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
 
 // Mock the ExamsService
 const mockExamsService = {
@@ -149,7 +153,15 @@ class MockExamsController {
     return this.examsService.create(createExamDto, req.user.userId);
   }
 
-  async findAll(req: any, page: number, limit: number, search: string, status?: string, examType?: string, courseId?: string) {
+  async findAll(
+    req: any,
+    page: number,
+    limit: number,
+    search: string,
+    status?: string,
+    examType?: string,
+    courseId?: string,
+  ) {
     return this.examsService.findAll({
       page,
       limit,
@@ -222,7 +234,10 @@ describe('ExamsController', () => {
 
         const result = await controller.create(mockCreateExamDto, mockRequest);
 
-        expect(examsService.create).toHaveBeenCalledWith(mockCreateExamDto, 'user-1');
+        expect(examsService.create).toHaveBeenCalledWith(
+          mockCreateExamDto,
+          'user-1',
+        );
         expect(result).toEqual(mockExam);
       });
 
@@ -232,12 +247,18 @@ describe('ExamsController', () => {
 
         const result = await controller.create(proctoredDto, mockRequest);
 
-        expect(examsService.create).toHaveBeenCalledWith(proctoredDto, 'user-1');
+        expect(examsService.create).toHaveBeenCalledWith(
+          proctoredDto,
+          'user-1',
+        );
         expect(result).toEqual(mockProctoredExam);
       });
 
       it('should create a practice assignment exam successfully', async () => {
-        const practiceDto = { ...mockCreateExamDto, examType: 'practice_assignment' };
+        const practiceDto = {
+          ...mockCreateExamDto,
+          examType: 'practice_assignment',
+        };
         examsService.create.mockResolvedValue(mockPracticeExam);
 
         const result = await controller.create(practiceDto, mockRequest);
@@ -247,10 +268,17 @@ describe('ExamsController', () => {
       });
 
       it('should handle exam creation error', async () => {
-        examsService.create.mockRejectedValue(new ConflictException('Exam title already exists'));
+        examsService.create.mockRejectedValue(
+          new ConflictException('Exam title already exists'),
+        );
 
-        await expect(controller.create(mockCreateExamDto, mockRequest)).rejects.toThrow(ConflictException);
-        expect(examsService.create).toHaveBeenCalledWith(mockCreateExamDto, 'user-1');
+        await expect(
+          controller.create(mockCreateExamDto, mockRequest),
+        ).rejects.toThrow(ConflictException);
+        expect(examsService.create).toHaveBeenCalledWith(
+          mockCreateExamDto,
+          'user-1',
+        );
       });
     });
 
@@ -259,7 +287,15 @@ describe('ExamsController', () => {
         const mockResult = { items: [mockExam], total: 1 };
         examsService.findAll.mockResolvedValue(mockResult);
 
-        const result = await controller.findAll(mockRequest, 1, 10, '', undefined, 'practicum', undefined);
+        const result = await controller.findAll(
+          mockRequest,
+          1,
+          10,
+          '',
+          undefined,
+          'practicum',
+          undefined,
+        );
 
         expect(examsService.findAll).toHaveBeenCalledWith({
           page: 1,
@@ -278,7 +314,15 @@ describe('ExamsController', () => {
         const mockResult = { items: [mockExam], total: 1 };
         examsService.findAll.mockResolvedValue(mockResult);
 
-        const result = await controller.findAll(editorRequest, 1, 10, '', undefined, undefined, undefined);
+        const result = await controller.findAll(
+          editorRequest,
+          1,
+          10,
+          '',
+          undefined,
+          undefined,
+          undefined,
+        );
 
         expect(examsService.findAll).toHaveBeenCalledWith({
           page: 1,
@@ -304,9 +348,13 @@ describe('ExamsController', () => {
       });
 
       it('should handle exam not found', async () => {
-        examsService.findOne.mockRejectedValue(new NotFoundException('Exam not found'));
+        examsService.findOne.mockRejectedValue(
+          new NotFoundException('Exam not found'),
+        );
 
-        await expect(controller.findOne('non-existent')).rejects.toThrow(NotFoundException);
+        await expect(controller.findOne('non-existent')).rejects.toThrow(
+          NotFoundException,
+        );
         expect(examsService.findOne).toHaveBeenCalledWith('non-existent');
       });
     });
@@ -325,9 +373,13 @@ describe('ExamsController', () => {
 
       it('should prevent updating published exam', async () => {
         const updateDto = { title: 'Updated Quiz Title' };
-        examsService.update.mockRejectedValue(new BadRequestException('Cannot update a published exam'));
+        examsService.update.mockRejectedValue(
+          new BadRequestException('Cannot update a published exam'),
+        );
 
-        await expect(controller.update('exam-1', updateDto)).rejects.toThrow(BadRequestException);
+        await expect(controller.update('exam-1', updateDto)).rejects.toThrow(
+          BadRequestException,
+        );
         expect(examsService.update).toHaveBeenCalledWith('exam-1', updateDto);
       });
     });
@@ -348,37 +400,71 @@ describe('ExamsController', () => {
       it('should add question to practicum exam successfully', async () => {
         examsService.addQuestion.mockResolvedValue(mockQuestion);
 
-        const result = await controller.addQuestion('exam-1', mockCreateQuestionDto);
+        const result = await controller.addQuestion(
+          'exam-1',
+          mockCreateQuestionDto,
+        );
 
-        expect(examsService.addQuestion).toHaveBeenCalledWith('exam-1', mockCreateQuestionDto);
+        expect(examsService.addQuestion).toHaveBeenCalledWith(
+          'exam-1',
+          mockCreateQuestionDto,
+        );
         expect(result).toEqual(mockQuestion);
       });
 
       it('should add question to proctored exam with difficulty level', async () => {
-        const proctoredQuestion = { ...mockCreateQuestionDto, difficultyLevel: 'hard' };
+        const proctoredQuestion = {
+          ...mockCreateQuestionDto,
+          difficultyLevel: 'hard',
+        };
         const savedQuestion = { ...mockQuestion, difficultyLevel: 'hard' };
         examsService.addQuestion.mockResolvedValue(savedQuestion);
 
-        const result = await controller.addQuestion('exam-2', proctoredQuestion);
+        const result = await controller.addQuestion(
+          'exam-2',
+          proctoredQuestion,
+        );
 
-        expect(examsService.addQuestion).toHaveBeenCalledWith('exam-2', proctoredQuestion);
+        expect(examsService.addQuestion).toHaveBeenCalledWith(
+          'exam-2',
+          proctoredQuestion,
+        );
         expect(result).toEqual(savedQuestion);
       });
 
       it('should handle adding question to published exam', async () => {
-        examsService.addQuestion.mockRejectedValue(new BadRequestException('Cannot add questions to a published exam'));
+        examsService.addQuestion.mockRejectedValue(
+          new BadRequestException('Cannot add questions to a published exam'),
+        );
 
-        await expect(controller.addQuestion('exam-1', mockCreateQuestionDto)).rejects.toThrow(BadRequestException);
-        expect(examsService.addQuestion).toHaveBeenCalledWith('exam-1', mockCreateQuestionDto);
+        await expect(
+          controller.addQuestion('exam-1', mockCreateQuestionDto),
+        ).rejects.toThrow(BadRequestException);
+        expect(examsService.addQuestion).toHaveBeenCalledWith(
+          'exam-1',
+          mockCreateQuestionDto,
+        );
       });
 
       it('should handle missing difficulty level for proctored exam', async () => {
-        const questionWithoutDifficulty = { ...mockCreateQuestionDto, difficultyLevel: undefined };
-        
-        examsService.addQuestion.mockRejectedValue(new BadRequestException('Difficulty level is required for Proctored and Practice Assignment exams'));
+        const questionWithoutDifficulty = {
+          ...mockCreateQuestionDto,
+          difficultyLevel: undefined,
+        };
 
-        await expect(controller.addQuestion('exam-2', questionWithoutDifficulty)).rejects.toThrow(BadRequestException);
-        expect(examsService.addQuestion).toHaveBeenCalledWith('exam-2', questionWithoutDifficulty);
+        examsService.addQuestion.mockRejectedValue(
+          new BadRequestException(
+            'Difficulty level is required for Proctored and Practice Assignment exams',
+          ),
+        );
+
+        await expect(
+          controller.addQuestion('exam-2', questionWithoutDifficulty),
+        ).rejects.toThrow(BadRequestException);
+        expect(examsService.addQuestion).toHaveBeenCalledWith(
+          'exam-2',
+          questionWithoutDifficulty,
+        );
       });
     });
 
@@ -390,7 +476,10 @@ describe('ExamsController', () => {
 
         const result = await controller.updateQuestion('question-1', updateDto);
 
-        expect(examsService.updateQuestion).toHaveBeenCalledWith('question-1', updateDto);
+        expect(examsService.updateQuestion).toHaveBeenCalledWith(
+          'question-1',
+          updateDto,
+        );
         expect(result).toEqual(updatedQuestion);
       });
     });
@@ -411,24 +500,48 @@ describe('ExamsController', () => {
       it('should add rubric to practicum exam successfully', async () => {
         examsService.addRubric.mockResolvedValue(mockRubric);
 
-        const result = await controller.addRubric('exam-1', mockCreateRubricDto);
+        const result = await controller.addRubric(
+          'exam-1',
+          mockCreateRubricDto,
+        );
 
-        expect(examsService.addRubric).toHaveBeenCalledWith('exam-1', mockCreateRubricDto);
+        expect(examsService.addRubric).toHaveBeenCalledWith(
+          'exam-1',
+          mockCreateRubricDto,
+        );
         expect(result).toEqual(mockRubric);
       });
 
       it('should prevent adding rubric to proctored exam', async () => {
-        examsService.addRubric.mockRejectedValue(new BadRequestException('Rubrics are only allowed for Practicum exams'));
+        examsService.addRubric.mockRejectedValue(
+          new BadRequestException(
+            'Rubrics are only allowed for Practicum exams',
+          ),
+        );
 
-        await expect(controller.addRubric('exam-2', mockCreateRubricDto)).rejects.toThrow(BadRequestException);
-        expect(examsService.addRubric).toHaveBeenCalledWith('exam-2', mockCreateRubricDto);
+        await expect(
+          controller.addRubric('exam-2', mockCreateRubricDto),
+        ).rejects.toThrow(BadRequestException);
+        expect(examsService.addRubric).toHaveBeenCalledWith(
+          'exam-2',
+          mockCreateRubricDto,
+        );
       });
 
       it('should prevent adding rubric to practice assignment exam', async () => {
-        examsService.addRubric.mockRejectedValue(new BadRequestException('Rubrics are only allowed for Practicum exams'));
+        examsService.addRubric.mockRejectedValue(
+          new BadRequestException(
+            'Rubrics are only allowed for Practicum exams',
+          ),
+        );
 
-        await expect(controller.addRubric('exam-3', mockCreateRubricDto)).rejects.toThrow(BadRequestException);
-        expect(examsService.addRubric).toHaveBeenCalledWith('exam-3', mockCreateRubricDto);
+        await expect(
+          controller.addRubric('exam-3', mockCreateRubricDto),
+        ).rejects.toThrow(BadRequestException);
+        expect(examsService.addRubric).toHaveBeenCalledWith(
+          'exam-3',
+          mockCreateRubricDto,
+        );
       });
     });
 
@@ -440,7 +553,10 @@ describe('ExamsController', () => {
 
         const result = await controller.updateRubric('rubric-1', updateDto);
 
-        expect(examsService.updateRubric).toHaveBeenCalledWith('rubric-1', updateDto);
+        expect(examsService.updateRubric).toHaveBeenCalledWith(
+          'rubric-1',
+          updateDto,
+        );
         expect(result).toEqual(updatedRubric);
       });
     });
@@ -459,45 +575,90 @@ describe('ExamsController', () => {
   describe('Preview & Publish Tab - Publishing and Scheduling', () => {
     describe('publishExam', () => {
       it('should publish practicum exam successfully', async () => {
-        const publishedExam = { ...mockExam, status: 'published', publishedAt: new Date() };
+        const publishedExam = {
+          ...mockExam,
+          status: 'published',
+          publishedAt: new Date(),
+        };
         examsService.publishExam.mockResolvedValue(publishedExam);
 
-        const result = await controller.publishExam('exam-1', mockPublishExamDto);
+        const result = await controller.publishExam(
+          'exam-1',
+          mockPublishExamDto,
+        );
 
-        expect(examsService.publishExam).toHaveBeenCalledWith('exam-1', mockPublishExamDto);
+        expect(examsService.publishExam).toHaveBeenCalledWith(
+          'exam-1',
+          mockPublishExamDto,
+        );
         expect(result).toEqual(publishedExam);
       });
 
       it('should publish proctored exam successfully', async () => {
-        const publishedProctoredExam = { ...mockProctoredExam, status: 'published', publishedAt: new Date() };
+        const publishedProctoredExam = {
+          ...mockProctoredExam,
+          status: 'published',
+          publishedAt: new Date(),
+        };
         examsService.publishExam.mockResolvedValue(publishedProctoredExam);
 
-        const result = await controller.publishExam('exam-2', mockPublishExamDto);
+        const result = await controller.publishExam(
+          'exam-2',
+          mockPublishExamDto,
+        );
 
-        expect(examsService.publishExam).toHaveBeenCalledWith('exam-2', mockPublishExamDto);
+        expect(examsService.publishExam).toHaveBeenCalledWith(
+          'exam-2',
+          mockPublishExamDto,
+        );
         expect(result).toEqual(publishedProctoredExam);
       });
 
       it('should handle publishing exam without questions', async () => {
-        examsService.publishExam.mockRejectedValue(new BadRequestException('Cannot publish exam without questions'));
+        examsService.publishExam.mockRejectedValue(
+          new BadRequestException('Cannot publish exam without questions'),
+        );
 
-        await expect(controller.publishExam('exam-1', mockPublishExamDto)).rejects.toThrow(BadRequestException);
-        expect(examsService.publishExam).toHaveBeenCalledWith('exam-1', mockPublishExamDto);
+        await expect(
+          controller.publishExam('exam-1', mockPublishExamDto),
+        ).rejects.toThrow(BadRequestException);
+        expect(examsService.publishExam).toHaveBeenCalledWith(
+          'exam-1',
+          mockPublishExamDto,
+        );
       });
 
       it('should handle publishing practicum exam without rubrics', async () => {
-        examsService.publishExam.mockRejectedValue(new BadRequestException('Practicum exams must have at least one rubric before publishing'));
+        examsService.publishExam.mockRejectedValue(
+          new BadRequestException(
+            'Practicum exams must have at least one rubric before publishing',
+          ),
+        );
 
-        await expect(controller.publishExam('exam-1', mockPublishExamDto)).rejects.toThrow(BadRequestException);
-        expect(examsService.publishExam).toHaveBeenCalledWith('exam-1', mockPublishExamDto);
+        await expect(
+          controller.publishExam('exam-1', mockPublishExamDto),
+        ).rejects.toThrow(BadRequestException);
+        expect(examsService.publishExam).toHaveBeenCalledWith(
+          'exam-1',
+          mockPublishExamDto,
+        );
       });
 
       it('should handle publishing proctored exam without difficulty levels', async () => {
-        examsService.publishExam.mockRejectedValue(new BadRequestException('All questions must have difficulty levels for Proctored and Practice Assignment exams'));
+        examsService.publishExam.mockRejectedValue(
+          new BadRequestException(
+            'All questions must have difficulty levels for Proctored and Practice Assignment exams',
+          ),
+        );
 
-        await expect(controller.publishExam('exam-2', mockPublishExamDto)).rejects.toThrow(BadRequestException);
-        expect(examsService.publishExam).toHaveBeenCalledWith('exam-2', mockPublishExamDto);
+        await expect(
+          controller.publishExam('exam-2', mockPublishExamDto),
+        ).rejects.toThrow(BadRequestException);
+        expect(examsService.publishExam).toHaveBeenCalledWith(
+          'exam-2',
+          mockPublishExamDto,
+        );
       });
     });
   });
-}); 
+});

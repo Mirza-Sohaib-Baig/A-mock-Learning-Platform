@@ -73,4 +73,3 @@ export class Organization {
     this.updatedAt = new Date();
   }
 }
-

@@ -1,13 +1,13 @@
 import {
-    Column,
-    CreateDateColumn,
-    Entity,
-    Index,
-    JoinColumn,
-    ManyToOne,
-    PrimaryGeneratedColumn,
-    Unique,
-    UpdateDateColumn,
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+  Unique,
+  UpdateDateColumn,
 } from 'typeorm';
 import { Course } from '../../courses/entities/course.entity';
 import { User } from '../../users/entities/user.entity';
@@ -389,7 +389,7 @@ export class UnifiedCourseProgress {
   ) {
     // Use moduleSlug + lessonSlug as key if moduleSlug is provided
     const key = moduleSlug ? `${moduleSlug}:${lessonSlug}` : lessonSlug;
-    
+
     if (!this.lessonProgress[key]) {
       this.lessonProgress[key] = {
         completionStatus: UnifiedCompletionStatus.NOT_STARTED,
@@ -464,7 +464,7 @@ export class UnifiedCourseProgress {
 
     // Use totalLessons from course manifest, not just started lessons
     const totalLessons = this.totalLessons || lessons.length;
-    
+
     const progress = Math.round((completedLessons / totalLessons) * 100);
     // Ensure we never return NaN
     return isNaN(progress) ? 0 : progress;
@@ -474,20 +474,23 @@ export class UnifiedCourseProgress {
     this.overallProgressPercentage = this.calculateOverallProgress();
 
     const lessons = Object.values(this.lessonProgress);
-    
+
     // Don't update totalLessons here - it should come from course manifest
     // this.totalLessons = lessons.length; // REMOVED - this was the bug!
-    
+
     this.completedLessons = lessons.filter(
       (l) => l.completionStatus === UnifiedCompletionStatus.COMPLETED,
     ).length;
     this.inProgressLessons = lessons.filter(
       (l) => l.completionStatus === UnifiedCompletionStatus.IN_PROGRESS,
     ).length;
-    
+
     // Calculate not started lessons as total - completed - in progress
     // Ensure notStartedLessons never goes negative (database constraint)
-    this.notStartedLessons = Math.max(0, this.totalLessons - this.completedLessons - this.inProgressLessons);
+    this.notStartedLessons = Math.max(
+      0,
+      this.totalLessons - this.completedLessons - this.inProgressLessons,
+    );
 
     this.totalTimeSpent = lessons.reduce(
       (sum, lesson) => sum + (lesson.timeSpent || 0),

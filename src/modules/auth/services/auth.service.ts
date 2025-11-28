@@ -12,14 +12,13 @@ import { User } from 'src/modules/users/entities/user.entity';
 import { CreateUserDto } from 'src/modules/users/dto/create-user.dto';
 import { RolesService } from 'src/modules/roles/services/roles.service';
 
-
 @Injectable()
 export class AuthService {
   constructor(
     private userService: UsersService,
     private jwtService: JwtService,
     private roleService: RolesService,
-  ) { }
+  ) {}
 
   async validateUser(email: string, password: string): Promise<any> {
     // Check if fields are provided
@@ -53,9 +52,11 @@ export class AuthService {
   async login(user: User): Promise<LoginResponseDto> {
     // Update user's last active timestamp
     await this.userService.updateLastActive(user.userId);
-    
+
     const rolePermissions =
-      user.roles?.flatMap((role) => role.permissions || []).map((perm) => perm.name) ?? [];
+      user.roles
+        ?.flatMap((role) => role.permissions || [])
+        .map((perm) => perm.name) ?? [];
 
     const uniquePermissions = Array.from(new Set(rolePermissions)); // remove duplicates
 
@@ -89,7 +90,6 @@ export class AuthService {
     const user = await this.userService.create(signupDto);
     return this.login(user);
   }
-
 
   // New method for OAuth login
   async loginOAuthUser(oauthUser: any) {
@@ -133,8 +133,8 @@ export class AuthService {
         ...new Set([
           ...user.permissions.map((p) => p.name),
           ...user.roles.flatMap((r) => r.permissions.map((p) => p.name)),
-        ])
-      ]
+        ]),
+      ],
     };
   }
 
@@ -150,7 +150,7 @@ export class AuthService {
       email: user.email,
       username: user.username,
       roles: user.roles?.map((role) => role.name) ?? [],
-      userOrganizations: [] // Will be loaded by JWT strategy
+      userOrganizations: [], // Will be loaded by JWT strategy
     };
   }
 }

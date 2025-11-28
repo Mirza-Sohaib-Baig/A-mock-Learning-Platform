@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 import { Course } from '../../../courses/entities/course.entity';
@@ -259,7 +263,8 @@ export class LearnerCoursesService {
 
         // Check if lesson is completed
         const isLessonCompleted =
-          lessonProgress?.completionStatus === UnifiedCompletionStatus.COMPLETED;
+          lessonProgress?.completionStatus ===
+          UnifiedCompletionStatus.COMPLETED;
 
         // Lock lesson if previous lesson not completed or module is locked
         const isLessonLocked = isModuleLocked || !previousLessonCompleted;
@@ -319,18 +324,20 @@ export class LearnerCoursesService {
       modules: manifest.modules.map((module: any) => ({
         ...module,
         isLocked: moduleLocks.get(module.slug) || false,
-        lessons: module.lessons?.map((lesson: any) => ({
-          ...lesson,
-          isLocked: lessonLocks.get(lesson.slug) || false,
-          files: lesson.files?.map((file: any) => {
-            const fileKey =
-              file.path || `${module.slug}/${lesson.slug}/${file.title}`;
-            return {
-              ...file,
-              isLocked: fileLocks.get(fileKey) || false,
-            };
-          }) || [],
-        })) || [],
+        lessons:
+          module.lessons?.map((lesson: any) => ({
+            ...lesson,
+            isLocked: lessonLocks.get(lesson.slug) || false,
+            files:
+              lesson.files?.map((file: any) => {
+                const fileKey =
+                  file.path || `${module.slug}/${lesson.slug}/${file.title}`;
+                return {
+                  ...file,
+                  isLocked: fileLocks.get(fileKey) || false,
+                };
+              }) || [],
+          })) || [],
       })),
     };
 
@@ -1378,30 +1385,29 @@ export class LearnerCoursesService {
       TenantFilterUtils.getOrganizationQueryBuilderConditions(
         queryBuilder,
         user,
-        'course.organizationId'
+        'course.organizationId',
       );
     }
 
-    return queryBuilder
-      .select([
-        'course.courseId',
-        'course.title',
-        'course.description',
-        'course.imageUrl',
-        'course.duration',
-        'course.level',
-        'course.language',
-        'course.deliveryMode',
-        'course.bucketUrl',
-        'course.githubRepoUrl',
-        'course.dateCreated',
-        'course.updatedAt',
-        'course.manifest',
-        'instructor.userId',
-        'instructor.firstName',
-        'instructor.lastName',
-        'instructor.email',
-      ]);
+    return queryBuilder.select([
+      'course.courseId',
+      'course.title',
+      'course.description',
+      'course.imageUrl',
+      'course.duration',
+      'course.level',
+      'course.language',
+      'course.deliveryMode',
+      'course.bucketUrl',
+      'course.githubRepoUrl',
+      'course.dateCreated',
+      'course.updatedAt',
+      'course.manifest',
+      'instructor.userId',
+      'instructor.firstName',
+      'instructor.lastName',
+      'instructor.email',
+    ]);
   }
 
   /**
@@ -1880,8 +1886,11 @@ export class LearnerCoursesService {
     }
 
     try {
-      const fileContent = await this.spacesService.getFile(bucketName, filePath);
-      
+      const fileContent = await this.spacesService.getFile(
+        bucketName,
+        filePath,
+      );
+
       // Automatically track current position when a file is accessed (non-blocking)
       if (userId) {
         this.trackFileAccess(courseId, filePath, userId).catch((error) => {
@@ -1889,7 +1898,7 @@ export class LearnerCoursesService {
           console.error('Failed to track file access:', error);
         });
       }
-      
+
       return fileContent;
     } catch (error) {
       // Handle specific error types

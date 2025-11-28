@@ -3,7 +3,7 @@ import { Request, Response, NextFunction } from 'express';
 
 /**
  * SCORM CORS Middleware
- * 
+ *
  * Handles CORS headers for SCORM content delivery.
  * SCORM content may be served from different domains (e.g., CDN, DigitalOcean Spaces)
  * and needs proper CORS configuration to communicate with the LMS API.
@@ -15,7 +15,7 @@ export class ScormCorsMiddleware implements NestMiddleware {
   use(req: Request, res: Response, next: NextFunction) {
     // Set CORS headers for SCORM API
     const origin = req.headers.origin || '*';
-    
+
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader(
@@ -41,7 +41,10 @@ export class ScormCorsMiddleware implements NestMiddleware {
     }
 
     // Log SCORM API requests
-    if (req.path.includes('/scorm-api') || req.path.includes('/scorm-launcher')) {
+    if (
+      req.path.includes('/scorm-api') ||
+      req.path.includes('/scorm-launcher')
+    ) {
       this.logger.debug(
         `SCORM request: ${req.method} ${req.path} from origin: ${origin}`,
       );
@@ -63,5 +66,3 @@ export function applyScormCorsMiddleware(routes: string[]): {
     routes,
   };
 }
-
-

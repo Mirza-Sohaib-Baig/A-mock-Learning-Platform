@@ -9,4 +9,3 @@ export class CreateSupportTicketCommentDto {
   @IsBoolean()
   isInternal?: boolean;
 }
-

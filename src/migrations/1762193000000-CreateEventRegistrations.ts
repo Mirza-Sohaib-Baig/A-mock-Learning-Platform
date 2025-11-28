@@ -1,11 +1,15 @@
-import { MigrationInterface, QueryRunner } from "typeorm";
+import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateEventRegistrations1762193000000 implements MigrationInterface {
-    name = 'CreateEventRegistrations1762193000000'
+export class CreateEventRegistrations1762193000000
+  implements MigrationInterface
+{
+  name = 'CreateEventRegistrations1762193000000';
 
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`CREATE TYPE "public"."event_registrations_status_enum" AS ENUM('registered','waitlisted','cancelled','attended','no_show')`);
-        await queryRunner.query(`
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(
+      `CREATE TYPE "public"."event_registrations_status_enum" AS ENUM('registered','waitlisted','cancelled','attended','no_show')`,
+    );
+    await queryRunner.query(`
           CREATE TABLE "event_registrations" (
             "id" uuid NOT NULL DEFAULT gen_random_uuid(),
             "event_id" uuid NOT NULL,
@@ -19,16 +23,20 @@ export class CreateEventRegistrations1762193000000 implements MigrationInterface
             CONSTRAINT "FK_event_reg_user" FOREIGN KEY ("user_id") REFERENCES "lms_user"("user_id") ON DELETE CASCADE
           )
         `);
-        await queryRunner.query(`CREATE INDEX "IDX_event_reg_user" ON "event_registrations" ("user_id","status")`);
-        await queryRunner.query(`CREATE INDEX "IDX_event_reg_event" ON "event_registrations" ("event_id")`);
-    }
+    await queryRunner.query(
+      `CREATE INDEX "IDX_event_reg_user" ON "event_registrations" ("user_id","status")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_event_reg_event" ON "event_registrations" ("event_id")`,
+    );
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_event_reg_event"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_event_reg_user"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "event_registrations"`);
-        await queryRunner.query(`DROP TYPE IF EXISTS "public"."event_registrations_status_enum"`);
-    }
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_event_reg_event"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_event_reg_user"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "event_registrations"`);
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."event_registrations_status_enum"`,
+    );
+  }
 }
-
-

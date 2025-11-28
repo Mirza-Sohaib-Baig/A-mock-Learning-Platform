@@ -1,4 +1,10 @@
-import { Entity, Column, PrimaryGeneratedColumn, CreateDateColumn, UpdateDateColumn } from 'typeorm';
+import {
+  Entity,
+  Column,
+  PrimaryGeneratedColumn,
+  CreateDateColumn,
+  UpdateDateColumn,
+} from 'typeorm';
 
 @Entity('assignment_instance')
 export class AssignmentInstance {
@@ -26,31 +32,31 @@ export class AssignmentInstance {
   @Column({ name: 'score', type: 'integer', nullable: true })
   score: number | null;
 
-  @Column({ 
-    name: 'requirement_submissions', 
-    type: 'jsonb', 
-    nullable: true 
+  @Column({
+    name: 'requirement_submissions',
+    type: 'jsonb',
+    nullable: true,
   })
   requirementSubmissions: any;
 
-  @Column({ 
-    name: 'submission_status', 
-    type: 'varchar', 
-    default: 'draft' 
+  @Column({
+    name: 'submission_status',
+    type: 'varchar',
+    default: 'draft',
   })
   submissionStatus: 'draft' | 'submitted' | 'graded' | 'returned';
 
-  @Column({ 
-    name: 'submission_metadata', 
-    type: 'jsonb', 
-    nullable: true 
+  @Column({
+    name: 'submission_metadata',
+    type: 'jsonb',
+    nullable: true,
   })
   submissionMetadata: any;
 
-  @Column({ 
-    name: 'grading_info', 
-    type: 'jsonb', 
-    nullable: true 
+  @Column({
+    name: 'grading_info',
+    type: 'jsonb',
+    nullable: true,
   })
   gradingInfo: any;
 

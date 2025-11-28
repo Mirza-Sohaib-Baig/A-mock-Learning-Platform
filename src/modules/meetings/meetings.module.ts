@@ -9,5 +9,3 @@ import { MicrosoftTeamsService } from './services/microsoft-teams.service';
   exports: [ZoomService, MicrosoftTeamsService],
 })
 export class MeetingsModule {}
-
-

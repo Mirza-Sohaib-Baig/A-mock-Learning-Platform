@@ -64,4 +64,3 @@ export class LearnerActivity {
   @JoinColumn({ name: 'courseId' })
   course: Course;
 }
-

@@ -53,10 +53,16 @@ export class UserOrganization {
   @JoinColumn([{ name: 'user_id', referencedColumnName: 'userId' }])
   user: User;
 
-  @ManyToOne(() => Organization, (organization) => organization.userOrganizations, {
-    onDelete: 'CASCADE',
-  })
-  @JoinColumn([{ name: 'organization_id', referencedColumnName: 'organizationId' }])
+  @ManyToOne(
+    () => Organization,
+    (organization) => organization.userOrganizations,
+    {
+      onDelete: 'CASCADE',
+    },
+  )
+  @JoinColumn([
+    { name: 'organization_id', referencedColumnName: 'organizationId' },
+  ])
   organization: Organization;
 
   @BeforeInsert()
@@ -74,4 +80,3 @@ export class UserOrganization {
     this.updatedAt = new Date();
   }
 }
-

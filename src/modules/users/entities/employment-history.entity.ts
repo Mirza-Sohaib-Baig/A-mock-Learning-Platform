@@ -1,5 +1,11 @@
-import { Column, Entity, PrimaryGeneratedColumn, ManyToOne, JoinColumn } from "typeorm";
-import { User } from "./user.entity";
+import {
+  Column,
+  Entity,
+  PrimaryGeneratedColumn,
+  ManyToOne,
+  JoinColumn,
+} from 'typeorm';
+import { User } from './user.entity';
 
 export enum EmploymentType {
   FULL_TIME = 'Full Time',
@@ -49,10 +55,21 @@ export class EmploymentHistory {
   @Column({ type: 'varchar', nullable: true, name: 'location' })
   location: string | null;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, name: 'salary' })
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+    name: 'salary',
+  })
   salary: number | null;
 
-  @Column({ type: 'varchar', nullable: true, name: 'salary_currency', default: 'USD' })
+  @Column({
+    type: 'varchar',
+    nullable: true,
+    name: 'salary_currency',
+    default: 'USD',
+  })
   salaryCurrency: string | null;
 
   @Column({ type: 'text', nullable: true, name: 'description' })
@@ -64,9 +81,18 @@ export class EmploymentHistory {
   @Column({ type: 'int', default: 1, name: 'sort_order' })
   sortOrder: number;
 
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP', name: 'created_at' })
+  @Column({
+    type: 'timestamp',
+    default: () => 'CURRENT_TIMESTAMP',
+    name: 'created_at',
+  })
   createdAt: Date;
 
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP', onUpdate: 'CURRENT_TIMESTAMP', name: 'updated_at' })
+  @Column({
+    type: 'timestamp',
+    default: () => 'CURRENT_TIMESTAMP',
+    onUpdate: 'CURRENT_TIMESTAMP',
+    name: 'updated_at',
+  })
   updatedAt: Date;
-} 
+}

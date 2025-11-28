@@ -83,7 +83,7 @@ describe('UserUtilsService', () => {
 
     it('should handle special characters', () => {
       const firstName = 'Jean-Pierre';
-      const lastName = 'O\'Connor';
+      const lastName = "O'Connor";
       const result = service.generateUsername(firstName, lastName);
 
       // Should handle special characters appropriately
@@ -138,14 +138,16 @@ describe('UserUtilsService', () => {
     });
 
     it('should generate multiple passwords with different patterns', () => {
-      const passwords = Array.from({ length: 10 }, () => service.generatePassword());
+      const passwords = Array.from({ length: 10 }, () =>
+        service.generatePassword(),
+      );
 
       // All passwords should be unique
       const uniquePasswords = new Set(passwords);
       expect(uniquePasswords.size).toBe(10);
 
       // All passwords should meet the requirements
-      passwords.forEach(password => {
+      passwords.forEach((password) => {
         expect(password).toHaveLength(12);
         expect(password).toMatch(/[A-Z]/);
         expect(password).toMatch(/[a-z]/);
@@ -154,4 +156,4 @@ describe('UserUtilsService', () => {
       });
     });
   });
-}); 
+});

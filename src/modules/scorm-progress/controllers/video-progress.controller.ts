@@ -22,7 +22,10 @@ import {
   ApiBearerAuth,
   ApiBody,
 } from '@nestjs/swagger';
-import { VideoAnalyticsService, VideoProgressEvent } from '../services/video-analytics.service';
+import {
+  VideoAnalyticsService,
+  VideoProgressEvent,
+} from '../services/video-analytics.service';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { Request as ExpressRequest } from 'express';
 import { Req } from '@nestjs/common';
@@ -150,7 +153,9 @@ export class VideoProgressController {
 
     // Validate required fields
     if (!dto.courseId || !dto.lessonSlug || !dto.playbackId) {
-      throw new BadRequestException('Missing required fields: courseId, lessonSlug, playbackId');
+      throw new BadRequestException(
+        'Missing required fields: courseId, lessonSlug, playbackId',
+      );
     }
 
     if (dto.currentTime < 0 || dto.duration <= 0) {
@@ -158,7 +163,9 @@ export class VideoProgressController {
     }
 
     if (dto.progressPercentage < 0 || dto.progressPercentage > 100) {
-      throw new BadRequestException('Progress percentage must be between 0 and 100');
+      throw new BadRequestException(
+        'Progress percentage must be between 0 and 100',
+      );
     }
 
     const progressEvent: VideoProgressEvent = {
@@ -183,7 +190,8 @@ export class VideoProgressController {
       message: 'Video progress tracked successfully',
       data: {
         progressPercentage: dto.progressPercentage,
-        completionStatus: dto.progressPercentage >= 95 ? 'completed' : 'in_progress',
+        completionStatus:
+          dto.progressPercentage >= 95 ? 'completed' : 'in_progress',
         engagementScore: this.calculateEngagementScore(progressEvent),
       },
     };
@@ -239,7 +247,9 @@ export class VideoProgressController {
     }
 
     if (!courseId || !lessonSlug) {
-      throw new BadRequestException('Missing required query parameters: courseId, lessonSlug');
+      throw new BadRequestException(
+        'Missing required query parameters: courseId, lessonSlug',
+      );
     }
 
     const analytics = await this.videoAnalyticsService.getVideoAnalytics(
@@ -307,7 +317,9 @@ export class VideoProgressController {
     }
 
     if (!courseId || !lessonSlug) {
-      throw new BadRequestException('Missing required query parameters: courseId, lessonSlug');
+      throw new BadRequestException(
+        'Missing required query parameters: courseId, lessonSlug',
+      );
     }
 
     const bookmark = await this.videoAnalyticsService.getVideoBookmark(
@@ -358,7 +370,9 @@ export class VideoProgressController {
     }
 
     if (!dto.courseId || !dto.lessonSlug || !dto.playbackId) {
-      throw new BadRequestException('Missing required fields: courseId, lessonSlug, playbackId');
+      throw new BadRequestException(
+        'Missing required fields: courseId, lessonSlug, playbackId',
+      );
     }
 
     if (dto.currentTime < 0 || dto.duration <= 0) {
@@ -390,7 +404,8 @@ export class VideoProgressController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Test video progress endpoint',
-    description: 'Simple test endpoint to verify the video progress API is working',
+    description:
+      'Simple test endpoint to verify the video progress API is working',
   })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -416,20 +431,20 @@ export class VideoProgressController {
    */
   private calculateEngagementScore(progressEvent: VideoProgressEvent): number {
     let score = 0;
-    
+
     // Base score from progress percentage
     score += progressEvent.progressPercentage * 0.6;
-    
+
     // Bonus for completion
     if (progressEvent.eventType === 'complete') {
       score += 20;
     }
-    
+
     // Bonus for seeking (indicates active engagement)
     if (progressEvent.eventType === 'seek') {
       score += 10;
     }
-    
+
     return Math.min(score, 100);
   }
 }

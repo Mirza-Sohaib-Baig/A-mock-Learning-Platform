@@ -21,7 +21,9 @@ export class CreateTimeslotDto {
     example: '2024-03-15',
   })
   @IsNotEmpty()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Date must be in YYYY-MM-DD format' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Date must be in YYYY-MM-DD format',
+  })
   date: string;
 
   @ApiProperty({
@@ -70,16 +72,16 @@ export class CreateMultipleTimeslotsDto {
         startTime: '10:00',
         endTime: '12:00',
         maxCapacity: 30,
-        status: 'available'
+        status: 'available',
       },
       {
         date: '2024-03-15',
         startTime: '14:00',
         endTime: '16:00',
         maxCapacity: 25,
-        status: 'available'
-      }
-    ]
+        status: 'available',
+      },
+    ],
   })
   @IsArray()
   @ArrayMinSize(1, { message: 'At least one timeslot must be provided' })
@@ -113,7 +115,7 @@ export class BulkTimeslotGenerationDto {
   startTime: string;
 
   @ApiProperty({
-    description: 'End time for each day (24-hour format)', 
+    description: 'End time for each day (24-hour format)',
     example: '17:00',
   })
   @IsNotEmpty()

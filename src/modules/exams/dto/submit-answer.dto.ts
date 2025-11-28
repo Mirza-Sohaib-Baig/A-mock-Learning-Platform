@@ -11,7 +11,7 @@ export class SubmitAnswerDto {
   questionId: string;
 
   @ApiProperty({
-    description: 'User\'s answer - format depends on question type',
+    description: "User's answer - format depends on question type",
     example: 'option_b',
   })
   @IsNotEmpty()
@@ -35,4 +35,3 @@ export class SubmitAnswerDto {
   @Min(0)
   timeSpent?: number;
 }
-

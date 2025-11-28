@@ -22,6 +22,10 @@ import {
   ExamInstance,
   ExamInstanceStatus,
 } from '../entities/exam-instance.entity';
+import {
+  ExamAttempt,
+  ExamAttemptStatus,
+} from '../entities/exam-attempt.entity';
 import { CourseProgress } from '../../learner/resources/entities/course-progress.entity';
 import { Course } from '../../courses/entities/course.entity';
 import {
@@ -42,6 +46,11 @@ import { NavigateExamDto } from '../dto/navigate-exam.dto';
 import { SubmitExamDto, ExamResultResponseDto } from '../dto/submit-exam.dto';
 import { ExamSessionResponseDto } from '../dto/exam-question-response.dto';
 import { ExamSummaryDto } from '../dto/exam-summary.dto';
+import { StartExamAttemptDto } from '../dto/start-exam-attempt.dto';
+import {
+  StartExamAttemptResponseDto,
+  ExamAttemptsSummaryDto,
+} from '../dto/exam-attempts-response.dto';
 import {
   TimeslotPaginationDto,
   TimeslotSortBy,
@@ -77,6 +86,8 @@ export class ExamsService {
     private readonly courseProgressRepository: Repository<CourseProgress>,
     @InjectRepository(CourseEnrollment)
     private readonly courseEnrollmentRepository: Repository<CourseEnrollment>,
+    @InjectRepository(ExamAttempt)
+    private readonly examAttemptRepository: Repository<ExamAttempt>,
     private readonly dataSource: DataSource,
     private readonly questionLibraryService: QuestionLibraryService,
   ) {}
@@ -3362,9 +3373,10 @@ export class ExamsService {
         return {
           bookingId: booking.bookingId,
           status: booking.status,
-          bookingDate: booking.bookingDate instanceof Date
-            ? booking.bookingDate.toISOString()
-            : booking.bookingDate, // Will be converted by TimezoneInterceptor
+          bookingDate:
+            booking.bookingDate instanceof Date
+              ? booking.bookingDate.toISOString()
+              : booking.bookingDate, // Will be converted by TimezoneInterceptor
           questionCount,
           canStart,
           canCancel,
@@ -3390,9 +3402,10 @@ export class ExamsService {
           timeslot: booking.timeslot
             ? {
                 timeslotId: booking.timeslot.timeslotId,
-                date: typeof booking.timeslot.date === 'string'
-                  ? booking.timeslot.date
-                  : booking.timeslot.date.toISOString().split('T')[0], // Will be converted by TimezoneInterceptor
+                date:
+                  typeof booking.timeslot.date === 'string'
+                    ? booking.timeslot.date
+                    : booking.timeslot.date.toISOString().split('T')[0], // Will be converted by TimezoneInterceptor
                 startTime: booking.timeslot.startTime,
                 endTime: booking.timeslot.endTime,
                 status: booking.timeslot.status,
@@ -3767,9 +3780,10 @@ export class ExamsService {
           return {
             bookingId: booking.bookingId,
             status: booking.status,
-            bookingDate: booking.bookingDate instanceof Date
-              ? booking.bookingDate.toISOString()
-              : booking.bookingDate, // Will be converted by TimezoneInterceptor
+            bookingDate:
+              booking.bookingDate instanceof Date
+                ? booking.bookingDate.toISOString()
+                : booking.bookingDate, // Will be converted by TimezoneInterceptor
             course: {
               courseId: booking.course.courseId,
               title: booking.course.title || 'Untitled Course',
@@ -3788,9 +3802,10 @@ export class ExamsService {
             },
             timeslot: {
               timeslotId: booking.timeslotId, // Use the booking's timeslotId directly
-              date: typeof timeslot.date === 'string'
-                ? timeslot.date
-                : timeslot.date.toISOString().split('T')[0], // Will be converted by TimezoneInterceptor
+              date:
+                typeof timeslot.date === 'string'
+                  ? timeslot.date
+                  : timeslot.date.toISOString().split('T')[0], // Will be converted by TimezoneInterceptor
               startTime: timeslot.startTime,
               endTime: timeslot.endTime,
               status: timeslot.status,
@@ -4831,6 +4846,19 @@ export class ExamsService {
         instance.exam.maxAttempts - totalAttempts,
       );
 
+      // Fetch active booking for this user and exam (needed for retake)
+      let activeBookingId: string | undefined;
+      if (!instance.passed && remainingAttempts > 0) {
+        const activeBooking = await this.bookingRepository.findOne({
+          where: {
+            userId,
+            examId: instance.examId,
+            status: BookingStatus.BOOKED,
+          },
+        });
+        activeBookingId = activeBooking?.bookingId;
+      }
+
       return {
         instanceId: instance.instanceId,
         exam: {
@@ -4863,6 +4891,7 @@ export class ExamsService {
           canRetake: !instance.passed && remainingAttempts > 0,
           remainingAttempts,
           canViewAnswers: true,
+          bookingId: activeBookingId,
         },
       };
     } catch (error) {
@@ -4929,17 +4958,56 @@ export class ExamsService {
           const gradingInfo = instance.grading?.[question.questionId];
           const userAnswerInfo = instance.answers?.[question.questionId];
 
+          // Normalize correctAnswer shape by question type
+          let normalizedCorrectAnswer: any = null;
+          if (question.correctAnswer) {
+            if (question.questionType === 'true_false') {
+              // Expect a single value representing True/False
+              // Accept various stored formats and normalize to a simple value
+              const raw = question.correctAnswer;
+              let val: string | boolean | null = null;
+              if (typeof raw === 'string') {
+                const s = raw.trim().toLowerCase();
+                val = s === 'true' || s === 't' || s === 'a' ? 'True' : s === 'false' || s === 'f' || s === 'b' ? 'False' : null;
+              } else if (typeof raw === 'boolean') {
+                val = raw ? 'True' : 'False';
+              } else if (Array.isArray(raw)) {
+                // Take first element and normalize
+                const first = (raw[0] ?? '').toString().trim().toLowerCase();
+                val = first === 'true' || first === 't' || first === 'a' ? 'True' : first === 'false' || first === 'f' || first === 'b' ? 'False' : null;
+              } else if (raw && typeof raw === 'object' && 'answer' in raw) {
+                const ans = (raw.answer ?? '').toString().trim().toLowerCase();
+                val = ans === 'true' || ans === 't' || ans === 'a' ? 'True' : ans === 'false' || ans === 'f' || ans === 'b' ? 'False' : null;
+              }
+              normalizedCorrectAnswer = val ? { answer: val, explanation: question.explanation || '' } : null;
+            } else if (question.questionType === 'multiple_choice') {
+              // Keep existing structure (could be single or array)
+              normalizedCorrectAnswer = question.correctAnswer;
+            } else {
+              // Default passthrough
+              normalizedCorrectAnswer = question.correctAnswer;
+            }
+          }
+
           return {
             questionId: question.questionId,
             order: examQuestion.order,
             questionText: question.questionText,
             questionType: question.questionType,
-            options: question.options,
+            options:
+              question.questionType === 'true_false'
+                ? {
+                    A:
+                      (question.options?.A ?? 'True') || 'True',
+                    B:
+                      (question.options?.B ?? 'False') || 'False',
+                  }
+                : question.options,
             maxPoints: examQuestion.points,
             pointsEarned: gradingInfo?.points || 0,
             userAnswer:
               gradingInfo?.userAnswer || userAnswerInfo?.answer || null,
-            correctAnswer: question.correctAnswer,
+            correctAnswer: normalizedCorrectAnswer,
             isCorrect: gradingInfo?.isCorrect || false,
             explanation: question.explanation || undefined,
             timeSpent: gradingInfo?.timeSpent || userAnswerInfo?.timeSpent || 0,
@@ -6013,6 +6081,262 @@ export class ExamsService {
       );
     } finally {
       await queryRunner.release();
+    }
+  }
+
+  // ===== Exam Attempt Management =====
+
+  /**
+   * Start a new exam attempt with atomic transaction-based limit enforcement
+   * @param examId - The ID of the exam
+   * @param userId - The ID of the user starting the attempt
+   * @param startExamAttemptDto - Optional booking information
+   * @returns The created attempt details
+   * @throws ConflictException if max attempts reached
+   * @throws NotFoundException if exam not found
+   * @throws BadRequestException if exam is not published or booking validation fails
+   */
+  async startExamAttempt(
+    examId: string,
+    userId: string,
+    startExamAttemptDto: StartExamAttemptDto = {},
+  ): Promise<StartExamAttemptResponseDto> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // Step 1: Find and lock the exam for this operation
+      const exam = await queryRunner.manager.findOne(Exam, {
+        where: { examId },
+      });
+
+      if (!exam) {
+        throw new NotFoundException(`Exam with ID ${examId} not found`);
+      }
+
+      // Step 2: Verify exam is published
+      if (exam.status !== ExamStatus.PUBLISHED) {
+        throw new BadRequestException(
+          'Cannot start attempt for exam that is not published',
+        );
+      }
+
+      // Step 3: Check booking validation if bookingId provided
+      if (startExamAttemptDto.bookingId) {
+        const booking = await queryRunner.manager.findOne(ExamBooking, {
+          where: {
+            bookingId: startExamAttemptDto.bookingId,
+            userId,
+            examId,
+          },
+          relations: ['timeslot'],
+        });
+
+        if (!booking) {
+          throw new BadRequestException(
+            'Booking not found or does not belong to this user',
+          );
+        }
+
+        if (booking.status === BookingStatus.CANCELLED) {
+          throw new BadRequestException('Cannot use a cancelled booking');
+        }
+
+        // Validate timeslot timing if applicable
+        if (booking.timeslot) {
+          const now = new Date();
+          const slotDate = new Date(booking.timeslot.date);
+          const [startHour, startMinute] = booking.timeslot.startTime
+            .split(':')
+            .map(Number);
+          const [endHour, endMinute] = booking.timeslot.endTime
+            .split(':')
+            .map(Number);
+
+          const slotStart = new Date(slotDate);
+          slotStart.setHours(startHour, startMinute, 0, 0);
+
+          const slotEnd = new Date(slotDate);
+          slotEnd.setHours(endHour, endMinute, 0, 0);
+
+          if (now < slotStart || now > slotEnd) {
+            throw new BadRequestException(
+              'Current time is outside the booked timeslot window',
+            );
+          }
+        }
+      }
+
+      // Step 4: Count existing attempts (using SELECT FOR UPDATE to lock rows)
+      const existingAttempts = await queryRunner.manager
+        .createQueryBuilder(ExamAttempt, 'attempt')
+        .where('attempt.examId = :examId', { examId })
+        .andWhere('attempt.userId = :userId', { userId })
+        .setLock('pessimistic_write')
+        .getCount();
+
+      // Step 5: Check if max attempts reached (unless unlimited)
+      const maxAttempts = exam.maxAttempts;
+      const isUnlimited = maxAttempts === null || maxAttempts === -1;
+
+      if (!isUnlimited && existingAttempts >= maxAttempts) {
+        throw new ConflictException(
+          `Maximum number of attempts (${maxAttempts}) reached for this exam`,
+        );
+      }
+
+      // Step 6: Create new attempt
+      const attemptNumber = existingAttempts + 1;
+      const newAttempt = queryRunner.manager.create(ExamAttempt, {
+        examId,
+        userId,
+        bookingId: startExamAttemptDto.bookingId || null,
+        attemptNumber,
+        status: ExamAttemptStatus.IN_PROGRESS,
+        startedAt: new Date(),
+      });
+
+      const savedAttempt = await queryRunner.manager.save(
+        ExamAttempt,
+        newAttempt,
+      );
+
+      // Step 7: Commit transaction
+      await queryRunner.commitTransaction();
+
+      this.logger.log(
+        `User ${userId} started attempt ${attemptNumber} for exam ${examId} (attempt ID: ${savedAttempt.id})`,
+      );
+
+      // Step 8: Return response
+      return {
+        attemptId: savedAttempt.id,
+        attemptNumber: savedAttempt.attemptNumber,
+        examId: exam.examId,
+        examCategory: exam.examCategory,
+        examSubtype: exam.examSubtype,
+        startedAt: savedAttempt.startedAt,
+      };
+    } catch (error) {
+      // Rollback on any error
+      await queryRunner.rollbackTransaction();
+
+      this.logger.error(
+        `Failed to start exam attempt for exam ${examId}, user ${userId}: ${error.message}`,
+        error.stack,
+      );
+
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException ||
+        error instanceof ConflictException
+      ) {
+        throw error;
+      }
+
+      throw new InternalServerErrorException('Failed to start exam attempt');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  /**
+   * Get attempts summary for a user on a specific exam
+   * @param examId - The ID of the exam
+   * @param userId - The ID of the user
+   * @returns Summary of attempts made, max attempts, and remaining attempts
+   */
+  async getAttemptsSummary(
+    examId: string,
+    userId: string,
+  ): Promise<ExamAttemptsSummaryDto> {
+    try {
+      // Step 1: Verify exam exists
+      const exam = await this.examRepository.findOne({
+        where: { examId },
+      });
+
+      if (!exam) {
+        throw new NotFoundException(`Exam with ID ${examId} not found`);
+      }
+
+      // Step 2: Count user's attempts for this exam
+      const attemptsMade = await this.examAttemptRepository.count({
+        where: {
+          examId,
+          userId,
+        },
+      });
+
+      // Step 3: Calculate remaining attempts
+      const maxAttempts = exam.maxAttempts;
+      const isUnlimited = maxAttempts === null || maxAttempts === -1;
+
+      let remainingAttempts: number | null = null;
+      let canRetake = true;
+
+      if (!isUnlimited) {
+        remainingAttempts = Math.max(0, maxAttempts - attemptsMade);
+        canRetake = remainingAttempts > 0;
+      }
+
+      this.logger.log(
+        `Attempts summary for exam ${examId}, user ${userId}: ${attemptsMade}/${isUnlimited ? 'unlimited' : maxAttempts}`,
+      );
+
+      return {
+        attemptsMade,
+        maxAttempts: isUnlimited ? null : maxAttempts,
+        remainingAttempts,
+        canRetake,
+      };
+    } catch (error) {
+      this.logger.error(
+        `Failed to get attempts summary for exam ${examId}, user ${userId}: ${error.message}`,
+        error.stack,
+      );
+
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+
+      throw new InternalServerErrorException(
+        'Failed to get exam attempts summary',
+      );
+    }
+  }
+
+  /**
+   * Get all attempts for a specific user on an exam
+   * @param examId - The ID of the exam
+   * @param userId - The ID of the user
+   * @returns List of all attempts with details
+   */
+  async getUserExamAttempts(
+    examId: string,
+    userId: string,
+  ): Promise<ExamAttempt[]> {
+    try {
+      const attempts = await this.examAttemptRepository.find({
+        where: {
+          examId,
+          userId,
+        },
+        order: {
+          attemptNumber: 'ASC',
+        },
+      });
+
+      return attempts;
+    } catch (error) {
+      this.logger.error(
+        `Failed to get user exam attempts for exam ${examId}, user ${userId}: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to get user exam attempts',
+      );
     }
   }
 }

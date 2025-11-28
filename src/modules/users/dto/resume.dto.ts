@@ -2,14 +2,18 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsString, IsOptional, IsNotEmpty } from 'class-validator';
 
 // Custom validator for resume file types
-export const ResumeFileFilter = (req: any, file: Express.Multer.File, callback: any) => {
+export const ResumeFileFilter = (
+  req: any,
+  file: Express.Multer.File,
+  callback: any,
+) => {
   // Allowed file types for resumes
   const allowedMimeTypes = [
     'application/pdf',
     'application/msword',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'text/plain',
-    'application/rtf'
+    'application/rtf',
   ];
 
   const allowedExtensions = ['.pdf', '.doc', '.docx', '.txt', '.rtf'];
@@ -21,29 +25,36 @@ export const ResumeFileFilter = (req: any, file: Express.Multer.File, callback: 
   }
 
   // Check file extension as fallback
-  const fileExtension = file.originalname.toLowerCase().substring(file.originalname.lastIndexOf('.'));
+  const fileExtension = file.originalname
+    .toLowerCase()
+    .substring(file.originalname.lastIndexOf('.'));
   if (allowedExtensions.includes(fileExtension)) {
     callback(null, true);
     return;
   }
 
-  callback(new Error('Invalid file type. Only PDF, DOC, DOCX, TXT, and RTF files are allowed.'), false);
+  callback(
+    new Error(
+      'Invalid file type. Only PDF, DOC, DOCX, TXT, and RTF files are allowed.',
+    ),
+    false,
+  );
 };
 
 export class UploadResumeDto {
-  @ApiProperty({ 
-    description: 'Resume title/name', 
+  @ApiProperty({
+    description: 'Resume title/name',
     example: 'Software Engineer Resume 2025',
-    required: true 
+    required: true,
   })
   @IsNotEmpty()
   @IsString()
   title: string;
 
-  @ApiProperty({ 
-    description: 'Resume description or notes', 
+  @ApiProperty({
+    description: 'Resume description or notes',
     example: 'Updated resume with latest experience and skills',
-    required: false 
+    required: false,
   })
   @IsOptional()
   @IsString()
@@ -77,4 +88,4 @@ export class ResumeResponseDto {
 
   @ApiProperty({ description: 'Download URL' })
   downloadUrl: string;
-} 
+}

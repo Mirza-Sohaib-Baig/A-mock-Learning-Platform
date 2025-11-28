@@ -1,11 +1,11 @@
-import { MigrationInterface, QueryRunner } from "typeorm";
+import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class CreateCoreTables1754301749655 implements MigrationInterface {
-    name = 'CreateCoreTables1754301749655'
+  name = 'CreateCoreTables1754301749655';
 
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        // Create access_level table
-        await queryRunner.query(`
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    // Create access_level table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "access_level" (
                 "access_level_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "name" character varying NOT NULL,
@@ -28,8 +28,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create assignment table
-        await queryRunner.query(`
+    // Create assignment table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "assignment" (
                 "assignment_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "title" character varying,
@@ -41,8 +41,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create assignment_instance table
-        await queryRunner.query(`
+    // Create assignment_instance table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "assignment_instance" (
                 "instance_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "assignment_id" uuid,
@@ -54,8 +54,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create certification table
-        await queryRunner.query(`
+    // Create certification table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "certification" (
                 "certification_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "title" character varying NOT NULL,
@@ -69,8 +69,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create certification_instance table
-        await queryRunner.query(`
+    // Create certification_instance table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "certification_instance" (
                 "instance_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "certification_id" uuid,
@@ -83,8 +83,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create course table
-        await queryRunner.query(`
+    // Create course table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "course" (
                 "course_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "public_course_id" character varying NOT NULL,
@@ -107,8 +107,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create course_comments table
-        await queryRunner.query(`
+    // Create course_comments table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "course_comments" (
                 "comment_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "course_id" uuid NOT NULL,
@@ -124,8 +124,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create course_progress table
-        await queryRunner.query(`
+    // Create course_progress table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "course_progress" (
                 "progress_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "user_id" uuid,
@@ -137,8 +137,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create folder table
-        await queryRunner.query(`
+    // Create folder table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "folder" (
                 "folder_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "name" character varying NOT NULL,
@@ -152,8 +152,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create folder_content table
-        await queryRunner.query(`
+    // Create folder_content table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "folder_content" (
                 "folder_content_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "folder_id" uuid,
@@ -164,8 +164,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create id_mappings table
-        await queryRunner.query(`
+    // Create id_mappings table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "id_mappings" (
                 "id" SERIAL NOT NULL,
                 "external_id" character varying NOT NULL,
@@ -177,8 +177,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create organization table
-        await queryRunner.query(`
+    // Create organization table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "organization" (
                 "organization_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "name" character varying NOT NULL,
@@ -192,8 +192,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create pending_subscription table
-        await queryRunner.query(`
+    // Create pending_subscription table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "pending_subscription" (
                 "id" uuid NOT NULL,
                 "email" character varying NOT NULL,
@@ -207,8 +207,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create processed_stripe_events table
-        await queryRunner.query(`
+    // Create processed_stripe_events table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "processed_stripe_events" (
                 "id" SERIAL NOT NULL,
                 "stripe_event_id" text NOT NULL,
@@ -221,8 +221,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create quiz table
-        await queryRunner.query(`
+    // Create quiz table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "quiz" (
                 "quiz_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "title" character varying NOT NULL,
@@ -232,8 +232,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create quiz_instance table
-        await queryRunner.query(`
+    // Create quiz_instance table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "quiz_instance" (
                 "instance_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "quiz_id" uuid,
@@ -246,8 +246,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create resource table (the original one)
-        await queryRunner.query(`
+    // Create resource table (the original one)
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "resource" (
                 "resource_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "title" character varying NOT NULL,
@@ -270,8 +270,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create resource_access table
-        await queryRunner.query(`
+    // Create resource_access table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "resource_access" (
                 "resource_access_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "resource_id" uuid NOT NULL,
@@ -282,8 +282,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create resource_downloads table
-        await queryRunner.query(`
+    // Create resource_downloads table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "resource_downloads" (
                 "download_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "resource_id" uuid NOT NULL,
@@ -292,8 +292,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create resource_topic table
-        await queryRunner.query(`
+    // Create resource_topic table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "resource_topic" (
                 "resource_id" uuid NOT NULL,
                 "topic_id" uuid NOT NULL,
@@ -301,8 +301,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create subscription table
-        await queryRunner.query(`
+    // Create subscription table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "subscription" (
                 "subscription_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "organization_id" uuid NOT NULL,
@@ -318,8 +318,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create topic table
-        await queryRunner.query(`
+    // Create topic table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "topic" (
                 "topic_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "name" character varying NOT NULL,
@@ -332,8 +332,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create user_certification table
-        await queryRunner.query(`
+    // Create user_certification table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "user_certification" (
                 "user_certification_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "user_id" uuid,
@@ -344,8 +344,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create user_folder table
-        await queryRunner.query(`
+    // Create user_folder table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "user_folder" (
                 "user_folder_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "user_id" uuid,
@@ -355,8 +355,8 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create user_org table
-        await queryRunner.query(`
+    // Create user_org table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "user_org" (
                 "user_org_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "user_id" uuid,
@@ -368,109 +368,209 @@ export class CreateCoreTables1754301749655 implements MigrationInterface {
             )
         `);
 
-        // Create indexes for better performance
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_access_level_organization" ON "access_level" ("organization_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_assignment_course" ON "assignment" ("course_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_assignment_instance_assignment" ON "assignment_instance" ("assignment_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_assignment_instance_user" ON "assignment_instance" ("user_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_certification_course" ON "certification" ("course_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_certification_instance_certification" ON "certification_instance" ("certification_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_certification_instance_user" ON "certification_instance" ("user_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_course_instructor" ON "course" ("instructor_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_course_organization" ON "course" ("organization_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_course_access_level" ON "course" ("access_level_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_course_comments_course" ON "course_comments" ("course_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_course_comments_user" ON "course_comments" ("user_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_course_progress_user" ON "course_progress" ("user_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_course_progress_course" ON "course_progress" ("course_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_folder_created_by" ON "folder" ("created_by")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_folder_content_folder" ON "folder_content" ("folder_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_id_mappings_external" ON "id_mappings" ("external_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_id_mappings_email" ON "id_mappings" ("email")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_quiz_instance_quiz" ON "quiz_instance" ("quiz_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_quiz_instance_user" ON "quiz_instance" ("user_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_resource_course" ON "resource" ("course_reference_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_resource_access_resource" ON "resource_access" ("resource_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_resource_access_level" ON "resource_access" ("access_level_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_resource_downloads_resource" ON "resource_downloads" ("resource_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_resource_topic_resource" ON "resource_topic" ("resource_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_resource_topic_topic" ON "resource_topic" ("topic_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_subscription_organization" ON "subscription" ("organization_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_subscription_access_level" ON "subscription" ("access_level_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_topic_parent" ON "topic" ("parent_topic_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_topic_organization" ON "topic" ("organization_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_user_certification_user" ON "user_certification" ("user_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_user_certification_course" ON "user_certification" ("course_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_user_folder_user" ON "user_folder" ("user_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_user_folder_folder" ON "user_folder" ("folder_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_user_org_user" ON "user_org" ("user_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_user_org_organization" ON "user_org" ("organization_id")`);
-    }
+    // Create indexes for better performance
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_access_level_organization" ON "access_level" ("organization_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_assignment_course" ON "assignment" ("course_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_assignment_instance_assignment" ON "assignment_instance" ("assignment_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_assignment_instance_user" ON "assignment_instance" ("user_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_certification_course" ON "certification" ("course_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_certification_instance_certification" ON "certification_instance" ("certification_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_certification_instance_user" ON "certification_instance" ("user_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_course_instructor" ON "course" ("instructor_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_course_organization" ON "course" ("organization_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_course_access_level" ON "course" ("access_level_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_course_comments_course" ON "course_comments" ("course_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_course_comments_user" ON "course_comments" ("user_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_course_progress_user" ON "course_progress" ("user_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_course_progress_course" ON "course_progress" ("course_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_folder_created_by" ON "folder" ("created_by")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_folder_content_folder" ON "folder_content" ("folder_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_id_mappings_external" ON "id_mappings" ("external_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_id_mappings_email" ON "id_mappings" ("email")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_quiz_instance_quiz" ON "quiz_instance" ("quiz_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_quiz_instance_user" ON "quiz_instance" ("user_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_resource_course" ON "resource" ("course_reference_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_resource_access_resource" ON "resource_access" ("resource_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_resource_access_level" ON "resource_access" ("access_level_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_resource_downloads_resource" ON "resource_downloads" ("resource_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_resource_topic_resource" ON "resource_topic" ("resource_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_resource_topic_topic" ON "resource_topic" ("topic_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_subscription_organization" ON "subscription" ("organization_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_subscription_access_level" ON "subscription" ("access_level_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_topic_parent" ON "topic" ("parent_topic_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_topic_organization" ON "topic" ("organization_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_user_certification_user" ON "user_certification" ("user_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_user_certification_course" ON "user_certification" ("course_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_user_folder_user" ON "user_folder" ("user_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_user_folder_folder" ON "user_folder" ("folder_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_user_org_user" ON "user_org" ("user_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_user_org_organization" ON "user_org" ("organization_id")`,
+    );
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        // Drop indexes
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_user_org_organization"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_user_org_user"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_user_folder_folder"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_user_folder_user"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_user_certification_course"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_user_certification_user"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_topic_organization"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_topic_parent"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_subscription_access_level"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_subscription_organization"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_resource_topic_topic"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_resource_topic_resource"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_resource_downloads_resource"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_resource_access_level"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_resource_access_resource"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_resource_course"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_quiz_instance_user"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_quiz_instance_quiz"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_id_mappings_email"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_id_mappings_external"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_folder_content_folder"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_folder_created_by"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_progress_course"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_progress_user"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_comments_user"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_comments_course"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_access_level"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_organization"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_instructor"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_certification_instance_user"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_certification_instance_certification"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_certification_course"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_assignment_instance_user"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_assignment_instance_assignment"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_assignment_course"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_access_level_organization"`);
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    // Drop indexes
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_user_org_organization"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_user_org_user"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_user_folder_folder"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_user_folder_user"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_user_certification_course"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_user_certification_user"`,
+    );
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_topic_organization"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_topic_parent"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_subscription_access_level"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_subscription_organization"`,
+    );
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_resource_topic_topic"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_resource_topic_resource"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_resource_downloads_resource"`,
+    );
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_resource_access_level"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_resource_access_resource"`,
+    );
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_resource_course"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_quiz_instance_user"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_quiz_instance_quiz"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_id_mappings_email"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_id_mappings_external"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_folder_content_folder"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_folder_created_by"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_course_progress_course"`,
+    );
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_progress_user"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_comments_user"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_course_comments_course"`,
+    );
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_access_level"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_organization"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_instructor"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_certification_instance_user"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_certification_instance_certification"`,
+    );
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_certification_course"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_assignment_instance_user"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_assignment_instance_assignment"`,
+    );
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_assignment_course"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_access_level_organization"`,
+    );
 
-        // Drop tables
-        await queryRunner.query(`DROP TABLE IF EXISTS "user_org"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "user_folder"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "user_certification"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "topic"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "subscription"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "resource_topic"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "resource_downloads"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "resource_access"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "resource"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "quiz_instance"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "quiz"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "processed_stripe_events"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "pending_subscription"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "organization"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "id_mappings"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "folder_content"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "folder"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "course_progress"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "course_comments"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "course"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "certification_instance"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "certification"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "assignment_instance"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "assignment"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "access_level"`);
-    }
+    // Drop tables
+    await queryRunner.query(`DROP TABLE IF EXISTS "user_org"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "user_folder"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "user_certification"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "topic"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "subscription"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "resource_topic"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "resource_downloads"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "resource_access"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "resource"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "quiz_instance"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "quiz"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "processed_stripe_events"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "pending_subscription"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "organization"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "id_mappings"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "folder_content"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "folder"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "course_progress"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "course_comments"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "course"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "certification_instance"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "certification"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "assignment_instance"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "assignment"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "access_level"`);
+  }
 }

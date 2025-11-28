@@ -4,8 +4,17 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { EventsModule } from '../../../src/modules/events/events.module';
-import { Event, EventType, HostRole, EventStatus, EventVisibility } from '../../../src/modules/events/entities/event.entity';
-import { EventRegistration, EventRegistrationStatus } from '../../../src/modules/events/entities/event-registration.entity';
+import {
+  Event,
+  EventType,
+  HostRole,
+  EventStatus,
+  EventVisibility,
+} from '../../../src/modules/events/entities/event.entity';
+import {
+  EventRegistration,
+  EventRegistrationStatus,
+} from '../../../src/modules/events/entities/event-registration.entity';
 import { User } from '../../../src/modules/users/entities/user.entity';
 import { CreateEventDto } from '../../../src/modules/events/dto/create-event.dto';
 import { UpdateEventDto } from '../../../src/modules/events/dto/update-event.dto';
@@ -45,11 +54,15 @@ describe('Events Integration Tests', () => {
     app = moduleFixture.createNestApplication();
     await app.init();
 
-    eventRepository = moduleFixture.get<Repository<Event>>(getRepositoryToken(Event));
+    eventRepository = moduleFixture.get<Repository<Event>>(
+      getRepositoryToken(Event),
+    );
     registrationRepository = moduleFixture.get<Repository<EventRegistration>>(
       getRepositoryToken(EventRegistration),
     );
-    userRepository = moduleFixture.get<Repository<User>>(getRepositoryToken(User));
+    userRepository = moduleFixture.get<Repository<User>>(
+      getRepositoryToken(User),
+    );
   });
 
   beforeEach(async () => {
@@ -232,7 +245,9 @@ describe('Events Integration Tests', () => {
         where: { id: registration.id },
       });
 
-      expect(updatedRegistration!.status).toBe(EventRegistrationStatus.ATTENDED);
+      expect(updatedRegistration!.status).toBe(
+        EventRegistrationStatus.ATTENDED,
+      );
       expect(updatedRegistration!.attendedAt).toBeDefined();
     });
 
@@ -308,22 +323,30 @@ describe('Events Integration Tests', () => {
 
     it('should filter events by hostRole', async () => {
       const queryBuilder = eventRepository.createQueryBuilder('e');
-      queryBuilder.where('e.host_role = :hostRole', { hostRole: HostRole.INSTRUCTOR });
+      queryBuilder.where('e.host_role = :hostRole', {
+        hostRole: HostRole.INSTRUCTOR,
+      });
 
       const events = await queryBuilder.getMany();
 
       expect(events).toHaveLength(2);
-      expect(events.every(e => e.hostRole === HostRole.INSTRUCTOR)).toBe(true);
+      expect(events.every((e) => e.hostRole === HostRole.INSTRUCTOR)).toBe(
+        true,
+      );
     });
 
     it('should filter events by status', async () => {
       const queryBuilder = eventRepository.createQueryBuilder('e');
-      queryBuilder.where('e.status = :status', { status: EventStatus.PUBLISHED });
+      queryBuilder.where('e.status = :status', {
+        status: EventStatus.PUBLISHED,
+      });
 
       const events = await queryBuilder.getMany();
 
       expect(events).toHaveLength(2);
-      expect(events.every(e => e.status === EventStatus.PUBLISHED)).toBe(true);
+      expect(events.every((e) => e.status === EventStatus.PUBLISHED)).toBe(
+        true,
+      );
     });
 
     it('should filter upcoming events', async () => {
@@ -334,7 +357,7 @@ describe('Events Integration Tests', () => {
       const events = await queryBuilder.getMany();
 
       expect(events.length).toBeGreaterThan(0);
-      expect(events.every(e => e.startTime >= now)).toBe(true);
+      expect(events.every((e) => e.startTime >= now)).toBe(true);
     });
   });
 
@@ -350,4 +373,3 @@ describe('Events Integration Tests', () => {
     });
   });
 });
-

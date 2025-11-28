@@ -43,8 +43,12 @@ describe('Roles Integration Tests', () => {
 
     rolesController = moduleFixture.get<RolesController>(RolesController);
     rolesService = moduleFixture.get<RolesService>(RolesService);
-    roleRepository = moduleFixture.get<Repository<Role>>(getRepositoryToken(Role));
-    permissionRepository = moduleFixture.get<Repository<Permission>>(getRepositoryToken(Permission));
+    roleRepository = moduleFixture.get<Repository<Role>>(
+      getRepositoryToken(Role),
+    );
+    permissionRepository = moduleFixture.get<Repository<Permission>>(
+      getRepositoryToken(Permission),
+    );
   });
 
   afterAll(async () => {
@@ -83,7 +87,10 @@ describe('Roles Integration Tests', () => {
         description: 'Updated description',
       };
 
-      const updatedRole = await rolesController.update(createdRole.id, updateRoleDto);
+      const updatedRole = await rolesController.update(
+        createdRole.id,
+        updateRoleDto,
+      );
       expect(updatedRole).toBeDefined();
       expect(updatedRole.name).toBe('Updated Role');
       expect(updatedRole.description).toBe('Updated description');
@@ -109,12 +116,18 @@ describe('Roles Integration Tests', () => {
 
       // Update status to false
       const updateStatusDto: UpdateRoleStatusDto = { status: false };
-      const updatedRole = await rolesController.updateStatus(createdRole.id, updateStatusDto);
+      const updatedRole = await rolesController.updateStatus(
+        createdRole.id,
+        updateStatusDto,
+      );
       expect(updatedRole.status).toBe(false);
 
       // Update status back to true
       const updateStatusDto2: UpdateRoleStatusDto = { status: true };
-      const updatedRole2 = await rolesController.updateStatus(createdRole.id, updateStatusDto2);
+      const updatedRole2 = await rolesController.updateStatus(
+        createdRole.id,
+        updateStatusDto2,
+      );
       expect(updatedRole2.status).toBe(true);
     });
   });
@@ -152,7 +165,13 @@ describe('Roles Integration Tests', () => {
     });
 
     it('should filter roles by name', async () => {
-      const result = await rolesController.findAll(1, 10, '', undefined, 'User');
+      const result = await rolesController.findAll(
+        1,
+        10,
+        '',
+        undefined,
+        'User',
+      );
       expect(result.items).toHaveLength(1);
       expect(result.items[0].name).toBe('User Role');
     });
@@ -186,17 +205,22 @@ describe('Roles Integration Tests', () => {
 
       await rolesController.exportCsv(exportDto, mockResponse);
 
-      expect(mockResponse.setHeader).toHaveBeenCalledWith('Content-Type', 'text/csv');
+      expect(mockResponse.setHeader).toHaveBeenCalledWith(
+        'Content-Type',
+        'text/csv',
+      );
       expect(mockResponse.setHeader).toHaveBeenCalledWith(
         'Content-Disposition',
-        expect.stringContaining('attachment; filename="roles_export_')
+        expect.stringContaining('attachment; filename="roles_export_'),
       );
-      expect(mockResponse.send).toHaveBeenCalledWith(expect.stringContaining('Role ID,Role Name,Description,Status'));
+      expect(mockResponse.send).toHaveBeenCalledWith(
+        expect.stringContaining('Role ID,Role Name,Description,Status'),
+      );
     });
 
     it('should export specific roles to CSV', async () => {
       const allRoles = await rolesController.findAll();
-      const roleIds = allRoles.items.map(role => role.id).slice(0, 1);
+      const roleIds = allRoles.items.map((role) => role.id).slice(0, 1);
 
       const exportDto: ExportRolesCsvDto = { roleIds };
       const mockResponse = {
@@ -206,7 +230,9 @@ describe('Roles Integration Tests', () => {
 
       await rolesController.exportCsv(exportDto, mockResponse);
 
-      expect(mockResponse.send).toHaveBeenCalledWith(expect.stringContaining('Role ID,Role Name,Description,Status'));
+      expect(mockResponse.send).toHaveBeenCalledWith(
+        expect.stringContaining('Role ID,Role Name,Description,Status'),
+      );
     });
   });
 
@@ -228,13 +254,17 @@ describe('Roles Integration Tests', () => {
         name: 'Updated Role',
       };
 
-      await expect(rolesController.update('non-existent-id', updateRoleDto)).rejects.toThrow();
+      await expect(
+        rolesController.update('non-existent-id', updateRoleDto),
+      ).rejects.toThrow();
     });
 
     it('should handle non-existent role status updates', async () => {
       const updateStatusDto: UpdateRoleStatusDto = { status: false };
 
-      await expect(rolesController.updateStatus('non-existent-id', updateStatusDto)).rejects.toThrow();
+      await expect(
+        rolesController.updateStatus('non-existent-id', updateStatusDto),
+      ).rejects.toThrow();
     });
 
     it('should handle non-existent role deletion', async () => {
@@ -269,7 +299,7 @@ describe('Roles Integration Tests', () => {
       const createRoleDto: CreateRoleDto = {
         name: 'Role with Permissions',
         description: 'Test role with permissions',
-        permissionIds: testPermissions.map(p => p.id),
+        permissionIds: testPermissions.map((p) => p.id),
       };
 
       const createdRole = await rolesController.create(createRoleDto);
@@ -291,12 +321,15 @@ describe('Roles Integration Tests', () => {
 
       // Update with permissions
       const updateRoleDto: UpdateRoleDto = {
-        permissionIds: testPermissions.map(p => p.id),
+        permissionIds: testPermissions.map((p) => p.id),
       };
 
-      const updatedRole = await rolesController.update(createdRole.id, updateRoleDto);
+      const updatedRole = await rolesController.update(
+        createdRole.id,
+        updateRoleDto,
+      );
       expect(updatedRole.permissions).toBeDefined();
       expect(Object.keys(updatedRole.permissions)).toHaveLength(1);
     });
   });
-}); 
+});

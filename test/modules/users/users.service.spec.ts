@@ -47,7 +47,9 @@ class MockUsersService {
 
         if (users.length !== exportDto.userIds.length) {
           const foundIds = users.map((user: any) => user.userId);
-          const missingIds = exportDto.userIds.filter((id: string) => !foundIds.includes(id));
+          const missingIds = exportDto.userIds.filter(
+            (id: string) => !foundIds.includes(id),
+          );
           console.warn(`Some user IDs not found: ${missingIds.join(', ')}`);
         }
       } else if (exportDto.all === 'all') {
@@ -56,7 +58,9 @@ class MockUsersService {
           relations: ['roles', 'permissions'],
         });
       } else {
-        throw new BadRequestException('Either userIds array or "all" parameter must be provided');
+        throw new BadRequestException(
+          'Either userIds array or "all" parameter must be provided',
+        );
       }
 
       if (users.length === 0) {
@@ -65,15 +69,21 @@ class MockUsersService {
 
       // Generate CSV content
       const csvContent = this.generateCsvContent(users);
-      
+
       // Generate filename with timestamp
-      const timestamp = new Date().toISOString().replace(/[:.]/g, '-').split('T')[0];
+      const timestamp = new Date()
+        .toISOString()
+        .replace(/[:.]/g, '-')
+        .split('T')[0];
       const filename = `users_export_${timestamp}.csv`;
 
       return { csvContent, filename };
     } catch (error) {
       console.error(`Failed to export users CSV: ${error.message}`);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
       throw new Error('Failed to export users CSV');
@@ -99,11 +109,11 @@ class MockUsersService {
       'Subscription Product Names',
       'Stripe Customer ID',
       'Stripe Subscription ID',
-      'Stripe Subscription Expiration'
+      'Stripe Subscription Expiration',
     ];
 
     // Generate CSV rows
-    const rows = users.map(user => [
+    const rows = users.map((user) => [
       user.userId,
       user.firstName || '',
       user.lastName || '',
@@ -114,13 +124,16 @@ class MockUsersService {
       user.joinDate ? user.joinDate.toISOString().split('T')[0] : '',
       user.status,
       user.roles?.map((role: any) => role.name).join('; ') || '',
-      user.permissions?.map((permission: any) => permission.name).join('; ') || '',
+      user.permissions?.map((permission: any) => permission.name).join('; ') ||
+        '',
       user.lastActive ? user.lastActive.toISOString().split('T')[0] : '',
       user.dateCreated ? user.dateCreated.toISOString().split('T')[0] : '',
       user.subscriptionProductNames?.join('; ') || '',
       user.stripeCustomerId || '',
       user.stripeSubId || '',
-      user.stripeSubExpirationDate ? user.stripeSubExpirationDate.toISOString().split('T')[0] : ''
+      user.stripeSubExpirationDate
+        ? user.stripeSubExpirationDate.toISOString().split('T')[0]
+        : '',
     ]);
 
     // Escape CSV values (handle commas, quotes, and newlines)
@@ -134,7 +147,9 @@ class MockUsersService {
     // Combine headers and rows
     const csvRows = [
       headers.map(escapeCsvValue).join(','),
-      ...rows.map(row => row.map((cell: any) => escapeCsvValue(String(cell))).join(','))
+      ...rows.map((row) =>
+        row.map((cell: any) => escapeCsvValue(String(cell))).join(','),
+      ),
     ];
 
     return csvRows.join('\n');
@@ -157,9 +172,9 @@ describe('UsersService - CSV Export', () => {
       mockUserRepository,
       mockRoleRepository,
       mockEmailService,
-      mockUserUtilsService
+      mockUserUtilsService,
     );
-    
+
     userRepository = mockUserRepository;
     roleRepo = mockRoleRepository;
     emailService = mockEmailService;
@@ -169,7 +184,7 @@ describe('UsersService - CSV Export', () => {
   describe('exportUsersCsv', () => {
     it('should export specific users by IDs', async () => {
       const exportDto = {
-        userIds: ['user-1', 'user-2']
+        userIds: ['user-1', 'user-2'],
       };
 
       const mockUsers = [
@@ -190,7 +205,7 @@ describe('UsersService - CSV Export', () => {
           subscriptionProductNames: ['premium'],
           stripeCustomerId: 'cus_123',
           stripeSubId: 'sub_123',
-          stripeSubExpirationDate: new Date('2024-12-31')
+          stripeSubExpirationDate: new Date('2024-12-31'),
         },
         {
           userId: 'user-2',
@@ -209,8 +224,8 @@ describe('UsersService - CSV Export', () => {
           subscriptionProductNames: ['basic'],
           stripeCustomerId: 'cus_456',
           stripeSubId: 'sub_456',
-          stripeSubExpirationDate: new Date('2024-11-30')
-        }
+          stripeSubExpirationDate: new Date('2024-11-30'),
+        },
       ];
 
       userRepository.find.mockResolvedValue(mockUsers);
@@ -231,7 +246,7 @@ describe('UsersService - CSV Export', () => {
 
     it('should export all users when "all" parameter is provided', async () => {
       const exportDto = {
-        all: 'all'
+        all: 'all',
       };
 
       const mockUsers = [
@@ -244,8 +259,8 @@ describe('UsersService - CSV Export', () => {
           status: 1,
           roles: [{ name: 'admin' }],
           permissions: [{ name: 'users:read' }],
-          dateCreated: new Date('2024-01-15')
-        }
+          dateCreated: new Date('2024-01-15'),
+        },
       ];
 
       userRepository.find.mockResolvedValue(mockUsers);
@@ -263,7 +278,7 @@ describe('UsersService - CSV Export', () => {
 
     it('should handle missing users gracefully', async () => {
       const exportDto = {
-        userIds: ['user-1', 'user-2', 'user-3']
+        userIds: ['user-1', 'user-2', 'user-3'],
       };
 
       const mockUsers = [
@@ -276,8 +291,8 @@ describe('UsersService - CSV Export', () => {
           status: 1,
           roles: [],
           permissions: [],
-          dateCreated: new Date('2024-01-15')
-        }
+          dateCreated: new Date('2024-01-15'),
+        },
       ];
 
       userRepository.find.mockResolvedValue(mockUsers);
@@ -294,12 +309,14 @@ describe('UsersService - CSV Export', () => {
 
     it('should throw NotFoundException when no users found', async () => {
       const exportDto = {
-        userIds: ['non-existent-user']
+        userIds: ['non-existent-user'],
       };
 
       userRepository.find.mockResolvedValue([]);
 
-      await expect(service.exportUsersCsv(exportDto)).rejects.toThrow(NotFoundException);
+      await expect(service.exportUsersCsv(exportDto)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(userRepository.find).toHaveBeenCalledWith({
         where: { userId: { $in: ['non-existent-user'] } },
         relations: ['roles', 'permissions'],
@@ -309,12 +326,14 @@ describe('UsersService - CSV Export', () => {
     it('should throw BadRequestException when no valid parameters provided', async () => {
       const exportDto = {};
 
-      await expect(service.exportUsersCsv(exportDto)).rejects.toThrow(BadRequestException);
+      await expect(service.exportUsersCsv(exportDto)).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('should handle CSV escaping correctly', async () => {
       const exportDto = {
-        userIds: ['user-1']
+        userIds: ['user-1'],
       };
 
       const mockUsers = [
@@ -335,8 +354,8 @@ describe('UsersService - CSV Export', () => {
           subscriptionProductNames: ['premium'],
           stripeCustomerId: 'cus_123',
           stripeSubId: 'sub_123',
-          stripeSubExpirationDate: new Date('2024-12-31')
-        }
+          stripeSubExpirationDate: new Date('2024-12-31'),
+        },
       ];
 
       userRepository.find.mockResolvedValue(mockUsers);
@@ -346,10 +365,10 @@ describe('UsersService - CSV Export', () => {
       // Values with commas should be quoted
       expect(result.csvContent).toContain('"John, Jr."');
       expect(result.csvContent).toContain('"+1,234,567,890"');
-      
+
       // Values without commas should not be quoted
       expect(result.csvContent).toContain('Engineering & Research');
       expect(result.csvContent).toContain('admin');
     });
   });
-}); 
+});

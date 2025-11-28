@@ -86,4 +86,3 @@ export class SupportTicket {
   @OneToMany(() => SupportTicketComment, (comment) => comment.ticket)
   comments?: SupportTicketComment[];
 }
-

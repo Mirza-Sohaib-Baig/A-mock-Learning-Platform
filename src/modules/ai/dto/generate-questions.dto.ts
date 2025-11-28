@@ -1,4 +1,15 @@
-import { IsString, IsUUID, IsEnum, IsInt, Min, Max, IsOptional, IsNotEmpty, ValidateNested, IsArray } from 'class-validator';
+import {
+  IsString,
+  IsUUID,
+  IsEnum,
+  IsInt,
+  Min,
+  Max,
+  IsOptional,
+  IsNotEmpty,
+  ValidateNested,
+  IsArray,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -104,7 +115,8 @@ export class GenerateQuestionsDto {
 export class QuestionSuggestionDto {
   @ApiProperty({
     description: 'The question text',
-    example: 'What is the primary purpose of CS101 - Introduction to Computer Science?',
+    example:
+      'What is the primary purpose of CS101 - Introduction to Computer Science?',
   })
   @IsString()
   @IsNotEmpty()
@@ -123,12 +135,13 @@ export class QuestionSuggestionDto {
   options?: Record<string, string>;
 
   @ApiProperty({
-    description: 'Correct answer - can be single string or array for multiple choice questions',
+    description:
+      'Correct answer - can be single string or array for multiple choice questions',
     example: 'A',
     oneOf: [
       { type: 'string', example: 'A' },
-      { type: 'array', items: { type: 'string' }, example: ['A', 'B'] }
-    ]
+      { type: 'array', items: { type: 'string' }, example: ['A', 'B'] },
+    ],
   })
   @IsNotEmpty()
   correctAnswer: string | string[];
@@ -179,4 +192,4 @@ export class GenerateQuestionsResponseDto {
   @Min(0)
   @IsNotEmpty()
   totalGenerated: number;
-} 
+}

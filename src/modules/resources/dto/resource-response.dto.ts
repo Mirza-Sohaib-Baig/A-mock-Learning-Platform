@@ -138,4 +138,4 @@ export class ResourceResponseDto {
 
   @ApiProperty({ type: [AttachmentResponseDto] })
   attachments: AttachmentResponseDto[];
-} 
+}

@@ -19,13 +19,23 @@ export class OrganizationAdminResponseDto {
   @ApiProperty({ example: 'uuid', description: 'Organization ID' })
   organizationId: string;
 
-  @ApiProperty({ example: 'Acme Corporation', description: 'Organization name' })
+  @ApiProperty({
+    example: 'Acme Corporation',
+    description: 'Organization name',
+  })
   organizationName: string;
 
-  @ApiProperty({ example: 'admin', description: 'Role within organization', nullable: true })
+  @ApiProperty({
+    example: 'admin',
+    description: 'Role within organization',
+    nullable: true,
+  })
   role: string | null;
 
-  @ApiProperty({ example: true, description: 'Whether user is admin of the organization' })
+  @ApiProperty({
+    example: true,
+    description: 'Whether user is admin of the organization',
+  })
   isAdmin: boolean;
 
   @ApiProperty({ example: 'active', description: 'Status', nullable: true })
@@ -34,12 +44,18 @@ export class OrganizationAdminResponseDto {
   @ApiProperty({ example: '2024-01-15T10:30:00Z', description: 'Created date' })
   createdAt: Date;
 
-  @ApiProperty({ example: '2024-01-15T10:30:00Z', description: 'Last updated date' })
+  @ApiProperty({
+    example: '2024-01-15T10:30:00Z',
+    description: 'Last updated date',
+  })
   updatedAt: Date;
 }
 
 export class OrganizationAdminsListResponseDto {
-  @ApiProperty({ type: [OrganizationAdminResponseDto], description: 'List of organization admins' })
+  @ApiProperty({
+    type: [OrganizationAdminResponseDto],
+    description: 'List of organization admins',
+  })
   admins: OrganizationAdminResponseDto[];
 
   @ApiProperty({ example: 25, description: 'Total number of admins' })
@@ -54,4 +70,3 @@ export class OrganizationAdminsListResponseDto {
   @ApiProperty({ example: 3, description: 'Total pages' })
   totalPages: number;
 }
-

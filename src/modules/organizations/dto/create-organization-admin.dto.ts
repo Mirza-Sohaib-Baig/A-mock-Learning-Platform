@@ -1,8 +1,19 @@
-import { IsString, IsEmail, IsNotEmpty, IsOptional, IsUUID, IsBoolean, IsIn } from 'class-validator';
+import {
+  IsString,
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  IsUUID,
+  IsBoolean,
+  IsIn,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateOrganizationAdminDto {
-  @ApiProperty({ example: 'admin@acme.com', description: 'Admin email address' })
+  @ApiProperty({
+    example: 'admin@acme.com',
+    description: 'Admin email address',
+  })
   @IsNotEmpty()
   @IsEmail()
   email: string;
@@ -27,19 +38,28 @@ export class CreateOrganizationAdminDto {
   @IsString()
   password: string;
 
-  @ApiProperty({ example: 'uuid-of-organization', description: 'Organization ID' })
+  @ApiProperty({
+    example: 'uuid-of-organization',
+    description: 'Organization ID',
+  })
   @IsNotEmpty()
   @IsUUID()
   organizationId: string;
 
-  @ApiProperty({ example: 'admin', description: 'Role within organization', enum: ['admin', 'editor', 'viewer'] })
+  @ApiProperty({
+    example: 'admin',
+    description: 'Role within organization',
+    enum: ['admin', 'editor', 'viewer'],
+  })
   @IsOptional()
   @IsIn(['admin', 'editor', 'viewer'])
   role?: string;
 
-  @ApiProperty({ example: true, description: 'Whether user is admin of the organization' })
+  @ApiProperty({
+    example: true,
+    description: 'Whether user is admin of the organization',
+  })
   @IsOptional()
   @IsBoolean()
   isAdmin?: boolean;
 }
-

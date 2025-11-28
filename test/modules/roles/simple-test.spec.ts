@@ -23,4 +23,4 @@ describe('NestJS Module Test', () => {
   it('should create a module', () => {
     expect(module).toBeDefined();
   });
-}); 
+});

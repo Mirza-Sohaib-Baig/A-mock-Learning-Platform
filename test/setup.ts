@@ -4,7 +4,7 @@ import 'reflect-metadata';
 beforeAll(() => {
   // Set test environment
   process.env.NODE_ENV = 'test';
-  
+
   // Mock console methods to reduce noise in tests
   jest.spyOn(console, 'log').mockImplementation(() => {});
   jest.spyOn(console, 'warn').mockImplementation(() => {});
@@ -70,4 +70,4 @@ declare global {
       };
     }
   }
-} 
+}

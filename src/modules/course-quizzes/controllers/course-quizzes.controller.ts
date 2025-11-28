@@ -133,7 +133,10 @@ export class CourseQuizzesController {
     @Param('courseId') courseId: string,
     @Param('lessonSlug') lessonSlug: string,
   ) {
-    return this.courseQuizzesService.findByCourseAndLesson(courseId, lessonSlug);
+    return this.courseQuizzesService.findByCourseAndLesson(
+      courseId,
+      lessonSlug,
+    );
   }
 
   @Put(':quizId')
@@ -238,4 +241,4 @@ export class CourseQuizzesController {
   async remove(@Param('quizId') quizId: string) {
     return this.courseQuizzesService.remove(quizId);
   }
-} 
+}

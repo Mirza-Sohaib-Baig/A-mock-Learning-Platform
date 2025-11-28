@@ -52,8 +52,6 @@ export class ExamTimeslot {
   })
   status: TimeslotStatus;
 
-
-
   @CreateDateColumn()
   createdAt: Date;
 
@@ -71,7 +69,7 @@ export class ExamTimeslot {
     const slotDateTime = new Date(this.date);
     const [startHour, startMinute] = this.startTime.split(':').map(Number);
     slotDateTime.setHours(startHour, startMinute, 0, 0);
-    
+
     return (
       this.status === TimeslotStatus.AVAILABLE &&
       this.currentBookings < this.maxCapacity &&

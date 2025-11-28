@@ -18,5 +18,3 @@ import { CoursesModule } from '../courses/courses.module';
   exports: [EventsService],
 })
 export class EventsModule {}
-
-

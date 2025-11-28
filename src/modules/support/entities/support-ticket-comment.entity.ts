@@ -21,7 +21,9 @@ export class SupportTicketComment {
   @Column({ type: 'uuid', name: 'ticket_id' })
   ticketId: string;
 
-  @ManyToOne(() => SupportTicket, (ticket) => ticket.comments, { onDelete: 'CASCADE' })
+  @ManyToOne(() => SupportTicket, (ticket) => ticket.comments, {
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'ticket_id' })
   ticket: SupportTicket;
 
@@ -41,4 +43,3 @@ export class SupportTicketComment {
   @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
   createdAt: Date;
 }
-

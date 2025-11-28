@@ -38,7 +38,10 @@ class MockAuthController {
   constructor(private readonly authService: any) {}
 
   async login(loginDto: any) {
-    const user = await this.authService.validateUser(loginDto.email, loginDto.password);
+    const user = await this.authService.validateUser(
+      loginDto.email,
+      loginDto.password,
+    );
     return this.authService.login(user);
   }
 
@@ -81,9 +84,13 @@ describe('AuthController', () => {
     });
 
     it('should throw UnauthorizedException for invalid credentials', async () => {
-      authService.validateUser.mockRejectedValue(new UnauthorizedException('Invalid credentials'));
+      authService.validateUser.mockRejectedValue(
+        new UnauthorizedException('Invalid credentials'),
+      );
 
-      await expect(controller.login(mockLoginDto)).rejects.toThrow(UnauthorizedException);
+      await expect(controller.login(mockLoginDto)).rejects.toThrow(
+        UnauthorizedException,
+      );
       expect(authService.validateUser).toHaveBeenCalledWith(
         mockLoginDto.email,
         mockLoginDto.password,
@@ -118,4 +125,4 @@ describe('AuthController', () => {
       expect(result).toEqual(mockLoginResponse);
     });
   });
-}); 
+});

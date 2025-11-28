@@ -11,7 +11,7 @@ import {
 
 describe('GenerateQuestionsDto', () => {
   const validUUID = '550e8400-e29b-41d4-a716-446655440000';
-  
+
   describe('validation', () => {
     it('should pass validation with valid data', async () => {
       const dto = plainToClass(GenerateQuestionsDto, {
@@ -424,7 +424,7 @@ describe('GenerateQuestionsDto', () => {
       QuestionCategory.OTHER,
     ];
 
-    categories.forEach(category => {
+    categories.forEach((category) => {
       it(`should validate ${category} category`, async () => {
         const dto = plainToClass(GenerateQuestionsDto, {
           courseName: 'Test Course',
@@ -468,7 +468,8 @@ describe('QuestionSuggestionDto', () => {
         question: 'Explain the concept of recursion.',
         options: null,
         correctAnswer: 'Recursion is when a function calls itself...',
-        explanation: 'Recursion allows functions to solve problems by breaking them into smaller sub-problems.',
+        explanation:
+          'Recursion allows functions to solve problems by breaking them into smaller sub-problems.',
         difficulty: DifficultyLevel.HARD,
         category: QuestionCategory.PROGRAMMING,
       });
@@ -829,7 +830,7 @@ describe('GenerateQuestionsResponseDto', () => {
       // Check that the nested validation caught the invalid item
       const nestedErrors = errors[0].children?.[0]?.children || [];
       expect(nestedErrors.length).toBeGreaterThan(0);
-      expect(nestedErrors.some(e => e.constraints?.isNotEmpty)).toBeTruthy();
+      expect(nestedErrors.some((e) => e.constraints?.isNotEmpty)).toBeTruthy();
     });
   });
 });
@@ -890,4 +891,4 @@ describe('Enums', () => {
       expect(categories).toHaveLength(16);
     });
   });
-}); 
+});

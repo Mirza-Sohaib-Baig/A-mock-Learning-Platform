@@ -63,4 +63,4 @@ export class UserCourseInteraction {
   @ManyToOne(() => Course)
   @JoinColumn({ name: 'course_id' })
   course: Course;
-} 
+}

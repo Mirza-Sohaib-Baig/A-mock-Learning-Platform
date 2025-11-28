@@ -1,4 +1,12 @@
-import { IsString, IsOptional, IsInt, IsBoolean, Min, Max, IsDateString } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsInt,
+  IsBoolean,
+  Min,
+  Max,
+  IsDateString,
+} from 'class-validator';
 
 export class CreateLearningGoalDto {
   @IsString()
@@ -61,4 +69,4 @@ export class LearningGoalResponseDto {
   sortOrder: number;
   createdAt: Date;
   updatedAt: Date;
-} 
+}

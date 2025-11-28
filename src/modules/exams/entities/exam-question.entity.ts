@@ -33,7 +33,11 @@ export class ExamQuestion {
   @JoinColumn({ name: 'examId' })
   exam: Exam;
 
-  @ManyToOne(() => QuestionLibrary, (questionLibrary) => questionLibrary.examQuestions, { onDelete: 'CASCADE' })
+  @ManyToOne(
+    () => QuestionLibrary,
+    (questionLibrary) => questionLibrary.examQuestions,
+    { onDelete: 'CASCADE' },
+  )
   @JoinColumn({ name: 'questionLibraryId' })
   questionLibrary: QuestionLibrary;
-} 
+}

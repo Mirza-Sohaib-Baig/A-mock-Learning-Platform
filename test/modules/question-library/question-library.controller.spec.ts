@@ -1,11 +1,20 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { QuestionLibraryController } from '../../../src/modules/question-library/question-library.controller';
 import { QuestionLibraryService } from '../../../src/modules/question-library/question-library.service';
-import { QuestionLibrary, QuestionType, DifficultyLevel, QuestionCategory } from '../../../src/modules/question-library/entities/question-library.entity';
+import {
+  QuestionLibrary,
+  QuestionType,
+  DifficultyLevel,
+  QuestionCategory,
+} from '../../../src/modules/question-library/entities/question-library.entity';
 import { CreateQuestionLibraryDto } from '../../../src/modules/question-library/dto/create-question-library.dto';
 import { UpdateQuestionLibraryDto } from '../../../src/modules/question-library/dto/update-question-library.dto';
 import { AddQuestionsToExamDto } from '../../../src/modules/question-library/dto/add-questions-to-exam.dto';
-import { BadRequestException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 
 describe('QuestionLibraryController', () => {
   let controller: QuestionLibraryController;
@@ -29,11 +38,11 @@ describe('QuestionLibraryController', () => {
     category: QuestionCategory.GEOGRAPHY,
     points: 5,
     options: {
-      choices: ['London', 'Berlin', 'Paris', 'Madrid']
+      choices: ['London', 'Berlin', 'Paris', 'Madrid'],
     },
     correctAnswer: {
       answer: 'Paris',
-      explanation: 'Paris is the capital and largest city of France.'
+      explanation: 'Paris is the capital and largest city of France.',
     },
     explanation: 'Paris has been the capital of France since 987 CE.',
     isRequired: false,
@@ -60,7 +69,9 @@ describe('QuestionLibraryController', () => {
       ],
     }).compile();
 
-    controller = module.get<QuestionLibraryController>(QuestionLibraryController);
+    controller = module.get<QuestionLibraryController>(
+      QuestionLibraryController,
+    );
     service = module.get<QuestionLibraryService>(QuestionLibraryService);
   });
 
@@ -76,11 +87,11 @@ describe('QuestionLibraryController', () => {
       category: QuestionCategory.GEOGRAPHY,
       points: 5,
       options: {
-        choices: ['London', 'Berlin', 'Paris', 'Madrid']
+        choices: ['London', 'Berlin', 'Paris', 'Madrid'],
       },
       correctAnswer: {
         answer: 'Paris',
-        explanation: 'Paris is the capital and largest city of France.'
+        explanation: 'Paris is the capital and largest city of France.',
       },
       explanation: 'Paris has been the capital of France since 987 CE.',
       isRequired: false,
@@ -94,7 +105,10 @@ describe('QuestionLibraryController', () => {
 
       const result = await controller.create(createQuestionDto, mockReq);
 
-      expect(service.create).toHaveBeenCalledWith(createQuestionDto, 'test-user-id');
+      expect(service.create).toHaveBeenCalledWith(
+        createQuestionDto,
+        'test-user-id',
+      );
       expect(result).toEqual(expectedQuestion);
     });
 
@@ -103,17 +117,29 @@ describe('QuestionLibraryController', () => {
       const mockReq = { user: { userId: 'test-user-id' } };
       mockQuestionLibraryService.create.mockRejectedValue(validationError);
 
-      await expect(controller.create(createQuestionDto, mockReq)).rejects.toThrow(BadRequestException);
-      expect(service.create).toHaveBeenCalledWith(createQuestionDto, 'test-user-id');
+      await expect(
+        controller.create(createQuestionDto, mockReq),
+      ).rejects.toThrow(BadRequestException);
+      expect(service.create).toHaveBeenCalledWith(
+        createQuestionDto,
+        'test-user-id',
+      );
     });
 
     it('should handle internal server error during creation', async () => {
-      const serverError = new InternalServerErrorException('Failed to create question');
+      const serverError = new InternalServerErrorException(
+        'Failed to create question',
+      );
       const mockReq = { user: { userId: 'test-user-id' } };
       mockQuestionLibraryService.create.mockRejectedValue(serverError);
 
-      await expect(controller.create(createQuestionDto, mockReq)).rejects.toThrow(InternalServerErrorException);
-      expect(service.create).toHaveBeenCalledWith(createQuestionDto, 'test-user-id');
+      await expect(
+        controller.create(createQuestionDto, mockReq),
+      ).rejects.toThrow(InternalServerErrorException);
+      expect(service.create).toHaveBeenCalledWith(
+        createQuestionDto,
+        'test-user-id',
+      );
     });
 
     it('should create question with minimal required fields', async () => {
@@ -130,7 +156,10 @@ describe('QuestionLibraryController', () => {
       const mockReq = { user: { userId: 'test-user-id' } };
       mockQuestionLibraryService.create.mockResolvedValue(expectedQuestion);
 
-      const result = await controller.create(minimalDto as unknown as CreateQuestionLibraryDto, mockReq);
+      const result = await controller.create(
+        minimalDto as unknown as CreateQuestionLibraryDto,
+        mockReq,
+      );
 
       expect(service.create).toHaveBeenCalledWith(minimalDto, 'test-user-id');
       expect(result).toEqual(expectedQuestion);
@@ -195,7 +224,12 @@ describe('QuestionLibraryController', () => {
       const filteredResult = { items: [mockQuestion], total: 1 };
       mockQuestionLibraryService.findAll.mockResolvedValue(filteredResult);
 
-      const result = await controller.findAll(1, 10, '', QuestionType.MULTIPLE_CHOICE);
+      const result = await controller.findAll(
+        1,
+        10,
+        '',
+        QuestionType.MULTIPLE_CHOICE,
+      );
 
       expect(service.findAll).toHaveBeenCalledWith({
         page: 1,
@@ -213,7 +247,13 @@ describe('QuestionLibraryController', () => {
       const filteredResult = { items: [mockQuestion], total: 1 };
       mockQuestionLibraryService.findAll.mockResolvedValue(filteredResult);
 
-      const result = await controller.findAll(1, 10, '', undefined, DifficultyLevel.EASY);
+      const result = await controller.findAll(
+        1,
+        10,
+        '',
+        undefined,
+        DifficultyLevel.EASY,
+      );
 
       expect(service.findAll).toHaveBeenCalledWith({
         page: 1,
@@ -231,7 +271,14 @@ describe('QuestionLibraryController', () => {
       const filteredResult = { items: [mockQuestion], total: 1 };
       mockQuestionLibraryService.findAll.mockResolvedValue(filteredResult);
 
-      const result = await controller.findAll(1, 10, '', undefined, undefined, QuestionCategory.GEOGRAPHY);
+      const result = await controller.findAll(
+        1,
+        10,
+        '',
+        undefined,
+        undefined,
+        QuestionCategory.GEOGRAPHY,
+      );
 
       expect(service.findAll).toHaveBeenCalledWith({
         page: 1,
@@ -249,7 +296,15 @@ describe('QuestionLibraryController', () => {
       const filteredResult = { items: [mockQuestion], total: 1 };
       mockQuestionLibraryService.findAll.mockResolvedValue(filteredResult);
 
-      const result = await controller.findAll(1, 10, '', undefined, undefined, undefined, true);
+      const result = await controller.findAll(
+        1,
+        10,
+        '',
+        undefined,
+        undefined,
+        undefined,
+        true,
+      );
 
       expect(service.findAll).toHaveBeenCalledWith({
         page: 1,
@@ -282,10 +337,14 @@ describe('QuestionLibraryController', () => {
     });
 
     it('should handle service errors gracefully', async () => {
-      const serverError = new InternalServerErrorException('Failed to fetch questions');
+      const serverError = new InternalServerErrorException(
+        'Failed to fetch questions',
+      );
       mockQuestionLibraryService.findAll.mockRejectedValue(serverError);
 
-      await expect(controller.findAll()).rejects.toThrow(InternalServerErrorException);
+      await expect(controller.findAll()).rejects.toThrow(
+        InternalServerErrorException,
+      );
       expect(service.findAll).toHaveBeenCalledWith({
         page: 1,
         limit: 10,
@@ -332,15 +391,21 @@ describe('QuestionLibraryController', () => {
       const notFoundError = new NotFoundException('Question not found');
       mockQuestionLibraryService.findOne.mockRejectedValue(notFoundError);
 
-      await expect(controller.findOne(questionId)).rejects.toThrow(NotFoundException);
+      await expect(controller.findOne(questionId)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(service.findOne).toHaveBeenCalledWith(questionId);
     });
 
     it('should handle service errors', async () => {
-      const serverError = new InternalServerErrorException('Failed to fetch question');
+      const serverError = new InternalServerErrorException(
+        'Failed to fetch question',
+      );
       mockQuestionLibraryService.findOne.mockRejectedValue(serverError);
 
-      await expect(controller.findOne(questionId)).rejects.toThrow(InternalServerErrorException);
+      await expect(controller.findOne(questionId)).rejects.toThrow(
+        InternalServerErrorException,
+      );
       expect(service.findOne).toHaveBeenCalledWith(questionId);
     });
   });
@@ -358,7 +423,10 @@ describe('QuestionLibraryController', () => {
 
       const result = await controller.update(questionId, updateQuestionDto);
 
-      expect(service.update).toHaveBeenCalledWith(questionId, updateQuestionDto);
+      expect(service.update).toHaveBeenCalledWith(
+        questionId,
+        updateQuestionDto,
+      );
       expect(result).toEqual(updatedQuestion);
     });
 
@@ -366,16 +434,26 @@ describe('QuestionLibraryController', () => {
       const notFoundError = new NotFoundException('Question not found');
       mockQuestionLibraryService.update.mockRejectedValue(notFoundError);
 
-      await expect(controller.update(questionId, updateQuestionDto)).rejects.toThrow(NotFoundException);
-      expect(service.update).toHaveBeenCalledWith(questionId, updateQuestionDto);
+      await expect(
+        controller.update(questionId, updateQuestionDto),
+      ).rejects.toThrow(NotFoundException);
+      expect(service.update).toHaveBeenCalledWith(
+        questionId,
+        updateQuestionDto,
+      );
     });
 
     it('should handle validation errors during update', async () => {
       const validationError = new BadRequestException('Invalid update data');
       mockQuestionLibraryService.update.mockRejectedValue(validationError);
 
-      await expect(controller.update(questionId, updateQuestionDto)).rejects.toThrow(BadRequestException);
-      expect(service.update).toHaveBeenCalledWith(questionId, updateQuestionDto);
+      await expect(
+        controller.update(questionId, updateQuestionDto),
+      ).rejects.toThrow(BadRequestException);
+      expect(service.update).toHaveBeenCalledWith(
+        questionId,
+        updateQuestionDto,
+      );
     });
 
     it('should handle partial updates correctly', async () => {
@@ -394,7 +472,9 @@ describe('QuestionLibraryController', () => {
     const questionId = 'test-question-id-1';
 
     it('should remove a question successfully', async () => {
-      mockQuestionLibraryService.remove.mockResolvedValue({ message: 'Question removed successfully' });
+      mockQuestionLibraryService.remove.mockResolvedValue({
+        message: 'Question removed successfully',
+      });
 
       const result = await controller.remove(questionId);
 
@@ -406,15 +486,21 @@ describe('QuestionLibraryController', () => {
       const notFoundError = new NotFoundException('Question not found');
       mockQuestionLibraryService.remove.mockRejectedValue(notFoundError);
 
-      await expect(controller.remove(questionId)).rejects.toThrow(NotFoundException);
+      await expect(controller.remove(questionId)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(service.remove).toHaveBeenCalledWith(questionId);
     });
 
     it('should handle service errors during removal', async () => {
-      const serverError = new InternalServerErrorException('Failed to remove question');
+      const serverError = new InternalServerErrorException(
+        'Failed to remove question',
+      );
       mockQuestionLibraryService.remove.mockRejectedValue(serverError);
 
-      await expect(controller.remove(questionId)).rejects.toThrow(InternalServerErrorException);
+      await expect(controller.remove(questionId)).rejects.toThrow(
+        InternalServerErrorException,
+      );
       expect(service.remove).toHaveBeenCalledWith(questionId);
     });
   });
@@ -426,7 +512,9 @@ describe('QuestionLibraryController', () => {
         { key: 'SCIENCE', value: 'science', label: 'Science' },
         { key: 'MATHEMATICS', value: 'mathematics', label: 'Mathematics' },
       ];
-      mockQuestionLibraryService.getQuestionCategories.mockResolvedValue(categories);
+      mockQuestionLibraryService.getQuestionCategories.mockResolvedValue(
+        categories,
+      );
 
       const result = await controller.getQuestionCategories();
 
@@ -444,10 +532,16 @@ describe('QuestionLibraryController', () => {
     });
 
     it('should handle service errors', async () => {
-      const serverError = new InternalServerErrorException('Failed to fetch categories');
-      mockQuestionLibraryService.getQuestionCategories.mockRejectedValue(serverError);
+      const serverError = new InternalServerErrorException(
+        'Failed to fetch categories',
+      );
+      mockQuestionLibraryService.getQuestionCategories.mockRejectedValue(
+        serverError,
+      );
 
-      await expect(controller.getQuestionCategories()).rejects.toThrow(InternalServerErrorException);
+      await expect(controller.getQuestionCategories()).rejects.toThrow(
+        InternalServerErrorException,
+      );
       expect(service.getQuestionCategories).toHaveBeenCalled();
     });
   });
@@ -459,29 +553,54 @@ describe('QuestionLibraryController', () => {
     };
 
     it('should add questions to exam successfully', async () => {
-      const result = { message: 'Questions added to exam successfully', addedCount: 2 };
+      const result = {
+        message: 'Questions added to exam successfully',
+        addedCount: 2,
+      };
       mockQuestionLibraryService.addQuestionsToExam.mockResolvedValue(result);
 
-      const response = await controller.addQuestionsToExam(examId, addQuestionsDto);
+      const response = await controller.addQuestionsToExam(
+        examId,
+        addQuestionsDto,
+      );
 
-      expect(service.addQuestionsToExam).toHaveBeenCalledWith(examId, addQuestionsDto);
+      expect(service.addQuestionsToExam).toHaveBeenCalledWith(
+        examId,
+        addQuestionsDto,
+      );
       expect(response).toEqual(result);
     });
 
     it('should handle validation errors', async () => {
-      const validationError = new BadRequestException('Invalid exam or question data');
-      mockQuestionLibraryService.addQuestionsToExam.mockRejectedValue(validationError);
+      const validationError = new BadRequestException(
+        'Invalid exam or question data',
+      );
+      mockQuestionLibraryService.addQuestionsToExam.mockRejectedValue(
+        validationError,
+      );
 
-      await expect(controller.addQuestionsToExam(examId, addQuestionsDto)).rejects.toThrow(BadRequestException);
-      expect(service.addQuestionsToExam).toHaveBeenCalledWith(examId, addQuestionsDto);
+      await expect(
+        controller.addQuestionsToExam(examId, addQuestionsDto),
+      ).rejects.toThrow(BadRequestException);
+      expect(service.addQuestionsToExam).toHaveBeenCalledWith(
+        examId,
+        addQuestionsDto,
+      );
     });
 
     it('should handle exam not found', async () => {
       const notFoundError = new NotFoundException('Exam not found');
-      mockQuestionLibraryService.addQuestionsToExam.mockRejectedValue(notFoundError);
+      mockQuestionLibraryService.addQuestionsToExam.mockRejectedValue(
+        notFoundError,
+      );
 
-      await expect(controller.addQuestionsToExam(examId, addQuestionsDto)).rejects.toThrow(NotFoundException);
-      expect(service.addQuestionsToExam).toHaveBeenCalledWith(examId, addQuestionsDto);
+      await expect(
+        controller.addQuestionsToExam(examId, addQuestionsDto),
+      ).rejects.toThrow(NotFoundException);
+      expect(service.addQuestionsToExam).toHaveBeenCalledWith(
+        examId,
+        addQuestionsDto,
+      );
     });
 
     it('should handle empty question IDs array', async () => {
@@ -555,7 +674,15 @@ describe('QuestionLibraryController', () => {
       const result = { items: [mockQuestion], total: 1 };
       mockQuestionLibraryService.findAll.mockResolvedValue(result);
 
-      const response = await controller.findAll(1, 10, '', undefined, undefined, undefined, undefined);
+      const response = await controller.findAll(
+        1,
+        10,
+        '',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      );
 
       expect(service.findAll).toHaveBeenCalledWith({
         page: 1,
@@ -572,7 +699,10 @@ describe('QuestionLibraryController', () => {
 
   describe('authorization and guards', () => {
     it('should have JWT auth guard applied', () => {
-      const guards = Reflect.getMetadata('__guards__', QuestionLibraryController);
+      const guards = Reflect.getMetadata(
+        '__guards__',
+        QuestionLibraryController,
+      );
       expect(guards).toBeDefined();
     });
   });
@@ -584,23 +714,18 @@ describe('QuestionLibraryController', () => {
     //   expect(apiTags).toBeDefined();
     //   expect(apiTags).toContain('Question Library');
     // });
-
     // it('should have proper API operations', () => {
     //   const createOperation = Reflect.getMetadata('swagger/apiOperation', QuestionLibraryController.prototype.create);
     //   const findAllOperation = Reflect.getMetadata('swagger/apiOperation', QuestionLibraryController.prototype.findAll);
-
     //   expect(createOperation).toBeDefined();
     //   expect(findAllOperation).toBeDefined();
     // });
-
     // it('should have proper API responses', () => {
     //   const createResponses = Reflect.getMetadata('swagger/apiResponse', QuestionLibraryController.prototype.create);
     //   const findAllResponses = Reflect.getMetadata('swagger/apiResponse', QuestionLibraryController.prototype.findAll);
-
     //   expect(createResponses).toBeDefined();
     //   expect(findAllResponses).toBeDefined();
     // });
-
     // it('should have proper API queries', () => {
     //   const findAllQueries = Reflect.getMetadata('swagger/apiQuery', QuestionLibraryController.prototype.findAll);
     //   expect(findAllQueries).toBeDefined();

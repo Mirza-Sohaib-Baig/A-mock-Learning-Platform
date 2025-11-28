@@ -1,5 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsOptional, IsBoolean, IsUUID, IsArray } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsBoolean,
+  IsUUID,
+  IsArray,
+} from 'class-validator';
 import { IsUuidArray } from '../../../common/validators/uuid-array.validator';
 
 export class UpdateAssessmentDto {
@@ -40,7 +46,8 @@ export class UpdateAssessmentDto {
   overview?: string;
 
   @ApiProperty({
-    description: 'Organization ID to assign the assessment to (single organization - for backward compatibility)',
+    description:
+      'Organization ID to assign the assessment to (single organization - for backward compatibility)',
     example: '550e8400-e29b-41d4-a716-446655440000',
     required: false,
   })
@@ -49,8 +56,12 @@ export class UpdateAssessmentDto {
   organizationId?: string;
 
   @ApiProperty({
-    description: 'Array of Organization IDs to assign the assessment to (multiple organizations)',
-    example: ['550e8400-e29b-41d4-a716-446655440000', '5618a2d5-a977-45bd-9126-44c856e8fa4f'],
+    description:
+      'Array of Organization IDs to assign the assessment to (multiple organizations)',
+    example: [
+      '550e8400-e29b-41d4-a716-446655440000',
+      '5618a2d5-a977-45bd-9126-44c856e8fa4f',
+    ],
     required: false,
     type: [String],
   })
@@ -68,4 +79,3 @@ export class UpdateAssessmentDto {
   @IsOptional()
   isActive?: boolean;
 }
-

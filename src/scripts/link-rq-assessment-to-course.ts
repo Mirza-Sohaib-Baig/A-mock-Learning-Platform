@@ -8,9 +8,11 @@ import { Course } from '../modules/courses/entities/course.entity';
 async function linkAssessmentToCourse() {
   try {
     await AppDataSource.initialize();
-    console.log("✅ Data Source has been initialized!");
+    console.log('✅ Data Source has been initialized!');
 
-    const assessmentRepository = AppDataSource.getRepository(RQResilienceAssessment);
+    const assessmentRepository = AppDataSource.getRepository(
+      RQResilienceAssessment,
+    );
     const courseRepository = AppDataSource.getRepository(Course);
 
     // Find the assessment
@@ -36,18 +38,22 @@ async function linkAssessmentToCourse() {
     if (!course) {
       const courses = await courseRepository
         .createQueryBuilder('course')
-        .where('LOWER(course.title) LIKE LOWER(:search)', { search: '%javascript%' })
+        .where('LOWER(course.title) LIKE LOWER(:search)', {
+          search: '%javascript%',
+        })
         .getMany();
-      
+
       if (courses.length > 0) {
-        console.log(`📚 Found ${courses.length} course(s) with "javascript" in the name:`);
+        console.log(
+          `📚 Found ${courses.length} course(s) with "javascript" in the name:`,
+        );
         courses.forEach((c, index) => {
           console.log(`  ${index + 1}. ${c.title} (${c.courseId})`);
         });
-        
+
         // Prefer "mastering javascript" if it exists, otherwise use the first match
-        const masteringCourse = courses.find(c => 
-          c.title && c.title.toLowerCase().includes('mastering')
+        const masteringCourse = courses.find(
+          (c) => c.title && c.title.toLowerCase().includes('mastering'),
         );
         course = masteringCourse || courses[0];
         console.log(`✅ Using: ${course.title}`);
@@ -56,12 +62,12 @@ async function linkAssessmentToCourse() {
 
     if (!course) {
       console.error("❌ Course with 'javascript' in the name not found");
-      console.log("Available courses:");
+      console.log('Available courses:');
       const allCourses = await courseRepository.find({
         select: ['courseId', 'title'],
         take: 20,
       });
-      allCourses.forEach(c => {
+      allCourses.forEach((c) => {
         console.log(`  - ${c.title} (${c.courseId})`);
       });
       await AppDataSource.destroy();
@@ -79,9 +85,9 @@ async function linkAssessmentToCourse() {
     console.log(`   Course: ${course.title}`);
 
     await AppDataSource.destroy();
-    console.log("✅ Data Source has been closed!");
+    console.log('✅ Data Source has been closed!');
   } catch (error) {
-    console.error("❌ Error linking assessment to course:", error);
+    console.error('❌ Error linking assessment to course:', error);
     if (AppDataSource.isInitialized) {
       await AppDataSource.destroy();
     }
@@ -90,4 +96,3 @@ async function linkAssessmentToCourse() {
 }
 
 linkAssessmentToCourse();
-

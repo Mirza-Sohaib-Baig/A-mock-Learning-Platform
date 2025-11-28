@@ -1,4 +1,12 @@
-import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { Event } from './event.entity';
 import { User } from '../../users/entities/user.entity';
 
@@ -23,7 +31,11 @@ export class EventRegistration {
   @Column({ type: 'uuid', name: 'user_id' })
   userId: string;
 
-  @Column({ type: 'enum', enum: EventRegistrationStatus, default: EventRegistrationStatus.REGISTERED })
+  @Column({
+    type: 'enum',
+    enum: EventRegistrationStatus,
+    default: EventRegistrationStatus.REGISTERED,
+  })
   status: EventRegistrationStatus;
 
   @CreateDateColumn({ name: 'registered_at' })
@@ -40,5 +52,3 @@ export class EventRegistration {
   @JoinColumn({ name: 'user_id', referencedColumnName: 'userId' })
   user: User;
 }
-
-

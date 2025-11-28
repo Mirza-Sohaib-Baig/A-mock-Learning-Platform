@@ -28,8 +28,16 @@ import { CoursesModule } from '../courses/courses.module';
     ]),
     CoursesModule,
   ],
-  controllers: [CourseQuizAttemptsController, CourseQuizzesController, ScormQuizAttemptsController],
-  providers: [CourseQuizAttemptsService, CourseQuizzesService, ScormQuizAttemptsService],
+  controllers: [
+    CourseQuizAttemptsController,
+    CourseQuizzesController,
+    ScormQuizAttemptsController,
+  ],
+  providers: [
+    CourseQuizAttemptsService,
+    CourseQuizzesService,
+    ScormQuizAttemptsService,
+  ],
   exports: [CourseQuizAttemptsService, TypeOrmModule],
 })
-export class CourseQuizzesModule {} 
+export class CourseQuizzesModule {}

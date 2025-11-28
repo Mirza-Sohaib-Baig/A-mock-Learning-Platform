@@ -13,7 +13,11 @@ import {
   ArrayMinSize,
   IsIn,
 } from 'class-validator';
-import { QuestionType, DifficultyLevel, QuestionCategory } from '../../question-library/entities/question-library.entity';
+import {
+  QuestionType,
+  DifficultyLevel,
+  QuestionCategory,
+} from '../../question-library/entities/question-library.entity';
 
 export class CreateQuestionDto {
   @ApiProperty({
@@ -29,7 +33,21 @@ export class CreateQuestionDto {
     example: 'multiple_choice',
   })
   @IsString()
-  @IsIn(['multiple_choice', 'true_false', 'essay', 'short_answer', 'matching', 'fill_in_the_blank', 'numerical', 'likert_scale', 'ranking', 'rating', 'single_choice', 'text', 'long_text'])
+  @IsIn([
+    'multiple_choice',
+    'true_false',
+    'essay',
+    'short_answer',
+    'matching',
+    'fill_in_the_blank',
+    'numerical',
+    'likert_scale',
+    'ranking',
+    'rating',
+    'single_choice',
+    'text',
+    'long_text',
+  ])
   questionType: string;
 
   @ApiProperty({
@@ -48,7 +66,24 @@ export class CreateQuestionDto {
     default: 'general',
   })
   @IsString()
-  @IsIn(['general', 'science', 'mathematics', 'programming', 'literature', 'history', 'geography', 'physics', 'chemistry', 'biology', 'computer_science', 'business', 'economics', 'psychology', 'sociology', 'other'])
+  @IsIn([
+    'general',
+    'science',
+    'mathematics',
+    'programming',
+    'literature',
+    'history',
+    'geography',
+    'physics',
+    'chemistry',
+    'biology',
+    'computer_science',
+    'business',
+    'economics',
+    'psychology',
+    'sociology',
+    'other',
+  ])
   @IsOptional()
   category?: string;
 
@@ -87,8 +122,12 @@ export class CreateQuestionDto {
   options?: any;
 
   @ApiProperty({
-    description: 'Correct answer data - can be single answer or array for multiple choice',
-    example: { answer: 'B', explanation: 'let is the modern way to declare variables' },
+    description:
+      'Correct answer data - can be single answer or array for multiple choice',
+    example: {
+      answer: 'B',
+      explanation: 'let is the modern way to declare variables',
+    },
     required: false,
   })
   @IsObject()
@@ -115,4 +154,4 @@ export class CreateQuestionDto {
   @IsBoolean()
   @IsOptional()
   isRequired?: boolean;
-} 
+}

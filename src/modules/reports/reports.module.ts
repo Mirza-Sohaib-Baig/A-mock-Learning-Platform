@@ -8,12 +8,9 @@ import { User } from '../users/entities/user.entity';
 import { Course } from '../courses/entities/course.entity';
 
 @Module({
-    imports: [
-        TypeOrmModule.forFeature([Report, CourseEnrollment, User, Course]),
-    ],
-    controllers: [ReportsController],
-    providers: [ReportsService],
-    exports: [ReportsService],
+  imports: [TypeOrmModule.forFeature([Report, CourseEnrollment, User, Course])],
+  controllers: [ReportsController],
+  providers: [ReportsService],
+  exports: [ReportsService],
 })
-export class ReportsModule { }
-
+export class ReportsModule {}

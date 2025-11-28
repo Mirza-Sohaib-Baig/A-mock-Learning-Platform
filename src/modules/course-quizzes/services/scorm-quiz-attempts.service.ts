@@ -644,10 +644,10 @@ export class ScormQuizAttemptsService {
               reviewQuestions = questions.map((question: any) => {
                 const questionId = question.id;
                 const userResponse = attempt.userResponses[questionId];
-                
+
                 // Check if this question was answered
                 const isAnswered = userResponse !== undefined;
-                
+
                 let isCorrect = false;
                 if (isAnswered) {
                   const correctAnswer = question?.correctAnswer;
@@ -678,18 +678,26 @@ export class ScormQuizAttemptsService {
                   const hasCommaInUserAnswer =
                     typeof (userResponse as any)?.answer === 'string' &&
                     (userResponse as any).answer.includes(',');
-                  const isArrayUserAnswer = Array.isArray((userResponse as any)?.answer);
-                  const isArrayCorrectAnswer = Array.isArray(question?.correctAnswer?.answer);
+                  const isArrayUserAnswer = Array.isArray(
+                    (userResponse as any)?.answer,
+                  );
+                  const isArrayCorrectAnswer = Array.isArray(
+                    question?.correctAnswer?.answer,
+                  );
 
                   const isMultiSelect =
-                    isArrayCorrectAnswer || hasCommaInUserAnswer || isArrayUserAnswer;
+                    isArrayCorrectAnswer ||
+                    hasCommaInUserAnswer ||
+                    isArrayUserAnswer;
 
                   if (isMultiSelect) {
                     // Parse user's selected choices
                     let selectedChoices: string[] = [];
                     if (Array.isArray((userResponse as any)?.answer)) {
                       selectedChoices = (userResponse as any).answer;
-                    } else if (typeof (userResponse as any)?.answer === 'string') {
+                    } else if (
+                      typeof (userResponse as any)?.answer === 'string'
+                    ) {
                       selectedChoices = (userResponse as any).answer
                         .split(',')
                         .map((choice) => choice.trim());
@@ -767,8 +775,7 @@ export class ScormQuizAttemptsService {
                     question?.questionText ||
                     question?.text ||
                     `Question ${questionId}`,
-                  options:
-                    question?.options || question?.choices || undefined,
+                  options: question?.options || question?.choices || undefined,
                   userAnswer: isAnswered ? userResponse : null,
                   answerBreakdown,
                   isCorrect,

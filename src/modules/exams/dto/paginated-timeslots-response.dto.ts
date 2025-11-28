@@ -23,7 +23,10 @@ export class PaginatedTimeslotsResponseDto {
   @ApiProperty({ description: 'Number of items per page', example: 10 })
   limit: number;
 
-  @ApiProperty({ description: 'Total number of items across all pages', example: 150 })
+  @ApiProperty({
+    description: 'Total number of items across all pages',
+    example: 150,
+  })
   total: number;
 
   @ApiProperty({ description: 'Total number of pages', example: 15 })
@@ -32,18 +35,33 @@ export class PaginatedTimeslotsResponseDto {
   @ApiProperty({ description: 'Whether there is a next page', example: true })
   hasNextPage: boolean;
 
-  @ApiProperty({ description: 'Whether there is a previous page', example: false })
+  @ApiProperty({
+    description: 'Whether there is a previous page',
+    example: false,
+  })
   hasPrevPage: boolean;
 
-  @ApiProperty({ description: 'Next page number (null if no next page)', example: 2 })
+  @ApiProperty({
+    description: 'Next page number (null if no next page)',
+    example: 2,
+  })
   nextPage: number | null;
 
-  @ApiProperty({ description: 'Previous page number (null if no previous page)', example: null })
+  @ApiProperty({
+    description: 'Previous page number (null if no previous page)',
+    example: null,
+  })
   prevPage: number | null;
 
-  @ApiProperty({ description: 'Starting item number for current page', example: 1 })
+  @ApiProperty({
+    description: 'Starting item number for current page',
+    example: 1,
+  })
   startItem: number;
 
-  @ApiProperty({ description: 'Ending item number for current page', example: 10 })
+  @ApiProperty({
+    description: 'Ending item number for current page',
+    example: 10,
+  })
   endItem: number;
 }

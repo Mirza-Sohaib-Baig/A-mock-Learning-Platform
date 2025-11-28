@@ -14,7 +14,7 @@ import {
   UploadPartCommand,
   CompleteMultipartUploadCommand,
   AbortMultipartUploadCommand,
-  PutObjectAclCommand
+  PutObjectAclCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { ConfigService } from '@nestjs/config';
@@ -28,7 +28,9 @@ export class SpacesService {
   constructor(private configService: ConfigService) {
     const endpoint = this.configService.get<string>('SPACES_ENDPOINT');
     const accessKeyId = this.configService.get<string>('SPACES_ACCESS_KEY_ID');
-    const secretAccessKey = this.configService.get<string>('SPACES_SECRET_ACCESS_KEY');
+    const secretAccessKey = this.configService.get<string>(
+      'SPACES_SECRET_ACCESS_KEY',
+    );
 
     if (!endpoint || !accessKeyId || !secretAccessKey) {
       throw new Error('Missing required DigitalOcean Spaces configuration');
@@ -49,12 +51,17 @@ export class SpacesService {
   /**
    * Create a bucket for a course
    */
-  async createCourseBucket(courseId: string, courseTitle: string): Promise<string> {
+  async createCourseBucket(
+    courseId: string,
+    courseTitle: string,
+  ): Promise<string> {
     try {
       // Create a sanitized bucket name
       const bucketName = this.generateBucketName(courseId, courseTitle);
 
-      this.logger.log(`Creating bucket: ${bucketName} for course: ${courseTitle}`);
+      this.logger.log(
+        `Creating bucket: ${bucketName} for course: ${courseTitle}`,
+      );
 
       const command = new CreateBucketCommand({
         Bucket: bucketName,
@@ -65,7 +72,10 @@ export class SpacesService {
       this.logger.log(`Successfully created bucket: ${bucketName}`);
       return bucketName;
     } catch (error) {
-      this.logger.error(`Failed to create bucket for course ${courseId}:`, error);
+      this.logger.error(
+        `Failed to create bucket for course ${courseId}:`,
+        error,
+      );
       throw new Error(`Failed to create course bucket: ${error.message}`);
     }
   }
@@ -109,15 +119,20 @@ export class SpacesService {
         const deleteCommand = new DeleteObjectsCommand({
           Bucket: bucketName,
           Delete: {
-            Objects: listResult.Contents.map(obj => ({ Key: obj.Key })),
+            Objects: listResult.Contents.map((obj) => ({ Key: obj.Key })),
           },
         });
 
         await this.s3Client.send(deleteCommand);
-        this.logger.log(`Deleted ${listResult.Contents.length} objects from bucket: ${bucketName}`);
+        this.logger.log(
+          `Deleted ${listResult.Contents.length} objects from bucket: ${bucketName}`,
+        );
       }
     } catch (error) {
-      this.logger.error(`Failed to delete objects from bucket ${bucketName}:`, error);
+      this.logger.error(
+        `Failed to delete objects from bucket ${bucketName}:`,
+        error,
+      );
       throw error;
     }
   }
@@ -157,7 +172,10 @@ export class SpacesService {
 
       return null;
     } catch (error) {
-      this.logger.error(`Failed to extract bucket name from URL: ${bucketUrl}`, error);
+      this.logger.error(
+        `Failed to extract bucket name from URL: ${bucketUrl}`,
+        error,
+      );
       return null;
     }
   }
@@ -165,7 +183,13 @@ export class SpacesService {
   /**
    * Upload file content to a course bucket
    */
-  async uploadFile(bucketName: string, filePath: string, content: string, contentType: string, makePublic: boolean = false): Promise<{ url: string; size: number }> {
+  async uploadFile(
+    bucketName: string,
+    filePath: string,
+    content: string,
+    contentType: string,
+    makePublic: boolean = false,
+  ): Promise<{ url: string; size: number }> {
     try {
       // Check if this is binary content that needs to be handled as Buffer
       const isBinaryContent = this.isBinaryContentType(contentType);
@@ -191,13 +215,20 @@ export class SpacesService {
       const result = await this.s3Client.send(command);
 
       const fileUrl = `https://${bucketName}.nyc3.digitaloceanspaces.com/${filePath}`;
-      const size = isBinaryContent ? (body as Buffer).length : Buffer.byteLength(content, 'utf8');
-
+      const size = isBinaryContent
+        ? (body as Buffer).length
+        : Buffer.byteLength(content, 'utf8');
 
       return { url: fileUrl, size };
     } catch (error) {
-      this.logger.error(`Failed to upload file ${filePath} to bucket ${bucketName}:`, error);
-      console.error(`Failed to upload file ${filePath} to bucket ${bucketName}:`, error);
+      this.logger.error(
+        `Failed to upload file ${filePath} to bucket ${bucketName}:`,
+        error,
+      );
+      console.error(
+        `Failed to upload file ${filePath} to bucket ${bucketName}:`,
+        error,
+      );
       throw new Error(`Failed to upload file: ${error.message}`);
     }
   }
@@ -227,10 +258,15 @@ export class SpacesService {
       const fileUrl = `https://${bucketName}.${region}.digitaloceanspaces.com/${filePath}`;
       const size = buffer.length;
 
-      this.logger.log(`Successfully uploaded file to ${fileUrl}, size: ${size} bytes`);
+      this.logger.log(
+        `Successfully uploaded file to ${fileUrl}, size: ${size} bytes`,
+      );
       return { url: fileUrl, size };
     } catch (error) {
-      this.logger.error(`Failed to upload file ${filePath} to bucket ${bucketName}:`, error);
+      this.logger.error(
+        `Failed to upload file ${filePath} to bucket ${bucketName}:`,
+        error,
+      );
       throw new Error(`Failed to upload file: ${error.message}`);
     }
   }
@@ -238,7 +274,10 @@ export class SpacesService {
   /**
    * Get file content from a course bucket
    */
-  async getFile(bucketName: string, filePath: string): Promise<{ content: string; contentType: string; size: number }> {
+  async getFile(
+    bucketName: string,
+    filePath: string,
+  ): Promise<{ content: string; contentType: string; size: number }> {
     try {
       this.logger.log(`Getting file: ${filePath} from bucket: ${bucketName}`);
 
@@ -257,11 +296,16 @@ export class SpacesService {
       const contentType = result.ContentType || 'application/octet-stream';
       const size = result.ContentLength || 0;
 
-      this.logger.log(`Successfully retrieved file: ${filePath}, size: ${size} bytes`);
+      this.logger.log(
+        `Successfully retrieved file: ${filePath}, size: ${size} bytes`,
+      );
 
       return { content, contentType, size };
     } catch (error) {
-      this.logger.error(`Failed to get file ${filePath} from bucket ${bucketName}:`, error);
+      this.logger.error(
+        `Failed to get file ${filePath} from bucket ${bucketName}:`,
+        error,
+      );
 
       // Check if it's a NoSuchKey error (file doesn't exist)
       if (error.Code === 'NoSuchKey' || error.name === 'NoSuchKey') {
@@ -315,7 +359,9 @@ export class SpacesService {
         return [];
       }
 
-      return result.Contents.map(obj => obj.Key).filter((key): key is string => Boolean(key));
+      return result.Contents.map((obj) => obj.Key).filter(
+        (key): key is string => Boolean(key),
+      );
     } catch (error) {
       this.logger.error(`Failed to list files in bucket ${bucketName}:`, error);
       throw new Error(`Failed to list files: ${error.message}`);
@@ -325,7 +371,11 @@ export class SpacesService {
   /**
    * Copy a file within the same bucket
    */
-  async copyFile(bucketName: string, sourcePath: string, destinationPath: string): Promise<void> {
+  async copyFile(
+    bucketName: string,
+    sourcePath: string,
+    destinationPath: string,
+  ): Promise<void> {
     try {
       const command = new CopyObjectCommand({
         Bucket: bucketName,
@@ -336,7 +386,10 @@ export class SpacesService {
       await this.s3Client.send(command);
       this.logger.log(`Copied file from ${sourcePath} to ${destinationPath}`);
     } catch (error) {
-      this.logger.error(`Failed to copy file from ${sourcePath} to ${destinationPath}:`, error);
+      this.logger.error(
+        `Failed to copy file from ${sourcePath} to ${destinationPath}:`,
+        error,
+      );
       throw new Error(`Failed to copy file: ${error.message}`);
     }
   }
@@ -365,14 +418,12 @@ export class SpacesService {
    */
   async deleteFile(bucketName: string, filePath: string): Promise<void> {
     try {
-
       const command = new DeleteObjectCommand({
         Bucket: bucketName,
         Key: filePath,
       });
 
       const result = await this.s3Client.send(command);
-
     } catch (error) {
       this.logger.error(`Failed to delete file ${filePath}:`, error);
       console.error(`Failed to delete file ${filePath}:`, error);
@@ -380,7 +431,7 @@ export class SpacesService {
         name: error.name,
         message: error.message,
         code: error.$metadata?.httpStatusCode,
-        requestId: error.$metadata?.requestId
+        requestId: error.$metadata?.requestId,
       });
       throw new Error(`Failed to delete file: ${error.message}`);
     }
@@ -389,12 +440,19 @@ export class SpacesService {
   /**
    * Initiate a multipart upload for large files
    */
-  async initiateMultipartUpload(fileName: string, contentType: string, bucketName?: string): Promise<{ uploadId: string; key: string }> {
+  async initiateMultipartUpload(
+    fileName: string,
+    contentType: string,
+    bucketName?: string,
+  ): Promise<{ uploadId: string; key: string }> {
     try {
-      const targetBucket = bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
+      const targetBucket =
+        bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
       const key = `uploads/${Date.now()}-${fileName}`;
 
-      this.logger.log(`Initiating multipart upload for ${fileName} in bucket ${targetBucket}`);
+      this.logger.log(
+        `Initiating multipart upload for ${fileName} in bucket ${targetBucket}`,
+      );
 
       const command = new CreateMultipartUploadCommand({
         Bucket: targetBucket,
@@ -415,7 +473,10 @@ export class SpacesService {
         key: key,
       };
     } catch (error) {
-      this.logger.error(`Failed to initiate multipart upload for ${fileName}:`, error);
+      this.logger.error(
+        `Failed to initiate multipart upload for ${fileName}:`,
+        error,
+      );
       throw new Error(`Failed to initiate multipart upload: ${error.message}`);
     }
   }
@@ -427,10 +488,11 @@ export class SpacesService {
     key: string,
     uploadId: string,
     partNumber: number,
-    bucketName?: string
+    bucketName?: string,
   ): Promise<string> {
     try {
-      const targetBucket = bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
+      const targetBucket =
+        bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
 
       const command = new UploadPartCommand({
         Bucket: targetBucket,
@@ -439,13 +501,20 @@ export class SpacesService {
         PartNumber: partNumber,
       });
 
-      const url = await getSignedUrl(this.s3Client, command, { expiresIn: 60 * 30 }); // 30 minutes
+      const url = await getSignedUrl(this.s3Client, command, {
+        expiresIn: 60 * 30,
+      }); // 30 minutes
 
-      this.logger.log(`Generated pre-signed URL for part ${partNumber} of upload ${uploadId}`);
+      this.logger.log(
+        `Generated pre-signed URL for part ${partNumber} of upload ${uploadId}`,
+      );
 
       return url;
     } catch (error) {
-      this.logger.error(`Failed to generate pre-signed URL for part ${partNumber}:`, error);
+      this.logger.error(
+        `Failed to generate pre-signed URL for part ${partNumber}:`,
+        error,
+      );
       throw new Error(`Failed to generate pre-signed URL: ${error.message}`);
     }
   }
@@ -457,12 +526,15 @@ export class SpacesService {
     key: string,
     uploadId: string,
     parts: { PartNumber: number; ETag: string }[],
-    bucketName?: string
+    bucketName?: string,
   ): Promise<{ location: string; etag: string }> {
     try {
-      const targetBucket = bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
+      const targetBucket =
+        bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
 
-      this.logger.log(`Completing multipart upload ${uploadId} with ${parts.length} parts`);
+      this.logger.log(
+        `Completing multipart upload ${uploadId} with ${parts.length} parts`,
+      );
 
       const command = new CompleteMultipartUploadCommand({
         Bucket: targetBucket,
@@ -477,14 +549,19 @@ export class SpacesService {
         throw new Error('Failed to get location or ETag from AWS response');
       }
 
-      this.logger.log(`Multipart upload completed successfully: ${result.Location}`);
+      this.logger.log(
+        `Multipart upload completed successfully: ${result.Location}`,
+      );
 
       return {
         location: result.Location,
         etag: result.ETag,
       };
     } catch (error) {
-      this.logger.error(`Failed to complete multipart upload ${uploadId}:`, error);
+      this.logger.error(
+        `Failed to complete multipart upload ${uploadId}:`,
+        error,
+      );
       throw new Error(`Failed to complete multipart upload: ${error.message}`);
     }
   }
@@ -495,10 +572,11 @@ export class SpacesService {
   async abortMultipartUpload(
     key: string,
     uploadId: string,
-    bucketName?: string
+    bucketName?: string,
   ): Promise<void> {
     try {
-      const targetBucket = bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
+      const targetBucket =
+        bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
 
       this.logger.log(`Aborting multipart upload ${uploadId}`);
 
@@ -560,13 +638,21 @@ export class SpacesService {
 
     const isBinary = binaryTypes.includes(contentType);
     console.log(`isBinary: ${isBinary}`);
-    console.log(`binaryTypes includes ${contentType}: ${binaryTypes.includes(contentType)}`);
+    console.log(
+      `binaryTypes includes ${contentType}: ${binaryTypes.includes(contentType)}`,
+    );
 
     return isBinary;
   }
 
-  async getDownloadUrl(bucketName: string, key: string, expiresInSeconds = 3600): Promise<string> {
+  async getDownloadUrl(
+    bucketName: string,
+    key: string,
+    expiresInSeconds = 3600,
+  ): Promise<string> {
     const command = new GetObjectCommand({ Bucket: bucketName, Key: key });
-    return getSignedUrl(this.s3Client, command, { expiresIn: expiresInSeconds });
+    return getSignedUrl(this.s3Client, command, {
+      expiresIn: expiresInSeconds,
+    });
   }
 }

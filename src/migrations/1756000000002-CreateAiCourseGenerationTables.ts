@@ -1,6 +1,8 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateAiCourseGenerationTables1756000000002 implements MigrationInterface {
+export class CreateAiCourseGenerationTables1756000000002
+  implements MigrationInterface
+{
   name = 'CreateAiCourseGenerationTables1756000000002';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -104,17 +106,33 @@ export class CreateAiCourseGenerationTables1756000000002 implements MigrationInt
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     // Drop foreign key constraints first
-    await queryRunner.query(`ALTER TABLE "course_content_snapshots" DROP CONSTRAINT "FK_course_content_snapshots_course_id"`);
-    await queryRunner.query(`ALTER TABLE "conversation_messages" DROP CONSTRAINT "FK_conversation_messages_conversation_id"`);
-    await queryRunner.query(`ALTER TABLE "course_conversations" DROP CONSTRAINT "FK_course_conversations_user_id"`);
-    await queryRunner.query(`ALTER TABLE "course_conversations" DROP CONSTRAINT "FK_course_conversations_course_id"`);
+    await queryRunner.query(
+      `ALTER TABLE "course_content_snapshots" DROP CONSTRAINT "FK_course_content_snapshots_course_id"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "conversation_messages" DROP CONSTRAINT "FK_conversation_messages_conversation_id"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "course_conversations" DROP CONSTRAINT "FK_course_conversations_user_id"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "course_conversations" DROP CONSTRAINT "FK_course_conversations_course_id"`,
+    );
 
     // Drop indexes
-    await queryRunner.query(`DROP INDEX "IDX_course_content_snapshots_created_at"`);
-    await queryRunner.query(`DROP INDEX "IDX_course_content_snapshots_conversation_id"`);
-    await queryRunner.query(`DROP INDEX "IDX_course_content_snapshots_course_id"`);
+    await queryRunner.query(
+      `DROP INDEX "IDX_course_content_snapshots_created_at"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX "IDX_course_content_snapshots_conversation_id"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX "IDX_course_content_snapshots_course_id"`,
+    );
     await queryRunner.query(`DROP INDEX "IDX_conversation_messages_timestamp"`);
-    await queryRunner.query(`DROP INDEX "IDX_conversation_messages_conversation_id"`);
+    await queryRunner.query(
+      `DROP INDEX "IDX_conversation_messages_conversation_id"`,
+    );
     await queryRunner.query(`DROP INDEX "IDX_course_conversations_user_id"`);
     await queryRunner.query(`DROP INDEX "IDX_course_conversations_course_id"`);
 
@@ -123,4 +141,4 @@ export class CreateAiCourseGenerationTables1756000000002 implements MigrationInt
     await queryRunner.query(`DROP TABLE "conversation_messages"`);
     await queryRunner.query(`DROP TABLE "course_conversations"`);
   }
-} 
+}

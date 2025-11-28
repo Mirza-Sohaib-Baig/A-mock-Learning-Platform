@@ -31,16 +31,26 @@ export class GoogleMeetService {
   private initializeGoogleCalendar() {
     try {
       const clientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
-      const clientSecret = this.configService.get<string>('GOOGLE_CLIENT_SECRET');
+      const clientSecret = this.configService.get<string>(
+        'GOOGLE_CLIENT_SECRET',
+      );
       const redirectUri = this.configService.get<string>('GOOGLE_REDIRECT_URI');
-      const refreshToken = this.configService.get<string>('GOOGLE_REFRESH_TOKEN');
+      const refreshToken = this.configService.get<string>(
+        'GOOGLE_REFRESH_TOKEN',
+      );
 
       if (!clientId || !clientSecret) {
-        this.logger.warn('Google Meet credentials not configured. Google Meet integration will be disabled.');
+        this.logger.warn(
+          'Google Meet credentials not configured. Google Meet integration will be disabled.',
+        );
         return;
       }
 
-      const oauth2Client = new google.auth.OAuth2(clientId, clientSecret, redirectUri);
+      const oauth2Client = new google.auth.OAuth2(
+        clientId,
+        clientSecret,
+        redirectUri,
+      );
 
       if (refreshToken) {
         oauth2Client.setCredentials({ refresh_token: refreshToken });
@@ -89,7 +99,9 @@ export class GoogleMeetService {
         requestBody: event,
       });
 
-      const meetingLink = response.data.hangoutLink || response.data.conferenceData?.entryPoints?.[0]?.uri;
+      const meetingLink =
+        response.data.hangoutLink ||
+        response.data.conferenceData?.entryPoints?.[0]?.uri;
       const meetingId = response.data.id;
 
       if (!meetingLink) {
@@ -103,20 +115,28 @@ export class GoogleMeetService {
       };
     } catch (error) {
       this.logger.error('Failed to create Google Meet', error);
-      throw new BadRequestException(`Failed to create Google Meet: ${error.message}`);
+      throw new BadRequestException(
+        `Failed to create Google Meet: ${error.message}`,
+      );
     }
   }
 
-  async updateMeeting(meetingId: string, options: Partial<CreateMeetingOptions>): Promise<MeetingDetails> {
+  async updateMeeting(
+    meetingId: string,
+    options: Partial<CreateMeetingOptions>,
+  ): Promise<MeetingDetails> {
     if (!this.calendar) {
-      throw new BadRequestException('Google Meet integration is not configured');
+      throw new BadRequestException(
+        'Google Meet integration is not configured',
+      );
     }
 
     try {
       const event: any = {};
 
       if (options.title) event.summary = options.title;
-      if (options.description !== undefined) event.description = options.description;
+      if (options.description !== undefined)
+        event.description = options.description;
       if (options.startTime) {
         event.start = {
           dateTime: options.startTime.toISOString(),
@@ -136,7 +156,9 @@ export class GoogleMeetService {
         requestBody: event,
       });
 
-      const meetingLink = response.data.hangoutLink || response.data.conferenceData?.entryPoints?.[0]?.uri;
+      const meetingLink =
+        response.data.hangoutLink ||
+        response.data.conferenceData?.entryPoints?.[0]?.uri;
 
       return {
         meetingLink: meetingLink || '',
@@ -145,13 +167,17 @@ export class GoogleMeetService {
       };
     } catch (error) {
       this.logger.error('Failed to update Google Meet', error);
-      throw new BadRequestException(`Failed to update Google Meet: ${error.message}`);
+      throw new BadRequestException(
+        `Failed to update Google Meet: ${error.message}`,
+      );
     }
   }
 
   async deleteMeeting(meetingId: string): Promise<void> {
     if (!this.calendar) {
-      throw new BadRequestException('Google Meet integration is not configured');
+      throw new BadRequestException(
+        'Google Meet integration is not configured',
+      );
     }
 
     try {
@@ -161,7 +187,9 @@ export class GoogleMeetService {
       });
     } catch (error) {
       this.logger.error('Failed to delete Google Meet', error);
-      throw new BadRequestException(`Failed to delete Google Meet: ${error.message}`);
+      throw new BadRequestException(
+        `Failed to delete Google Meet: ${error.message}`,
+      );
     }
   }
 
@@ -169,6 +197,3 @@ export class GoogleMeetService {
     return !!this.calendar;
   }
 }
-
-
-

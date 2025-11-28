@@ -7,11 +7,20 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as request from 'supertest';
 import { LearnerResourcesModule } from '../../../../src/modules/learner/resources/learner-resources.module';
-import { Resource, ResourceFormat } from '../../../../src/modules/resources/entities/resource.entity';
-import { UserResourceInteraction, InteractionType } from '../../../../src/modules/learner/resources/entities/user-resource-interaction.entity';
+import {
+  Resource,
+  ResourceFormat,
+} from '../../../../src/modules/resources/entities/resource.entity';
+import {
+  UserResourceInteraction,
+  InteractionType,
+} from '../../../../src/modules/learner/resources/entities/user-resource-interaction.entity';
 import { User } from '../../../../src/modules/users/entities/user.entity';
 import { Course } from '../../../../src/modules/courses/entities/course.entity';
-import { Category, CategoryType } from '../../../../src/modules/categories/entities/category.entity';
+import {
+  Category,
+  CategoryType,
+} from '../../../../src/modules/categories/entities/category.entity';
 import { Attachment } from '../../../../src/modules/attachments/entities/attachment.entity';
 import { AttachmentsService } from '../../../../src/modules/attachments/services/attachments.service';
 
@@ -74,7 +83,8 @@ describe('LearnerResourcesModule (Integration)', () => {
     updatedAt: new Date(),
   };
 
-  const mockJwtToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEyMyIsImlhdCI6MTYzNTY4OTYwMCwiZXhwIjoxNjM1NjkzMjAwfQ.test';
+  const mockJwtToken =
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEyMyIsImlhdCI6MTYzNTY4OTYwMCwiZXhwIjoxNjM1NjkzMjAwfQ.test';
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -90,7 +100,14 @@ describe('LearnerResourcesModule (Integration)', () => {
           username: process.env.DB_USERNAME || 'test',
           password: process.env.DB_PASSWORD || 'test',
           database: process.env.DB_DATABASE || 'test_db',
-          entities: [Resource, UserResourceInteraction, User, Course, Category, Attachment],
+          entities: [
+            Resource,
+            UserResourceInteraction,
+            User,
+            Course,
+            Category,
+            Attachment,
+          ],
           synchronize: true,
           logging: false,
         }),
@@ -105,13 +122,26 @@ describe('LearnerResourcesModule (Integration)', () => {
     app = moduleFixture.createNestApplication();
     app.setGlobalPrefix('api');
 
-    resourceRepository = moduleFixture.get<Repository<Resource>>(getRepositoryToken(Resource));
-    interactionRepository = moduleFixture.get<Repository<UserResourceInteraction>>(getRepositoryToken(UserResourceInteraction));
-    userRepository = moduleFixture.get<Repository<User>>(getRepositoryToken(User));
-    courseRepository = moduleFixture.get<Repository<Course>>(getRepositoryToken(Course));
-    categoryRepository = moduleFixture.get<Repository<Category>>(getRepositoryToken(Category));
-    attachmentRepository = moduleFixture.get<Repository<Attachment>>(getRepositoryToken(Attachment));
-    attachmentsService = moduleFixture.get<AttachmentsService>(AttachmentsService);
+    resourceRepository = moduleFixture.get<Repository<Resource>>(
+      getRepositoryToken(Resource),
+    );
+    interactionRepository = moduleFixture.get<
+      Repository<UserResourceInteraction>
+    >(getRepositoryToken(UserResourceInteraction));
+    userRepository = moduleFixture.get<Repository<User>>(
+      getRepositoryToken(User),
+    );
+    courseRepository = moduleFixture.get<Repository<Course>>(
+      getRepositoryToken(Course),
+    );
+    categoryRepository = moduleFixture.get<Repository<Category>>(
+      getRepositoryToken(Category),
+    );
+    attachmentRepository = moduleFixture.get<Repository<Attachment>>(
+      getRepositoryToken(Attachment),
+    );
+    attachmentsService =
+      moduleFixture.get<AttachmentsService>(AttachmentsService);
 
     await app.init();
   });
@@ -214,7 +244,9 @@ describe('LearnerResourcesModule (Integration)', () => {
     });
 
     it('should increment view count', async () => {
-      const resource = await resourceRepository.findOne({ where: { resourceId: 'resource-123' } });
+      const resource = await resourceRepository.findOne({
+        where: { resourceId: 'resource-123' },
+      });
       expect(resource).not.toBeNull();
       const initialViewCount = resource!.viewCount;
 
@@ -223,7 +255,9 @@ describe('LearnerResourcesModule (Integration)', () => {
         .set('Authorization', `Bearer ${mockJwtToken}`)
         .expect(200);
 
-      const updatedResource = await resourceRepository.findOne({ where: { resourceId: 'resource-123' } });
+      const updatedResource = await resourceRepository.findOne({
+        where: { resourceId: 'resource-123' },
+      });
       expect(updatedResource).not.toBeNull();
       expect(updatedResource!.viewCount).toBe(initialViewCount + 1);
     });
@@ -331,7 +365,9 @@ describe('LearnerResourcesModule (Integration)', () => {
 
   describe('POST /api/learner/resources/:id/increment-download', () => {
     it('should increment download count', async () => {
-      const resource = await resourceRepository.findOne({ where: { resourceId: 'resource-123' } });
+      const resource = await resourceRepository.findOne({
+        where: { resourceId: 'resource-123' },
+      });
       expect(resource).not.toBeNull();
       const initialDownloadCount = resource!.downloadCount;
 
@@ -340,7 +376,9 @@ describe('LearnerResourcesModule (Integration)', () => {
         .set('Authorization', `Bearer ${mockJwtToken}`)
         .expect(200);
 
-      const updatedResource = await resourceRepository.findOne({ where: { resourceId: 'resource-123' } });
+      const updatedResource = await resourceRepository.findOne({
+        where: { resourceId: 'resource-123' },
+      });
       expect(updatedResource).not.toBeNull();
       expect(updatedResource!.downloadCount).toBe(initialDownloadCount + 1);
     });

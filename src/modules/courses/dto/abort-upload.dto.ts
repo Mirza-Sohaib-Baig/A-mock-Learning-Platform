@@ -4,7 +4,7 @@ import { ApiProperty } from '@nestjs/swagger';
 export class AbortUploadDto {
   @ApiProperty({
     description: 'Upload ID from the initiated upload',
-    example: 'abc123def456'
+    example: 'abc123def456',
   })
   @IsString()
   @IsNotEmpty()
@@ -12,7 +12,7 @@ export class AbortUploadDto {
 
   @ApiProperty({
     description: 'File key from the initiated upload',
-    example: 'uploads/1234567890-lecture-video.mp4'
+    example: 'uploads/1234567890-lecture-video.mp4',
   })
   @IsString()
   @IsNotEmpty()
@@ -21,9 +21,9 @@ export class AbortUploadDto {
   @ApiProperty({
     description: 'Optional bucket name (uses default if not provided)',
     example: 'my-course-bucket',
-    required: false
+    required: false,
   })
   @IsOptional()
   @IsString()
   bucketName?: string;
-} 
+}

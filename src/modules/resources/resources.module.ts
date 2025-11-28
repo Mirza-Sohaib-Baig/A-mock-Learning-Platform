@@ -19,4 +19,4 @@ import { CoursesModule } from '../courses/courses.module';
   providers: [ResourcesService],
   exports: [ResourcesService],
 })
-export class ResourcesModule {} 
+export class ResourcesModule {}

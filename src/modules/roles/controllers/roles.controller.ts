@@ -40,7 +40,11 @@ export class RolesController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.Admin)
   @ApiOperation({ summary: 'Create a new role' })
-  @ApiResponse({ status: 201, description: 'Role created successfully', type: RoleResponseDto })
+  @ApiResponse({
+    status: 201,
+    description: 'Role created successfully',
+    type: RoleResponseDto,
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 409, description: 'Role name already exists' })
   async create(@Body() createRoleDto: CreateRoleDto): Promise<RoleResponseDto> {
@@ -48,16 +52,45 @@ export class RolesController {
   }
 
   @Get()
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get all roles with filtering and pagination',
-    description: 'Supports filtering by status, name, and search terms'
+    description: 'Supports filtering by status, name, and search terms',
   })
-  @ApiResponse({ status: 200, description: 'List of roles', type: [RoleResponseDto] })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number (default: 1)' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page (default: 10)' })
-  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search in name and description' })
-  @ApiQuery({ name: 'status', required: false, type: Boolean, description: 'Filter by status (true = active, false = inactive)' })
-  @ApiQuery({ name: 'name', required: false, type: String, description: 'Filter by role name' })
+  @ApiResponse({
+    status: 200,
+    description: 'List of roles',
+    type: [RoleResponseDto],
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Page number (default: 1)',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Items per page (default: 10)',
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search in name and description',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    type: Boolean,
+    description: 'Filter by status (true = active, false = inactive)',
+  })
+  @ApiQuery({
+    name: 'name',
+    required: false,
+    type: String,
+    description: 'Filter by role name',
+  })
   async findAll(
     @Query('page') page = 1,
     @Query('limit') limit = 10,
@@ -76,7 +109,11 @@ export class RolesController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get role by ID' })
-  @ApiResponse({ status: 200, description: 'Role details', type: RoleResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Role details',
+    type: RoleResponseDto,
+  })
   @ApiResponse({ status: 404, description: 'Role not found' })
   async findOne(@Param('id') id: string): Promise<RoleResponseDto> {
     return this.rolesService.findOne(id);
@@ -86,7 +123,11 @@ export class RolesController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.Admin)
   @ApiOperation({ summary: 'Update role details' })
-  @ApiResponse({ status: 200, description: 'Role updated successfully', type: RoleResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Role updated successfully',
+    type: RoleResponseDto,
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 404, description: 'Role not found' })
   @ApiResponse({ status: 409, description: 'Role name already exists' })
@@ -100,11 +141,15 @@ export class RolesController {
   @Patch(':id/status')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.Admin)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Toggle role status',
-    description: 'Activate or deactivate a role'
+    description: 'Activate or deactivate a role',
   })
-  @ApiResponse({ status: 200, description: 'Role status updated successfully', type: RoleResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Role status updated successfully',
+    type: RoleResponseDto,
+  })
   @ApiResponse({ status: 404, description: 'Role not found' })
   async updateStatus(
     @Param('id') id: string,
@@ -115,9 +160,9 @@ export class RolesController {
 
   @Post('export-csv')
   @UseGuards(JwtAuthGuard)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Export roles to CSV',
-    description: 'Export roles with their permissions to a CSV file'
+    description: 'Export roles with their permissions to a CSV file',
   })
   @ApiResponse({ status: 200, description: 'CSV file generated successfully' })
   @ApiResponse({ status: 400, description: 'Bad request' })
@@ -125,7 +170,8 @@ export class RolesController {
     @Body() exportDto: ExportRolesCsvDto,
     @Res() res: Response,
   ): Promise<void> {
-    const { csvContent, filename } = await this.rolesService.exportRolesCsv(exportDto);
+    const { csvContent, filename } =
+      await this.rolesService.exportRolesCsv(exportDto);
 
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
@@ -146,10 +192,10 @@ export class RolesController {
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Debug endpoint to get current user roles' })
   async getMyRoles(@Request() req: any): Promise<any> {
-    return { 
+    return {
       message: 'Current user roles from JWT token',
       roles: req.user?.roles || [],
-      user: req.user
+      user: req.user,
     };
   }
 }

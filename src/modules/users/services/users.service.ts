@@ -20,7 +20,10 @@ import { UserUtilsService } from './user-utils.service';
 import { ExportUsersCsvDto } from '../dto/export-users-csv.dto';
 import { UserProfile } from '../entities/user-profile.entity';
 import { QuickStatsResponseDto } from '../dto/quick-stats.dto';
-import { UserCourseInteraction, CourseInteractionType } from '../../learner/courses/entities/user-course-interaction.entity';
+import {
+  UserCourseInteraction,
+  CourseInteractionType,
+} from '../../learner/courses/entities/user-course-interaction.entity';
 import { DeleteAccountDto } from '../dto/delete-account.dto';
 import { ToggleThemeDto, ThemeResponseDto } from '../dto/toggle-theme.dto';
 import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
@@ -43,7 +46,7 @@ export class UsersService {
     private readonly userOrganizationRepository: Repository<UserOrganization>,
     private readonly emailService: EmailService,
     private readonly userUtilsService: UserUtilsService,
-  ) { }
+  ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
     try {
@@ -70,7 +73,10 @@ export class UsersService {
     }
   }
 
-  async createAdminUser(createUserAdminDto: CreateUserAdminDto, currentUser?: any): Promise<{ user: User; password: string }> {
+  async createAdminUser(
+    createUserAdminDto: CreateUserAdminDto,
+    currentUser?: any,
+  ): Promise<{ user: User; password: string }> {
     try {
       // Check if email already exists
       const existingUser = await this.findByEmail(createUserAdminDto.email);
@@ -79,23 +85,38 @@ export class UsersService {
       }
 
       // Check if current user is superadmin or organization admin
-      const isSuperadmin = currentUser ? UserFilterUtils.isSuperadmin(currentUser) : false;
-      
+      const isSuperadmin = currentUser
+        ? UserFilterUtils.isSuperadmin(currentUser)
+        : false;
+
       // Organization admins must have at least one organization
-      if (!isSuperadmin && (!currentUser?.userOrganizations || currentUser.userOrganizations.length === 0)) {
-        throw new ForbiddenException('You must be assigned to an organization to create users');
+      if (
+        !isSuperadmin &&
+        (!currentUser?.userOrganizations ||
+          currentUser.userOrganizations.length === 0)
+      ) {
+        throw new ForbiddenException(
+          'You must be assigned to an organization to create users',
+        );
       }
 
       // Split full name into first and last name
-      const { firstName, lastName } = this.userUtilsService.splitFullName(createUserAdminDto.fullName);
-      
+      const { firstName, lastName } = this.userUtilsService.splitFullName(
+        createUserAdminDto.fullName,
+      );
+
       if (!firstName) {
-        throw new BadRequestException('Full name must contain at least a first name');
+        throw new BadRequestException(
+          'Full name must contain at least a first name',
+        );
       }
 
       // Generate username
-      let username = this.userUtilsService.generateUsername(firstName, lastName);
-      
+      let username = this.userUtilsService.generateUsername(
+        firstName,
+        lastName,
+      );
+
       // Check if username exists and generate a unique one
       let counter = 1;
       let originalUsername = username;
@@ -108,9 +129,13 @@ export class UsersService {
       const password = this.userUtilsService.generatePassword();
 
       // Find the role
-      const role = await this.roleRepo.findOne({ where: { id: createUserAdminDto.roleId } });
+      const role = await this.roleRepo.findOne({
+        where: { id: createUserAdminDto.roleId },
+      });
       if (!role) {
-        throw new NotFoundException(`Role with ID ${createUserAdminDto.roleId} not found`);
+        throw new NotFoundException(
+          `Role with ID ${createUserAdminDto.roleId} not found`,
+        );
       }
 
       // Create user object
@@ -122,7 +147,9 @@ export class UsersService {
         password, // Will be hashed by the entity lifecycle hook
         phoneNumber: createUserAdminDto.phoneNumber,
         department: createUserAdminDto.department,
-        joinDate: createUserAdminDto.joinDate ? new Date(createUserAdminDto.joinDate) : new Date(),
+        joinDate: createUserAdminDto.joinDate
+          ? new Date(createUserAdminDto.joinDate)
+          : new Date(),
         subscriptionProductNames: [createUserAdminDto.assignedTier],
         roles: [role],
       };
@@ -135,8 +162,10 @@ export class UsersService {
 
       // Auto-assign user to organization(s) if current user is an organization admin
       if (currentUser && !isSuperadmin) {
-        const organizationIds = currentUser.userOrganizations.map((uo: any) => uo.organizationId);
-        
+        const organizationIds = currentUser.userOrganizations.map(
+          (uo: any) => uo.organizationId,
+        );
+
         for (const organizationId of organizationIds) {
           const userOrg = this.userOrganizationRepository.create({
             userId: savedUser.userId,
@@ -146,26 +175,34 @@ export class UsersService {
             status: 'active',
           });
           await this.userOrganizationRepository.save(userOrg);
-          this.logger.log(`✅ Assigned user ${savedUser.email} to organization ${organizationId}`);
+          this.logger.log(
+            `✅ Assigned user ${savedUser.email} to organization ${organizationId}`,
+          );
         }
       }
 
       // Send email with credentials
       try {
-        console.log('📧 Attempting to send email to:', createUserAdminDto.email);
+        console.log(
+          '📧 Attempting to send email to:',
+          createUserAdminDto.email,
+        );
         console.log('📧 Generated password:', password);
         console.log('📧 Full name:', createUserAdminDto.fullName);
-        
+
         const emailResult = await this.emailService.sendUserCredentials({
           email: createUserAdminDto.email,
           password,
           fullName: createUserAdminDto.fullName,
         });
-        
+
         console.log('📧 Email sending result:', emailResult);
-        
+
         if (emailResult) {
-          console.log('✅ Email sent successfully to:', createUserAdminDto.email);
+          console.log(
+            '✅ Email sent successfully to:',
+            createUserAdminDto.email,
+          );
         } else {
           console.log('❌ Email sending failed for:', createUserAdminDto.email);
         }
@@ -175,37 +212,53 @@ export class UsersService {
         console.error('❌ Email error details:', {
           email: createUserAdminDto.email,
           error: emailError.message,
-          stack: emailError.stack
+          stack: emailError.stack,
         });
       }
 
       return { user: savedUser, password };
     } catch (error) {
-      if (error instanceof ConflictException || error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof ConflictException ||
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to create admin user');
     }
   }
 
-  async findAll(params: {
-    page: number;
-    limit: number;
-    search?: string;
-    role?: string;
-    domain?: string;
-  }, currentUser?: User): Promise<{
+  async findAll(
+    params: {
+      page: number;
+      limit: number;
+      search?: string;
+      role?: string;
+      domain?: string;
+    },
+    currentUser?: User,
+  ): Promise<{
     items: User[];
     total: number;
   }> {
     const { page, limit, search, role, domain } = params;
 
-    this.logger.log(`Finding users with params:`, { page, limit, search, role, domain });
+    this.logger.log(`Finding users with params:`, {
+      page,
+      limit,
+      search,
+      role,
+      domain,
+    });
     this.logger.log(`Current user:`, {
       userId: currentUser?.userId,
       email: currentUser?.email,
-      organizationIds: currentUser?.userOrganizations?.map(uo => uo.organizationId) || [],
-      isSuperadmin: currentUser ? UserFilterUtils.isSuperadmin(currentUser) : false
+      organizationIds:
+        currentUser?.userOrganizations?.map((uo) => uo.organizationId) || [],
+      isSuperadmin: currentUser
+        ? UserFilterUtils.isSuperadmin(currentUser)
+        : false,
     });
 
     const queryBuilder = this.userRepository
@@ -215,15 +268,21 @@ export class UsersService {
     // Apply organization-based filtering for non-superadmin users
     if (currentUser) {
       const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
-      
+
       if (!isSuperadmin) {
         // Organization admins can only see users in their organization(s)
-        const organizationIds = currentUser.userOrganizations?.map(uo => uo.organizationId) || [];
-        
+        const organizationIds =
+          currentUser.userOrganizations?.map((uo) => uo.organizationId) || [];
+
         if (organizationIds.length > 0) {
           // Use INNER JOIN to filter users by organization
           queryBuilder
-            .innerJoin('user.userOrganizations', 'userOrg', 'userOrg.organizationId IN (:...organizationIds)', { organizationIds })
+            .innerJoin(
+              'user.userOrganizations',
+              'userOrg',
+              'userOrg.organizationId IN (:...organizationIds)',
+              { organizationIds },
+            )
             .leftJoinAndSelect('user.userOrganizations', 'userOrgAll'); // Load all organizations for display
         } else {
           // If admin has no organization, they can only see themselves
@@ -248,10 +307,10 @@ export class UsersService {
 
     if (role && role !== 'all') {
       this.logger.log(`Filtering by role: ${role}`);
-      
+
       // Support multiple roles separated by comma
       if (role.includes(',')) {
-        const roles = role.split(',').map(r => r.trim().toLowerCase());
+        const roles = role.split(',').map((r) => r.trim().toLowerCase());
         queryBuilder.andWhere('LOWER(roles.name) IN (:...roles)', { roles });
       } else {
         queryBuilder.andWhere('LOWER(roles.name) = LOWER(:role)', { role });
@@ -259,7 +318,9 @@ export class UsersService {
     }
 
     if (domain && domain !== 'all') {
-      queryBuilder.andWhere("user.customFields ->> 'domain' = :domain", { domain });
+      queryBuilder.andWhere("user.customFields ->> 'domain' = :domain", {
+        domain,
+      });
     }
 
     // Order by dateCreated in descending order (newest first)
@@ -277,10 +338,10 @@ export class UsersService {
 
     // Additional debugging: Check if users have roles
     if (items.length > 0) {
-      const userRoles = items.map(user => ({
+      const userRoles = items.map((user) => ({
         userId: user.userId,
         email: user.email,
-        roles: user.roles?.map(role => role.name) || []
+        roles: user.roles?.map((role) => role.name) || [],
       }));
       this.logger.log(`Users with roles:`, userRoles);
     } else {
@@ -290,13 +351,13 @@ export class UsersService {
         .leftJoinAndSelect('user.roles', 'roles')
         .where('roles.id IS NOT NULL')
         .getMany();
-      
+
       this.logger.log(`Total users with any roles: ${usersWithRoles.length}`);
       if (usersWithRoles.length > 0) {
-        const allRoles = usersWithRoles.map(user => ({
+        const allRoles = usersWithRoles.map((user) => ({
           userId: user.userId,
           email: user.email,
-          roles: user.roles?.map(role => role.name) || []
+          roles: user.roles?.map((role) => role.name) || [],
         }));
         this.logger.log(`All users with roles:`, allRoles);
       }
@@ -310,16 +371,19 @@ export class UsersService {
    * Returns only userId and full name (firstName + lastName)
    * Special case: When requesting "Student" role, also includes "Learner" role
    */
-  async getUsersByRole(role: string): Promise<Array<{
-    userId: string;
-    fullName: string;
-  }>> {
+  async getUsersByRole(role: string): Promise<
+    Array<{
+      userId: string;
+      fullName: string;
+    }>
+  > {
     this.logger.log(`Getting users by role: ${role}`);
 
     // Special case: When requesting Student role, also include Learner role
-    const rolesToSearch = role.toLowerCase() === 'student' 
-      ? ['student', 'learner'] 
-      : [role.toLowerCase()];
+    const rolesToSearch =
+      role.toLowerCase() === 'student'
+        ? ['student', 'learner']
+        : [role.toLowerCase()];
 
     const queryBuilder = this.userRepository
       .createQueryBuilder('user')
@@ -331,12 +395,17 @@ export class UsersService {
 
     const users = await queryBuilder.getMany();
 
-    const items = users.map(user => ({
+    const items = users.map((user) => ({
       userId: user.userId,
-      fullName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email || 'Unknown User'
+      fullName:
+        `${user.firstName || ''} ${user.lastName || ''}`.trim() ||
+        user.email ||
+        'Unknown User',
     }));
 
-    this.logger.log(`Found ${users.length} users with role(s): ${rolesToSearch.join(', ')}`);
+    this.logger.log(
+      `Found ${users.length} users with role(s): ${rolesToSearch.join(', ')}`,
+    );
 
     return items;
   }
@@ -352,7 +421,7 @@ export class UsersService {
     if (currentUser) {
       const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
       const currentUserId = currentUser.userId;
-      
+
       if (!isSuperadmin && user.userId !== currentUserId) {
         throw new NotFoundException('User not found');
       }
@@ -362,7 +431,10 @@ export class UsersService {
   }
 
   async findByEmail(email: string): Promise<User | null> {
-    return this.userRepository.findOne({ where: { email }, relations: ['roles', 'roles.permissions'] });
+    return this.userRepository.findOne({
+      where: { email },
+      relations: ['roles', 'roles.permissions'],
+    });
   }
 
   async findByUsername(username: string): Promise<User | null> {
@@ -373,27 +445,38 @@ export class UsersService {
     return this.userRepository.findOne({ where: { auth0UserId } });
   }
 
-  async update(userId: string, updateUserDto: UpdateUserDto, currentUser?: any): Promise<User> {
+  async update(
+    userId: string,
+    updateUserDto: UpdateUserDto,
+    currentUser?: any,
+  ): Promise<User> {
     try {
       this.logger.log(`Updating user ${userId} with data:`, updateUserDto);
-      
+
       const user = await this.findOne(userId);
-      this.logger.log(`Found user:`, { userId: user.userId, email: user.email });
+      this.logger.log(`Found user:`, {
+        userId: user.userId,
+        email: user.email,
+      });
 
       if (updateUserDto.email || updateUserDto.username) {
         await this.checkUniqueConstraints(updateUserDto, userId);
       }
 
-      const { roleIds, roleId, fullName, status, ...updateData } = updateUserDto;
-      
+      const { roleIds, roleId, fullName, status, ...updateData } =
+        updateUserDto;
+
       // Handle fullName by splitting into firstName and lastName
       if (fullName) {
-        const { firstName, lastName } = this.userUtilsService.splitFullName(fullName);
+        const { firstName, lastName } =
+          this.userUtilsService.splitFullName(fullName);
         updateData.firstName = firstName;
         updateData.lastName = lastName;
-        this.logger.log(`Split fullName: ${fullName} -> firstName: ${firstName}, lastName: ${lastName}`);
+        this.logger.log(
+          `Split fullName: ${fullName} -> firstName: ${firstName}, lastName: ${lastName}`,
+        );
       }
-      
+
       // Handle status conversion
       let processedStatus: number | undefined;
       if (status !== undefined) {
@@ -406,10 +489,10 @@ export class UsersService {
         }
         this.logger.log(`Status conversion: ${status} -> ${processedStatus}`);
       }
-      
+
       this.logger.log(`Update data after processing:`, updateData);
       Object.assign(user, updateData);
-      
+
       // Assign processed status separately
       if (processedStatus !== undefined) {
         user.status = processedStatus;
@@ -423,38 +506,47 @@ export class UsersService {
           throw new NotFoundException(`Role with ID ${roleId} not found`);
         }
         this.logger.log(`Found role:`, { id: role.id, name: role.name });
-        
+
         // Security check: Only superadmins can assign superadmin role
         if (role.name === 'superadmin' && currentUser) {
-          const isSuperadmin = currentUser.roles?.some((r: any) => 
-            (typeof r === 'string' && r === 'superadmin') || 
-            (typeof r === 'object' && r.name === 'superadmin')
+          const isSuperadmin = currentUser.roles?.some(
+            (r: any) =>
+              (typeof r === 'string' && r === 'superadmin') ||
+              (typeof r === 'object' && r.name === 'superadmin'),
           );
-          
+
           if (!isSuperadmin) {
-            throw new ForbiddenException('Only superadmins can assign the superadmin role');
+            throw new ForbiddenException(
+              'Only superadmins can assign the superadmin role',
+            );
           }
         }
-        
+
         user.roles = [role];
       } else if (roleIds?.length) {
         this.logger.log(`Looking for roles with IDs: ${roleIds}`);
         const roles = await this.roleRepo.findBy({ id: In(roleIds) });
-        this.logger.log(`Found roles:`, roles.map(r => ({ id: r.id, name: r.name })));
-        
+        this.logger.log(
+          `Found roles:`,
+          roles.map((r) => ({ id: r.id, name: r.name })),
+        );
+
         // Security check: Only superadmins can assign superadmin role
-        const hasSuperadminRole = roles.some(r => r.name === 'superadmin');
+        const hasSuperadminRole = roles.some((r) => r.name === 'superadmin');
         if (hasSuperadminRole && currentUser) {
-          const isSuperadmin = currentUser.roles?.some((r: any) => 
-            (typeof r === 'string' && r === 'superadmin') || 
-            (typeof r === 'object' && r.name === 'superadmin')
+          const isSuperadmin = currentUser.roles?.some(
+            (r: any) =>
+              (typeof r === 'string' && r === 'superadmin') ||
+              (typeof r === 'object' && r.name === 'superadmin'),
           );
-          
+
           if (!isSuperadmin) {
-            throw new ForbiddenException('Only superadmins can assign the superadmin role');
+            throw new ForbiddenException(
+              'Only superadmins can assign the superadmin role',
+            );
           }
         }
-        
+
         user.roles = roles;
       }
 
@@ -463,19 +555,30 @@ export class UsersService {
         firstName: user.firstName,
         lastName: user.lastName,
         status: user.status,
-        roles: user.roles?.map(r => r.name)
+        roles: user.roles?.map((r) => r.name),
       });
 
       const savedUser = await this.userRepository.save(user);
-      this.logger.log(`User updated successfully:`, { userId: savedUser.userId });
-      
+      this.logger.log(`User updated successfully:`, {
+        userId: savedUser.userId,
+      });
+
       return savedUser;
     } catch (error) {
-      this.logger.error(`Failed to update user ${userId}:`, error.message, error.stack);
-      if (error instanceof ConflictException || error instanceof NotFoundException) {
+      this.logger.error(
+        `Failed to update user ${userId}:`,
+        error.message,
+        error.stack,
+      );
+      if (
+        error instanceof ConflictException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
-      throw new InternalServerErrorException(`Failed to update user: ${error.message}`);
+      throw new InternalServerErrorException(
+        `Failed to update user: ${error.message}`,
+      );
     }
   }
 
@@ -499,29 +602,35 @@ export class UsersService {
     }
   }
 
-  async resetPassword(userId: string): Promise<{ user: User; password: string }> {
+  async resetPassword(
+    userId: string,
+  ): Promise<{ user: User; password: string }> {
     try {
       const user = await this.findOne(userId);
-      
+
       // Generate new password
       const newPassword = this.userUtilsService.generatePassword();
-      
+
       // Update user's password (will be hashed by entity lifecycle hook)
       user.password = newPassword;
       await this.userRepository.save(user);
-      
+
       // Send email with new password
-      const fullName = `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.username;
+      const fullName =
+        `${user.firstName || ''} ${user.lastName || ''}`.trim() ||
+        user.username;
       const emailSent = await this.emailService.sendUserCredentials({
         email: user.email,
         password: newPassword,
-        fullName: fullName
+        fullName: fullName,
       });
-      
+
       if (!emailSent) {
-        this.logger.warn(`Failed to send password reset email to user ${userId}`);
+        this.logger.warn(
+          `Failed to send password reset email to user ${userId}`,
+        );
       }
-      
+
       return { user, password: newPassword };
     } catch (error) {
       if (error instanceof NotFoundException) {
@@ -550,7 +659,9 @@ export class UsersService {
     return this.userRepository.save(user);
   }
 
-  async exportUsersCsv(exportDto: ExportUsersCsvDto): Promise<{ csvContent: string; filename: string }> {
+  async exportUsersCsv(
+    exportDto: ExportUsersCsvDto,
+  ): Promise<{ csvContent: string; filename: string }> {
     try {
       let users: User[];
 
@@ -563,8 +674,10 @@ export class UsersService {
         });
 
         if (users.length !== exportDto.userIds.length) {
-          const foundIds = users.map(user => user.userId);
-          const missingIds = exportDto.userIds.filter(id => !foundIds.includes(id));
+          const foundIds = users.map((user) => user.userId);
+          const missingIds = exportDto.userIds.filter(
+            (id) => !foundIds.includes(id),
+          );
           this.logger.warn(`Some user IDs not found: ${missingIds.join(', ')}`);
         }
       } else if (exportDto.all === 'all') {
@@ -574,7 +687,9 @@ export class UsersService {
           order: { dateCreated: 'DESC' }, // Order by dateCreated in descending order
         });
       } else {
-        throw new BadRequestException('Either userIds array or "all" parameter must be provided');
+        throw new BadRequestException(
+          'Either userIds array or "all" parameter must be provided',
+        );
       }
 
       if (users.length === 0) {
@@ -583,203 +698,258 @@ export class UsersService {
 
       // Generate CSV content
       const csvContent = this.generateCsvContent(users);
-      
+
       // Generate filename with timestamp
-      const timestamp = new Date().toISOString().replace(/[:.]/g, '-').split('T')[0];
+      const timestamp = new Date()
+        .toISOString()
+        .replace(/[:.]/g, '-')
+        .split('T')[0];
       const filename = `users_export_${timestamp}.csv`;
 
       return { csvContent, filename };
     } catch (error) {
-      this.logger.error(`Failed to export users CSV: ${error.message}`, error.stack);
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      this.logger.error(
+        `Failed to export users CSV: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to export users CSV');
     }
   }
 
-  async deleteOwnAccount(userId: string, deleteAccountDto?: DeleteAccountDto): Promise<void> {
+  async deleteOwnAccount(
+    userId: string,
+    deleteAccountDto?: DeleteAccountDto,
+  ): Promise<void> {
     // Optional confirmation check
-    if (deleteAccountDto?.confirmation && deleteAccountDto.confirmation !== 'DELETE') {
-      throw new BadRequestException('Invalid confirmation. Please type "DELETE" to confirm account deletion.');
+    if (
+      deleteAccountDto?.confirmation &&
+      deleteAccountDto.confirmation !== 'DELETE'
+    ) {
+      throw new BadRequestException(
+        'Invalid confirmation. Please type "DELETE" to confirm account deletion.',
+      );
     }
 
     try {
       // Start a transaction to ensure all deletions succeed or none do
-      await this.userRepository.manager.transaction(async (transactionalEntityManager) => {
-        // 1. Find user with all relations to ensure they exist
-        const user = await transactionalEntityManager.findOne(User, {
-          where: { userId },
-          relations: [
-            'roles',
-            'permissions',
-            'profile',
-            'careerObjectives',
-            'learningGoals',
-            'employmentHistory',
-            'profileQuestionAnswers'
-          ]
-        });
+      await this.userRepository.manager.transaction(
+        async (transactionalEntityManager) => {
+          // 1. Find user with all relations to ensure they exist
+          const user = await transactionalEntityManager.findOne(User, {
+            where: { userId },
+            relations: [
+              'roles',
+              'permissions',
+              'profile',
+              'careerObjectives',
+              'learningGoals',
+              'employmentHistory',
+              'profileQuestionAnswers',
+            ],
+          });
 
-        if (!user) {
-          throw new NotFoundException('User not found');
-        }
-
-        this.logger.log(`Starting account deletion for user: ${userId}`);
-
-        // 2. Delete profile-related files first (profile images, resumes, etc.)
-        if (user.imageUrl) {
-          try {
-            // Note: This should integrate with your file storage service
-            // For now, we'll just clear the reference
-            this.logger.warn(`Profile image cleanup needed for user ${userId}: ${user.imageUrl}`);
-          } catch (error) {
-            this.logger.error(`Failed to delete profile image: ${error.message}`);
+          if (!user) {
+            throw new NotFoundException('User not found');
           }
-        }
 
-        if (user.bannerUrl) {
-          try {
-            this.logger.warn(`Banner image cleanup needed for user ${userId}: ${user.bannerUrl}`);
-          } catch (error) {
-            this.logger.error(`Failed to delete banner image: ${error.message}`);
+          this.logger.log(`Starting account deletion for user: ${userId}`);
+
+          // 2. Delete profile-related files first (profile images, resumes, etc.)
+          if (user.imageUrl) {
+            try {
+              // Note: This should integrate with your file storage service
+              // For now, we'll just clear the reference
+              this.logger.warn(
+                `Profile image cleanup needed for user ${userId}: ${user.imageUrl}`,
+              );
+            } catch (error) {
+              this.logger.error(
+                `Failed to delete profile image: ${error.message}`,
+              );
+            }
           }
-        }
 
-        // 3. Delete profile and related data
-        if (user.profile?.resumePath) {
-          try {
-            this.logger.warn(`Resume file cleanup needed for user ${userId}: ${user.profile.resumePath}`);
-          } catch (error) {
-            this.logger.error(`Failed to delete resume file: ${error.message}`);
+          if (user.bannerUrl) {
+            try {
+              this.logger.warn(
+                `Banner image cleanup needed for user ${userId}: ${user.bannerUrl}`,
+              );
+            } catch (error) {
+              this.logger.error(
+                `Failed to delete banner image: ${error.message}`,
+              );
+            }
           }
-        }
 
-        // 4. Delete user interactions and progress data
-        try {
-          await transactionalEntityManager
-            .createQueryBuilder()
-            .delete()
-            .from('user_course_interactions')
-            .where('user_id = :userId', { userId })
-            .execute();
+          // 3. Delete profile and related data
+          if (user.profile?.resumePath) {
+            try {
+              this.logger.warn(
+                `Resume file cleanup needed for user ${userId}: ${user.profile.resumePath}`,
+              );
+            } catch (error) {
+              this.logger.error(
+                `Failed to delete resume file: ${error.message}`,
+              );
+            }
+          }
 
-          await transactionalEntityManager
-            .createQueryBuilder()
-            .delete()
-            .from('user_resource_interactions')
-            .where('user_id = :userId', { userId })
-            .execute();
-        } catch (error) {
-          this.logger.error(`Failed to delete user interactions: ${error.message}`);
-          throw new InternalServerErrorException('Failed to delete user interaction data');
-        }
-        
-        // 5. Delete user profile and related entities
-        try {
-          await transactionalEntityManager
-            .createQueryBuilder()
-            .delete()
-            .from('profile_question_answers')
-            .where('user_id = :userId', { userId })
-            .execute();
+          // 4. Delete user interactions and progress data
+          try {
+            await transactionalEntityManager
+              .createQueryBuilder()
+              .delete()
+              .from('user_course_interactions')
+              .where('user_id = :userId', { userId })
+              .execute();
 
-          await transactionalEntityManager
-            .createQueryBuilder()
-            .delete()
-            .from('career_objectives')
-            .where('user_id = :userId', { userId })
-            .execute();
+            await transactionalEntityManager
+              .createQueryBuilder()
+              .delete()
+              .from('user_resource_interactions')
+              .where('user_id = :userId', { userId })
+              .execute();
+          } catch (error) {
+            this.logger.error(
+              `Failed to delete user interactions: ${error.message}`,
+            );
+            throw new InternalServerErrorException(
+              'Failed to delete user interaction data',
+            );
+          }
 
-          await transactionalEntityManager
-            .createQueryBuilder()
-            .delete()
-            .from('learning_goals')
-            .where('user_id = :userId', { userId })
-            .execute();
+          // 5. Delete user profile and related entities
+          try {
+            await transactionalEntityManager
+              .createQueryBuilder()
+              .delete()
+              .from('profile_question_answers')
+              .where('user_id = :userId', { userId })
+              .execute();
 
-          await transactionalEntityManager
-            .createQueryBuilder()
-            .delete()
-            .from('employment_history')
-            .where('user_id = :userId', { userId })
-            .execute();
+            await transactionalEntityManager
+              .createQueryBuilder()
+              .delete()
+              .from('career_objectives')
+              .where('user_id = :userId', { userId })
+              .execute();
 
-          await transactionalEntityManager
-            .createQueryBuilder()
-            .delete()
-            .from('user_profile')
-            .where('user_id = :userId', { userId })
-            .execute();
-        } catch (error) {
-          this.logger.error(`Failed to delete user profile data: ${error.message}`);
-          throw new InternalServerErrorException('Failed to delete user profile data');
-        }
+            await transactionalEntityManager
+              .createQueryBuilder()
+              .delete()
+              .from('learning_goals')
+              .where('user_id = :userId', { userId })
+              .execute();
 
-        // 6. Handle courses and resources created by the user
-        // Set creator to null instead of deleting (preserves content for other users)
-        try {
-          await transactionalEntityManager
-            .createQueryBuilder()
-            .update('course')
-            .set({ created_by: null })
-            .where('created_by = :userId', { userId })
-            .execute();
+            await transactionalEntityManager
+              .createQueryBuilder()
+              .delete()
+              .from('employment_history')
+              .where('user_id = :userId', { userId })
+              .execute();
 
-          await transactionalEntityManager
-            .createQueryBuilder()
-            .update('resources')
-            .set({ created_by: null })
-            .where('created_by = :userId', { userId })
-            .execute();
-        } catch (error) {
-          this.logger.error(`Failed to update content ownership: ${error.message}`);
-          // This is not critical, so we'll continue
-        }
+            await transactionalEntityManager
+              .createQueryBuilder()
+              .delete()
+              .from('user_profile')
+              .where('user_id = :userId', { userId })
+              .execute();
+          } catch (error) {
+            this.logger.error(
+              `Failed to delete user profile data: ${error.message}`,
+            );
+            throw new InternalServerErrorException(
+              'Failed to delete user profile data',
+            );
+          }
 
-        // 7. Remove role assignments (many-to-many relationships)
-        try {
-          await transactionalEntityManager
-            .createQueryBuilder()
-            .delete()
-            .from('user_roles')
-            .where('user_id = :userId', { userId })
-            .execute();
-        } catch (error) {
-          this.logger.error(`Failed to remove role assignments: ${error.message}`);
-          throw new InternalServerErrorException('Failed to remove role assignments');
-        }
+          // 6. Handle courses and resources created by the user
+          // Set creator to null instead of deleting (preserves content for other users)
+          try {
+            await transactionalEntityManager
+              .createQueryBuilder()
+              .update('course')
+              .set({ created_by: null })
+              .where('created_by = :userId', { userId })
+              .execute();
 
-        // 8. Remove permission assignments (many-to-many relationships)
-        try {
-          await transactionalEntityManager
-            .createQueryBuilder()
-            .delete()
-            .from('user_permissions')
-            .where('user_id = :userId', { userId })
-            .execute();
-        } catch (error) {
-          this.logger.error(`Failed to remove permission assignments: ${error.message}`);
-          // This might not exist in all setups, so we'll continue
-        }
+            await transactionalEntityManager
+              .createQueryBuilder()
+              .update('resources')
+              .set({ created_by: null })
+              .where('created_by = :userId', { userId })
+              .execute();
+          } catch (error) {
+            this.logger.error(
+              `Failed to update content ownership: ${error.message}`,
+            );
+            // This is not critical, so we'll continue
+          }
 
-        // 9. Finally, delete the user
-        // Note: Entities with CASCADE relationships will be handled automatically
-        const result = await transactionalEntityManager.delete(User, userId);
-        if (result.affected === 0) {
-          throw new NotFoundException('User not found during deletion');
-        }
+          // 7. Remove role assignments (many-to-many relationships)
+          try {
+            await transactionalEntityManager
+              .createQueryBuilder()
+              .delete()
+              .from('user_roles')
+              .where('user_id = :userId', { userId })
+              .execute();
+          } catch (error) {
+            this.logger.error(
+              `Failed to remove role assignments: ${error.message}`,
+            );
+            throw new InternalServerErrorException(
+              'Failed to remove role assignments',
+            );
+          }
 
-        this.logger.log(`User account deleted successfully: ${userId}`);
-      });
+          // 8. Remove permission assignments (many-to-many relationships)
+          try {
+            await transactionalEntityManager
+              .createQueryBuilder()
+              .delete()
+              .from('user_permissions')
+              .where('user_id = :userId', { userId })
+              .execute();
+          } catch (error) {
+            this.logger.error(
+              `Failed to remove permission assignments: ${error.message}`,
+            );
+            // This might not exist in all setups, so we'll continue
+          }
+
+          // 9. Finally, delete the user
+          // Note: Entities with CASCADE relationships will be handled automatically
+          const result = await transactionalEntityManager.delete(User, userId);
+          if (result.affected === 0) {
+            throw new NotFoundException('User not found during deletion');
+          }
+
+          this.logger.log(`User account deleted successfully: ${userId}`);
+        },
+      );
     } catch (error) {
-      this.logger.error(`Failed to delete user account ${userId}: ${error.message}`, error.stack);
-      
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      this.logger.error(
+        `Failed to delete user account ${userId}: ${error.message}`,
+        error.stack,
+      );
+
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      
-      throw new InternalServerErrorException('Failed to delete user account. Please try again later.');
+
+      throw new InternalServerErrorException(
+        'Failed to delete user account. Please try again later.',
+      );
     }
   }
 
@@ -796,11 +966,11 @@ export class UsersService {
       'Join Date',
       'Status',
       'Date Created',
-      'Subscription Product Names'
+      'Subscription Product Names',
     ];
 
     // Generate CSV rows
-    const rows = users.map(user => [
+    const rows = users.map((user) => [
       user.userId,
       user.firstName || '',
       user.lastName || '',
@@ -811,7 +981,7 @@ export class UsersService {
       user.joinDate ? user.joinDate.toISOString().split('T')[0] : '',
       user.status,
       user.dateCreated ? user.dateCreated.toISOString().split('T')[0] : '',
-      user.subscriptionProductNames?.join('; ') || ''
+      user.subscriptionProductNames?.join('; ') || '',
     ]);
 
     // Escape CSV values (handle commas, quotes, and newlines)
@@ -825,7 +995,9 @@ export class UsersService {
     // Combine headers and rows
     const csvRows = [
       headers.map(escapeCsvValue).join(','),
-      ...rows.map(row => row.map(cell => escapeCsvValue(String(cell))).join(','))
+      ...rows.map((row) =>
+        row.map((cell) => escapeCsvValue(String(cell))).join(','),
+      ),
     ];
 
     return csvRows.join('\n');
@@ -869,52 +1041,54 @@ export class UsersService {
   async assignRoles(userId: string, roleIds: string[]): Promise<User> {
     const user = await this.findOne(userId);
     const roles = await this.roleRepo.findBy({ id: In(roleIds) });
-    
+
     if (roles.length !== roleIds.length) {
       throw new NotFoundException('One or more roles not found');
     }
-    
+
     user.roles = roles;
     return await this.userRepository.save(user);
   }
 
   async removeRoles(userId: string, roleIds: string[]): Promise<User> {
     const user = await this.findOne(userId);
-    user.roles = user.roles.filter(role => !roleIds.includes(role.id));
+    user.roles = user.roles.filter((role) => !roleIds.includes(role.id));
     return await this.userRepository.save(user);
   }
 
   async getUserRoles(userId: string): Promise<Role[]> {
     const user = await this.userRepository.findOne({
       where: { userId },
-      relations: ['roles', 'roles.permissions']
+      relations: ['roles', 'roles.permissions'],
     });
-    
+
     if (!user) {
       throw new NotFoundException('User not found');
     }
-    
+
     return user.roles;
   }
 
   async getUserPermissions(userId: string): Promise<string[]> {
     const user = await this.userRepository.findOne({
       where: { userId },
-      relations: ['roles', 'roles.permissions', 'permissions']
+      relations: ['roles', 'roles.permissions', 'permissions'],
     });
-    
+
     if (!user) {
       throw new NotFoundException('User not found');
     }
-    
+
     // Get permissions from roles
-    const rolePermissions = user.roles.flatMap(role => 
-      role.permissions.map(permission => permission.name)
+    const rolePermissions = user.roles.flatMap((role) =>
+      role.permissions.map((permission) => permission.name),
     );
-    
+
     // Get direct permissions
-    const directPermissions = user.permissions.map(permission => permission.name);
-    
+    const directPermissions = user.permissions.map(
+      (permission) => permission.name,
+    );
+
     // Combine and remove duplicates
     return [...new Set([...rolePermissions, ...directPermissions])];
   }
@@ -933,7 +1107,10 @@ export class UsersService {
 
       return await this.userProfileRepository.save(defaultProfile);
     } catch (error) {
-      this.logger.error(`Failed to create default profile for user ${userId}:`, error);
+      this.logger.error(
+        `Failed to create default profile for user ${userId}:`,
+        error,
+      );
       // Don't throw error here as profile creation failure shouldn't fail user creation
       throw error;
     }
@@ -947,21 +1124,26 @@ export class UsersService {
   async getQuickStats(userId: string): Promise<QuickStatsResponseDto> {
     try {
       // Count completed courses
-      const coursesCompleted = await this.userCourseInteractionRepository.count({
-        where: {
-          userId,
-          interactionType: CourseInteractionType.COMPLETE,
-          isActive: true
-        }
-      });
+      const coursesCompleted = await this.userCourseInteractionRepository.count(
+        {
+          where: {
+            userId,
+            interactionType: CourseInteractionType.COMPLETE,
+            isActive: true,
+          },
+        },
+      );
 
       // Count certificates earned using raw query
       // Using raw query since CertificationInstance entity doesn't exist in main src
       const certificatesResult = await this.userRepository.query(
         'SELECT COUNT(*) as count FROM certification_instance WHERE user_id = $1',
-        [userId]
+        [userId],
       );
-      const certificatesEarned = parseInt(certificatesResult[0]?.count || '0', 10);
+      const certificatesEarned = parseInt(
+        certificatesResult[0]?.count || '0',
+        10,
+      );
 
       // Study streak placeholder (returns 0 for now)
       const studyStreak = 0;
@@ -969,24 +1151,28 @@ export class UsersService {
       return {
         coursesCompleted,
         certificatesEarned,
-        studyStreak
+        studyStreak,
       };
-
     } catch (error) {
       this.logger.error(`Failed to get quick stats for user ${userId}:`, error);
-      throw new InternalServerErrorException('Failed to retrieve user statistics');
+      throw new InternalServerErrorException(
+        'Failed to retrieve user statistics',
+      );
     }
   }
 
   /**
    * Toggle or set user theme preference
    */
-  async toggleTheme(userId: string, toggleThemeDto?: ToggleThemeDto): Promise<ThemeResponseDto> {
+  async toggleTheme(
+    userId: string,
+    toggleThemeDto?: ToggleThemeDto,
+  ): Promise<ThemeResponseDto> {
     try {
       // Find the user's profile
       const userProfile = await this.userProfileRepository.findOne({
         where: { user: { userId } },
-        relations: ['user']
+        relations: ['user'],
       });
 
       if (!userProfile) {
@@ -1011,15 +1197,16 @@ export class UsersService {
 
       return {
         theme: newTheme,
-        message: 'Theme updated successfully'
+        message: 'Theme updated successfully',
       };
-
     } catch (error) {
       this.logger.error(`Failed to toggle theme for user ${userId}:`, error);
       if (error instanceof NotFoundException) {
         throw error;
       }
-      throw new InternalServerErrorException('Failed to update theme preference');
+      throw new InternalServerErrorException(
+        'Failed to update theme preference',
+      );
     }
   }
 
@@ -1029,7 +1216,7 @@ export class UsersService {
   async getCurrentTheme(userId: string): Promise<{ theme: 'dark' | 'light' }> {
     try {
       const userProfile = await this.userProfileRepository.findOne({
-        where: { user: { userId } }
+        where: { user: { userId } },
       });
 
       if (!userProfile) {
@@ -1038,11 +1225,16 @@ export class UsersService {
 
       return { theme: userProfile.theme || 'light' };
     } catch (error) {
-      this.logger.error(`Failed to get current theme for user ${userId}:`, error);
+      this.logger.error(
+        `Failed to get current theme for user ${userId}:`,
+        error,
+      );
       if (error instanceof NotFoundException) {
         throw error;
       }
-      throw new InternalServerErrorException('Failed to retrieve theme preference');
+      throw new InternalServerErrorException(
+        'Failed to retrieve theme preference',
+      );
     }
   }
 }

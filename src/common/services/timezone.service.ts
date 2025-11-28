@@ -23,7 +23,9 @@ export class TimezoneService {
   /**
    * Get user's timezone from profile with fallback to UTC
    */
-  getUserTimezone(userProfile?: UserProfile | { timezone?: string | null } | null): string {
+  getUserTimezone(
+    userProfile?: UserProfile | { timezone?: string | null } | null,
+  ): string {
     return getUserTimezone(userProfile ?? undefined);
   }
 
@@ -45,4 +47,3 @@ export class TimezoneService {
     return convertDatesToUserTimezone(data, userTimezone, dateFields);
   }
 }
-

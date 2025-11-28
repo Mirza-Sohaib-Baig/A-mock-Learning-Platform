@@ -27,19 +27,22 @@ export class UserBookingResponseDto {
   questionCount: number;
 
   @ApiProperty({
-    description: 'Whether user can start the exam now (exam time has started but not ended)',
+    description:
+      'Whether user can start the exam now (exam time has started but not ended)',
     example: false,
   })
   canStart: boolean;
 
   @ApiProperty({
-    description: 'Whether user can cancel the booking (typically if > 1 day away)',
+    description:
+      'Whether user can cancel the booking (typically if > 1 day away)',
     example: true,
   })
   canCancel: boolean;
 
   @ApiProperty({
-    description: 'Whether user can reschedule the booking (typically if > 1 day away)',
+    description:
+      'Whether user can reschedule the booking (typically if > 1 day away)',
     example: true,
   })
   canReschedule: boolean;
@@ -51,7 +54,8 @@ export class UserBookingResponseDto {
   daysUntilExam: number;
 
   @ApiProperty({
-    description: 'Whether exam requires online presence (true for "proctored" examType)',
+    description:
+      'Whether exam requires online presence (true for "proctored" examType)',
     example: true,
   })
   requiresOnlinePresence: boolean;
@@ -111,4 +115,3 @@ export class UserBookingResponseDto {
     status: string;
   } | null;
 }
-

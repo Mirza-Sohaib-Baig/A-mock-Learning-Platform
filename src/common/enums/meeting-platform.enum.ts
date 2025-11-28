@@ -4,7 +4,3 @@ export enum MeetingPlatform {
   ZOOM = 'zoom',
   CUSTOM = 'custom', // For manually entered meeting links
 }
-
-
-
-

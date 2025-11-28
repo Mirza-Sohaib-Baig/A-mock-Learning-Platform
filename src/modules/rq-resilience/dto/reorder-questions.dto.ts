@@ -14,4 +14,3 @@ export class ReorderQuestionsDto {
   @IsUUID(undefined, { each: true })
   questionIds: string[];
 }
-

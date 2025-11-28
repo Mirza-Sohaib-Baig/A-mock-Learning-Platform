@@ -1,4 +1,9 @@
-import { Injectable, Logger, NotFoundException, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { writeFile, mkdir, unlink } from 'fs/promises';
@@ -25,9 +30,12 @@ export class AttachmentsService {
     private readonly attachmentRepository: Repository<Attachment>,
   ) {}
 
-  async uploadAttachment(options: UploadAttachmentOptions): Promise<Attachment> {
+  async uploadAttachment(
+    options: UploadAttachmentOptions,
+  ): Promise<Attachment> {
     try {
-      const { file, attachableType, attachableId, field, uploadedById, type } = options;
+      const { file, attachableType, attachableId, field, uploadedById, type } =
+        options;
 
       // Create upload directory if it doesn't exist
       const moduleDir = join(this.uploadDir, attachableType.toLowerCase());
@@ -42,11 +50,12 @@ export class AttachmentsService {
       if (!file.buffer || file.buffer.length === 0) {
         throw new Error('No file content found');
       }
-      
+
       await writeFile(filePath, file.buffer);
 
       // Determine file type if not provided
-      const fileType = type || this.detectFileType(file.mimetype, fileExtension);
+      const fileType =
+        type || this.detectFileType(file.mimetype, fileExtension);
 
       // Create attachment record
       const attachmentData = {
@@ -64,8 +73,10 @@ export class AttachmentsService {
 
       const attachment = this.attachmentRepository.create(attachmentData);
       const savedAttachment = await this.attachmentRepository.save(attachment);
-      
-      this.logger.log(`Attachment uploaded successfully: ${savedAttachment.attachmentId}`);
+
+      this.logger.log(
+        `Attachment uploaded successfully: ${savedAttachment.attachmentId}`,
+      );
       return savedAttachment;
     } catch (error) {
       this.logger.error(`Failed to upload attachment: ${error.message}`);
@@ -73,11 +84,17 @@ export class AttachmentsService {
     }
   }
 
-  async getAttachments(attachableType: string, attachableId: string, field?: string): Promise<Attachment[]> {
+  async getAttachments(
+    attachableType: string,
+    attachableId: string,
+    field?: string,
+  ): Promise<Attachment[]> {
     try {
       const queryBuilder = this.attachmentRepository
         .createQueryBuilder('attachment')
-        .where('attachment.attachableType = :attachableType', { attachableType })
+        .where('attachment.attachableType = :attachableType', {
+          attachableType,
+        })
         .andWhere('attachment.attachableId = :attachableId', { attachableId })
         .andWhere('attachment.isActive = :isActive', { isActive: true });
 
@@ -85,13 +102,17 @@ export class AttachmentsService {
         queryBuilder.andWhere('attachment.field = :field', { field });
       }
 
-      const attachments = await queryBuilder.orderBy('attachment.createdAt', 'DESC').getMany();
-      
+      const attachments = await queryBuilder
+        .orderBy('attachment.createdAt', 'DESC')
+        .getMany();
+
       console.log('🔍 DEBUG: Found attachments:', attachments.length);
       attachments.forEach((attachment, index) => {
-        console.log(`  ${index + 1}. ${attachment.originalName} (${attachment.attachmentId})`);
+        console.log(
+          `  ${index + 1}. ${attachment.originalName} (${attachment.attachmentId})`,
+        );
       });
-      
+
       return attachments;
     } catch (error) {
       console.error('❌ Error in getAttachments:', error.message);
@@ -107,7 +128,9 @@ export class AttachmentsService {
       });
 
       if (!attachment) {
-        throw new NotFoundException(`Attachment with ID ${attachmentId} not found`);
+        throw new NotFoundException(
+          `Attachment with ID ${attachmentId} not found`,
+        );
       }
 
       return attachment;
@@ -129,7 +152,9 @@ export class AttachmentsService {
         await unlink(attachment.filePath);
         this.logger.log(`Physical file deleted: ${attachment.filePath}`);
       } catch (fileError) {
-        this.logger.warn(`Failed to delete physical file: ${fileError.message}`);
+        this.logger.warn(
+          `Failed to delete physical file: ${fileError.message}`,
+        );
       }
 
       // Soft delete attachment record
@@ -153,7 +178,9 @@ export class AttachmentsService {
       await this.attachmentRepository.save(attachment);
     } catch (error) {
       this.logger.error(`Failed to increment download count: ${error.message}`);
-      throw new InternalServerErrorException('Failed to increment download count');
+      throw new InternalServerErrorException(
+        'Failed to increment download count',
+      );
     }
   }
 
@@ -162,17 +189,26 @@ export class AttachmentsService {
     const extensionLower = extension.toLowerCase();
 
     // Image types
-    if (mimeTypeLower.startsWith('image/') || ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].includes(extensionLower)) {
+    if (
+      mimeTypeLower.startsWith('image/') ||
+      ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].includes(extensionLower)
+    ) {
       return AttachmentType.IMAGE;
     }
 
     // Video types
-    if (mimeTypeLower.startsWith('video/') || ['mp4', 'avi', 'mov', 'wmv', 'flv', 'webm'].includes(extensionLower)) {
+    if (
+      mimeTypeLower.startsWith('video/') ||
+      ['mp4', 'avi', 'mov', 'wmv', 'flv', 'webm'].includes(extensionLower)
+    ) {
       return AttachmentType.VIDEO;
     }
 
     // Audio types
-    if (mimeTypeLower.startsWith('audio/') || ['mp3', 'wav', 'ogg', 'aac', 'flac'].includes(extensionLower)) {
+    if (
+      mimeTypeLower.startsWith('audio/') ||
+      ['mp3', 'wav', 'ogg', 'aac', 'flac'].includes(extensionLower)
+    ) {
       return AttachmentType.AUDIO;
     }
 
@@ -182,11 +218,14 @@ export class AttachmentsService {
     }
 
     // Document types
-    if (mimeTypeLower.includes('document') || mimeTypeLower.includes('word') || 
-        ['doc', 'docx', 'txt', 'rtf', 'odt'].includes(extensionLower)) {
+    if (
+      mimeTypeLower.includes('document') ||
+      mimeTypeLower.includes('word') ||
+      ['doc', 'docx', 'txt', 'rtf', 'odt'].includes(extensionLower)
+    ) {
       return AttachmentType.DOCUMENT;
     }
 
     return AttachmentType.OTHER;
   }
-} 
+}

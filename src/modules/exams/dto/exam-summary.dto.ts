@@ -30,4 +30,4 @@ export class ExamSummaryDto {
     example: 3,
   })
   maxAttempts: number;
-} 
+}

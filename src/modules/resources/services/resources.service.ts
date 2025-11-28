@@ -1,4 +1,10 @@
-import { Injectable, Logger, NotFoundException, ConflictException, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  ConflictException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { Response } from 'express';
@@ -6,7 +12,10 @@ import { Resource } from '../entities/resource.entity';
 import { CreateResourceDto } from '../dto/create-resource.dto';
 import { UpdateResourceDto } from '../dto/update-resource.dto';
 import { ResourceResponseDto } from '../dto/resource-response.dto';
-import { Category, CategoryType } from '../../categories/entities/category.entity';
+import {
+  Category,
+  CategoryType,
+} from '../../categories/entities/category.entity';
 import { AttachmentsService } from '../../attachments/services/attachments.service';
 import { User } from '../../users/entities/user.entity';
 import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
@@ -24,17 +33,20 @@ export class ResourcesService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async create(createResourceDto: CreateResourceDto, uploadedById: string): Promise<ResourceResponseDto> {
+  async create(
+    createResourceDto: CreateResourceDto,
+    uploadedById: string,
+  ): Promise<ResourceResponseDto> {
     try {
       let categoryId = createResourceDto.categoryId;
-      
+
       // If no categoryId provided or it's "undefined", find or create a default "General" category
       if (!categoryId || categoryId === 'undefined') {
         let defaultCategory = await this.categoryRepository.findOne({
-          where: { 
+          where: {
             name: 'General',
-            type: CategoryType.RESOURCE
-          }
+            type: CategoryType.RESOURCE,
+          },
         });
 
         if (!defaultCategory) {
@@ -46,19 +58,21 @@ export class ResourcesService {
             color: '#6B7280',
             icon: 'folder',
             sortOrder: 0,
-            isActive: true
+            isActive: true,
           });
         }
-        
+
         categoryId = defaultCategory.categoryId;
       } else {
         // Validate provided category exists
         const category = await this.categoryRepository.findOne({
-          where: { categoryId: createResourceDto.categoryId }
+          where: { categoryId: createResourceDto.categoryId },
         });
 
         if (!category) {
-          throw new NotFoundException(`Category with ID ${createResourceDto.categoryId} not found`);
+          throw new NotFoundException(
+            `Category with ID ${createResourceDto.categoryId} not found`,
+          );
         }
       }
 
@@ -68,7 +82,10 @@ export class ResourcesService {
         title: createResourceDto.title,
         categoryId,
         format: createResourceDto.format,
-        courseId: createResourceDto.courseId === 'undefined' ? null : createResourceDto.courseId,
+        courseId:
+          createResourceDto.courseId === 'undefined'
+            ? null
+            : createResourceDto.courseId,
         content: createResourceDto.content,
         uploadedById,
         bucketUrl: (createResourceDto as any).bucketUrl || null,
@@ -76,7 +93,7 @@ export class ResourcesService {
       });
 
       const savedResource = await this.resourceRepository.save(resource);
-      
+
       // Increment view count
       await this.incrementViewCount(savedResource.resourceId);
 
@@ -87,10 +104,16 @@ export class ResourcesService {
     }
   }
 
-  async findAll(page: number = 1, limit: number = 10, categoryId?: string, search?: string, user?: User): Promise<{ items: ResourceResponseDto[]; total: number }> {
+  async findAll(
+    page: number = 1,
+    limit: number = 10,
+    categoryId?: string,
+    search?: string,
+    user?: User,
+  ): Promise<{ items: ResourceResponseDto[]; total: number }> {
     try {
       // Note: user parameter kept for future subscription-based access control
-      
+
       const queryBuilder = this.resourceRepository
         .createQueryBuilder('resource')
         .select([
@@ -106,8 +129,8 @@ export class ResourcesService {
           'resource.viewCount',
           'resource.createdAt',
           'resource.updatedAt',
-          'resource.bucketUrl',  // Explicitly select this
-          'resource.fileKey',    // Explicitly select this
+          'resource.bucketUrl', // Explicitly select this
+          'resource.fileKey', // Explicitly select this
         ])
         .leftJoinAndSelect('resource.category', 'category')
         .leftJoinAndSelect('resource.course', 'course')
@@ -118,13 +141,15 @@ export class ResourcesService {
       // Future: Add subscription-based filtering here
 
       if (categoryId) {
-        queryBuilder.andWhere('resource.categoryId = :categoryId', { categoryId });
+        queryBuilder.andWhere('resource.categoryId = :categoryId', {
+          categoryId,
+        });
       }
 
       if (search) {
         queryBuilder.andWhere(
           '(resource.title ILIKE :search OR resource.content ILIKE :search)',
-          { search: `%${search}%` }
+          { search: `%${search}%` },
         );
       }
 
@@ -135,7 +160,7 @@ export class ResourcesService {
         .getManyAndCount();
 
       const formattedResources = await Promise.all(
-        resources.map(resource => this.formatResourceResponse(resource))
+        resources.map((resource) => this.formatResourceResponse(resource)),
       );
 
       return {
@@ -166,9 +191,9 @@ export class ResourcesService {
           viewCount: true,
           createdAt: true,
           updatedAt: true,
-          bucketUrl: true,  // Explicitly select this
-          fileKey: true,    // Explicitly select this
-        }
+          bucketUrl: true, // Explicitly select this
+          fileKey: true, // Explicitly select this
+        },
       });
 
       if (!resource) {
@@ -188,107 +213,160 @@ export class ResourcesService {
     }
   }
 
-  async update(id: string, updateResourceDto: UpdateResourceDto): Promise<ResourceResponseDto> {
+  async update(
+    id: string,
+    updateResourceDto: UpdateResourceDto,
+  ): Promise<ResourceResponseDto> {
     try {
       console.log('🔍 DEBUG: Service received DTO:', updateResourceDto);
-      console.log('🔍 DEBUG: Service DTO categoryId:', updateResourceDto.categoryId);
-      console.log('🔍 DEBUG: Service DTO type:', typeof updateResourceDto.categoryId);
-      console.log('🔍 DEBUG: Service DTO keys:', Object.keys(updateResourceDto));
-      console.log('🔍 DEBUG: Service DTO isActive:', (updateResourceDto as any).isActive);
-      
+      console.log(
+        '🔍 DEBUG: Service DTO categoryId:',
+        updateResourceDto.categoryId,
+      );
+      console.log(
+        '🔍 DEBUG: Service DTO type:',
+        typeof updateResourceDto.categoryId,
+      );
+      console.log(
+        '🔍 DEBUG: Service DTO keys:',
+        Object.keys(updateResourceDto),
+      );
+      console.log(
+        '🔍 DEBUG: Service DTO isActive:',
+        (updateResourceDto as any).isActive,
+      );
+
       console.log('🔍 DEBUG: Looking for resource with ID:', id);
-      
+
       // First check with raw query to see if resource exists
       const rawResourceCheck = await this.resourceRepository.query(
         'SELECT resource_id, is_active FROM resources WHERE resource_id = $1',
-        [id]
+        [id],
       );
       console.log('🔍 DEBUG: Raw resource check:', rawResourceCheck);
-      
+
       // Let's also check what resources exist in the database
       const allResources = await this.resourceRepository.query(
-        'SELECT resource_id, title, is_active FROM resources LIMIT 5'
+        'SELECT resource_id, title, is_active FROM resources LIMIT 5',
       );
       console.log('🔍 DEBUG: Available resources:', allResources);
-      
+
       // Let's also check the total count and table structure
       const totalCount = await this.resourceRepository.query(
-        'SELECT COUNT(*) as count FROM resources'
+        'SELECT COUNT(*) as count FROM resources',
       );
       console.log('🔍 DEBUG: Total resources count:', totalCount);
-      
+
       // Check if the table exists and has the right structure
       const tableInfo = await this.resourceRepository.query(
-        "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'resources' ORDER BY ordinal_position"
+        "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'resources' ORDER BY ordinal_position",
       );
       console.log('🔍 DEBUG: Table structure:', tableInfo);
-      
+
       const resourceToUpdate = await this.resourceRepository.findOne({
         where: { resourceId: id, isActive: true },
         relations: ['category', 'course', 'uploadedBy'],
       });
 
       console.log('🔍 DEBUG: Found resource:', resourceToUpdate ? 'YES' : 'NO');
-      
+
       if (!resourceToUpdate) {
         // Let's check if the resource exists but is inactive
         const inactiveResource = await this.resourceRepository.findOne({
           where: { resourceId: id },
         });
-        
+
         if (inactiveResource) {
-          console.log('🔍 DEBUG: Resource exists but is inactive:', inactiveResource.isActive);
+          console.log(
+            '🔍 DEBUG: Resource exists but is inactive:',
+            inactiveResource.isActive,
+          );
           throw new NotFoundException(`Resource with ID ${id} is inactive`);
         } else {
           console.log('🔍 DEBUG: Resource does not exist at all');
           throw new NotFoundException(`Resource with ID ${id} not found`);
         }
       }
-      
-      console.log('🔍 DEBUG: Current resource categoryId:', resourceToUpdate.categoryId);
-      console.log('🔍 DEBUG: Current resource isActive:', resourceToUpdate.isActive);
+
+      console.log(
+        '🔍 DEBUG: Current resource categoryId:',
+        resourceToUpdate.categoryId,
+      );
+      console.log(
+        '🔍 DEBUG: Current resource isActive:',
+        resourceToUpdate.isActive,
+      );
 
       // Validate category if being updated
       if (updateResourceDto.categoryId) {
         const category = await this.categoryRepository.findOne({
-          where: { categoryId: updateResourceDto.categoryId }
+          where: { categoryId: updateResourceDto.categoryId },
         });
 
         if (!category) {
-          throw new NotFoundException(`Category with ID ${updateResourceDto.categoryId} not found`);
+          throw new NotFoundException(
+            `Category with ID ${updateResourceDto.categoryId} not found`,
+          );
         }
-        console.log('🔍 DEBUG: Category validation passed for:', updateResourceDto.categoryId);
+        console.log(
+          '🔍 DEBUG: Category validation passed for:',
+          updateResourceDto.categoryId,
+        );
       }
 
       // Note: Removed title uniqueness constraint to allow multiple resources with same title
 
-      console.log('🔍 DEBUG: Before Object.assign - categoryId:', resourceToUpdate.categoryId);
+      console.log(
+        '🔍 DEBUG: Before Object.assign - categoryId:',
+        resourceToUpdate.categoryId,
+      );
       console.log('🔍 DEBUG: Object.assign with:', updateResourceDto);
-      
+
       // Explicitly set the categoryId if it's provided
       if (updateResourceDto.categoryId) {
         resourceToUpdate.categoryId = updateResourceDto.categoryId;
-        console.log('🔍 DEBUG: Explicitly set categoryId to:', resourceToUpdate.categoryId);
+        console.log(
+          '🔍 DEBUG: Explicitly set categoryId to:',
+          resourceToUpdate.categoryId,
+        );
       }
-      
+
       // Apply other updates
       Object.assign(resourceToUpdate, updateResourceDto);
-      
+
       // 🔍 DEBUG: Log what we're about to save
-      console.log('🔍 DEBUG SERVICE: About to update with bucketUrl:', resourceToUpdate.bucketUrl);
-      console.log('🔍 DEBUG SERVICE: About to update with fileKey:', resourceToUpdate.fileKey);
-      console.log('🔍 DEBUG SERVICE: updateResourceDto bucketUrl:', updateResourceDto.bucketUrl);
-      console.log('🔍 DEBUG SERVICE: updateResourceDto fileKey:', updateResourceDto.fileKey);
-      
+      console.log(
+        '🔍 DEBUG SERVICE: About to update with bucketUrl:',
+        resourceToUpdate.bucketUrl,
+      );
+      console.log(
+        '🔍 DEBUG SERVICE: About to update with fileKey:',
+        resourceToUpdate.fileKey,
+      );
+      console.log(
+        '🔍 DEBUG SERVICE: updateResourceDto bucketUrl:',
+        updateResourceDto.bucketUrl,
+      );
+      console.log(
+        '🔍 DEBUG SERVICE: updateResourceDto fileKey:',
+        updateResourceDto.fileKey,
+      );
+
       // Ensure isActive is not accidentally set to false during updates
       resourceToUpdate.isActive = true;
-      
-      console.log('🔍 DEBUG: After Object.assign - categoryId:', resourceToUpdate.categoryId);
-      console.log('🔍 DEBUG: After Object.assign - isActive:', resourceToUpdate.isActive);
-      
+
+      console.log(
+        '🔍 DEBUG: After Object.assign - categoryId:',
+        resourceToUpdate.categoryId,
+      );
+      console.log(
+        '🔍 DEBUG: After Object.assign - isActive:',
+        resourceToUpdate.isActive,
+      );
+
       // Use a direct update query to avoid transaction issues
       console.log('🔍 DEBUG: About to update resource with ID:', id);
-      
+
       const updateResult = await this.resourceRepository
         .createQueryBuilder()
         .update(Resource)
@@ -305,24 +383,37 @@ export class ResourcesService {
         })
         .where('resourceId = :id', { id })
         .execute();
-      
+
       console.log('🔍 DEBUG: Update query result:', updateResult);
 
       // Verify the update with a raw query
       const rawResult = await this.resourceRepository.query(
         'SELECT resource_id, category_id, title, is_active, bucket_url, file_key FROM resources WHERE resource_id = $1',
-        [id]
+        [id],
       );
-      console.log('🔍 DEBUG: Raw database query result after update:', rawResult);
-      console.log('🔍 DEBUG: Database bucketUrl after update:', rawResult[0]?.bucket_url);
-      console.log('🔍 DEBUG: Database fileKey after update:', rawResult[0]?.file_key);
+      console.log(
+        '🔍 DEBUG: Raw database query result after update:',
+        rawResult,
+      );
+      console.log(
+        '🔍 DEBUG: Database bucketUrl after update:',
+        rawResult[0]?.bucket_url,
+      );
+      console.log(
+        '🔍 DEBUG: Database fileKey after update:',
+        rawResult[0]?.file_key,
+      );
 
       if (rawResult.length === 0) {
-        throw new NotFoundException(`Resource with ID ${id} was deleted during update`);
+        throw new NotFoundException(
+          `Resource with ID ${id} was deleted during update`,
+        );
       }
 
       if (!rawResult[0].is_active) {
-        throw new NotFoundException(`Resource with ID ${id} was deactivated during update`);
+        throw new NotFoundException(
+          `Resource with ID ${id} was deactivated during update`,
+        );
       }
 
       // Fetch the updated resource with relations
@@ -332,10 +423,15 @@ export class ResourcesService {
       });
 
       if (!freshResource) {
-        throw new NotFoundException(`Resource with ID ${id} not found after update`);
+        throw new NotFoundException(
+          `Resource with ID ${id} not found after update`,
+        );
       }
-      
-      console.log('🔍 DEBUG: Fresh resource categoryId:', freshResource.categoryId);
+
+      console.log(
+        '🔍 DEBUG: Fresh resource categoryId:',
+        freshResource.categoryId,
+      );
       console.log('🔍 DEBUG: Fresh resource category:', freshResource.category);
 
       return this.formatResourceResponse(freshResource);
@@ -404,34 +500,48 @@ export class ResourcesService {
       }
 
       // Get attachments
-      const attachments = await this.attachmentsService.getAttachments('Resource', id);
+      const attachments = await this.attachmentsService.getAttachments(
+        'Resource',
+        id,
+      );
 
       // Create PDF content with attachments info
       const pdfContent = await this.generatePDFContent(resource, attachments);
 
       // Create ZIP file with PDF and attachments
-      const zipBuffer = await this.createResourcePackage(resource, pdfContent, attachments);
+      const zipBuffer = await this.createResourcePackage(
+        resource,
+        pdfContent,
+        attachments,
+      );
 
       // Increment download count
       await this.incrementDownloadCount(id);
 
       // Set response headers
       res.setHeader('Content-Type', 'application/zip');
-      res.setHeader('Content-Disposition', `attachment; filename="${resource.title.replace(/[^a-zA-Z0-9]/g, '_')}_package.zip"`);
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${resource.title.replace(/[^a-zA-Z0-9]/g, '_')}_package.zip"`,
+      );
       res.setHeader('Content-Length', zipBuffer.length);
 
       // Send the ZIP file
       res.send(zipBuffer);
-
     } catch (error) {
-      this.logger.error(`Failed to download resource package: ${error.message}`);
+      this.logger.error(
+        `Failed to download resource package: ${error.message}`,
+      );
       throw error;
     }
   }
 
-  private async generatePDFContent(resource: Resource, attachments: any[]): Promise<Buffer> {
+  private async generatePDFContent(
+    resource: Resource,
+    attachments: any[],
+  ): Promise<Buffer> {
     const puppeteer = require('puppeteer');
-    
+
     // Generate HTML content similar to detail page
     const htmlContent = `
       <!DOCTYPE html>
@@ -543,12 +653,19 @@ export class ResourcesService {
             <h3>📎 Attachments</h3>
             <p>The following files are included in this resource package:</p>
             <ul class="attachment-list">
-              ${attachments.length > 0 ? attachments.map(att => 
-                `<li class="attachment-item">
+              ${
+                attachments.length > 0
+                  ? attachments
+                      .map(
+                        (att) =>
+                          `<li class="attachment-item">
                   <div class="attachment-name">📄 ${att.originalName}</div>
                   <div class="attachment-size">${(att.fileSize / 1024).toFixed(2)} KB</div>
-                </li>`
-              ).join('') : '<li>No attachments available</li>'}
+                </li>`,
+                      )
+                      .join('')
+                  : '<li>No attachments available</li>'
+              }
             </ul>
           </div>
           
@@ -562,23 +679,23 @@ export class ResourcesService {
     `;
 
     try {
-      const browser = await puppeteer.launch({ 
+      const browser = await puppeteer.launch({
         headless: true,
-        args: ['--no-sandbox', '--disable-setuid-sandbox']
+        args: ['--no-sandbox', '--disable-setuid-sandbox'],
       });
       const page = await browser.newPage();
-      
+
       // Set content and wait for rendering
       await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
-      
+
       // Generate PDF
-      const pdf = await page.pdf({ 
+      const pdf = await page.pdf({
         format: 'A4',
         margin: { top: '20mm', right: '20mm', bottom: '20mm', left: '20mm' },
         printBackground: true,
-        displayHeaderFooter: false
+        displayHeaderFooter: false,
       });
-      
+
       await browser.close();
       return pdf;
     } catch (error) {
@@ -587,7 +704,11 @@ export class ResourcesService {
     }
   }
 
-  private async createResourcePackage(resource: Resource, pdfContent: Buffer, attachments: any[]): Promise<Buffer> {
+  private async createResourcePackage(
+    resource: Resource,
+    pdfContent: Buffer,
+    attachments: any[],
+  ): Promise<Buffer> {
     const archiver = require('archiver');
     const fs = require('fs');
     const path = require('path');
@@ -604,22 +725,24 @@ export class ResourcesService {
         // Add PDF content as buffer using stream
         const pdfFileName = `${resource.title.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
         const { Readable } = require('stream');
-        
+
         // Create a readable stream from buffer
         const pdfStream = new Readable();
         pdfStream.push(pdfContent);
         pdfStream.push(null); // End the stream
-        
+
         archive.append(pdfStream, { name: pdfFileName });
         console.log(`✅ Added PDF: ${pdfFileName}`);
 
         // Add attachments
         attachments.forEach((attachment) => {
           const filePath = path.join(process.cwd(), attachment.filePath);
-          
+
           // Check if file exists before adding
           if (fs.existsSync(filePath)) {
-            archive.file(filePath, { name: `attachments/${attachment.originalName}` });
+            archive.file(filePath, {
+              name: `attachments/${attachment.originalName}`,
+            });
             console.log(`✅ Added attachment: ${attachment.originalName}`);
           } else {
             console.log(`❌ File not found: ${filePath}`);
@@ -634,20 +757,27 @@ export class ResourcesService {
     });
   }
 
-  private async formatResourceResponse(resource: Resource): Promise<ResourceResponseDto> {
+  private async formatResourceResponse(
+    resource: Resource,
+  ): Promise<ResourceResponseDto> {
     // DEBUG: Log the raw resource data
     console.log(`🔍 DEBUG formatResourceResponse for ${resource.resourceId}:`);
     console.log(`  - bucketUrl: ${resource.bucketUrl}`);
     console.log(`  - fileKey: ${resource.fileKey}`);
     console.log(`  - title: ${resource.title}`);
-    
+
     // Fetch attachments for this resource
     let attachments: any[] = [];
     try {
       // Don't filter by field to get all attachments
-      attachments = await this.attachmentsService.getAttachments('Resource', resource.resourceId);
+      attachments = await this.attachmentsService.getAttachments(
+        'Resource',
+        resource.resourceId,
+      );
     } catch (error) {
-      this.logger.warn(`Failed to fetch attachments for resource ${resource.resourceId}: ${error.message}`);
+      this.logger.warn(
+        `Failed to fetch attachments for resource ${resource.resourceId}: ${error.message}`,
+      );
     }
 
     // Always fetch the category to ensure we have the latest data
@@ -655,10 +785,12 @@ export class ResourcesService {
     if (resource.categoryId) {
       try {
         category = await this.categoryRepository.findOne({
-          where: { categoryId: resource.categoryId }
+          where: { categoryId: resource.categoryId },
         });
       } catch (error) {
-        this.logger.warn(`Failed to fetch category for resource ${resource.resourceId}: ${error.message}`);
+        this.logger.warn(
+          `Failed to fetch category for resource ${resource.resourceId}: ${error.message}`,
+        );
       }
     }
 
@@ -678,35 +810,41 @@ export class ResourcesService {
       bucketUrl: resource.bucketUrl,
       fileKey: resource.fileKey,
       directUrl: resource.bucketUrl, // Use bucketUrl as directUrl for Digital Ocean files
-      category: category ? {
-        categoryId: category.categoryId,
-        name: category.name,
-        description: category.description,
-        color: category.color,
-        icon: category.icon,
-      } : {
-        categoryId: resource.categoryId,
-        name: 'Unknown Category',
-        description: 'Unknown category',
-        color: '#6B7280',
-        icon: 'question',
-      },
-      course: resource.course ? {
-        courseId: resource.course.courseId,
-        title: resource.course.title || 'Untitled Course',
-      } : undefined,
-      uploadedBy: resource.uploadedBy ? {
-        userId: resource.uploadedBy.userId,
-        firstName: resource.uploadedBy.firstName,
-        lastName: resource.uploadedBy.lastName,
-        email: resource.uploadedBy.email,
-      } : {
-        userId: resource.uploadedById,
-        firstName: 'Unknown',
-        lastName: 'User',
-        email: 'unknown@example.com',
-      },
-      attachments: attachments.map(attachment => ({
+      category: category
+        ? {
+            categoryId: category.categoryId,
+            name: category.name,
+            description: category.description,
+            color: category.color,
+            icon: category.icon,
+          }
+        : {
+            categoryId: resource.categoryId,
+            name: 'Unknown Category',
+            description: 'Unknown category',
+            color: '#6B7280',
+            icon: 'question',
+          },
+      course: resource.course
+        ? {
+            courseId: resource.course.courseId,
+            title: resource.course.title || 'Untitled Course',
+          }
+        : undefined,
+      uploadedBy: resource.uploadedBy
+        ? {
+            userId: resource.uploadedBy.userId,
+            firstName: resource.uploadedBy.firstName,
+            lastName: resource.uploadedBy.lastName,
+            email: resource.uploadedBy.email,
+          }
+        : {
+            userId: resource.uploadedById,
+            firstName: 'Unknown',
+            lastName: 'User',
+            email: 'unknown@example.com',
+          },
+      attachments: attachments.map((attachment) => ({
         attachmentId: attachment.attachmentId,
         originalName: attachment.originalName,
         fileName: attachment.fileName,
@@ -728,7 +866,7 @@ export class ResourcesService {
     console.log(`  - responseObj.bucketUrl: ${responseObj.bucketUrl}`);
     console.log(`  - responseObj.fileKey: ${responseObj.fileKey}`);
     console.log(`  - responseObj.directUrl: ${responseObj.directUrl}`);
-    
+
     return responseObj;
   }
 
@@ -744,11 +882,15 @@ export class ResourcesService {
           name: 'ASC',
         },
       });
-      
+
       return categories;
     } catch (error) {
-      this.logger.error(`Failed to fetch resource categories: ${error.message}`);
-      throw new InternalServerErrorException('Failed to fetch resource categories');
+      this.logger.error(
+        `Failed to fetch resource categories: ${error.message}`,
+      );
+      throw new InternalServerErrorException(
+        'Failed to fetch resource categories',
+      );
     }
   }
-} 
+}

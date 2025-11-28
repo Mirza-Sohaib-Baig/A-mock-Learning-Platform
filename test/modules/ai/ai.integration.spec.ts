@@ -4,7 +4,12 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AiModule } from '../../../src/modules/ai/ai.module';
-import { GenerateQuestionsDto, QuestionType, DifficultyLevel, QuestionCategory } from '../../../src/modules/ai/dto/generate-questions.dto';
+import {
+  GenerateQuestionsDto,
+  QuestionType,
+  DifficultyLevel,
+  QuestionCategory,
+} from '../../../src/modules/ai/dto/generate-questions.dto';
 import { JwtAuthGuard } from '../../../src/common/guards/jwt-auth.guard';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import * as request from 'supertest';
@@ -17,7 +22,8 @@ describe('AI Module Integration Tests', () => {
   let configService: ConfigService;
 
   // Mock JWT token for testing
-  const mockJwtToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
+  const mockJwtToken =
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -30,24 +36,24 @@ describe('AI Module Integration Tests', () => {
       ],
     })
       .overrideGuard(JwtAuthGuard)
-      .useValue({ 
+      .useValue({
         canActivate: (context) => {
           const request = context.switchToHttp().getRequest();
           const authHeader = request.headers.authorization;
           const url = request.url;
-          
+
           // Health endpoint should always be accessible (marked as @Public())
           if (url === '/api/ai/health') {
             return true;
           }
-          
+
           // Check if there's a valid authorization header for other endpoints
           if (!authHeader || !authHeader.startsWith('Bearer ')) {
             return false; // No auth header or invalid format
           }
-          
+
           const token = authHeader.substring(7);
-          
+
           // Mock token validation - only accept the mock token
           if (token === mockJwtToken) {
             // Mock the user context in the request
@@ -58,9 +64,9 @@ describe('AI Module Integration Tests', () => {
             };
             return true;
           }
-          
+
           return false; // Invalid token
-        }
+        },
       })
       .overrideGuard(ThrottlerGuard)
       .useValue({ canActivate: () => true })
@@ -68,14 +74,21 @@ describe('AI Module Integration Tests', () => {
       .useValue({
         generateQuestions: jest.fn().mockImplementation((dto) => {
           const count = dto.numberOfQuestions || 1;
-          const suggestions = Array(count).fill(null).map((_, index) => ({
-            question: `What is programming? (Question ${index + 1})`,
-            options: { A: 'Writing code', B: 'Reading books', C: 'Watching videos', D: 'Playing games' },
-            correctAnswer: 'A',
-            explanation: 'Programming is the process of writing code.',
-            difficulty: 'medium',
-            category: 'programming',
-          }));
+          const suggestions = Array(count)
+            .fill(null)
+            .map((_, index) => ({
+              question: `What is programming? (Question ${index + 1})`,
+              options: {
+                A: 'Writing code',
+                B: 'Reading books',
+                C: 'Watching videos',
+                D: 'Playing games',
+              },
+              correctAnswer: 'A',
+              explanation: 'Programming is the process of writing code.',
+              difficulty: 'medium',
+              category: 'programming',
+            }));
           return Promise.resolve(suggestions);
         }),
         healthCheck: jest.fn().mockResolvedValue({
@@ -117,7 +130,10 @@ describe('AI Module Integration Tests', () => {
 
       expect(response.body).toHaveProperty('code', 201); // POST requests return 201
       expect(response.body).toHaveProperty('status', 'success');
-      expect(response.body).toHaveProperty('message', 'Resource created successfully');
+      expect(response.body).toHaveProperty(
+        'message',
+        'Resource created successfully',
+      );
       expect(response.body).toHaveProperty('data');
       expect(response.body.data).toHaveProperty('suggestions');
       expect(response.body.data).toHaveProperty('totalGenerated');
@@ -198,7 +214,8 @@ describe('AI Module Integration Tests', () => {
 
     it('should return 400 for missing numberOfQuestions', async () => {
       const invalidData = { ...validRequestData };
-      const { numberOfQuestions, ...dataWithoutNumberOfQuestions } = invalidData;
+      const { numberOfQuestions, ...dataWithoutNumberOfQuestions } =
+        invalidData;
 
       const response = await request(app.getHttpServer())
         .post('/api/ai/generate-questions')
@@ -485,7 +502,9 @@ describe('AI Module Integration Tests', () => {
       const suggestion = response.body.data.suggestions[0];
       expect(suggestion).toHaveProperty('options');
       // Options can be null for essay questions
-      expect(suggestion.options === null || typeof suggestion.options === 'object').toBe(true);
+      expect(
+        suggestion.options === null || typeof suggestion.options === 'object',
+      ).toBe(true);
     });
   });
 
@@ -534,32 +553,33 @@ describe('AI Module Integration Tests', () => {
       };
 
       // Make multiple requests to test rate limiting
-      const promises = Array(15).fill(null).map(() =>
-        request(app.getHttpServer())
-          .post('/api/ai/generate-questions')
-          .set('Authorization', `Bearer ${mockJwtToken}`)
-          .send(validRequestData)
-      );
+      const promises = Array(15)
+        .fill(null)
+        .map(() =>
+          request(app.getHttpServer())
+            .post('/api/ai/generate-questions')
+            .set('Authorization', `Bearer ${mockJwtToken}`)
+            .send(validRequestData),
+        );
 
       const responses = await Promise.all(promises);
-      
+
       // Some requests should succeed, some might be rate limited
-      const successCount = responses.filter(r => r.status === 200).length;
-      const rateLimitedCount = responses.filter(r => r.status === 429).length;
-      
+      const successCount = responses.filter((r) => r.status === 200).length;
+      const rateLimitedCount = responses.filter((r) => r.status === 429).length;
+
       expect(successCount).toBeGreaterThan(0);
       // Note: Rate limiting might not be enforced in test environment
     });
 
     it('should not apply rate limiting to health endpoint', async () => {
-      const promises = Array(20).fill(null).map(() =>
-        request(app.getHttpServer())
-          .get('/api/ai/health')
-      );
+      const promises = Array(20)
+        .fill(null)
+        .map(() => request(app.getHttpServer()).get('/api/ai/health'));
 
       const responses = await Promise.all(promises);
-      const successCount = responses.filter(r => r.status === 200).length;
-      
+      const successCount = responses.filter((r) => r.status === 200).length;
+
       expect(successCount).toBe(20); // All should succeed
     });
   });
@@ -714,4 +734,4 @@ describe('AI Module Integration Tests', () => {
       expect(response.body.status).toBe('error');
     });
   });
-}); 
+});

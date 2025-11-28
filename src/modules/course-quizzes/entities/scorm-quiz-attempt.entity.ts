@@ -109,4 +109,4 @@ export class ScormQuizAttempt {
     if (this.score === null || this.completionThreshold === null) return false;
     return this.score >= this.completionThreshold;
   }
-} 
+}

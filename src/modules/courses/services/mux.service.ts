@@ -13,7 +13,9 @@ export class MuxService {
     const tokenSecret = this.configService.get<string>('MUX_TOKEN_SECRET');
 
     if (!tokenId || !tokenSecret) {
-      this.logger.warn('MUX configuration missing. Video uploads will not be available.');
+      this.logger.warn(
+        'MUX configuration missing. Video uploads will not be available.',
+      );
       this.isConfigured = false;
     } else {
       try {
@@ -40,7 +42,10 @@ export class MuxService {
   /**
    * Upload video to MUX and return playback info
    */
-  async uploadVideo(videoBuffer: Buffer, fileName: string): Promise<{
+  async uploadVideo(
+    videoBuffer: Buffer,
+    fileName: string,
+  ): Promise<{
     playbackId: string;
     assetId: string;
     status: string;
@@ -52,7 +57,9 @@ export class MuxService {
     uploadedAt: string;
   }> {
     if (!this.isServiceConfigured()) {
-      throw new Error('MUX service is not configured. Please set MUX_TOKEN_ID and MUX_TOKEN_SECRET environment variables.');
+      throw new Error(
+        'MUX service is not configured. Please set MUX_TOKEN_ID and MUX_TOKEN_SECRET environment variables.',
+      );
     }
 
     try {
@@ -79,10 +86,14 @@ export class MuxService {
       });
 
       if (!uploadResponse.ok) {
-        throw new Error(`Failed to upload video to MUX: ${uploadResponse.statusText}`);
+        throw new Error(
+          `Failed to upload video to MUX: ${uploadResponse.statusText}`,
+        );
       }
 
-      this.logger.log(`Video file uploaded successfully, waiting for asset creation...`);
+      this.logger.log(
+        `Video file uploaded successfully, waiting for asset creation...`,
+      );
 
       // Wait for asset to be created and ready
       let asset;
@@ -91,26 +102,35 @@ export class MuxService {
 
       while (attempts < maxAttempts) {
         // List assets by upload_id to find the created asset
-        const assetsResponse = await this.muxClient!.video.assets.list({ upload_id: upload.id });
-        
+        const assetsResponse = await this.muxClient!.video.assets.list({
+          upload_id: upload.id,
+        });
+
         if (assetsResponse.data && assetsResponse.data.length > 0) {
           asset = assetsResponse.data[0];
-          this.logger.log(`Found asset: ${asset.id}, status: ${asset.status}, attempt ${attempts + 1}/${maxAttempts}`);
-          
+          this.logger.log(
+            `Found asset: ${asset.id}, status: ${asset.status}, attempt ${attempts + 1}/${maxAttempts}`,
+          );
+
           if (asset.status === 'ready') {
             break;
           } else if (asset.status === 'errored') {
-            const errorMessage = asset.data?.errors?.join(', ') || 
-                                asset.data?.messages?.join(', ') || 
-                                'Unknown error';
-            this.logger.error(`Asset error details: ${JSON.stringify(asset.data, null, 2)}`);
+            const errorMessage =
+              asset.data?.errors?.join(', ') ||
+              asset.data?.messages?.join(', ') ||
+              'Unknown error';
+            this.logger.error(
+              `Asset error details: ${JSON.stringify(asset.data, null, 2)}`,
+            );
             throw new Error(`Video processing failed: ${errorMessage}`);
           }
         } else {
-          this.logger.log(`No asset found yet, attempt ${attempts + 1}/${maxAttempts}`);
+          this.logger.log(
+            `No asset found yet, attempt ${attempts + 1}/${maxAttempts}`,
+          );
         }
 
-        await new Promise(resolve => setTimeout(resolve, 5000)); // Wait 5 seconds
+        await new Promise((resolve) => setTimeout(resolve, 5000)); // Wait 5 seconds
         attempts++;
       }
 
@@ -124,7 +144,9 @@ export class MuxService {
         throw new Error('No playback ID available');
       }
 
-      this.logger.log(`Successfully uploaded video: ${fileName}, playback ID: ${playbackId}`);
+      this.logger.log(
+        `Successfully uploaded video: ${fileName}, playback ID: ${playbackId}`,
+      );
 
       return {
         playbackId,
@@ -164,13 +186,17 @@ export class MuxService {
 
   async createAssetFromUrl(fileUrl: string, fileName: string) {
     if (!this.isServiceConfigured()) {
-      throw new Error('MUX service is not configured. Please set MUX_TOKEN_ID and MUX_TOKEN_SECRET environment variables.');
+      throw new Error(
+        'MUX service is not configured. Please set MUX_TOKEN_ID and MUX_TOKEN_SECRET environment variables.',
+      );
     }
 
     try {
       this.logger.log(`Creating MUX asset from URL for ${fileName}`);
-      if(!this.muxClient) {
-        throw new Error('MUX service is not configured. Please set MUX_TOKEN_ID and MUX_TOKEN_SECRET environment variables.');
+      if (!this.muxClient) {
+        throw new Error(
+          'MUX service is not configured. Please set MUX_TOKEN_ID and MUX_TOKEN_SECRET environment variables.',
+        );
       }
       const asset = await this.muxClient.video.assets.create({
         inputs: [{ url: fileUrl }],
@@ -183,7 +209,9 @@ export class MuxService {
       let current = asset;
       while (attempts < maxAttempts) {
         const fetched = await this.muxClient!.video.assets.retrieve(current.id);
-        this.logger.log(`Found asset: ${fetched.id}, status: ${fetched.status}, attempt ${attempts + 1}/${maxAttempts}`);
+        this.logger.log(
+          `Found asset: ${fetched.id}, status: ${fetched.status}, attempt ${attempts + 1}/${maxAttempts}`,
+        );
         if (fetched.status === 'ready') {
           const playbackId = fetched.playback_ids?.[0]?.id;
           if (!playbackId) throw new Error('No playback ID available');
@@ -193,17 +221,20 @@ export class MuxService {
             status: fetched.status,
             duration: fetched.duration || 0,
             aspectRatio: fetched.aspect_ratio || '16:9',
-            mp4Url: (fetched.static_renditions?.files?.[0] as any)?.url || undefined,
+            mp4Url:
+              (fetched.static_renditions?.files?.[0] as any)?.url || undefined,
             muxUri: `https://stream.mux.com/${playbackId}.m3u8`,
             fileName,
             uploadedAt: new Date().toISOString(),
           };
         }
         if (fetched.status === 'errored') {
-          this.logger.error(`Asset error details: ${JSON.stringify(fetched, null, 2)}`);
+          this.logger.error(
+            `Asset error details: ${JSON.stringify(fetched, null, 2)}`,
+          );
           throw new Error(`Video processing failed: Unknown error`);
         }
-        await new Promise(r => setTimeout(r, 5000));
+        await new Promise((r) => setTimeout(r, 5000));
         attempts++;
         current = fetched;
       }
@@ -213,4 +244,4 @@ export class MuxService {
       throw new Error(`Failed to upload video: ${e.message}`);
     }
   }
-} 
+}

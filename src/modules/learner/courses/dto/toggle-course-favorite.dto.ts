@@ -16,4 +16,4 @@ export class ToggleCourseFavoriteDto {
   })
   @IsOptional()
   metadata?: any;
-} 
+}

@@ -1,4 +1,10 @@
-import { IsNotEmpty, IsString, IsUUID, IsOptional, IsObject } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsString,
+  IsUUID,
+  IsOptional,
+  IsObject,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class StartScormQuizAttemptDto {
@@ -7,12 +13,18 @@ export class StartScormQuizAttemptDto {
   @IsUUID()
   courseId: string;
 
-  @ApiProperty({ example: 'lesson-1-js-overview', description: 'Lesson slug from course manifest' })
+  @ApiProperty({
+    example: 'lesson-1-js-overview',
+    description: 'Lesson slug from course manifest',
+  })
   @IsNotEmpty()
   @IsString()
   lessonSlug: string;
 
-  @ApiProperty({ example: 'module-1-js-basics', description: 'Module slug from course manifest' })
+  @ApiProperty({
+    example: 'module-1-js-basics',
+    description: 'Module slug from course manifest',
+  })
   @IsNotEmpty()
   @IsString()
   moduleSlug: string;
@@ -27,16 +39,16 @@ export class StartScormQuizAttemptDto {
   @IsString()
   scoId: string;
 
-  @ApiProperty({ 
+  @ApiProperty({
     example: {
-      browser: "Chrome",
-      version: "120.0.0.0",
-      platform: "Windows"
-    }, 
-    description: 'Additional metadata for the attempt', 
-    required: false 
+      browser: 'Chrome',
+      version: '120.0.0.0',
+      platform: 'Windows',
+    },
+    description: 'Additional metadata for the attempt',
+    required: false,
   })
   @IsOptional()
   @IsObject()
   metadata?: any;
-} 
+}

@@ -28,4 +28,3 @@ export class AddAccessTypeToEvents1764109085000 implements MigrationInterface {
     await queryRunner.query(`DROP TYPE IF EXISTS "access_type_enum"`);
   }
 }
-

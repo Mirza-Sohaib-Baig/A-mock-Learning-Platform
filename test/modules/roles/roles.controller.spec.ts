@@ -208,7 +208,10 @@ describe('RolesController', () => {
 
       const result = await controller.updateStatus(roleId, updateStatusDto);
 
-      expect(service.updateStatus).toHaveBeenCalledWith(roleId, updateStatusDto);
+      expect(service.updateStatus).toHaveBeenCalledWith(
+        roleId,
+        updateStatusDto,
+      );
       expect(result).toEqual(expectedResult);
     });
   });
@@ -217,7 +220,8 @@ describe('RolesController', () => {
     it('should export CSV file successfully', async () => {
       const exportDto: ExportRolesCsvDto = { exportAll: 'all' };
       const csvData = {
-        csvContent: 'Role ID,Role Name,Description,Status\nrole1,Admin,Admin role,Active',
+        csvContent:
+          'Role ID,Role Name,Description,Status\nrole1,Admin,Admin role,Active',
         filename: 'roles_export_2024-01-01.csv',
       };
 
@@ -226,10 +230,13 @@ describe('RolesController', () => {
       await controller.exportCsv(exportDto, mockResponse);
 
       expect(service.exportRolesCsv).toHaveBeenCalledWith(exportDto);
-      expect(mockResponse.setHeader).toHaveBeenCalledWith('Content-Type', 'text/csv');
+      expect(mockResponse.setHeader).toHaveBeenCalledWith(
+        'Content-Type',
+        'text/csv',
+      );
       expect(mockResponse.setHeader).toHaveBeenCalledWith(
         'Content-Disposition',
-        'attachment; filename="roles_export_2024-01-01.csv"'
+        'attachment; filename="roles_export_2024-01-01.csv"',
       );
       expect(mockResponse.send).toHaveBeenCalledWith(csvData.csvContent);
     });
@@ -237,7 +244,8 @@ describe('RolesController', () => {
     it('should export specific roles to CSV', async () => {
       const exportDto: ExportRolesCsvDto = { roleIds: ['role1', 'role2'] };
       const csvData = {
-        csvContent: 'Role ID,Role Name,Description,Status\nrole1,Admin,Admin role,Active',
+        csvContent:
+          'Role ID,Role Name,Description,Status\nrole1,Admin,Admin role,Active',
         filename: 'roles_export_2024-01-01.csv',
       };
 
@@ -296,4 +304,4 @@ describe('RolesController', () => {
       });
     });
   });
-}); 
+});

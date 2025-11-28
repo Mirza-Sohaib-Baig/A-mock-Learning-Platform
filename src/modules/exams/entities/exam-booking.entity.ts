@@ -84,5 +84,3 @@ export class ExamBooking {
   @JoinColumn({ name: 'timeslotId', referencedColumnName: 'timeslotId' })
   timeslot: ExamTimeslot | null;
 }
-
-

@@ -61,7 +61,8 @@ export class LearnerResourceResponseDto {
 
   @ApiProperty({
     description: 'Digital Ocean bucket URL for the resource file',
-    example: 'https://stellar-resources.nyc3.digitaloceanspaces.com/resources/123e4567-e89b-12d3-a456-426614174000/document.pdf',
+    example:
+      'https://stellar-resources.nyc3.digitaloceanspaces.com/resources/123e4567-e89b-12d3-a456-426614174000/document.pdf',
     nullable: true,
   })
   bucketUrl?: string | null;
@@ -75,7 +76,8 @@ export class LearnerResourceResponseDto {
 
   @ApiProperty({
     description: 'Direct access URL for the resource file',
-    example: 'https://stellar-resources.nyc3.digitaloceanspaces.com/resources/123e4567-e89b-12d3-a456-426614174000/document.pdf',
+    example:
+      'https://stellar-resources.nyc3.digitaloceanspaces.com/resources/123e4567-e89b-12d3-a456-426614174000/document.pdf',
     nullable: true,
   })
   directUrl?: string | null;
@@ -138,7 +140,8 @@ export class LearnerResourceResponseDto {
   };
 
   @ApiProperty({
-    description: 'Whether the user is enrolled in the course (if resource is course-specific)',
+    description:
+      'Whether the user is enrolled in the course (if resource is course-specific)',
     example: true,
     nullable: true,
   })
@@ -172,7 +175,8 @@ export class LearnerResourceResponseDto {
         field: 'document',
         downloadCount: 5,
         url: 'http://localhost:3000/api/attachments/123e4567-e89b-12d3-a456-426614174000',
-        directUrl: 'http://localhost:3000/api/attachments/file/uuid-filename.pdf',
+        directUrl:
+          'http://localhost:3000/api/attachments/file/uuid-filename.pdf',
         staticUrl: 'http://localhost:3000/uploads/resource/uuid-filename.pdf',
       },
     ],
@@ -192,4 +196,4 @@ export class LearnerResourceResponseDto {
     directUrl: string;
     staticUrl: string;
   }>;
-} 
+}

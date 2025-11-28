@@ -4,7 +4,9 @@ import { join } from 'path';
 const moduleName = process.argv[2];
 
 if (!moduleName) {
-  console.error('Please provide a module name (e.g. `npx ts-node src/scripts/generate-module.ts product`)');
+  console.error(
+    'Please provide a module name (e.g. `npx ts-node src/scripts/generate-module.ts product`)',
+  );
   process.exit(1);
 }
 
@@ -17,31 +19,44 @@ if (existsSync(basePath)) {
   process.exit(1);
 }
 
-folders.forEach(folder => mkdirSync(join(basePath, folder), { recursive: true }));
+folders.forEach((folder) =>
+  mkdirSync(join(basePath, folder), { recursive: true }),
+);
 
 const className = toPascalCase(moduleName); // e.g., product-item → ProductItem
 const fileName = moduleName.toLowerCase();
 
 // DTOs
-writeFileSync(join(basePath, 'dto', `create-${fileName}.dto.ts`), `export class Create${className}Dto {
+writeFileSync(
+  join(basePath, 'dto', `create-${fileName}.dto.ts`),
+  `export class Create${className}Dto {
   name: string;
 }
-`);
+`,
+);
 
-writeFileSync(join(basePath, 'dto', `update-${fileName}.dto.ts`), `export class Update${className}Dto {
+writeFileSync(
+  join(basePath, 'dto', `update-${fileName}.dto.ts`),
+  `export class Update${className}Dto {
   name?: string;
 }
-`);
+`,
+);
 
 // Entity
-writeFileSync(join(basePath, 'entities', `${fileName}.entity.ts`), `export class ${className} {
+writeFileSync(
+  join(basePath, 'entities', `${fileName}.entity.ts`),
+  `export class ${className} {
   id: number;
   name: string;
 }
-`);
+`,
+);
 
 // Service
-writeFileSync(join(basePath, 'services', `${fileName}.service.ts`), `import { Injectable } from '@nestjs/common';
+writeFileSync(
+  join(basePath, 'services', `${fileName}.service.ts`),
+  `import { Injectable } from '@nestjs/common';
 import { Create${className}Dto } from '../dto/create-${fileName}.dto';
 import { Update${className}Dto } from '../dto/update-${fileName}.dto';
 
@@ -76,10 +91,13 @@ export class ${className}Service {
     return this.data.splice(index, 1);
   }
 }
-`);
+`,
+);
 
 // Controller
-writeFileSync(join(basePath, 'controllers', `${fileName}.controller.ts`), `import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+writeFileSync(
+  join(basePath, 'controllers', `${fileName}.controller.ts`),
+  `import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
 import { ${className}Service } from '../services/${fileName}.service';
 import { Create${className}Dto } from '../dto/create-${fileName}.dto';
 import { Update${className}Dto } from '../dto/update-${fileName}.dto';
@@ -113,10 +131,13 @@ export class ${className}Controller {
     return this.service.remove(+id);
   }
 }
-`);
+`,
+);
 
 // Module
-writeFileSync(join(basePath, `${fileName}.module.ts`), `import { Module } from '@nestjs/common';
+writeFileSync(
+  join(basePath, `${fileName}.module.ts`),
+  `import { Module } from '@nestjs/common';
 import { ${className}Service } from './services/${fileName}.service';
 import { ${className}Controller } from './controllers/${fileName}.controller';
 
@@ -125,13 +146,16 @@ import { ${className}Controller } from './controllers/${fileName}.controller';
   providers: [${className}Service],
 })
 export class ${className}Module {}
-`);
+`,
+);
 
-console.log(`${className} module with CRUD generated in src/modules/${fileName}`);
+console.log(
+  `${className} module with CRUD generated in src/modules/${fileName}`,
+);
 
 function toPascalCase(str: string): string {
   return str
     .split(/[-_]/)
-    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join('');
 }

@@ -4,11 +4,9 @@ import { AiController } from './controllers/ai.controller';
 import { AiService } from './services/ai.service';
 
 @Module({
-  imports: [
-    ConfigModule,
-  ],
+  imports: [ConfigModule],
   controllers: [AiController],
   providers: [AiService],
   exports: [AiService],
 })
-export class AiModule {} 
+export class AiModule {}

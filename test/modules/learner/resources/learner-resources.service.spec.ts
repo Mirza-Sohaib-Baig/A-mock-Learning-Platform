@@ -3,10 +3,16 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder, In } from 'typeorm';
 import { LearnerResourcesService } from '../../../../src/modules/learner/resources/services/learner-resources.service';
 import { Resource } from '../../../../src/modules/resources/entities/resource.entity';
-import { UserResourceInteraction, InteractionType } from '../../../../src/modules/learner/resources/entities/user-resource-interaction.entity';
+import {
+  UserResourceInteraction,
+  InteractionType,
+} from '../../../../src/modules/learner/resources/entities/user-resource-interaction.entity';
 import { User } from '../../../../src/modules/users/entities/user.entity';
 import { Course } from '../../../../src/modules/courses/entities/course.entity';
-import { Category, CategoryType } from '../../../../src/modules/categories/entities/category.entity';
+import {
+  Category,
+  CategoryType,
+} from '../../../../src/modules/categories/entities/category.entity';
 import { Attachment } from '../../../../src/modules/attachments/entities/attachment.entity';
 import { AttachmentsService } from '../../../../src/modules/attachments/services/attachments.service';
 import { LearnerResourceResponseDto } from '../../../../src/modules/learner/resources/dto/learner-resource-response.dto';
@@ -105,12 +111,22 @@ describe('LearnerResourcesService', () => {
     }).compile();
 
     service = module.get<LearnerResourcesService>(LearnerResourcesService);
-    resourceRepository = module.get<Repository<Resource>>(getRepositoryToken(Resource));
-    interactionRepository = module.get<Repository<UserResourceInteraction>>(getRepositoryToken(UserResourceInteraction));
+    resourceRepository = module.get<Repository<Resource>>(
+      getRepositoryToken(Resource),
+    );
+    interactionRepository = module.get<Repository<UserResourceInteraction>>(
+      getRepositoryToken(UserResourceInteraction),
+    );
     userRepository = module.get<Repository<User>>(getRepositoryToken(User));
-    courseRepository = module.get<Repository<Course>>(getRepositoryToken(Course));
-    categoryRepository = module.get<Repository<Category>>(getRepositoryToken(Category));
-    attachmentRepository = module.get<Repository<Attachment>>(getRepositoryToken(Attachment));
+    courseRepository = module.get<Repository<Course>>(
+      getRepositoryToken(Course),
+    );
+    categoryRepository = module.get<Repository<Category>>(
+      getRepositoryToken(Category),
+    );
+    attachmentRepository = module.get<Repository<Attachment>>(
+      getRepositoryToken(Attachment),
+    );
     attachmentsService = module.get<AttachmentsService>(AttachmentsService);
   });
 
@@ -131,13 +147,28 @@ describe('LearnerResourcesService', () => {
           viewCount: 10,
           createdAt: new Date(),
           updatedAt: new Date(),
-          category: { categoryId: 'cat-1', name: 'Test Category', description: 'Test desc' },
-          course: { courseId: 'course-1', title: 'Test Course', publicCourseId: 'pub-1' },
-          uploadedBy: { userId: 'user-1', firstName: 'John', lastName: 'Doe', email: 'john@test.com' },
+          category: {
+            categoryId: 'cat-1',
+            name: 'Test Category',
+            description: 'Test desc',
+          },
+          course: {
+            courseId: 'course-1',
+            title: 'Test Course',
+            publicCourseId: 'pub-1',
+          },
+          uploadedBy: {
+            userId: 'user-1',
+            firstName: 'John',
+            lastName: 'Doe',
+            email: 'john@test.com',
+          },
         },
       ];
 
-      mockResourceRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
+      mockResourceRepository.createQueryBuilder.mockReturnValue(
+        mockQueryBuilder,
+      );
       mockQueryBuilder.getCount.mockResolvedValue(1);
       mockQueryBuilder.getMany.mockResolvedValue(mockResources);
       mockInteractionRepository.find.mockResolvedValue([]);
@@ -158,7 +189,9 @@ describe('LearnerResourcesService', () => {
       const userId = 'user-123';
       const search = 'test';
 
-      mockResourceRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
+      mockResourceRepository.createQueryBuilder.mockReturnValue(
+        mockQueryBuilder,
+      );
       mockQueryBuilder.getCount.mockResolvedValue(0);
       mockQueryBuilder.getMany.mockResolvedValue([]);
 
@@ -166,7 +199,7 @@ describe('LearnerResourcesService', () => {
 
       expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
         '(resource.title ILIKE :search OR resource.content ILIKE :search)',
-        { search: '%test%' }
+        { search: '%test%' },
       );
     });
 
@@ -174,29 +207,45 @@ describe('LearnerResourcesService', () => {
       const userId = 'user-123';
       const categoryId = 'cat-123';
 
-      mockResourceRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
+      mockResourceRepository.createQueryBuilder.mockReturnValue(
+        mockQueryBuilder,
+      );
       mockQueryBuilder.getCount.mockResolvedValue(0);
       mockQueryBuilder.getMany.mockResolvedValue([]);
 
       await service.findAll(userId, 1, 10, categoryId);
 
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('resource.categoryId = :categoryId', { categoryId });
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'resource.categoryId = :categoryId',
+        { categoryId },
+      );
     });
 
     it('should handle favorites filter correctly', async () => {
       const userId = 'user-123';
 
-      mockResourceRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
+      mockResourceRepository.createQueryBuilder.mockReturnValue(
+        mockQueryBuilder,
+      );
       mockQueryBuilder.getCount.mockResolvedValue(0);
       mockQueryBuilder.getMany.mockResolvedValue([]);
 
-      await service.findAll(userId, 1, 10, undefined, undefined, undefined, undefined, true);
+      await service.findAll(
+        userId,
+        1,
+        10,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        true,
+      );
 
       expect(mockQueryBuilder.innerJoin).toHaveBeenCalledWith(
         UserResourceInteraction,
         'interaction',
         'interaction.resourceId = resource.resourceId AND interaction.userId = :userId AND interaction.interactionType = :favoriteType AND interaction.isActive = :isActive',
-        { userId, favoriteType: InteractionType.FAVORITE, isActive: true }
+        { userId, favoriteType: InteractionType.FAVORITE, isActive: true },
       );
     });
   });
@@ -214,9 +263,22 @@ describe('LearnerResourcesService', () => {
         viewCount: 10,
         createdAt: new Date(),
         updatedAt: new Date(),
-        category: { categoryId: 'cat-1', name: 'Test Category', description: 'Test desc' },
-        course: { courseId: 'course-1', title: 'Test Course', publicCourseId: 'pub-1' },
-        uploadedBy: { userId: 'user-1', firstName: 'John', lastName: 'Doe', email: 'john@test.com' },
+        category: {
+          categoryId: 'cat-1',
+          name: 'Test Category',
+          description: 'Test desc',
+        },
+        course: {
+          courseId: 'course-1',
+          title: 'Test Course',
+          publicCourseId: 'pub-1',
+        },
+        uploadedBy: {
+          userId: 'user-1',
+          firstName: 'John',
+          lastName: 'Doe',
+          email: 'john@test.com',
+        },
       };
 
       mockResourceRepository.findOne.mockResolvedValue(mockResource);
@@ -227,7 +289,11 @@ describe('LearnerResourcesService', () => {
 
       const result = await service.findOne(resourceId, userId);
 
-      expect(mockResourceRepository.increment).toHaveBeenCalledWith({ resourceId }, 'viewCount', 1);
+      expect(mockResourceRepository.increment).toHaveBeenCalledWith(
+        { resourceId },
+        'viewCount',
+        1,
+      );
       expect(result).toBeDefined();
       expect(result.resourceId).toBe(resourceId);
     });
@@ -238,7 +304,9 @@ describe('LearnerResourcesService', () => {
 
       mockResourceRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.findOne(resourceId, userId)).rejects.toThrow(NotFoundException);
+      await expect(service.findOne(resourceId, userId)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
@@ -268,7 +336,10 @@ describe('LearnerResourcesService', () => {
       mockInteractionRepository.create.mockReturnValue(mockInteraction);
       mockInteractionRepository.save.mockResolvedValue(mockInteraction);
 
-      const result = await service.toggleInteraction(userId, createInteractionDto);
+      const result = await service.toggleInteraction(
+        userId,
+        createInteractionDto,
+      );
 
       expect(result.message).toBe('like added successfully');
       expect(result.isActive).toBe(true);
@@ -302,9 +373,15 @@ describe('LearnerResourcesService', () => {
 
       mockResourceRepository.findOne.mockResolvedValue(mockResource);
       mockInteractionRepository.findOne.mockResolvedValue(mockInteraction);
-      mockInteractionRepository.save.mockResolvedValue({ ...mockInteraction, isActive: false });
+      mockInteractionRepository.save.mockResolvedValue({
+        ...mockInteraction,
+        isActive: false,
+      });
 
-      const result = await service.toggleInteraction(userId, createInteractionDto);
+      const result = await service.toggleInteraction(
+        userId,
+        createInteractionDto,
+      );
 
       expect(result.message).toBe('like removed successfully');
       expect(result.isActive).toBe(false);
@@ -319,7 +396,9 @@ describe('LearnerResourcesService', () => {
 
       mockResourceRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.toggleInteraction(userId, createInteractionDto)).rejects.toThrow(NotFoundException);
+      await expect(
+        service.toggleInteraction(userId, createInteractionDto),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -389,7 +468,9 @@ describe('LearnerResourcesService', () => {
       });
       expect(result).toHaveLength(1);
       expect(result[0].url).toContain('/api/attachments/att-1');
-      expect(result[0].directUrl).toContain('/api/attachments/file/test-file.pdf');
+      expect(result[0].directUrl).toContain(
+        '/api/attachments/file/test-file.pdf',
+      );
       expect(result[0].staticUrl).toContain('/uploads/resource/test-file.pdf');
     });
   });
@@ -418,8 +499,12 @@ describe('LearnerResourcesService', () => {
       mockAttachmentsService.getAttachments.mockResolvedValue([]);
 
       // Mock the private methods by making them public for testing
-      const generatePDFSpy = jest.spyOn(service as any, 'generatePDFContent').mockResolvedValue(Buffer.from('test'));
-      const createPackageSpy = jest.spyOn(service as any, 'createResourcePackage').mockResolvedValue(Buffer.from('zip'));
+      const generatePDFSpy = jest
+        .spyOn(service as any, 'generatePDFContent')
+        .mockResolvedValue(Buffer.from('test'));
+      const createPackageSpy = jest
+        .spyOn(service as any, 'createResourcePackage')
+        .mockResolvedValue(Buffer.from('zip'));
 
       await service.downloadResourcePackage(resourceId, mockRes as any);
 
@@ -427,10 +512,20 @@ describe('LearnerResourcesService', () => {
         where: { resourceId, isActive: true },
         relations: ['category', 'course', 'uploadedBy'],
       });
-      expect(mockAttachmentsService.getAttachments).toHaveBeenCalledWith('Resource', resourceId);
+      expect(mockAttachmentsService.getAttachments).toHaveBeenCalledWith(
+        'Resource',
+        resourceId,
+      );
       expect(generatePDFSpy).toHaveBeenCalledWith(mockResource, []);
-      expect(createPackageSpy).toHaveBeenCalledWith(mockResource, Buffer.from('test'), []);
-      expect(mockRes.setHeader).toHaveBeenCalledWith('Content-Type', 'application/zip');
+      expect(createPackageSpy).toHaveBeenCalledWith(
+        mockResource,
+        Buffer.from('test'),
+        [],
+      );
+      expect(mockRes.setHeader).toHaveBeenCalledWith(
+        'Content-Type',
+        'application/zip',
+      );
       expect(mockRes.send).toHaveBeenCalledWith(Buffer.from('zip'));
 
       generatePDFSpy.mockRestore();
@@ -446,7 +541,9 @@ describe('LearnerResourcesService', () => {
 
       mockResourceRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.downloadResourcePackage(resourceId, mockRes as any)).rejects.toThrow(NotFoundException);
+      await expect(
+        service.downloadResourcePackage(resourceId, mockRes as any),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -456,7 +553,11 @@ describe('LearnerResourcesService', () => {
 
       await service.incrementDownloadCount(resourceId);
 
-      expect(mockResourceRepository.increment).toHaveBeenCalledWith({ resourceId }, 'downloadCount', 1);
+      expect(mockResourceRepository.increment).toHaveBeenCalledWith(
+        { resourceId },
+        'downloadCount',
+        1,
+      );
     });
   });
 
@@ -466,7 +567,11 @@ describe('LearnerResourcesService', () => {
 
       await service.incrementViewCount(resourceId);
 
-      expect(mockResourceRepository.increment).toHaveBeenCalledWith({ resourceId }, 'viewCount', 1);
+      expect(mockResourceRepository.increment).toHaveBeenCalledWith(
+        { resourceId },
+        'viewCount',
+        1,
+      );
     });
   });
 });

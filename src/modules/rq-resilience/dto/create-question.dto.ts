@@ -69,4 +69,3 @@ export class CreateQuestionDto {
   @IsOptional()
   settings?: any;
 }
-

@@ -49,16 +49,16 @@ export class LearnerCourseResponseDto {
   @ApiProperty({ description: 'Course manifest' })
   manifest: any;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Whether the course is favorited by the current user',
     required: false,
-    example: true
+    example: true,
   })
   isFavorited?: boolean;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Enrollment information (only for enrolled courses)',
-    required: false
+    required: false,
   })
   enrollment?: {
     enrollmentId: string;
@@ -67,18 +67,18 @@ export class LearnerCourseResponseDto {
     progressPercentage: number;
   };
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Course rating information (only for rated courses)',
-    required: false
+    required: false,
   })
   rating?: {
     averageRating: number;
     ratingCount: number;
   };
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Course popularity information (only for popular courses)',
-    required: false
+    required: false,
   })
   popularity?: {
     enrollmentCount: number;
@@ -106,4 +106,4 @@ export class PaginatedLearnerCoursesResponseDto {
 
   @ApiProperty({ description: 'Whether there is a previous page' })
   hasPrevPage: boolean;
-} 
+}

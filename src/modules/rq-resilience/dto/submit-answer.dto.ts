@@ -16,4 +16,3 @@ export class SubmitAnswerDto {
   @IsNotEmpty()
   answerValue: any;
 }
-

@@ -38,13 +38,16 @@ interface AuthenticatedRequest extends ExpressRequest {
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class CourseQuizAttemptsController {
-  constructor(private readonly quizAttemptsService: CourseQuizAttemptsService) {}
+  constructor(
+    private readonly quizAttemptsService: CourseQuizAttemptsService,
+  ) {}
 
   @Post('start')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: 'Start a new quiz attempt',
-    description: 'Start a new quiz attempt for an enrolled user. Validates enrollment and attempt limits.',
+    description:
+      'Start a new quiz attempt for an enrolled user. Validates enrollment and attempt limits.',
   })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -52,7 +55,8 @@ export class CourseQuizAttemptsController {
   })
   @ApiResponse({
     status: HttpStatus.BAD_REQUEST,
-    description: 'Quiz not published, max attempts exceeded, or active attempt exists',
+    description:
+      'Quiz not published, max attempts exceeded, or active attempt exists',
   })
   @ApiResponse({
     status: HttpStatus.FORBIDDEN,
@@ -78,7 +82,8 @@ export class CourseQuizAttemptsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Submit quiz attempt with answers',
-    description: 'Submit a quiz attempt with user answers. Automatically grades and calculates scores.',
+    description:
+      'Submit a quiz attempt with user answers. Automatically grades and calculates scores.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -108,7 +113,8 @@ export class CourseQuizAttemptsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get quiz attempt details',
-    description: 'Get detailed information about a specific quiz attempt including question responses.',
+    description:
+      'Get detailed information about a specific quiz attempt including question responses.',
   })
   @ApiParam({
     name: 'attemptId',
@@ -139,7 +145,8 @@ export class CourseQuizAttemptsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get user quiz attempts',
-    description: 'Get all quiz attempts for the authenticated user, optionally filtered by quiz.',
+    description:
+      'Get all quiz attempts for the authenticated user, optionally filtered by quiz.',
   })
   @ApiQuery({
     name: 'quizId',
@@ -167,7 +174,8 @@ export class CourseQuizAttemptsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get course quiz attempts',
-    description: 'Get all quiz attempts for a specific course, optionally filtered by user.',
+    description:
+      'Get all quiz attempts for a specific course, optionally filtered by user.',
   })
   @ApiParam({
     name: 'courseId',
@@ -201,7 +209,8 @@ export class CourseQuizAttemptsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get quiz attempt review',
-    description: 'Get detailed review of a submitted quiz attempt including answers, correct answers, and explanations.',
+    description:
+      'Get detailed review of a submitted quiz attempt including answers, correct answers, and explanations.',
   })
   @ApiParam({
     name: 'attemptId',
@@ -232,4 +241,4 @@ export class CourseQuizAttemptsController {
 
     return this.quizAttemptsService.getQuizReview(attemptId, userId);
   }
-} 
+}

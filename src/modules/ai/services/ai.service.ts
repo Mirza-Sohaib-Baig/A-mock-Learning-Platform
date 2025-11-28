@@ -1,6 +1,17 @@
-import { Injectable, Logger, BadRequestException, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  BadRequestException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { GenerateQuestionsDto, QuestionSuggestionDto, QuestionType, DifficultyLevel, QuestionCategory } from '../dto/generate-questions.dto';
+import {
+  GenerateQuestionsDto,
+  QuestionSuggestionDto,
+  QuestionType,
+  DifficultyLevel,
+  QuestionCategory,
+} from '../dto/generate-questions.dto';
 
 interface OpenAIMessage {
   role: 'system' | 'user' | 'assistant';
@@ -32,18 +43,32 @@ export class AiService {
   constructor(private readonly configService: ConfigService) {
     this.openaiApiKey = this.configService.get<string>('OPENAI_API_KEY') || '';
     this.openaiModel = this.configService.get<string>('OPENAI_MODEL', 'gpt-4');
-    this.openaiMaxTokens = this.configService.get<number>('OPENAI_MAX_TOKENS', 2000);
-    this.openaiTemperature = this.configService.get<number>('OPENAI_TEMPERATURE', 0.7);
-    this.requestTimeout = this.configService.get<number>('AI_REQUEST_TIMEOUT_MS', 30000);
+    this.openaiMaxTokens = this.configService.get<number>(
+      'OPENAI_MAX_TOKENS',
+      2000,
+    );
+    this.openaiTemperature = this.configService.get<number>(
+      'OPENAI_TEMPERATURE',
+      0.7,
+    );
+    this.requestTimeout = this.configService.get<number>(
+      'AI_REQUEST_TIMEOUT_MS',
+      30000,
+    );
 
     if (!this.openaiApiKey) {
       this.logger.error('OPENAI_API_KEY is not configured');
     }
   }
 
-  async generateQuestions(dto: GenerateQuestionsDto, userId: string): Promise<QuestionSuggestionDto[]> {
+  async generateQuestions(
+    dto: GenerateQuestionsDto,
+    userId: string,
+  ): Promise<QuestionSuggestionDto[]> {
     try {
-      this.logger.log(`Generating ${dto.numberOfQuestions} questions for course: ${dto.courseName}`);
+      this.logger.log(
+        `Generating ${dto.numberOfQuestions} questions for course: ${dto.courseName}`,
+      );
 
       // Validate OpenAI configuration
       if (!this.openaiApiKey) {
@@ -64,26 +89,34 @@ export class AiService {
 
       this.logger.log(`Successfully generated ${suggestions.length} questions`);
       return suggestions;
-
     } catch (error) {
-      this.logger.error(`Failed to generate questions: ${error.message}`, error.stack);
-      
+      this.logger.error(
+        `Failed to generate questions: ${error.message}`,
+        error.stack,
+      );
+
       if (error.name === 'TimeoutError' || error.message.includes('timeout')) {
-        throw new InternalServerErrorException('Request timed out. Please try again.');
+        throw new InternalServerErrorException(
+          'Request timed out. Please try again.',
+        );
       }
-      
+
       if (error instanceof BadRequestException) {
         throw error;
       }
 
-      throw new InternalServerErrorException('Failed to generate questions. Please try again later.');
+      throw new InternalServerErrorException(
+        'Failed to generate questions. Please try again later.',
+      );
     }
   }
 
   private buildPrompt(dto: GenerateQuestionsDto): string {
-    const questionTypeInstructions = this.getQuestionTypeInstructions(dto.questionType);
+    const questionTypeInstructions = this.getQuestionTypeInstructions(
+      dto.questionType,
+    );
     const categoryText = dto.category ? ` in the ${dto.category} category` : '';
-    
+
     return `Generate ${dto.numberOfQuestions} ${dto.difficulty} level ${dto.questionType} questions for the course "${dto.courseName}"${categoryText}.
 
 ${questionTypeInstructions}
@@ -123,25 +156,25 @@ Ensure the response is valid JSON and contains exactly ${dto.numberOfQuestions} 
     switch (questionType) {
       case QuestionType.MULTIPLE_CHOICE:
         return 'Multiple choice questions should have exactly 4 options (A, B, C, D). You can have either one correct answer or multiple correct answers. When there are multiple correct answers, use an array format like ["A", "B"] for the correctAnswer field.';
-      
+
       case QuestionType.TRUE_FALSE:
         return 'True/False questions should have clear, unambiguous statements that are either true or false.';
-      
+
       case QuestionType.ESSAY:
         return 'Essay questions should require detailed explanations and critical thinking. Provide a comprehensive answer outline.';
-      
+
       case QuestionType.SHORT_ANSWER:
         return 'Short answer questions should require brief but specific responses (1-2 sentences).';
-      
+
       case QuestionType.MATCHING:
         return 'Matching questions should have clear pairs of related concepts. Provide both the items to match and the matching options.';
-      
+
       case QuestionType.FILL_IN_THE_BLANK:
         return 'Fill-in-the-blank questions should have clear, unambiguous blanks with specific correct answers.';
-      
+
       case QuestionType.NUMERICAL:
         return 'Numerical questions should have specific numerical answers. Include units if applicable.';
-      
+
       default:
         return '';
     }
@@ -151,67 +184,79 @@ Ensure the response is valid JSON and contains exactly ${dto.numberOfQuestions} 
     const messages: OpenAIMessage[] = [
       {
         role: 'system',
-        content: 'You are an expert educational content creator specializing in creating high-quality assessment questions. Always respond with valid JSON format as requested.'
+        content:
+          'You are an expert educational content creator specializing in creating high-quality assessment questions. Always respond with valid JSON format as requested.',
       },
       {
         role: 'user',
-        content: prompt
-      }
+        content: prompt,
+      },
     ];
 
     const requestBody = {
       model: this.openaiModel,
       messages,
       max_tokens: parseInt(this.openaiMaxTokens.toString()),
-      temperature: parseFloat(this.openaiTemperature.toString())
+      temperature: parseFloat(this.openaiTemperature.toString()),
     };
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), this.requestTimeout);
 
     try {
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.openaiApiKey}`,
+      const response = await fetch(
+        'https://api.openai.com/v1/chat/completions',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${this.openaiApiKey}`,
+          },
+          body: JSON.stringify(requestBody),
+          signal: controller.signal,
         },
-        body: JSON.stringify(requestBody),
-        signal: controller.signal,
-      });
+      );
 
       clearTimeout(timeoutId);
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        this.logger.error(`OpenAI API error: ${response.status} - ${errorData.error?.message || 'Unknown error'}`);
-        
+        this.logger.error(
+          `OpenAI API error: ${response.status} - ${errorData.error?.message || 'Unknown error'}`,
+        );
+
         if (response.status === 429) {
-          throw new BadRequestException('Rate limit exceeded. Please try again later.');
+          throw new BadRequestException(
+            'Rate limit exceeded. Please try again later.',
+          );
         }
-        
+
         if (response.status === 401) {
-          throw new InternalServerErrorException('OpenAI API authentication failed');
+          throw new InternalServerErrorException(
+            'OpenAI API authentication failed',
+          );
         }
-        
+
         throw new InternalServerErrorException('OpenAI API request failed');
       }
 
       const data: OpenAIResponse = await response.json();
       return data;
-
     } catch (error) {
       clearTimeout(timeoutId);
-      
+
       if (error.name === 'AbortError') {
         throw new InternalServerErrorException('Request timed out');
       }
-      
+
       throw error;
     }
   }
 
-  private parseOpenAIResponse(response: OpenAIResponse, dto: GenerateQuestionsDto): QuestionSuggestionDto[] {
+  private parseOpenAIResponse(
+    response: OpenAIResponse,
+    dto: GenerateQuestionsDto,
+  ): QuestionSuggestionDto[] {
     try {
       const content = response.choices[0]?.message?.content;
       if (!content) {
@@ -223,7 +268,10 @@ Ensure the response is valid JSON and contains exactly ${dto.numberOfQuestions} 
       try {
         parsedContent = JSON.parse(content);
       } catch (parseError) {
-        this.logger.error('Failed to parse OpenAI response as JSON', parseError);
+        this.logger.error(
+          'Failed to parse OpenAI response as JSON',
+          parseError,
+        );
         throw new Error('Invalid JSON response from OpenAI');
       }
 
@@ -231,25 +279,31 @@ Ensure the response is valid JSON and contains exactly ${dto.numberOfQuestions} 
       let suggestions: any[];
       if (Array.isArray(parsedContent)) {
         suggestions = parsedContent;
-      } else if (parsedContent.suggestions && Array.isArray(parsedContent.suggestions)) {
+      } else if (
+        parsedContent.suggestions &&
+        Array.isArray(parsedContent.suggestions)
+      ) {
         suggestions = parsedContent.suggestions;
       } else {
         throw new Error('Invalid response structure from OpenAI');
       }
 
       // Validate and transform suggestions
-      const validatedSuggestions: QuestionSuggestionDto[] = suggestions.map((suggestion, index) => {
-        this.validateSuggestion(suggestion, index);
-        return this.transformSuggestion(suggestion, dto);
-      });
+      const validatedSuggestions: QuestionSuggestionDto[] = suggestions.map(
+        (suggestion, index) => {
+          this.validateSuggestion(suggestion, index);
+          return this.transformSuggestion(suggestion, dto);
+        },
+      );
 
       // Ensure we have the requested number of questions
       if (validatedSuggestions.length !== dto.numberOfQuestions) {
-        this.logger.warn(`Generated ${validatedSuggestions.length} questions instead of requested ${dto.numberOfQuestions}`);
+        this.logger.warn(
+          `Generated ${validatedSuggestions.length} questions instead of requested ${dto.numberOfQuestions}`,
+        );
       }
 
       return validatedSuggestions.slice(0, dto.numberOfQuestions);
-
     } catch (error) {
       this.logger.error('Failed to parse OpenAI response', error);
       throw new InternalServerErrorException('Failed to process AI response');
@@ -258,7 +312,7 @@ Ensure the response is valid JSON and contains exactly ${dto.numberOfQuestions} 
 
   private validateSuggestion(suggestion: any, index: number): void {
     const requiredFields = ['question', 'correctAnswer', 'explanation'];
-    
+
     for (const field of requiredFields) {
       if (!suggestion[field]) {
         throw new Error(`Missing ${field} in suggestion ${index + 1}`);
@@ -276,30 +330,44 @@ Ensure the response is valid JSON and contains exactly ${dto.numberOfQuestions} 
       }
     } else if (Array.isArray(suggestion.correctAnswer)) {
       if (suggestion.correctAnswer.length === 0) {
-        throw new Error(`Empty correct answer array in suggestion ${index + 1}`);
+        throw new Error(
+          `Empty correct answer array in suggestion ${index + 1}`,
+        );
       }
       // Validate all array elements are non-empty strings
       for (const answer of suggestion.correctAnswer) {
         if (typeof answer !== 'string' || !answer.trim()) {
-          throw new Error(`Invalid answer in correctAnswer array in suggestion ${index + 1}`);
+          throw new Error(
+            `Invalid answer in correctAnswer array in suggestion ${index + 1}`,
+          );
         }
       }
     } else {
-      throw new Error(`Invalid correctAnswer format in suggestion ${index + 1} - must be string or array`);
+      throw new Error(
+        `Invalid correctAnswer format in suggestion ${index + 1} - must be string or array`,
+      );
     }
 
-    if (typeof suggestion.explanation !== 'string' || !suggestion.explanation.trim()) {
+    if (
+      typeof suggestion.explanation !== 'string' ||
+      !suggestion.explanation.trim()
+    ) {
       throw new Error(`Invalid explanation in suggestion ${index + 1}`);
     }
   }
 
-  private transformSuggestion(suggestion: any, dto: GenerateQuestionsDto): QuestionSuggestionDto {
+  private transformSuggestion(
+    suggestion: any,
+    dto: GenerateQuestionsDto,
+  ): QuestionSuggestionDto {
     // Handle correctAnswer - can be string or array
     let correctAnswer: string | string[];
     if (typeof suggestion.correctAnswer === 'string') {
       correctAnswer = suggestion.correctAnswer.trim();
     } else if (Array.isArray(suggestion.correctAnswer)) {
-      correctAnswer = suggestion.correctAnswer.map((answer: string) => answer.trim());
+      correctAnswer = suggestion.correctAnswer.map((answer: string) =>
+        answer.trim(),
+      );
     } else {
       correctAnswer = String(suggestion.correctAnswer).trim();
     }
@@ -320,9 +388,15 @@ Ensure the response is valid JSON and contains exactly ${dto.numberOfQuestions} 
     return result;
   }
 
-  private logUsage(dto: GenerateQuestionsDto, userId: string, usage: any): void {
-    this.logger.log(`AI Usage - User: ${userId}, Course: ${dto.courseName}, Questions: ${dto.numberOfQuestions}, Tokens: ${usage.total_tokens}`);
-    
+  private logUsage(
+    dto: GenerateQuestionsDto,
+    userId: string,
+    usage: any,
+  ): void {
+    this.logger.log(
+      `AI Usage - User: ${userId}, Course: ${dto.courseName}, Questions: ${dto.numberOfQuestions}, Tokens: ${usage.total_tokens}`,
+    );
+
     // Here you could implement more detailed usage tracking
     // - Store in database for analytics
     // - Send to monitoring service
@@ -336,4 +410,4 @@ Ensure the response is valid JSON and contains exactly ${dto.numberOfQuestions} 
       openaiConfigured: !!this.openaiApiKey,
     };
   }
-} 
+}

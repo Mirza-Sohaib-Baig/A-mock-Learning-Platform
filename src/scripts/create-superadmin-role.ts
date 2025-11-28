@@ -6,7 +6,7 @@ import { User } from '../modules/users/entities/user.entity';
 async function createSuperadminRole() {
   try {
     console.log('🚀 Starting superadmin role creation...');
-    
+
     // Initialize the data source
     await AppDataSource.initialize();
     console.log('✅ Database connection established');
@@ -54,7 +54,9 @@ async function createSuperadminRole() {
       await userRepository.save(superadminUser);
       console.log('✅ Superadmin user created');
     } else {
-      console.log('ℹ️  Superadmin user already exists. Resetting credentials...');
+      console.log(
+        'ℹ️  Superadmin user already exists. Resetting credentials...',
+      );
       superadminUser.password = DEFAULT_PASSWORD;
       if (!superadminUser.username) {
         superadminUser.username = 'superadmin';
@@ -71,16 +73,18 @@ async function createSuperadminRole() {
     }
 
     // Assign superadmin role to user if not already assigned
-    const hasSuperadminRole = superadminUser.roles?.some(role => role.name === 'superadmin');
-    
+    const hasSuperadminRole = superadminUser.roles?.some(
+      (role) => role.name === 'superadmin',
+    );
+
     if (!hasSuperadminRole) {
       console.log('🔗 Assigning superadmin role to user...');
       // Load user with roles
       const userWithRoles = await userRepository.findOne({
         where: { userId: superadminUser.userId },
-        relations: ['roles']
+        relations: ['roles'],
       });
-      
+
       if (userWithRoles) {
         userWithRoles.roles = [...(userWithRoles.roles || []), superadminRole];
         await userRepository.save(userWithRoles);
@@ -94,7 +98,6 @@ async function createSuperadminRole() {
     console.log('📧 Email: superadmin@nebula.com');
     console.log('🔑 Password: SuperAdmin123!');
     console.log('👤 Username: superadmin');
-
   } catch (error) {
     console.error('❌ Error creating superadmin role:', error);
     throw error;
@@ -114,4 +117,3 @@ createSuperadminRole()
     console.error('❌ Script failed:', error);
     process.exit(1);
   });
-

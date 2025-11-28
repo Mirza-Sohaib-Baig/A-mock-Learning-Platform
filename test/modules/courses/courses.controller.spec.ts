@@ -73,7 +73,10 @@ describe('CoursesController', () => {
 
       const result = await controller.create(createCourseDto, mockReq);
 
-      expect(service.create).toHaveBeenCalledWith(createCourseDto, mockUser.userId);
+      expect(service.create).toHaveBeenCalledWith(
+        createCourseDto,
+        mockUser.userId,
+      );
       expect(result).toEqual(mockCourse);
     });
   });
@@ -82,7 +85,10 @@ describe('CoursesController', () => {
     it('should return all courses', async () => {
       const query: FindCoursesDto = {};
       const paginatedResponse: PaginatedCoursesResponseDto = {
-        items: [{ ...mockCourse, enrolledStudentsCount: 0 }, { ...mockCourse, courseId: '2', enrolledStudentsCount: 0 }] as any[],
+        items: [
+          { ...mockCourse, enrolledStudentsCount: 0 },
+          { ...mockCourse, courseId: '2', enrolledStudentsCount: 0 },
+        ] as any[],
         total: 2,
         page: 1,
         limit: 10,
@@ -127,9 +133,13 @@ describe('CoursesController', () => {
 
     it('should throw NotFoundException when course not found', async () => {
       const courseId = 'non-existent-id';
-      jest.spyOn(service, 'findOne').mockRejectedValue(new NotFoundException('Course not found'));
+      jest
+        .spyOn(service, 'findOne')
+        .mockRejectedValue(new NotFoundException('Course not found'));
 
-      await expect(controller.findOne(courseId, mockReq)).rejects.toThrow(NotFoundException);
+      await expect(controller.findOne(courseId, mockReq)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(service.findOne).toHaveBeenCalledWith(courseId, mockUser as User);
     });
   });
@@ -185,9 +195,13 @@ describe('CoursesController', () => {
 
     it('should throw NotFoundException when course not found', async () => {
       const courseId = 'non-existent-id';
-      jest.spyOn(service, 'remove').mockRejectedValue(new NotFoundException('Course not found'));
+      jest
+        .spyOn(service, 'remove')
+        .mockRejectedValue(new NotFoundException('Course not found'));
 
-      await expect(controller.remove(courseId)).rejects.toThrow(NotFoundException);
+      await expect(controller.remove(courseId)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(service.remove).toHaveBeenCalledWith(courseId);
     });
   });

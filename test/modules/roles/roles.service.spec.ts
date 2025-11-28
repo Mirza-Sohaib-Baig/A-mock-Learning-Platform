@@ -56,7 +56,9 @@ describe('RolesService', () => {
 
     service = module.get<RolesService>(RolesService);
     roleRepository = module.get<Repository<Role>>(getRepositoryToken(Role));
-    permissionRepository = module.get<Repository<Permission>>(getRepositoryToken(Permission));
+    permissionRepository = module.get<Repository<Permission>>(
+      getRepositoryToken(Permission),
+    );
   });
 
   afterEach(() => {
@@ -95,12 +97,14 @@ describe('RolesService', () => {
         status: true,
       });
       expect(mockRoleRepository.save).toHaveBeenCalledWith(mockRole);
-      expect(result).toEqual(expect.objectContaining({
-        id: 'role-id',
-        name: 'Test Role',
-        description: 'Test description',
-        status: true,
-      }));
+      expect(result).toEqual(
+        expect.objectContaining({
+          id: 'role-id',
+          name: 'Test Role',
+          description: 'Test description',
+          status: true,
+        }),
+      );
     });
 
     it('should throw ConflictException if role name already exists', async () => {
@@ -109,9 +113,14 @@ describe('RolesService', () => {
         description: 'Test description',
       };
 
-      mockRoleRepository.findOne.mockResolvedValue({ id: 'existing-id', name: 'Existing Role' });
+      mockRoleRepository.findOne.mockResolvedValue({
+        id: 'existing-id',
+        name: 'Existing Role',
+      });
 
-      await expect(service.create(createRoleDto)).rejects.toThrow(ConflictException);
+      await expect(service.create(createRoleDto)).rejects.toThrow(
+        ConflictException,
+      );
     });
 
     it('should create role with permission IDs', async () => {
@@ -141,7 +150,10 @@ describe('RolesService', () => {
 
       const result = await service.create(createRoleDto);
 
-      expect(mockPermissionRepository.findByIds).toHaveBeenCalledWith(['perm1', 'perm2']);
+      expect(mockPermissionRepository.findByIds).toHaveBeenCalledWith([
+        'perm1',
+        'perm2',
+      ]);
       expect(result.permissions).toBeDefined();
     });
   });
@@ -165,8 +177,13 @@ describe('RolesService', () => {
 
       const result = await service.findAll({});
 
-      expect(mockRoleRepository.createQueryBuilder).toHaveBeenCalledWith('role');
-      expect(mockQueryBuilder.leftJoinAndSelect).toHaveBeenCalledWith('role.permissions', 'permissions');
+      expect(mockRoleRepository.createQueryBuilder).toHaveBeenCalledWith(
+        'role',
+      );
+      expect(mockQueryBuilder.leftJoinAndSelect).toHaveBeenCalledWith(
+        'role.permissions',
+        'permissions',
+      );
       expect(mockQueryBuilder.skip).toHaveBeenCalledWith(0);
       expect(mockQueryBuilder.take).toHaveBeenCalledWith(10);
       expect(result).toEqual({
@@ -189,7 +206,7 @@ describe('RolesService', () => {
 
       expect(mockQueryBuilder.where).toHaveBeenCalledWith(
         'role.name ILIKE :search OR role.description ILIKE :search',
-        { search: '%admin%' }
+        { search: '%admin%' },
       );
     });
 
@@ -200,7 +217,10 @@ describe('RolesService', () => {
 
       await service.findAll({ status: true });
 
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('role.status = :status', { status: true });
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'role.status = :status',
+        { status: true },
+      );
     });
 
     it('should apply name filter', async () => {
@@ -210,7 +230,10 @@ describe('RolesService', () => {
 
       await service.findAll({ name: 'Admin' });
 
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('role.name ILIKE :name', { name: '%Admin%' });
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'role.name ILIKE :name',
+        { name: '%Admin%' },
+      );
     });
   });
 
@@ -234,16 +257,20 @@ describe('RolesService', () => {
         where: { id: 'role-id' },
         relations: ['permissions'],
       });
-      expect(result).toEqual(expect.objectContaining({
-        id: 'role-id',
-        name: 'Test Role',
-      }));
+      expect(result).toEqual(
+        expect.objectContaining({
+          id: 'role-id',
+          name: 'Test Role',
+        }),
+      );
     });
 
     it('should throw NotFoundException if role not found', async () => {
       mockRoleRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.findOne('non-existent-id')).rejects.toThrow(NotFoundException);
+      await expect(service.findOne('non-existent-id')).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
@@ -278,11 +305,13 @@ describe('RolesService', () => {
       const result = await service.update('role-id', updateRoleDto);
 
       expect(mockRoleRepository.save).toHaveBeenCalledWith(updatedRole);
-      expect(result).toEqual(expect.objectContaining({
-        id: 'role-id',
-        name: 'Updated Role',
-        description: 'Updated description',
-      }));
+      expect(result).toEqual(
+        expect.objectContaining({
+          id: 'role-id',
+          name: 'Updated Role',
+          description: 'Updated description',
+        }),
+      );
     });
 
     it('should throw NotFoundException if role not found', async () => {
@@ -290,7 +319,9 @@ describe('RolesService', () => {
 
       mockRoleRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.update('non-existent-id', updateRoleDto)).rejects.toThrow(NotFoundException);
+      await expect(
+        service.update('non-existent-id', updateRoleDto),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('should throw ConflictException if name conflicts with existing role', async () => {
@@ -313,7 +344,9 @@ describe('RolesService', () => {
         .mockResolvedValueOnce(existingRole)
         .mockResolvedValueOnce(conflictingRole);
 
-      await expect(service.update('role-id', updateRoleDto)).rejects.toThrow(ConflictException);
+      await expect(service.update('role-id', updateRoleDto)).rejects.toThrow(
+        ConflictException,
+      );
     });
   });
 
@@ -341,10 +374,12 @@ describe('RolesService', () => {
       const result = await service.updateStatus('role-id', updateStatusDto);
 
       expect(mockRoleRepository.save).toHaveBeenCalledWith(updatedRole);
-      expect(result).toEqual(expect.objectContaining({
-        id: 'role-id',
-        status: false,
-      }));
+      expect(result).toEqual(
+        expect.objectContaining({
+          id: 'role-id',
+          status: false,
+        }),
+      );
     });
 
     it('should throw NotFoundException if role not found', async () => {
@@ -352,7 +387,9 @@ describe('RolesService', () => {
 
       mockRoleRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.updateStatus('non-existent-id', updateStatusDto)).rejects.toThrow(NotFoundException);
+      await expect(
+        service.updateStatus('non-existent-id', updateStatusDto),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -368,7 +405,9 @@ describe('RolesService', () => {
     it('should throw NotFoundException if role not found', async () => {
       mockRoleRepository.delete.mockResolvedValue({ affected: 0 });
 
-      await expect(service.remove('non-existent-id')).rejects.toThrow(NotFoundException);
+      await expect(service.remove('non-existent-id')).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
@@ -432,7 +471,9 @@ describe('RolesService', () => {
     it('should throw error when neither exportAll nor roleIds are provided', async () => {
       const exportDto: ExportRolesCsvDto = {};
 
-      await expect(service.exportRolesCsv(exportDto)).rejects.toThrow('Either exportAll must be "all" or roleIds must be provided');
+      await expect(service.exportRolesCsv(exportDto)).rejects.toThrow(
+        'Either exportAll must be "all" or roleIds must be provided',
+      );
     });
 
     it('should format permissions correctly in CSV', async () => {
@@ -492,7 +533,9 @@ describe('RolesService', () => {
 
       mockPermissionRepository.find.mockResolvedValue(mockPermissions);
 
-      const result = await (service as any).processModulePermissions(modulePermissions);
+      const result = await (service as any).processModulePermissions(
+        modulePermissions,
+      );
 
       expect(mockPermissionRepository.find).toHaveBeenCalledWith({
         where: { name: In(['create_account', 'view_account']) },
@@ -507,7 +550,9 @@ describe('RolesService', () => {
         },
       };
 
-      const result = await (service as any).processModulePermissions(modulePermissions);
+      const result = await (service as any).processModulePermissions(
+        modulePermissions,
+      );
 
       expect(result).toEqual([]);
     });
@@ -579,4 +624,4 @@ describe('RolesService', () => {
       expect(result).toEqual({});
     });
   });
-}); 
+});

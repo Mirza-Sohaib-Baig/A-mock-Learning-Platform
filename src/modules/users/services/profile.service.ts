@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { UserProfile } from '../entities/user-profile.entity';
@@ -257,7 +261,9 @@ export class ProfileService {
 
     // Clear timezone cache if timezone was updated
     if (profileData.timezone !== undefined) {
-      const { TimezoneInterceptor } = await import('../../../common/interceptors/timezone.interceptor');
+      const { TimezoneInterceptor } = await import(
+        '../../../common/interceptors/timezone.interceptor'
+      );
       TimezoneInterceptor.clearTimezoneCache(userId);
     }
 
@@ -315,7 +321,7 @@ export class ProfileService {
         skillsAndInterests: [],
       });
       profile = await this.userProfileRepository.save(profile);
-      
+
       // Reload with user relation after creation
       const reloadedProfile = await this.userProfileRepository.findOne({
         where: { user: { userId } },
@@ -333,11 +339,11 @@ export class ProfileService {
           },
         },
       });
-      
+
       if (!reloadedProfile) {
         throw new NotFoundException('Profile not found after creation');
       }
-      
+
       profile = reloadedProfile;
     }
 

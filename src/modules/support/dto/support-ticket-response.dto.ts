@@ -1,4 +1,7 @@
-import { SupportTicketStatus, SupportTicketPriority } from '../entities/support-ticket.entity';
+import {
+  SupportTicketStatus,
+  SupportTicketPriority,
+} from '../entities/support-ticket.entity';
 
 export class SupportTicketResponseDto {
   supportTicketId: string;
@@ -14,4 +17,3 @@ export class SupportTicketResponseDto {
   updatedAt: Date;
   attachmentsCount?: number;
 }
-

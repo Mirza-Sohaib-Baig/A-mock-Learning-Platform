@@ -1,8 +1,14 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { CategoriesController } from '../../../src/modules/categories/controllers/categories.controller';
 import { CategoriesService } from '../../../src/modules/categories/services/categories.service';
-import { Category, CategoryType } from '../../../src/modules/categories/entities/category.entity';
-import { ConflictException, InternalServerErrorException } from '@nestjs/common';
+import {
+  Category,
+  CategoryType,
+} from '../../../src/modules/categories/entities/category.entity';
+import {
+  ConflictException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { Role } from '../../../src/common/enums/role.enum';
 import { NotFoundException } from '@nestjs/common';
 
@@ -90,18 +96,26 @@ describe('CategoriesController', () => {
     });
 
     it('should handle conflict when category name already exists', async () => {
-      const conflictError = new ConflictException('Category with this name already exists');
+      const conflictError = new ConflictException(
+        'Category with this name already exists',
+      );
       mockCategoriesService.create.mockRejectedValue(conflictError);
 
-      await expect(controller.create(createCategoryDto)).rejects.toThrow(ConflictException);
+      await expect(controller.create(createCategoryDto)).rejects.toThrow(
+        ConflictException,
+      );
       expect(service.create).toHaveBeenCalledWith(createCategoryDto);
     });
 
     it('should handle internal server error during creation', async () => {
-      const serverError = new InternalServerErrorException('Failed to create category');
+      const serverError = new InternalServerErrorException(
+        'Failed to create category',
+      );
       mockCategoriesService.create.mockRejectedValue(serverError);
 
-      await expect(controller.create(createCategoryDto)).rejects.toThrow(InternalServerErrorException);
+      await expect(controller.create(createCategoryDto)).rejects.toThrow(
+        InternalServerErrorException,
+      );
       expect(service.create).toHaveBeenCalledWith(createCategoryDto);
     });
 
@@ -122,7 +136,11 @@ describe('CategoriesController', () => {
 
   describe('findAll', () => {
     it('should return all categories when no filters provided', async () => {
-      const allCategories = [mockResourceCategory, mockExamCategory, mockCourseCategory];
+      const allCategories = [
+        mockResourceCategory,
+        mockExamCategory,
+        mockCourseCategory,
+      ];
       mockCategoriesService.findAll.mockResolvedValue(allCategories);
 
       const result = await controller.findAll();
@@ -137,7 +155,9 @@ describe('CategoriesController', () => {
 
       const result = await controller.findAll(CategoryType.RESOURCE);
 
-      expect(service.findAll).toHaveBeenCalledWith({ type: CategoryType.RESOURCE });
+      expect(service.findAll).toHaveBeenCalledWith({
+        type: CategoryType.RESOURCE,
+      });
       expect(result).toEqual(resourceCategories);
     });
 
@@ -157,18 +177,22 @@ describe('CategoriesController', () => {
 
       const result = await controller.findAll(CategoryType.RESOURCE, true);
 
-      expect(service.findAll).toHaveBeenCalledWith({ 
-        type: CategoryType.RESOURCE, 
-        isActive: true 
+      expect(service.findAll).toHaveBeenCalledWith({
+        type: CategoryType.RESOURCE,
+        isActive: true,
       });
       expect(result).toEqual(activeResourceCategories);
     });
 
     it('should handle service errors gracefully', async () => {
-      const serverError = new InternalServerErrorException('Failed to fetch categories');
+      const serverError = new InternalServerErrorException(
+        'Failed to fetch categories',
+      );
       mockCategoriesService.findAll.mockRejectedValue(serverError);
 
-      await expect(controller.findAll()).rejects.toThrow(InternalServerErrorException);
+      await expect(controller.findAll()).rejects.toThrow(
+        InternalServerErrorException,
+      );
       expect(service.findAll).toHaveBeenCalledWith({});
     });
   });
@@ -194,10 +218,14 @@ describe('CategoriesController', () => {
     });
 
     it('should handle service errors', async () => {
-      const serverError = new InternalServerErrorException('Failed to fetch resource categories');
+      const serverError = new InternalServerErrorException(
+        'Failed to fetch resource categories',
+      );
       mockCategoriesService.getByType.mockRejectedValue(serverError);
 
-      await expect(controller.getResourceCategories()).rejects.toThrow(InternalServerErrorException);
+      await expect(controller.getResourceCategories()).rejects.toThrow(
+        InternalServerErrorException,
+      );
       expect(service.getByType).toHaveBeenCalledWith(CategoryType.RESOURCE);
     });
   });
@@ -260,7 +288,9 @@ describe('CategoriesController', () => {
       const notFoundError = new NotFoundException('Category not found');
       mockCategoriesService.findOne.mockRejectedValue(notFoundError);
 
-      await expect(controller.findOne(categoryId)).rejects.toThrow(NotFoundException);
+      await expect(controller.findOne(categoryId)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(service.findOne).toHaveBeenCalledWith(categoryId);
     });
   });
@@ -278,7 +308,10 @@ describe('CategoriesController', () => {
 
       const result = await controller.update(categoryId, updateCategoryDto);
 
-      expect(service.update).toHaveBeenCalledWith(categoryId, updateCategoryDto);
+      expect(service.update).toHaveBeenCalledWith(
+        categoryId,
+        updateCategoryDto,
+      );
       expect(result).toEqual(updatedCategory);
     });
 
@@ -286,16 +319,28 @@ describe('CategoriesController', () => {
       const notFoundError = new NotFoundException('Category not found');
       mockCategoriesService.update.mockRejectedValue(notFoundError);
 
-      await expect(controller.update(categoryId, updateCategoryDto)).rejects.toThrow(NotFoundException);
-      expect(service.update).toHaveBeenCalledWith(categoryId, updateCategoryDto);
+      await expect(
+        controller.update(categoryId, updateCategoryDto),
+      ).rejects.toThrow(NotFoundException);
+      expect(service.update).toHaveBeenCalledWith(
+        categoryId,
+        updateCategoryDto,
+      );
     });
 
     it('should handle conflict during update', async () => {
-      const conflictError = new ConflictException('Category with this name already exists');
+      const conflictError = new ConflictException(
+        'Category with this name already exists',
+      );
       mockCategoriesService.update.mockRejectedValue(conflictError);
 
-      await expect(controller.update(categoryId, updateCategoryDto)).rejects.toThrow(ConflictException);
-      expect(service.update).toHaveBeenCalledWith(categoryId, updateCategoryDto);
+      await expect(
+        controller.update(categoryId, updateCategoryDto),
+      ).rejects.toThrow(ConflictException);
+      expect(service.update).toHaveBeenCalledWith(
+        categoryId,
+        updateCategoryDto,
+      );
     });
   });
 
@@ -303,7 +348,9 @@ describe('CategoriesController', () => {
     const categoryId = 'test-id-1';
 
     it('should remove a category successfully', async () => {
-      mockCategoriesService.remove.mockResolvedValue({ message: 'Category removed successfully' });
+      mockCategoriesService.remove.mockResolvedValue({
+        message: 'Category removed successfully',
+      });
 
       const result = await controller.remove(categoryId);
 
@@ -315,12 +362,12 @@ describe('CategoriesController', () => {
       const notFoundError = new NotFoundException('Category not found');
       mockCategoriesService.remove.mockRejectedValue(notFoundError);
 
-      await expect(controller.remove(categoryId)).rejects.toThrow(NotFoundException);
+      await expect(controller.remove(categoryId)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(service.remove).toHaveBeenCalledWith(categoryId);
     });
   });
-
-
 
   describe('authorization and guards', () => {
     it('should have JWT auth guard applied', () => {
@@ -334,7 +381,10 @@ describe('CategoriesController', () => {
     });
 
     it('should require admin role for create operation', () => {
-      const createMetadata = Reflect.getMetadata('roles', CategoriesController.prototype.create);
+      const createMetadata = Reflect.getMetadata(
+        'roles',
+        CategoriesController.prototype.create,
+      );
       expect(createMetadata).toContain(Role.Admin);
     });
   });
@@ -348,20 +398,31 @@ describe('CategoriesController', () => {
     // });
 
     it('should have proper API operations', () => {
-      const createOperation = Reflect.getMetadata('swagger/apiOperation', CategoriesController.prototype.create);
-      const findAllOperation = Reflect.getMetadata('swagger/apiOperation', CategoriesController.prototype.findAll);
-      
+      const createOperation = Reflect.getMetadata(
+        'swagger/apiOperation',
+        CategoriesController.prototype.create,
+      );
+      const findAllOperation = Reflect.getMetadata(
+        'swagger/apiOperation',
+        CategoriesController.prototype.findAll,
+      );
+
       expect(createOperation).toBeDefined();
       expect(findAllOperation).toBeDefined();
     });
 
     it('should have proper API responses', () => {
-      const createResponses = Reflect.getMetadata('swagger/apiResponse', CategoriesController.prototype.create);
-      const findAllResponses = Reflect.getMetadata('swagger/apiResponse', CategoriesController.prototype.findAll);
-      
+      const createResponses = Reflect.getMetadata(
+        'swagger/apiResponse',
+        CategoriesController.prototype.create,
+      );
+      const findAllResponses = Reflect.getMetadata(
+        'swagger/apiResponse',
+        CategoriesController.prototype.findAll,
+      );
+
       expect(createResponses).toBeDefined();
       expect(findAllResponses).toBeDefined();
     });
   });
 });
-

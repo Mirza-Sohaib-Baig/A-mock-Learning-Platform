@@ -11,7 +11,8 @@ export class NavigateExamDto {
   direction: 'previous' | 'next' | 'specific';
 
   @ApiProperty({
-    description: 'Specific question number to navigate to (only required when direction is "specific")',
+    description:
+      'Specific question number to navigate to (only required when direction is "specific")',
     example: 3,
     required: false,
   })

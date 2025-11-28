@@ -16,8 +16,8 @@ export enum CareerStage {
 }
 
 export class UpdateUserProfileDto {
-  @ApiProperty({ 
-    description: 'User email address', 
+  @ApiProperty({
+    description: 'User email address',
     required: false,
     example: 'user@example.com',
   })
@@ -25,8 +25,8 @@ export class UpdateUserProfileDto {
   @IsEmail()
   email?: string;
 
-  @ApiProperty({ 
-    description: 'Username', 
+  @ApiProperty({
+    description: 'Username',
     required: false,
     example: 'johndoe',
   })
@@ -123,7 +123,8 @@ export class UpdateUserProfileDto {
   employmentHistoryVisible?: boolean;
 
   @ApiProperty({
-    description: 'User timezone (e.g., "America/New_York", "Europe/London", "UTC")',
+    description:
+      'User timezone (e.g., "America/New_York", "Europe/London", "UTC")',
     required: false,
     example: 'America/New_York',
   })

@@ -11,7 +11,13 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiParam,
+} from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { ScheduledCourseService } from '../services/scheduled-course.service';
 import { CreateScheduledCourseDto } from '../dto/create-scheduled-course.dto';
@@ -22,7 +28,9 @@ import { ScheduledCourseResponseDto } from '../dto/scheduled-course-response.dto
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class ScheduledCourseController {
-  constructor(private readonly scheduledCourseService: ScheduledCourseService) {}
+  constructor(
+    private readonly scheduledCourseService: ScheduledCourseService,
+  ) {}
 
   @Post()
   @ApiOperation({ summary: 'Create a new scheduled instructor-led course' })
@@ -38,7 +46,10 @@ export class ScheduledCourseController {
     @Request() req,
   ): Promise<ScheduledCourseResponseDto> {
     const user = req.user;
-    return this.scheduledCourseService.createScheduledCourse(createDto, user.userId);
+    return this.scheduledCourseService.createScheduledCourse(
+      createDto,
+      user.userId,
+    );
   }
 
   @Get(':scheduledCourseId')
@@ -67,7 +78,9 @@ export class ScheduledCourseController {
   async getScheduledCoursesByInstructor(
     @Param('instructorId') instructorId: string,
   ): Promise<ScheduledCourseResponseDto[]> {
-    return this.scheduledCourseService.getScheduledCoursesByInstructor(instructorId);
+    return this.scheduledCourseService.getScheduledCoursesByInstructor(
+      instructorId,
+    );
   }
 
   @Get('course/:courseId')
@@ -98,14 +111,20 @@ export class ScheduledCourseController {
     @Param('scheduledCourseId') scheduledCourseId: string,
     @Body() updateData: Partial<CreateScheduledCourseDto>,
   ): Promise<ScheduledCourseResponseDto> {
-    return this.scheduledCourseService.updateScheduledCourse(scheduledCourseId, updateData);
+    return this.scheduledCourseService.updateScheduledCourse(
+      scheduledCourseId,
+      updateData,
+    );
   }
 
   @Delete(':scheduledCourseId')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a scheduled course' })
   @ApiParam({ name: 'scheduledCourseId', description: 'Scheduled course ID' })
-  @ApiResponse({ status: 204, description: 'Scheduled course deleted successfully' })
+  @ApiResponse({
+    status: 204,
+    description: 'Scheduled course deleted successfully',
+  })
   @ApiResponse({ status: 404, description: 'Scheduled course not found' })
   async deleteScheduledCourse(
     @Param('scheduledCourseId') scheduledCourseId: string,

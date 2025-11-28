@@ -1,9 +1,11 @@
-import { MigrationInterface, QueryRunner } from "typeorm";
+import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateRQAssessmentOrganizationTable1763100000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        // Create junction table for many-to-many relationship
-        await queryRunner.query(`
+export class CreateRQAssessmentOrganizationTable1763100000000
+  implements MigrationInterface
+{
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    // Create junction table for many-to-many relationship
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "rq_assessment_organization" (
                 "id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "assessment_id" uuid NOT NULL,
@@ -13,25 +15,25 @@ export class CreateRQAssessmentOrganizationTable1763100000000 implements Migrati
             )
         `);
 
-        // Create unique index to prevent duplicate assignments
-        await queryRunner.query(`
+    // Create unique index to prevent duplicate assignments
+    await queryRunner.query(`
             CREATE UNIQUE INDEX IF NOT EXISTS "rq_assessment_org_unique_idx" 
             ON "rq_assessment_organization" ("assessment_id", "organization_id")
         `);
 
-        // Create indexes for performance
-        await queryRunner.query(`
+    // Create indexes for performance
+    await queryRunner.query(`
             CREATE INDEX IF NOT EXISTS "rq_assessment_org_assessment_id_idx" 
             ON "rq_assessment_organization" ("assessment_id")
         `);
 
-        await queryRunner.query(`
+    await queryRunner.query(`
             CREATE INDEX IF NOT EXISTS "rq_assessment_org_organization_id_idx" 
             ON "rq_assessment_organization" ("organization_id")
         `);
 
-        // Add foreign key constraints
-        await queryRunner.query(`
+    // Add foreign key constraints
+    await queryRunner.query(`
             DO $$
             BEGIN
                 IF NOT EXISTS (
@@ -46,7 +48,7 @@ export class CreateRQAssessmentOrganizationTable1763100000000 implements Migrati
             END $$;
         `);
 
-        await queryRunner.query(`
+    await queryRunner.query(`
             DO $$
             BEGIN
                 IF NOT EXISTS (
@@ -61,34 +63,41 @@ export class CreateRQAssessmentOrganizationTable1763100000000 implements Migrati
             END $$;
         `);
 
-        // Migrate existing organizationId data to the new table
-        await queryRunner.query(`
+    // Migrate existing organizationId data to the new table
+    await queryRunner.query(`
             INSERT INTO "rq_assessment_organization" ("assessment_id", "organization_id")
             SELECT "assessment_id", "organization_id"
             FROM "rq_resilience_assessment"
             WHERE "organization_id" IS NOT NULL
             ON CONFLICT ("assessment_id", "organization_id") DO NOTHING
         `);
-    }
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        // Drop foreign key constraints
-        await queryRunner.query(`
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    // Drop foreign key constraints
+    await queryRunner.query(`
             ALTER TABLE "rq_assessment_organization" 
             DROP CONSTRAINT IF EXISTS "rq_assessment_org_organization_id_fkey"
         `);
-        await queryRunner.query(`
+    await queryRunner.query(`
             ALTER TABLE "rq_assessment_organization" 
             DROP CONSTRAINT IF EXISTS "rq_assessment_org_assessment_id_fkey"
         `);
 
-        // Drop indexes
-        await queryRunner.query(`DROP INDEX IF EXISTS "rq_assessment_org_organization_id_idx"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "rq_assessment_org_assessment_id_idx"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "rq_assessment_org_unique_idx"`);
+    // Drop indexes
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "rq_assessment_org_organization_id_idx"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "rq_assessment_org_assessment_id_idx"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "rq_assessment_org_unique_idx"`,
+    );
 
-        // Drop table
-        await queryRunner.query(`DROP TABLE IF EXISTS "rq_assessment_organization"`);
-    }
+    // Drop table
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "rq_assessment_organization"`,
+    );
+  }
 }
-

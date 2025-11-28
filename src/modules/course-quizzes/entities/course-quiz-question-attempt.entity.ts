@@ -43,7 +43,11 @@ export class CourseQuizQuestionAttempt {
   @Column({ type: 'text', nullable: true })
   feedback: string;
 
-  @Column({ type: 'int', nullable: true, comment: 'Time spent on this question in seconds' })
+  @Column({
+    type: 'int',
+    nullable: true,
+    comment: 'Time spent on this question in seconds',
+  })
   timeSpent: number;
 
   @Column({ type: 'jsonb', nullable: true })
@@ -63,4 +67,4 @@ export class CourseQuizQuestionAttempt {
   @ManyToOne(() => QuestionLibrary, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'questionLibraryId' })
   question: QuestionLibrary;
-} 
+}

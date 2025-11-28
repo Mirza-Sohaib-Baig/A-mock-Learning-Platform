@@ -106,17 +106,23 @@ class MockUsersController {
 
   async exportUsersCsv(exportDto: any, res: any) {
     const result = await this.usersService.exportUsersCsv(exportDto);
-    
+
     // Mock response headers
     res.setHeader = jest.fn();
     res.send = jest.fn();
-    
+
     res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
-    res.setHeader('Content-Length', Buffer.byteLength(result.csvContent, 'utf8'));
-    
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${result.filename}"`,
+    );
+    res.setHeader(
+      'Content-Length',
+      Buffer.byteLength(result.csvContent, 'utf8'),
+    );
+
     res.send(result.csvContent);
-    
+
     return result;
   }
 }
@@ -145,9 +151,13 @@ describe('UsersController', () => {
     });
 
     it('should throw ConflictException for duplicate email', async () => {
-      usersService.create.mockRejectedValue(new ConflictException('Email already exists'));
+      usersService.create.mockRejectedValue(
+        new ConflictException('Email already exists'),
+      );
 
-      await expect(controller.create(mockCreateUserDto)).rejects.toThrow(ConflictException);
+      await expect(controller.create(mockCreateUserDto)).rejects.toThrow(
+        ConflictException,
+      );
       expect(usersService.create).toHaveBeenCalledWith(mockCreateUserDto);
     });
   });
@@ -163,14 +173,19 @@ describe('UsersController', () => {
 
       const result = await controller.createAdmin(mockCreateUserAdminDto);
 
-      expect(usersService.createAdminUser).toHaveBeenCalledWith(mockCreateUserAdminDto);
+      expect(usersService.createAdminUser).toHaveBeenCalledWith(
+        mockCreateUserAdminDto,
+      );
       expect(result).toEqual(mockResult);
     });
   });
 
   describe('findAll', () => {
     it('should return all users', async () => {
-      const mockUsers = [mockUser, { ...mockUser, userId: 'user-2', email: 'jane@example.com' }];
+      const mockUsers = [
+        mockUser,
+        { ...mockUser, userId: 'user-2', email: 'jane@example.com' },
+      ];
 
       usersService.findAll.mockResolvedValue(mockUsers);
 
@@ -196,9 +211,13 @@ describe('UsersController', () => {
     it('should throw NotFoundException for non-existent user', async () => {
       const userId = 'non-existent-id';
 
-      usersService.findOne.mockRejectedValue(new NotFoundException('User not found'));
+      usersService.findOne.mockRejectedValue(
+        new NotFoundException('User not found'),
+      );
 
-      await expect(controller.findOne(userId)).rejects.toThrow(NotFoundException);
+      await expect(controller.findOne(userId)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(usersService.findOne).toHaveBeenCalledWith(userId);
     });
   });
@@ -236,17 +255,27 @@ describe('UsersController', () => {
 
       const result = await controller.update(userId, mockUpdateUserDto);
 
-      expect(usersService.update).toHaveBeenCalledWith(userId, mockUpdateUserDto);
+      expect(usersService.update).toHaveBeenCalledWith(
+        userId,
+        mockUpdateUserDto,
+      );
       expect(result).toEqual(updatedUser);
     });
 
     it('should throw NotFoundException for non-existent user', async () => {
       const userId = 'non-existent-id';
 
-      usersService.update.mockRejectedValue(new NotFoundException('User not found'));
+      usersService.update.mockRejectedValue(
+        new NotFoundException('User not found'),
+      );
 
-      await expect(controller.update(userId, mockUpdateUserDto)).rejects.toThrow(NotFoundException);
-      expect(usersService.update).toHaveBeenCalledWith(userId, mockUpdateUserDto);
+      await expect(
+        controller.update(userId, mockUpdateUserDto),
+      ).rejects.toThrow(NotFoundException);
+      expect(usersService.update).toHaveBeenCalledWith(
+        userId,
+        mockUpdateUserDto,
+      );
     });
   });
 
@@ -264,9 +293,13 @@ describe('UsersController', () => {
     it('should throw NotFoundException for non-existent user', async () => {
       const userId = 'non-existent-id';
 
-      usersService.remove.mockRejectedValue(new NotFoundException('User not found'));
+      usersService.remove.mockRejectedValue(
+        new NotFoundException('User not found'),
+      );
 
-      await expect(controller.remove(userId)).rejects.toThrow(NotFoundException);
+      await expect(controller.remove(userId)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(usersService.remove).toHaveBeenCalledWith(userId);
     });
   });
@@ -278,19 +311,32 @@ describe('UsersController', () => {
 
       usersService.updateStatus.mockResolvedValue(updatedUser);
 
-      const result = await controller.updateStatus(userId, mockUpdateUserStatusDto);
+      const result = await controller.updateStatus(
+        userId,
+        mockUpdateUserStatusDto,
+      );
 
-      expect(usersService.updateStatus).toHaveBeenCalledWith(userId, mockUpdateUserStatusDto.status);
+      expect(usersService.updateStatus).toHaveBeenCalledWith(
+        userId,
+        mockUpdateUserStatusDto.status,
+      );
       expect(result).toEqual(updatedUser);
     });
 
     it('should throw NotFoundException for non-existent user', async () => {
       const userId = 'non-existent-id';
 
-      usersService.updateStatus.mockRejectedValue(new NotFoundException('User not found'));
+      usersService.updateStatus.mockRejectedValue(
+        new NotFoundException('User not found'),
+      );
 
-      await expect(controller.updateStatus(userId, mockUpdateUserStatusDto)).rejects.toThrow(NotFoundException);
-      expect(usersService.updateStatus).toHaveBeenCalledWith(userId, mockUpdateUserStatusDto.status);
+      await expect(
+        controller.updateStatus(userId, mockUpdateUserStatusDto),
+      ).rejects.toThrow(NotFoundException);
+      expect(usersService.updateStatus).toHaveBeenCalledWith(
+        userId,
+        mockUpdateUserStatusDto.status,
+      );
     });
   });
 
@@ -314,9 +360,13 @@ describe('UsersController', () => {
     it('should throw NotFoundException for non-existent user', async () => {
       const userId = 'non-existent-id';
 
-      usersService.resetPassword.mockRejectedValue(new NotFoundException('User not found'));
+      usersService.resetPassword.mockRejectedValue(
+        new NotFoundException('User not found'),
+      );
 
-      await expect(controller.resetPassword(userId)).rejects.toThrow(NotFoundException);
+      await expect(controller.resetPassword(userId)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(usersService.resetPassword).toHaveBeenCalledWith(userId);
     });
   });
@@ -338,9 +388,13 @@ describe('UsersController', () => {
     it('should throw NotFoundException for non-existent user', async () => {
       const userId = 'non-existent-id';
 
-      usersService.updateLastActive.mockRejectedValue(new NotFoundException('User not found'));
+      usersService.updateLastActive.mockRejectedValue(
+        new NotFoundException('User not found'),
+      );
 
-      await expect(controller.updateLastActive(userId)).rejects.toThrow(NotFoundException);
+      await expect(controller.updateLastActive(userId)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(usersService.updateLastActive).toHaveBeenCalledWith(userId);
     });
   });
@@ -348,17 +402,18 @@ describe('UsersController', () => {
   describe('exportUsersCsv', () => {
     it('should export specific users by IDs', async () => {
       const exportDto = {
-        userIds: ['user-1', 'user-2', 'user-3']
+        userIds: ['user-1', 'user-2', 'user-3'],
       };
 
       const mockResult = {
-        csvContent: 'User ID,First Name,Last Name,Email\nuser-1,John,Doe,john@example.com\nuser-2,Jane,Smith,jane@example.com',
-        filename: 'users_export_2024-01-15.csv'
+        csvContent:
+          'User ID,First Name,Last Name,Email\nuser-1,John,Doe,john@example.com\nuser-2,Jane,Smith,jane@example.com',
+        filename: 'users_export_2024-01-15.csv',
       };
 
       const mockRes = {
         setHeader: jest.fn(),
-        send: jest.fn()
+        send: jest.fn(),
       };
 
       usersService.exportUsersCsv.mockResolvedValue(mockResult);
@@ -366,24 +421,31 @@ describe('UsersController', () => {
       await controller.exportUsersCsv(exportDto, mockRes);
 
       expect(usersService.exportUsersCsv).toHaveBeenCalledWith(exportDto);
-      expect(mockRes.setHeader).toHaveBeenCalledWith('Content-Type', 'text/csv');
-      expect(mockRes.setHeader).toHaveBeenCalledWith('Content-Disposition', `attachment; filename="${mockResult.filename}"`);
+      expect(mockRes.setHeader).toHaveBeenCalledWith(
+        'Content-Type',
+        'text/csv',
+      );
+      expect(mockRes.setHeader).toHaveBeenCalledWith(
+        'Content-Disposition',
+        `attachment; filename="${mockResult.filename}"`,
+      );
       expect(mockRes.send).toHaveBeenCalledWith(mockResult.csvContent);
     });
 
     it('should export all users when "all" parameter is provided', async () => {
       const exportDto = {
-        all: 'all'
+        all: 'all',
       };
 
       const mockResult = {
-        csvContent: 'User ID,First Name,Last Name,Email\nuser-1,John,Doe,john@example.com\nuser-2,Jane,Smith,jane@example.com',
-        filename: 'users_export_2024-01-15.csv'
+        csvContent:
+          'User ID,First Name,Last Name,Email\nuser-1,John,Doe,john@example.com\nuser-2,Jane,Smith,jane@example.com',
+        filename: 'users_export_2024-01-15.csv',
       };
 
       const mockRes = {
         setHeader: jest.fn(),
-        send: jest.fn()
+        send: jest.fn(),
       };
 
       usersService.exportUsersCsv.mockResolvedValue(mockResult);
@@ -391,23 +453,30 @@ describe('UsersController', () => {
       await controller.exportUsersCsv(exportDto, mockRes);
 
       expect(usersService.exportUsersCsv).toHaveBeenCalledWith(exportDto);
-      expect(mockRes.setHeader).toHaveBeenCalledWith('Content-Type', 'text/csv');
+      expect(mockRes.setHeader).toHaveBeenCalledWith(
+        'Content-Type',
+        'text/csv',
+      );
       expect(mockRes.send).toHaveBeenCalledWith(mockResult.csvContent);
     });
 
     it('should handle no users found error', async () => {
       const exportDto = {
-        userIds: ['non-existent-user']
+        userIds: ['non-existent-user'],
       };
 
       const mockRes = {
         setHeader: jest.fn(),
-        send: jest.fn()
+        send: jest.fn(),
       };
 
-      usersService.exportUsersCsv.mockRejectedValue(new NotFoundException('No users found for export'));
+      usersService.exportUsersCsv.mockRejectedValue(
+        new NotFoundException('No users found for export'),
+      );
 
-      await expect(controller.exportUsersCsv(exportDto, mockRes)).rejects.toThrow(NotFoundException);
+      await expect(
+        controller.exportUsersCsv(exportDto, mockRes),
+      ).rejects.toThrow(NotFoundException);
       expect(usersService.exportUsersCsv).toHaveBeenCalledWith(exportDto);
     });
 
@@ -416,13 +485,17 @@ describe('UsersController', () => {
 
       const mockRes = {
         setHeader: jest.fn(),
-        send: jest.fn()
+        send: jest.fn(),
       };
 
-      usersService.exportUsersCsv.mockRejectedValue(new Error('Either userIds array or "all" parameter must be provided'));
+      usersService.exportUsersCsv.mockRejectedValue(
+        new Error('Either userIds array or "all" parameter must be provided'),
+      );
 
-      await expect(controller.exportUsersCsv(exportDto, mockRes)).rejects.toThrow(Error);
+      await expect(
+        controller.exportUsersCsv(exportDto, mockRes),
+      ).rejects.toThrow(Error);
       expect(usersService.exportUsersCsv).toHaveBeenCalledWith(exportDto);
     });
   });
-}); 
+});

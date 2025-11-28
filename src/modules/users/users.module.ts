@@ -3,7 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { UsersController } from './controllers/users.controller';
 import { UsersService } from './services/users.service';
 import { User } from './entities/user.entity';
-import { UserRepository } from "./repositories/user.repository";
+import { UserRepository } from './repositories/user.repository';
 import { Role } from '../roles/entities/role.entity';
 import { EmailService } from './services/email.service';
 import { UserUtilsService } from './services/user-utils.service';
@@ -36,8 +36,8 @@ import { UserOrganization } from '../organizations/entities/user-organization.en
 @Module({
   imports: [
     TypeOrmModule.forFeature([
-      User, 
-      UserRepository, 
+      User,
+      UserRepository,
       Role,
       // Profile entities
       UserProfile,
@@ -51,27 +51,27 @@ import { UserOrganization } from '../organizations/entities/user-organization.en
       CourseProgress,
       UserCourseInteraction,
       ExamInstance,
-      UserOrganization
+      UserOrganization,
     ]),
-    AttachmentsModule
+    AttachmentsModule,
   ],
   controllers: [UsersController, ProfileController],
   providers: [
-    UsersService, 
-    UserRepository, 
-    EmailService, 
+    UsersService,
+    UserRepository,
+    EmailService,
     UserUtilsService,
     // Profile services
     ProfileService,
-    ProfileCompletionService
+    ProfileCompletionService,
   ],
   exports: [
-    UsersService, 
-    TypeOrmModule, 
+    UsersService,
+    TypeOrmModule,
     UserRepository,
     // Export profile services for other modules if needed
     ProfileService,
-    ProfileCompletionService
+    ProfileCompletionService,
   ],
 })
-export class UsersModule { }
+export class UsersModule {}

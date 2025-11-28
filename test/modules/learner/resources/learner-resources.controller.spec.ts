@@ -30,7 +30,9 @@ describe('LearnerResourcesController', () => {
       ],
     }).compile();
 
-    controller = module.get<LearnerResourcesController>(LearnerResourcesController);
+    controller = module.get<LearnerResourcesController>(
+      LearnerResourcesController,
+    );
     service = module.get<LearnerResourcesService>(LearnerResourcesService);
   });
 
@@ -64,7 +66,7 @@ describe('LearnerResourcesController', () => {
         undefined,
         undefined,
         undefined,
-        undefined
+        undefined,
       );
       expect(result).toEqual(mockResponse);
     });
@@ -95,7 +97,7 @@ describe('LearnerResourcesController', () => {
         undefined,
         undefined,
         undefined,
-        undefined
+        undefined,
       );
     });
 
@@ -125,7 +127,7 @@ describe('LearnerResourcesController', () => {
         undefined,
         undefined,
         undefined,
-        undefined
+        undefined,
       );
     });
 
@@ -154,7 +156,7 @@ describe('LearnerResourcesController', () => {
         undefined,
         true,
         undefined,
-        undefined
+        undefined,
       );
     });
   });
@@ -189,7 +191,9 @@ describe('LearnerResourcesController', () => {
         },
       ];
 
-      mockLearnerResourcesService.getAllCategories.mockResolvedValue(mockCategories);
+      mockLearnerResourcesService.getAllCategories.mockResolvedValue(
+        mockCategories,
+      );
 
       const result = await controller.getCategories();
 
@@ -259,9 +263,15 @@ describe('LearnerResourcesController', () => {
         isActive: true,
       };
 
-      mockLearnerResourcesService.toggleInteraction.mockResolvedValue(mockResponse);
+      mockLearnerResourcesService.toggleInteraction.mockResolvedValue(
+        mockResponse,
+      );
 
-      const result = await controller.toggleInteraction(resourceId, interactionType, mockReq);
+      const result = await controller.toggleInteraction(
+        resourceId,
+        interactionType,
+        mockReq,
+      );
 
       expect(service.toggleInteraction).toHaveBeenCalledWith(userId, {
         resourceId,
@@ -281,7 +291,9 @@ describe('LearnerResourcesController', () => {
         isActive: true,
       };
 
-      mockLearnerResourcesService.toggleInteraction.mockResolvedValue(mockResponse);
+      mockLearnerResourcesService.toggleInteraction.mockResolvedValue(
+        mockResponse,
+      );
 
       const result = await controller.likeResource(resourceId, mockReq);
 
@@ -303,7 +315,9 @@ describe('LearnerResourcesController', () => {
         isActive: true,
       };
 
-      mockLearnerResourcesService.toggleInteraction.mockResolvedValue(mockResponse);
+      mockLearnerResourcesService.toggleInteraction.mockResolvedValue(
+        mockResponse,
+      );
 
       const result = await controller.dislikeResource(resourceId, mockReq);
 
@@ -325,7 +339,9 @@ describe('LearnerResourcesController', () => {
         isActive: true,
       };
 
-      mockLearnerResourcesService.toggleInteraction.mockResolvedValue(mockResponse);
+      mockLearnerResourcesService.toggleInteraction.mockResolvedValue(
+        mockResponse,
+      );
 
       const result = await controller.favoriteResource(resourceId, mockReq);
 
@@ -341,7 +357,9 @@ describe('LearnerResourcesController', () => {
     it('should increment download count for a resource', async () => {
       const resourceId = 'resource-123';
 
-      mockLearnerResourcesService.incrementDownloadCount.mockResolvedValue(undefined);
+      mockLearnerResourcesService.incrementDownloadCount.mockResolvedValue(
+        undefined,
+      );
 
       await controller.incrementDownloadCount(resourceId);
 
@@ -357,11 +375,16 @@ describe('LearnerResourcesController', () => {
         send: jest.fn(),
       };
 
-      mockLearnerResourcesService.downloadResourcePackage.mockResolvedValue(undefined);
+      mockLearnerResourcesService.downloadResourcePackage.mockResolvedValue(
+        undefined,
+      );
 
       await controller.downloadResourcePackage(resourceId, mockRes as any);
 
-      expect(service.downloadResourcePackage).toHaveBeenCalledWith(resourceId, mockRes);
+      expect(service.downloadResourcePackage).toHaveBeenCalledWith(
+        resourceId,
+        mockRes,
+      );
     });
   });
 
@@ -371,9 +394,13 @@ describe('LearnerResourcesController', () => {
       const userId = 'user-123';
       const mockReq = { user: { userId } };
 
-      mockLearnerResourcesService.findOne.mockRejectedValue(new NotFoundException('Resource not found'));
+      mockLearnerResourcesService.findOne.mockRejectedValue(
+        new NotFoundException('Resource not found'),
+      );
 
-      await expect(controller.findOne(resourceId, mockReq)).rejects.toThrow(NotFoundException);
+      await expect(controller.findOne(resourceId, mockReq)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 });

@@ -501,7 +501,10 @@ export class ScormProgressService {
       return savedProgress;
     } catch (error) {
       // Handle duplicate key constraint violation
-      if (error.code === '23505' && error.constraint === 'UQ_lesson_progress_user_course_lesson') {
+      if (
+        error.code === '23505' &&
+        error.constraint === 'UQ_lesson_progress_user_course_lesson'
+      ) {
         this.logger.warn(
           `Duplicate lesson progress detected for user ${userId}, lesson ${lessonSlug}, fetching existing record`,
         );
@@ -740,11 +743,16 @@ export class ScormProgressService {
       // Update enrollment status based on progress AND post-assessment
       if (progressPercentage === 100) {
         // Check if post-assessment is required and completed
-        const postAssessment = await this.examsService.getPostAssessmentForCourse(courseId);
+        const postAssessment =
+          await this.examsService.getPostAssessmentForCourse(courseId);
         const hasPostAssessment = !!postAssessment;
-        
+
         if (hasPostAssessment) {
-          const postAssessmentCompleted = await this.examsService.hasCompletedPostAssessment(userId, courseId);
+          const postAssessmentCompleted =
+            await this.examsService.hasCompletedPostAssessment(
+              userId,
+              courseId,
+            );
           // Only mark as completed if post-assessment is also done
           if (postAssessmentCompleted) {
             enrollment.enrollmentStatus = EnrollmentStatus.COMPLETED;

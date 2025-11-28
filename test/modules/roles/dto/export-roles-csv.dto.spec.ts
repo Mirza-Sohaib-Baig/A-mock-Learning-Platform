@@ -8,7 +8,7 @@ describe('ExportRolesCsvDto', () => {
       dto.roleIds = [
         '550e8400-e29b-41d4-a716-446655440000',
         '550e8400-e29b-41d4-a716-446655440001',
-        '550e8400-e29b-41d4-a716-446655440002'
+        '550e8400-e29b-41d4-a716-446655440002',
       ];
 
       const errors = await validate(dto);
@@ -67,4 +67,4 @@ describe('ExportRolesCsvDto', () => {
       expect(dto).toHaveProperty('exportAll');
     });
   });
-}); 
+});

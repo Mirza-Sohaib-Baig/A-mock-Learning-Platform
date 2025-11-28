@@ -1,8 +1,16 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
-import { BadRequestException, InternalServerErrorException } from '@nestjs/common';
+import {
+  BadRequestException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { AiService } from '../../../src/modules/ai/services/ai.service';
-import { GenerateQuestionsDto, QuestionType, DifficultyLevel, QuestionCategory } from '../../../src/modules/ai/dto/generate-questions.dto';
+import {
+  GenerateQuestionsDto,
+  QuestionType,
+  DifficultyLevel,
+  QuestionCategory,
+} from '../../../src/modules/ai/dto/generate-questions.dto';
 
 describe('AiService', () => {
   let service: AiService;
@@ -14,7 +22,7 @@ describe('AiService', () => {
   beforeEach(async () => {
     // Reset all mocks before each test
     jest.clearAllMocks();
-    
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AiService,
@@ -35,9 +43,9 @@ describe('AiService', () => {
   describe('constructor', () => {
     it('should initialize with default values when environment variables are not set', () => {
       mockConfigService.get.mockReturnValue(undefined);
-      
+
       const newService = new AiService(mockConfigService as any);
-      
+
       expect(newService).toBeDefined();
     });
 
@@ -50,15 +58,15 @@ describe('AiService', () => {
         .mockReturnValueOnce(25000);
 
       const newService = new AiService(mockConfigService as any);
-      
+
       expect(newService).toBeDefined();
     });
 
     it('should handle missing OpenAI API key gracefully', () => {
       mockConfigService.get.mockReturnValue(undefined);
-      
+
       const newService = new AiService(mockConfigService as any);
-      
+
       expect(newService).toBeDefined();
     });
   });
@@ -87,14 +95,15 @@ describe('AiService', () => {
     it('should generate questions successfully', async () => {
       // Create a fresh service instance with the correct configuration for this test
       const testConfigService = {
-        get: jest.fn()
+        get: jest
+          .fn()
           .mockReturnValueOnce('test-api-key')
           .mockReturnValueOnce('gpt-4')
           .mockReturnValueOnce(2000)
           .mockReturnValueOnce(0.7)
-          .mockReturnValueOnce(30000)
+          .mockReturnValueOnce(30000),
       };
-      
+
       const testService = new AiService(testConfigService as any);
 
       const mockOpenAIResponse = {
@@ -144,36 +153,37 @@ describe('AiService', () => {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer test-api-key',
+            Authorization: 'Bearer test-api-key',
           },
-        })
+        }),
       );
     });
 
     it('should throw InternalServerErrorException when OpenAI API is not configured', async () => {
       // Create a fresh service instance with no API key for this test
       const testConfigService = {
-        get: jest.fn().mockReturnValue(undefined)
+        get: jest.fn().mockReturnValue(undefined),
       };
-      
+
       const testService = new AiService(testConfigService as any);
 
-      await expect(testService.generateQuestions(mockDto, mockUserId))
-        .rejects
-        .toThrow(InternalServerErrorException);
+      await expect(
+        testService.generateQuestions(mockDto, mockUserId),
+      ).rejects.toThrow(InternalServerErrorException);
     });
 
     it('should throw BadRequestException when rate limit is exceeded', async () => {
       // Create a fresh service instance with the correct configuration for this test
       const testConfigService = {
-        get: jest.fn()
+        get: jest
+          .fn()
           .mockReturnValueOnce('test-api-key')
           .mockReturnValueOnce('gpt-4')
           .mockReturnValueOnce(2000)
           .mockReturnValueOnce(0.7)
-          .mockReturnValueOnce(30000)
+          .mockReturnValueOnce(30000),
       };
-      
+
       const testService = new AiService(testConfigService as any);
 
       // Mock a rate limit error
@@ -182,22 +192,23 @@ describe('AiService', () => {
 
       (global.fetch as jest.Mock).mockRejectedValueOnce(rateLimitError);
 
-      await expect(testService.generateQuestions(mockDto, mockUserId))
-        .rejects
-        .toThrow(InternalServerErrorException);
+      await expect(
+        testService.generateQuestions(mockDto, mockUserId),
+      ).rejects.toThrow(InternalServerErrorException);
     });
 
     it('should throw InternalServerErrorException when OpenAI API authentication fails', async () => {
       // Create a fresh service instance with the correct configuration for this test
       const testConfigService = {
-        get: jest.fn()
+        get: jest
+          .fn()
           .mockReturnValueOnce('test-api-key')
           .mockReturnValueOnce('gpt-4')
           .mockReturnValueOnce(2000)
           .mockReturnValueOnce(0.7)
-          .mockReturnValueOnce(30000)
+          .mockReturnValueOnce(30000),
       };
-      
+
       const testService = new AiService(testConfigService as any);
 
       (global.fetch as jest.Mock).mockResolvedValueOnce({
@@ -208,22 +219,23 @@ describe('AiService', () => {
         }),
       });
 
-      await expect(testService.generateQuestions(mockDto, mockUserId))
-        .rejects
-        .toThrow(InternalServerErrorException);
+      await expect(
+        testService.generateQuestions(mockDto, mockUserId),
+      ).rejects.toThrow(InternalServerErrorException);
     });
 
     it('should throw InternalServerErrorException when OpenAI API request fails', async () => {
       // Create a fresh service instance with the correct configuration for this test
       const testConfigService = {
-        get: jest.fn()
+        get: jest
+          .fn()
           .mockReturnValueOnce('test-api-key')
           .mockReturnValueOnce('gpt-4')
           .mockReturnValueOnce(2000)
           .mockReturnValueOnce(0.7)
-          .mockReturnValueOnce(30000)
+          .mockReturnValueOnce(30000),
       };
-      
+
       const testService = new AiService(testConfigService as any);
 
       (global.fetch as jest.Mock).mockResolvedValueOnce({
@@ -234,44 +246,46 @@ describe('AiService', () => {
         }),
       });
 
-      await expect(testService.generateQuestions(mockDto, mockUserId))
-        .rejects
-        .toThrow(InternalServerErrorException);
+      await expect(
+        testService.generateQuestions(mockDto, mockUserId),
+      ).rejects.toThrow(InternalServerErrorException);
     });
 
     it('should throw InternalServerErrorException when request times out', async () => {
       // Create a fresh service instance with the correct configuration for this test
       const testConfigService = {
-        get: jest.fn()
+        get: jest
+          .fn()
           .mockReturnValueOnce('test-api-key')
           .mockReturnValueOnce('gpt-4')
           .mockReturnValueOnce(2000)
           .mockReturnValueOnce(0.7)
-          .mockReturnValueOnce(30000)
+          .mockReturnValueOnce(30000),
       };
-      
+
       const testService = new AiService(testConfigService as any);
 
       (global.fetch as jest.Mock).mockRejectedValueOnce({
         name: 'AbortError',
       });
 
-      await expect(testService.generateQuestions(mockDto, mockUserId))
-        .rejects
-        .toThrow(InternalServerErrorException);
+      await expect(
+        testService.generateQuestions(mockDto, mockUserId),
+      ).rejects.toThrow(InternalServerErrorException);
     });
 
     it('should handle invalid JSON response from OpenAI', async () => {
       // Create a fresh service instance with the correct configuration for this test
       const testConfigService = {
-        get: jest.fn()
+        get: jest
+          .fn()
           .mockReturnValueOnce('test-api-key')
           .mockReturnValueOnce('gpt-4')
           .mockReturnValueOnce(2000)
           .mockReturnValueOnce(0.7)
-          .mockReturnValueOnce(30000)
+          .mockReturnValueOnce(30000),
       };
-      
+
       const testService = new AiService(testConfigService as any);
 
       const mockOpenAIResponse = {
@@ -294,22 +308,23 @@ describe('AiService', () => {
         json: jest.fn().mockResolvedValueOnce(mockOpenAIResponse),
       });
 
-      await expect(testService.generateQuestions(mockDto, mockUserId))
-        .rejects
-        .toThrow(InternalServerErrorException);
+      await expect(
+        testService.generateQuestions(mockDto, mockUserId),
+      ).rejects.toThrow(InternalServerErrorException);
     });
 
     it('should handle empty response from OpenAI', async () => {
       // Create a fresh service instance with the correct configuration for this test
       const testConfigService = {
-        get: jest.fn()
+        get: jest
+          .fn()
           .mockReturnValueOnce('test-api-key')
           .mockReturnValueOnce('gpt-4')
           .mockReturnValueOnce(2000)
           .mockReturnValueOnce(0.7)
-          .mockReturnValueOnce(30000)
+          .mockReturnValueOnce(30000),
       };
-      
+
       const testService = new AiService(testConfigService as any);
 
       const mockOpenAIResponse = {
@@ -326,26 +341,30 @@ describe('AiService', () => {
         json: jest.fn().mockResolvedValueOnce(mockOpenAIResponse),
       });
 
-      await expect(testService.generateQuestions(mockDto, mockUserId))
-        .rejects
-        .toThrow(InternalServerErrorException);
+      await expect(
+        testService.generateQuestions(mockDto, mockUserId),
+      ).rejects.toThrow(InternalServerErrorException);
     });
 
     it('should handle different question types correctly', async () => {
       // Create a fresh service instance with the correct configuration for this test
       const testConfigService = {
-        get: jest.fn()
+        get: jest
+          .fn()
           .mockReturnValueOnce('test-api-key')
           .mockReturnValueOnce('gpt-4')
           .mockReturnValueOnce(2000)
           .mockReturnValueOnce(0.7)
-          .mockReturnValueOnce(30000)
+          .mockReturnValueOnce(30000),
       };
-      
+
       const testService = new AiService(testConfigService as any);
 
       const essayDto = { ...mockDto, questionType: QuestionType.ESSAY };
-      const trueFalseDto = { ...mockDto, questionType: QuestionType.TRUE_FALSE };
+      const trueFalseDto = {
+        ...mockDto,
+        questionType: QuestionType.TRUE_FALSE,
+      };
 
       const mockEssayResponse = {
         choices: [
@@ -356,7 +375,8 @@ describe('AiService', () => {
                   question: 'Explain the concept of recursion.',
                   options: null,
                   correctAnswer: 'Recursion is when a function calls itself...',
-                  explanation: 'Recursion allows functions to solve problems by breaking them into smaller sub-problems.',
+                  explanation:
+                    'Recursion allows functions to solve problems by breaking them into smaller sub-problems.',
                   difficulty: 'medium',
                   category: 'programming',
                 },
@@ -383,9 +403,9 @@ describe('AiService', () => {
     it('should return healthy status when OpenAI is configured', async () => {
       // Create a fresh service instance with API key for this test
       const testConfigService = {
-        get: jest.fn().mockReturnValue('test-api-key')
+        get: jest.fn().mockReturnValue('test-api-key'),
       };
-      
+
       const testService = new AiService(testConfigService as any);
 
       const result = await testService.healthCheck();
@@ -399,9 +419,9 @@ describe('AiService', () => {
     it('should return healthy status when OpenAI is not configured', async () => {
       // Create a fresh service instance with no API key for this test
       const testConfigService = {
-        get: jest.fn().mockReturnValue(undefined)
+        get: jest.fn().mockReturnValue(undefined),
       };
-      
+
       const testService = new AiService(testConfigService as any);
 
       const result = await testService.healthCheck();
@@ -432,7 +452,9 @@ describe('AiService', () => {
         expect(prompt).toContain('medium');
         expect(prompt).toContain('programming');
         expect(prompt).toContain('3');
-        expect(prompt).toContain('Multiple choice questions should have exactly 4 options');
+        expect(prompt).toContain(
+          'Multiple choice questions should have exactly 4 options',
+        );
       });
 
       it('should build correct prompt for essay questions', () => {
@@ -450,28 +472,44 @@ describe('AiService', () => {
         expect(prompt).toContain('essay');
         expect(prompt).toContain('hard');
         expect(prompt).toContain('literature');
-        expect(prompt).toContain('Essay questions should require detailed explanations');
+        expect(prompt).toContain(
+          'Essay questions should require detailed explanations',
+        );
       });
     });
 
     describe('getQuestionTypeInstructions', () => {
       it('should return correct instructions for multiple choice', () => {
-        const instructions = (service as any).getQuestionTypeInstructions(QuestionType.MULTIPLE_CHOICE);
-        expect(instructions).toContain('Multiple choice questions should have exactly 4 options');
+        const instructions = (service as any).getQuestionTypeInstructions(
+          QuestionType.MULTIPLE_CHOICE,
+        );
+        expect(instructions).toContain(
+          'Multiple choice questions should have exactly 4 options',
+        );
       });
 
       it('should return correct instructions for true/false', () => {
-        const instructions = (service as any).getQuestionTypeInstructions(QuestionType.TRUE_FALSE);
-        expect(instructions).toContain('True/False questions should have clear, unambiguous statements');
+        const instructions = (service as any).getQuestionTypeInstructions(
+          QuestionType.TRUE_FALSE,
+        );
+        expect(instructions).toContain(
+          'True/False questions should have clear, unambiguous statements',
+        );
       });
 
       it('should return correct instructions for essay', () => {
-        const instructions = (service as any).getQuestionTypeInstructions(QuestionType.ESSAY);
-        expect(instructions).toContain('Essay questions should require detailed explanations');
+        const instructions = (service as any).getQuestionTypeInstructions(
+          QuestionType.ESSAY,
+        );
+        expect(instructions).toContain(
+          'Essay questions should require detailed explanations',
+        );
       });
 
       it('should return empty string for unknown question type', () => {
-        const instructions = (service as any).getQuestionTypeInstructions('unknown' as QuestionType);
+        const instructions = (service as any).getQuestionTypeInstructions(
+          'unknown' as QuestionType,
+        );
         expect(instructions).toBe('');
       });
     });
@@ -578,4 +616,4 @@ describe('AiService', () => {
       });
     });
   });
-}); 
+});

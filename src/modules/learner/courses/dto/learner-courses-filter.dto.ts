@@ -1,4 +1,12 @@
-import { IsOptional, IsString, IsNumber, IsEnum, Min, Max, IsUUID } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  IsNumber,
+  IsEnum,
+  Min,
+  Max,
+  IsUUID,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 
@@ -23,70 +31,70 @@ export enum CourseTab {
 }
 
 export class LearnerCoursesFilterDto {
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Tab to filter courses by view type',
     required: false,
     enum: CourseTab,
     default: CourseTab.ALL_AVAILABLE,
-    example: CourseTab.ALL_AVAILABLE
+    example: CourseTab.ALL_AVAILABLE,
   })
   @IsOptional()
   @IsEnum(CourseTab)
   tab?: CourseTab = CourseTab.ALL_AVAILABLE;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Search term for course title or description',
     required: false,
-    example: 'programming'
+    example: 'programming',
   })
   @IsOptional()
   @IsString()
   search?: string;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Course level filter',
     required: false,
     enum: CourseLevel,
-    example: CourseLevel.BEGINNER
+    example: CourseLevel.BEGINNER,
   })
   @IsOptional()
   @IsEnum(CourseLevel)
   level?: CourseLevel;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Course language filter',
     required: false,
-    example: 'English'
+    example: 'English',
   })
   @IsOptional()
   @IsString()
   language?: string;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Course delivery mode filter',
     required: false,
     enum: DeliveryMode,
-    example: DeliveryMode.ONLINE
+    example: DeliveryMode.ONLINE,
   })
   @IsOptional()
   @IsEnum(DeliveryMode)
   deliveryMode?: DeliveryMode;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Instructor ID filter (must be a valid UUID)',
     required: false,
-    example: '550e8400-e29b-41d4-a716-446655440001'
+    example: '550e8400-e29b-41d4-a716-446655440001',
   })
   @IsOptional()
   @IsUUID(4, { message: 'Instructor ID must be a valid UUID' })
   instructorId?: string;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Page number for pagination',
     required: false,
     minimum: 1,
     default: 1,
-    example: 1
+    example: 1,
   })
   @IsOptional()
   @Transform(({ value }) => parseInt(value))
@@ -94,13 +102,13 @@ export class LearnerCoursesFilterDto {
   @Min(1)
   page?: number = 1;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Number of items per page',
     required: false,
     minimum: 1,
     maximum: 100,
     default: 10,
-    example: 10
+    example: 10,
   })
   @IsOptional()
   @Transform(({ value }) => parseInt(value))
@@ -109,25 +117,33 @@ export class LearnerCoursesFilterDto {
   @Max(100)
   limit?: number = 10;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Sort field',
     required: false,
-    enum: ['title', 'dateCreated', 'duration', 'level', 'rating', 'popularity', 'enrollmentCount'],
+    enum: [
+      'title',
+      'dateCreated',
+      'duration',
+      'level',
+      'rating',
+      'popularity',
+      'enrollmentCount',
+    ],
     default: 'dateCreated',
-    example: 'dateCreated'
+    example: 'dateCreated',
   })
   @IsOptional()
   @IsString()
   sortBy?: string = 'dateCreated';
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Sort order',
     required: false,
     enum: ['ASC', 'DESC'],
     default: 'DESC',
-    example: 'DESC'
+    example: 'DESC',
   })
   @IsOptional()
   @IsString()
   sortOrder?: 'ASC' | 'DESC' = 'DESC';
-} 
+}

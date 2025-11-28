@@ -28,7 +28,11 @@ export class RQAssessmentResponse {
   @Column({ type: 'uuid', name: 'user_id' })
   userId: string;
 
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP', name: 'started_at' })
+  @Column({
+    type: 'timestamp',
+    default: () => 'CURRENT_TIMESTAMP',
+    name: 'started_at',
+  })
   startedAt: Date;
 
   @Column({ type: 'timestamp', nullable: true, name: 'submitted_at' })
@@ -45,17 +49,26 @@ export class RQAssessmentResponse {
   careerStage: string | null;
 
   @Column({ type: 'jsonb', nullable: true, name: 'domain_scores' })
-  domainScores: Record<string, {
-    rawScore: number;
-    percentage: number;
-    classification: 'Low' | 'Developing' | 'Strong';
-    definition: string;
-    your_result?: string;
-    how_others_may_see_you?: string;
-    quick_tip?: string;
-  }> | null;
+  domainScores: Record<
+    string,
+    {
+      rawScore: number;
+      percentage: number;
+      classification: 'Low' | 'Developing' | 'Strong';
+      definition: string;
+      your_result?: string;
+      how_others_may_see_you?: string;
+      quick_tip?: string;
+    }
+  > | null;
 
-  @Column({ type: 'decimal', precision: 5, scale: 2, nullable: true, name: 'overall_resilience_index' })
+  @Column({
+    type: 'decimal',
+    precision: 5,
+    scale: 2,
+    nullable: true,
+    name: 'overall_resilience_index',
+  })
   overallResilienceIndex: number | null;
 
   @Column({ type: 'int', default: 0, name: 'current_question_index' })
@@ -68,9 +81,13 @@ export class RQAssessmentResponse {
   updatedAt: Date;
 
   // Relations
-  @ManyToOne(() => RQResilienceAssessment, (assessment) => assessment.responses, {
-    onDelete: 'CASCADE',
-  })
+  @ManyToOne(
+    () => RQResilienceAssessment,
+    (assessment) => assessment.responses,
+    {
+      onDelete: 'CASCADE',
+    },
+  )
   @JoinColumn({ name: 'assessment_id' })
   assessment: RQResilienceAssessment;
 
@@ -83,4 +100,3 @@ export class RQAssessmentResponse {
   })
   answers: RQAssessmentAnswer[];
 }
-

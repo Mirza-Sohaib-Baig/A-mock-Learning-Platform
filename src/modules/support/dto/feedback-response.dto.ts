@@ -5,4 +5,3 @@ export class FeedbackResponseDto {
   feedbackText: string;
   createdAt: Date;
 }
-

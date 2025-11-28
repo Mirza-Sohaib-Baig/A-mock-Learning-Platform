@@ -12,7 +12,13 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { Roles } from '../../../common/decorators/roles.decorator';
@@ -60,12 +66,33 @@ export class RQResilienceController {
   @Roles(Role.Admin, Role.Editor, Role.Instructor)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get all RQ resilience assessments' })
-  @ApiQuery({ name: 'page', required: false, description: 'Page number', example: 1 })
-  @ApiQuery({ name: 'limit', required: false, description: 'Items per page', example: 10 })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Items per page',
+    example: 10,
+  })
   @ApiQuery({ name: 'search', required: false, description: 'Search term' })
-  @ApiQuery({ name: 'status', required: false, description: 'Filter by status' })
-  @ApiQuery({ name: 'courseId', required: false, description: 'Filter by course ID' })
-  @ApiResponse({ status: 200, description: 'Assessments retrieved successfully' })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    description: 'Filter by status',
+  })
+  @ApiQuery({
+    name: 'courseId',
+    required: false,
+    description: 'Filter by course ID',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Assessments retrieved successfully',
+  })
   async findAllAssessments(
     @Query('page') page?: number,
     @Query('limit') limit?: number,
@@ -84,7 +111,10 @@ export class RQResilienceController {
   @Roles(Role.Admin)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get a specific RQ resilience assessment' })
-  @ApiResponse({ status: 200, description: 'Assessment retrieved successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Assessment retrieved successfully',
+  })
   @ApiResponse({ status: 404, description: 'Assessment not found' })
   async findAssessmentById(@Param('id') id: string, @Request() req: any) {
     return this.rqResilienceService.findAssessmentById(id, req.user);
@@ -96,13 +126,20 @@ export class RQResilienceController {
   @ApiOperation({ summary: 'Update an RQ resilience assessment' })
   @ApiResponse({ status: 200, description: 'Assessment updated successfully' })
   @ApiResponse({ status: 404, description: 'Assessment not found' })
-  @ApiResponse({ status: 400, description: 'Cannot update published assessment' })
+  @ApiResponse({
+    status: 400,
+    description: 'Cannot update published assessment',
+  })
   async updateAssessment(
     @Param('id') id: string,
     @Body() updateAssessmentDto: UpdateAssessmentDto,
     @Request() req: any,
   ) {
-    return this.rqResilienceService.updateAssessment(id, updateAssessmentDto, req.user);
+    return this.rqResilienceService.updateAssessment(
+      id,
+      updateAssessmentDto,
+      req.user,
+    );
   }
 
   @Delete('assessments/:id')
@@ -111,7 +148,10 @@ export class RQResilienceController {
   @ApiOperation({ summary: 'Delete an RQ resilience assessment' })
   @ApiResponse({ status: 204, description: 'Assessment deleted successfully' })
   @ApiResponse({ status: 404, description: 'Assessment not found' })
-  @ApiResponse({ status: 400, description: 'Cannot delete published assessment' })
+  @ApiResponse({
+    status: 400,
+    description: 'Cannot delete published assessment',
+  })
   async deleteAssessment(@Param('id') id: string, @Request() req: any) {
     await this.rqResilienceService.deleteAssessment(id, req.user);
   }
@@ -120,7 +160,10 @@ export class RQResilienceController {
   @Roles(Role.Admin)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Publish an RQ resilience assessment' })
-  @ApiResponse({ status: 200, description: 'Assessment published successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Assessment published successfully',
+  })
   @ApiResponse({ status: 404, description: 'Assessment not found' })
   @ApiResponse({ status: 400, description: 'Assessment validation failed' })
   async publishAssessment(@Param('id') id: string, @Request() req: any) {
@@ -131,7 +174,10 @@ export class RQResilienceController {
   @Roles(Role.Admin)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Preview an RQ resilience assessment' })
-  @ApiResponse({ status: 200, description: 'Assessment preview retrieved successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Assessment preview retrieved successfully',
+  })
   @ApiResponse({ status: 404, description: 'Assessment not found' })
   async previewAssessment(@Param('id') id: string, @Request() req: any) {
     return this.rqResilienceService.findAssessmentById(id, req.user);
@@ -150,7 +196,11 @@ export class RQResilienceController {
     @Body() createSectionDto: CreateSectionDto,
     @Request() req: any,
   ) {
-    return this.rqResilienceService.createSection(assessmentId, createSectionDto, req.user);
+    return this.rqResilienceService.createSection(
+      assessmentId,
+      createSectionDto,
+      req.user,
+    );
   }
 
   @Patch('sections/:sectionId')
@@ -164,7 +214,11 @@ export class RQResilienceController {
     @Body() updateSectionDto: UpdateSectionDto,
     @Request() req: any,
   ) {
-    return this.rqResilienceService.updateSection(sectionId, updateSectionDto, req.user);
+    return this.rqResilienceService.updateSection(
+      sectionId,
+      updateSectionDto,
+      req.user,
+    );
   }
 
   @Delete('sections/:sectionId')
@@ -173,7 +227,10 @@ export class RQResilienceController {
   @ApiOperation({ summary: 'Delete a section' })
   @ApiResponse({ status: 204, description: 'Section deleted successfully' })
   @ApiResponse({ status: 404, description: 'Section not found' })
-  async deleteSection(@Param('sectionId') sectionId: string, @Request() req: any) {
+  async deleteSection(
+    @Param('sectionId') sectionId: string,
+    @Request() req: any,
+  ) {
     await this.rqResilienceService.deleteSection(sectionId, req.user);
   }
 
@@ -188,7 +245,11 @@ export class RQResilienceController {
     @Body() reorderSectionsDto: ReorderSectionsDto,
     @Request() req: any,
   ) {
-    return this.rqResilienceService.reorderSections(assessmentId, reorderSectionsDto, req.user);
+    return this.rqResilienceService.reorderSections(
+      assessmentId,
+      reorderSectionsDto,
+      req.user,
+    );
   }
 
   // ==================== Question Endpoints ====================
@@ -204,7 +265,11 @@ export class RQResilienceController {
     @Body() createQuestionDto: CreateQuestionDto,
     @Request() req: any,
   ) {
-    return this.rqResilienceService.createQuestion(sectionId, createQuestionDto, req.user);
+    return this.rqResilienceService.createQuestion(
+      sectionId,
+      createQuestionDto,
+      req.user,
+    );
   }
 
   @Patch('questions/:questionId')
@@ -218,7 +283,11 @@ export class RQResilienceController {
     @Body() updateQuestionDto: UpdateQuestionDto,
     @Request() req: any,
   ) {
-    return this.rqResilienceService.updateQuestion(questionId, updateQuestionDto, req.user);
+    return this.rqResilienceService.updateQuestion(
+      questionId,
+      updateQuestionDto,
+      req.user,
+    );
   }
 
   @Delete('questions/:questionId')
@@ -227,7 +296,10 @@ export class RQResilienceController {
   @ApiOperation({ summary: 'Delete a question' })
   @ApiResponse({ status: 204, description: 'Question deleted successfully' })
   @ApiResponse({ status: 404, description: 'Question not found' })
-  async deleteQuestion(@Param('questionId') questionId: string, @Request() req: any) {
+  async deleteQuestion(
+    @Param('questionId') questionId: string,
+    @Request() req: any,
+  ) {
     await this.rqResilienceService.deleteQuestion(questionId, req.user);
   }
 
@@ -242,7 +314,11 @@ export class RQResilienceController {
     @Body() reorderDto: ReorderQuestionsDto,
     @Request() req: any,
   ) {
-    return this.rqResilienceService.reorderQuestions(sectionId, reorderDto, req.user);
+    return this.rqResilienceService.reorderQuestions(
+      sectionId,
+      reorderDto,
+      req.user,
+    );
   }
 
   // ==================== Learner Response Endpoints ====================
@@ -254,8 +330,14 @@ export class RQResilienceController {
   @ApiResponse({ status: 201, description: 'Assessment started successfully' })
   @ApiResponse({ status: 404, description: 'Assessment not found' })
   @ApiResponse({ status: 400, description: 'Assessment not published' })
-  async startAssessment(@Param('assessmentId') assessmentId: string, @Request() req: any) {
-    return this.rqResilienceService.startAssessment(assessmentId, req.user.userId);
+  async startAssessment(
+    @Param('assessmentId') assessmentId: string,
+    @Request() req: any,
+  ) {
+    return this.rqResilienceService.startAssessment(
+      assessmentId,
+      req.user.userId,
+    );
   }
 
   @Post('responses/:responseId/career-stage')
@@ -264,13 +346,20 @@ export class RQResilienceController {
   @ApiOperation({ summary: 'Set career stage for an assessment response' })
   @ApiResponse({ status: 200, description: 'Career stage set successfully' })
   @ApiResponse({ status: 404, description: 'Response not found' })
-  @ApiResponse({ status: 400, description: 'Cannot change career stage after submission' })
+  @ApiResponse({
+    status: 400,
+    description: 'Cannot change career stage after submission',
+  })
   async setCareerStage(
     @Param('responseId') responseId: string,
     @Body() setCareerStageDto: SetCareerStageDto,
     @Request() req: any,
   ) {
-    return this.rqResilienceService.setCareerStage(responseId, req.user.userId, setCareerStageDto);
+    return this.rqResilienceService.setCareerStage(
+      responseId,
+      req.user.userId,
+      setCareerStageDto,
+    );
   }
 
   @Post('responses/:responseId/answers')
@@ -297,11 +386,23 @@ export class RQResilienceController {
   @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Submit an assessment' })
-  @ApiResponse({ status: 200, description: 'Assessment submitted successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Assessment submitted successfully',
+  })
   @ApiResponse({ status: 404, description: 'Response not found' })
-  @ApiResponse({ status: 400, description: 'Validation failed or already submitted' })
-  async submitAssessment(@Param('responseId') responseId: string, @Request() req: any) {
-    return this.rqResilienceService.submitAssessment(responseId, req.user.userId);
+  @ApiResponse({
+    status: 400,
+    description: 'Validation failed or already submitted',
+  })
+  async submitAssessment(
+    @Param('responseId') responseId: string,
+    @Request() req: any,
+  ) {
+    return this.rqResilienceService.submitAssessment(
+      responseId,
+      req.user.userId,
+    );
   }
 
   @Get('responses/:responseId')
@@ -310,7 +411,10 @@ export class RQResilienceController {
   @ApiOperation({ summary: 'Get a response with answers' })
   @ApiResponse({ status: 200, description: 'Response retrieved successfully' })
   @ApiResponse({ status: 404, description: 'Response not found' })
-  async getResponse(@Param('responseId') responseId: string, @Request() req: any) {
+  async getResponse(
+    @Param('responseId') responseId: string,
+    @Request() req: any,
+  ) {
     return this.rqResilienceService.getResponse(responseId, req.user.userId);
   }
 
@@ -319,44 +423,75 @@ export class RQResilienceController {
   @Get('learner/assessments')
   @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Get available assessments for learners (filtered by organization)' })
-  @ApiResponse({ status: 200, description: 'Assessments retrieved successfully' })
+  @ApiOperation({
+    summary:
+      'Get available assessments for learners (filtered by organization)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Assessments retrieved successfully',
+  })
   async getAvailableAssessments(@Request() req: any) {
-    return this.rqResilienceService.getAvailableAssessmentsForLearner(req.user.userId, req.user);
+    return this.rqResilienceService.getAvailableAssessmentsForLearner(
+      req.user.userId,
+      req.user,
+    );
   }
 
   @Get('learner/assessments/:assessmentId/overview')
   @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get assessment overview (RQ model description)' })
-  @ApiResponse({ status: 200, description: 'Assessment overview retrieved successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Assessment overview retrieved successfully',
+  })
   @ApiResponse({ status: 404, description: 'Assessment not found' })
-  async getAssessmentOverview(@Param('assessmentId') assessmentId: string, @Request() req: any) {
-    return this.rqResilienceService.getAssessmentOverview(assessmentId, req.user.userId, req.user);
+  async getAssessmentOverview(
+    @Param('assessmentId') assessmentId: string,
+    @Request() req: any,
+  ) {
+    return this.rqResilienceService.getAssessmentOverview(
+      assessmentId,
+      req.user.userId,
+      req.user,
+    );
   }
 
   @Get('learner/assessments/:assessmentId/response')
   @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Check if user has a response for an assessment (completed or in-progress)' })
-  @ApiResponse({ status: 200, description: 'User response status retrieved successfully' })
-  async getUserResponseForAssessment(@Param('assessmentId') assessmentId: string, @Request() req: any) {
-    const response = await this.rqResilienceService.getUserResponseForAssessment(
-      assessmentId,
-      req.user.userId,
-    );
+  @ApiOperation({
+    summary:
+      'Check if user has a response for an assessment (completed or in-progress)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'User response status retrieved successfully',
+  })
+  async getUserResponseForAssessment(
+    @Param('assessmentId') assessmentId: string,
+    @Request() req: any,
+  ) {
+    const response =
+      await this.rqResilienceService.getUserResponseForAssessment(
+        assessmentId,
+        req.user.userId,
+      );
     return {
       hasResponse: !!response,
-      response: response ? {
-        responseId: response.responseId,
-        status: response.status,
-        startedAt: response.startedAt,
-        submittedAt: response.submittedAt,
-        careerStage: response.careerStage,
-        hasAnswers: response.answers && response.answers.length > 0,
-        answerCount: response.answers ? response.answers.length : 0,
-        isCompleted: response.status === 'completed',
-      } : null,
+      response: response
+        ? {
+            responseId: response.responseId,
+            status: response.status,
+            startedAt: response.startedAt,
+            submittedAt: response.submittedAt,
+            careerStage: response.careerStage,
+            hasAnswers: response.answers && response.answers.length > 0,
+            answerCount: response.answers ? response.answers.length : 0,
+            isCompleted: response.status === 'completed',
+          }
+        : null,
     };
   }
 
@@ -366,40 +501,80 @@ export class RQResilienceController {
   @ApiOperation({ summary: 'Get questions with progress for learner' })
   @ApiResponse({ status: 200, description: 'Questions retrieved successfully' })
   @ApiResponse({ status: 404, description: 'Response not found' })
-  async getQuestionsWithProgress(@Param('responseId') responseId: string, @Request() req: any) {
-    return this.rqResilienceService.getQuestionsWithProgress(responseId, req.user.userId, req.user);
+  async getQuestionsWithProgress(
+    @Param('responseId') responseId: string,
+    @Request() req: any,
+  ) {
+    return this.rqResilienceService.getQuestionsWithProgress(
+      responseId,
+      req.user.userId,
+      req.user,
+    );
   }
 
   @Get('learner/responses/:responseId/results')
   @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get assessment results with domain breakdown' })
-  @ApiResponse({ status: 200, description: 'Results retrieved successfully', type: AssessmentResultsDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Results retrieved successfully',
+    type: AssessmentResultsDto,
+  })
   @ApiResponse({ status: 404, description: 'Response not found' })
   @ApiResponse({ status: 400, description: 'Assessment not completed' })
-  async getAssessmentResults(@Param('responseId') responseId: string, @Request() req: any) {
-    return this.rqResilienceService.getAssessmentResults(responseId, req.user.userId, req.user);
+  async getAssessmentResults(
+    @Param('responseId') responseId: string,
+    @Request() req: any,
+  ) {
+    return this.rqResilienceService.getAssessmentResults(
+      responseId,
+      req.user.userId,
+      req.user,
+    );
   }
 
   @Get('learner/responses/:responseId/scores')
   @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Get domain scores for a completed assessment (same format as submit response)' })
+  @ApiOperation({
+    summary:
+      'Get domain scores for a completed assessment (same format as submit response)',
+  })
   @ApiResponse({ status: 200, description: 'Scores retrieved successfully' })
   @ApiResponse({ status: 404, description: 'Response not found' })
   @ApiResponse({ status: 400, description: 'Assessment not completed' })
-  async getAssessmentScores(@Param('responseId') responseId: string, @Request() req: any) {
-    return this.rqResilienceService.getAssessmentScores(responseId, req.user.userId, req.user);
+  async getAssessmentScores(
+    @Param('responseId') responseId: string,
+    @Request() req: any,
+  ) {
+    return this.rqResilienceService.getAssessmentScores(
+      responseId,
+      req.user.userId,
+      req.user,
+    );
   }
 
   @Get('learner/responses/:responseId/questions-with-answers')
   @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Get all questions with their answers grouped by sections with scores' })
-  @ApiResponse({ status: 200, description: 'Questions with answers retrieved successfully' })
+  @ApiOperation({
+    summary:
+      'Get all questions with their answers grouped by sections with scores',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Questions with answers retrieved successfully',
+  })
   @ApiResponse({ status: 404, description: 'Response not found' })
-  async getQuestionsWithAnswers(@Param('responseId') responseId: string, @Request() req: any) {
-    return this.rqResilienceService.getQuestionsWithAnswers(responseId, req.user.userId, req.user);
+  async getQuestionsWithAnswers(
+    @Param('responseId') responseId: string,
+    @Request() req: any,
+  ) {
+    return this.rqResilienceService.getQuestionsWithAnswers(
+      responseId,
+      req.user.userId,
+      req.user,
+    );
   }
 }
-

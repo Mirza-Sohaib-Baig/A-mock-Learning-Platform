@@ -561,7 +561,9 @@ export class AdminService {
           const userCount = await this.userRepository
             .createQueryBuilder('user')
             .innerJoin('user.userOrganizations', 'userOrg')
-            .where('userOrg.organizationId IN (:...organizationIds)', { organizationIds })
+            .where('userOrg.organizationId IN (:...organizationIds)', {
+              organizationIds,
+            })
             .getCount();
           totalUsers = userCount;
         }
@@ -577,12 +579,12 @@ export class AdminService {
         const organizationIds = TenantFilterUtils.getUserOrganizationIds(user);
 
         if (organizationIds.length > 0) {
-          const courseQuery = this.courseRepository
-            .createQueryBuilder('course');
+          const courseQuery =
+            this.courseRepository.createQueryBuilder('course');
           TenantFilterUtils.getOrganizationQueryBuilderConditions(
             courseQuery,
             user,
-            'course.organizationId'
+            'course.organizationId',
           );
           totalCourses = await courseQuery.getCount();
         }
@@ -651,7 +653,7 @@ export class AdminService {
         TenantFilterUtils.getOrganizationQueryBuilderConditions(
           query,
           user,
-          'course.organizationId'
+          'course.organizationId',
         );
       }
 
@@ -720,7 +722,7 @@ export class AdminService {
         TenantFilterUtils.getOrganizationQueryBuilderConditions(
           query,
           user,
-          'course.organizationId'
+          'course.organizationId',
         );
       }
 
@@ -781,7 +783,7 @@ export class AdminService {
         TenantFilterUtils.getOrganizationQueryBuilderConditions(
           query,
           user,
-          'course.organizationId'
+          'course.organizationId',
         );
       }
 
@@ -874,7 +876,7 @@ export class AdminService {
         TenantFilterUtils.getOrganizationQueryBuilderConditions(
           query,
           user,
-          'course.organizationId'
+          'course.organizationId',
         );
       }
 
@@ -923,7 +925,7 @@ export class AdminService {
         TenantFilterUtils.getOrganizationQueryBuilderConditions(
           query,
           user,
-          'course.organizationId'
+          'course.organizationId',
         );
       }
 
@@ -960,7 +962,7 @@ export class AdminService {
         TenantFilterUtils.getOrganizationQueryBuilderConditions(
           query,
           user,
-          'course.organizationId'
+          'course.organizationId',
         );
       }
 

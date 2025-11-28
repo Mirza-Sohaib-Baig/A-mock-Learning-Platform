@@ -118,7 +118,8 @@ async function main(): Promise<void> {
     },
     {
       title: 'Executive Leadership Masterclass',
-      description: 'Deep dive into high-impact leadership strategies with industry experts.',
+      description:
+        'Deep dive into high-impact leadership strategies with industry experts.',
       type: EventType.GROUP_COACHING,
       hostName: 'Alicia Grant',
       hostRole: HostRole.COMPANY_ADMIN,
@@ -137,7 +138,8 @@ async function main(): Promise<void> {
     },
     {
       title: 'AI in Education Bootcamp',
-      description: 'Hands-on sessions exploring AI tools and best practices for modern classrooms.',
+      description:
+        'Hands-on sessions exploring AI tools and best practices for modern classrooms.',
       type: EventType.WEBINAR,
       hostName: 'Keisha Patel',
       hostRole: HostRole.INSTRUCTOR,
@@ -156,7 +158,8 @@ async function main(): Promise<void> {
     },
     {
       title: 'Wellness Retreat for Team Leaders',
-      description: 'Recharge and learn resilience practices to support your teams effectively.',
+      description:
+        'Recharge and learn resilience practices to support your teams effectively.',
       type: EventType.COACH,
       hostName: 'Luis Hernandez',
       hostRole: HostRole.INSTRUCTOR,
@@ -175,7 +178,8 @@ async function main(): Promise<void> {
     },
     {
       title: 'Global HR Summit 2025',
-      description: 'Explore emerging HR strategies, analytics, and people operations trends with global leaders.',
+      description:
+        'Explore emerging HR strategies, analytics, and people operations trends with global leaders.',
       type: EventType.WEBINAR,
       hostName: 'Nina Alvarez',
       hostRole: HostRole.COMPANY_ADMIN,
@@ -194,7 +198,8 @@ async function main(): Promise<void> {
     },
     {
       title: 'Design Thinking Innovation Lab',
-      description: 'Hands-on onsite workshop guiding teams through ideation, prototyping, and user testing.',
+      description:
+        'Hands-on onsite workshop guiding teams through ideation, prototyping, and user testing.',
       type: EventType.GROUP_COACHING,
       hostName: 'Marco Tanaka',
       hostRole: HostRole.INSTRUCTOR,

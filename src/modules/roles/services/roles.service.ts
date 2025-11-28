@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { Role } from '../entities/role.entity';
@@ -41,7 +45,9 @@ export class RolesService {
       );
       role.permissions = permissions;
     } else if (createRoleDto.permissions) {
-      const permissions = await this.processModulePermissions(createRoleDto.permissions);
+      const permissions = await this.processModulePermissions(
+        createRoleDto.permissions,
+      );
       role.permissions = permissions;
     }
 
@@ -67,7 +73,7 @@ export class RolesService {
     if (search) {
       queryBuilder.where(
         'role.name ILIKE :search OR role.description ILIKE :search',
-        { search: `%${search}%` }
+        { search: `%${search}%` },
       );
     }
 
@@ -85,7 +91,7 @@ export class RolesService {
       .orderBy('role.createdAt', 'DESC')
       .getManyAndCount();
 
-    const formattedRoles = roles.map(role => this.formatRoleResponse(role));
+    const formattedRoles = roles.map((role) => this.formatRoleResponse(role));
 
     return { items: formattedRoles, total };
   }
@@ -111,7 +117,10 @@ export class RolesService {
     return role;
   }
 
-  async update(id: string, updateRoleDto: UpdateRoleDto): Promise<RoleResponseDto> {
+  async update(
+    id: string,
+    updateRoleDto: UpdateRoleDto,
+  ): Promise<RoleResponseDto> {
     const role = await this.roleRepository.findOne({
       where: { id },
       relations: ['permissions'],
@@ -134,7 +143,8 @@ export class RolesService {
 
     // Update basic fields
     if (updateRoleDto.name) role.name = updateRoleDto.name;
-    if (updateRoleDto.description !== undefined) role.description = updateRoleDto.description;
+    if (updateRoleDto.description !== undefined)
+      role.description = updateRoleDto.description;
     if (updateRoleDto.status !== undefined) role.status = updateRoleDto.status;
 
     // Handle permissions
@@ -144,7 +154,9 @@ export class RolesService {
       );
       role.permissions = permissions;
     } else if (updateRoleDto.permissions) {
-      const permissions = await this.processModulePermissions(updateRoleDto.permissions);
+      const permissions = await this.processModulePermissions(
+        updateRoleDto.permissions,
+      );
       role.permissions = permissions;
     }
 
@@ -152,7 +164,10 @@ export class RolesService {
     return this.formatRoleResponse(updatedRole);
   }
 
-  async updateStatus(id: string, updateStatusDto: UpdateRoleStatusDto): Promise<RoleResponseDto> {
+  async updateStatus(
+    id: string,
+    updateStatusDto: UpdateRoleStatusDto,
+  ): Promise<RoleResponseDto> {
     const role = await this.roleRepository.findOne({
       where: { id },
       relations: ['permissions'],
@@ -172,7 +187,7 @@ export class RolesService {
     // First, check if the role exists
     const role = await this.roleRepository.findOne({
       where: { id },
-      relations: ['users', 'permissions']
+      relations: ['users', 'permissions'],
     });
 
     if (!role) {
@@ -182,7 +197,7 @@ export class RolesService {
     // Check if role is assigned to any users
     if (role.users && role.users.length > 0) {
       throw new ConflictException(
-        `Cannot delete role "${role.name}" because it is assigned to ${role.users.length} user(s). Please unassign the role from all users first.`
+        `Cannot delete role "${role.name}" because it is assigned to ${role.users.length} user(s). Please unassign the role from all users first.`,
       );
     }
 
@@ -199,7 +214,9 @@ export class RolesService {
     }
   }
 
-  async exportRolesCsv(exportDto: ExportRolesCsvDto): Promise<{ csvContent: string; filename: string }> {
+  async exportRolesCsv(
+    exportDto: ExportRolesCsvDto,
+  ): Promise<{ csvContent: string; filename: string }> {
     let roles: Role[];
 
     if (exportDto.exportAll === 'all') {
@@ -216,7 +233,9 @@ export class RolesService {
         order: { createdAt: 'DESC' },
       });
     } else {
-      throw new Error('Either exportAll must be "all" or roleIds must be provided');
+      throw new Error(
+        'Either exportAll must be "all" or roleIds must be provided',
+      );
     }
 
     const csvContent = this.generateCsvContent(roles);
@@ -234,10 +253,10 @@ export class RolesService {
       'Status',
       'Created At',
       'Updated At',
-      'Permissions'
+      'Permissions',
     ];
 
-    const rows = roles.map(role => {
+    const rows = roles.map((role) => {
       const permissions = this.formatPermissionsForCsv(role.permissions);
 
       return [
@@ -247,7 +266,7 @@ export class RolesService {
         role.status ? 'Active' : 'Inactive',
         role.createdAt.toISOString(),
         role.updatedAt.toISOString(),
-        this.escapeCsvValue(permissions)
+        this.escapeCsvValue(permissions),
       ];
     });
 
@@ -255,9 +274,9 @@ export class RolesService {
     const csvRows = [headers, ...rows];
 
     // Convert to CSV format
-    return csvRows.map(row =>
-      row.map(cell => `"${cell}"`).join(',')
-    ).join('\n');
+    return csvRows
+      .map((row) => row.map((cell) => `"${cell}"`).join(','))
+      .join('\n');
   }
 
   private formatPermissionsForCsv(permissions: Permission[]): string {
@@ -267,24 +286,26 @@ export class RolesService {
 
     // Group permissions by module and function
     const groupedPermissions = this.groupPermissionsByModule(permissions);
-    
+
     const permissionStrings: string[] = [];
-    
+
     Object.entries(groupedPermissions).forEach(([module, functions]) => {
-      Object.entries(functions as Record<string, any>).forEach(([functionName, actions]) => {
-        const actionList = Object.entries(actions as Record<string, boolean>)
-          .filter(([action, hasPermission]) => hasPermission)
-          .map(([action]) => action)
-          .join(', ');
-        
-        if (actionList) {
-          permissionStrings.push(`${module}.${functionName}: ${actionList}`);
-        }
-      });
+      Object.entries(functions as Record<string, any>).forEach(
+        ([functionName, actions]) => {
+          const actionList = Object.entries(actions as Record<string, boolean>)
+            .filter(([action, hasPermission]) => hasPermission)
+            .map(([action]) => action)
+            .join(', ');
+
+          if (actionList) {
+            permissionStrings.push(`${module}.${functionName}: ${actionList}`);
+          }
+        },
+      );
     });
 
-    return permissionStrings.length > 0 
-      ? permissionStrings.join('; ') 
+    return permissionStrings.length > 0
+      ? permissionStrings.join('; ')
       : 'No permissions assigned';
   }
 
@@ -299,18 +320,28 @@ export class RolesService {
       .trim();
   }
 
-  private async processModulePermissions(modulePermissions: any): Promise<Permission[]> {
+  private async processModulePermissions(
+    modulePermissions: any,
+  ): Promise<Permission[]> {
     const permissionNames: string[] = [];
 
-    Object.entries(modulePermissions).forEach(([module, functions]: [string, any]) => {
-      Object.entries(functions).forEach(([functionName, actions]: [string, any]) => {
-        Object.entries(actions).forEach(([action, hasPermission]: [string, boolean]) => {
-          if (hasPermission) {
-            permissionNames.push(`${action.toLowerCase()}_${functionName.toLowerCase()}`);
-          }
-        });
-      });
-    });
+    Object.entries(modulePermissions).forEach(
+      ([module, functions]: [string, any]) => {
+        Object.entries(functions).forEach(
+          ([functionName, actions]: [string, any]) => {
+            Object.entries(actions).forEach(
+              ([action, hasPermission]: [string, boolean]) => {
+                if (hasPermission) {
+                  permissionNames.push(
+                    `${action.toLowerCase()}_${functionName.toLowerCase()}`,
+                  );
+                }
+              },
+            );
+          },
+        );
+      },
+    );
 
     if (permissionNames.length === 0) {
       return [];
@@ -336,7 +367,7 @@ export class RolesService {
   private groupPermissionsByModule(permissions: Permission[]): any {
     const grouped: any = {};
 
-    permissions.forEach(permission => {
+    permissions.forEach((permission) => {
       if (!grouped[permission.module]) {
         grouped[permission.module] = {};
       }

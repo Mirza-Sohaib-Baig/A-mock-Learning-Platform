@@ -44,4 +44,4 @@ export class ExamRubric {
   @ManyToOne(() => Exam, (exam) => exam.rubrics, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'examId' })
   exam: Exam;
-} 
+}

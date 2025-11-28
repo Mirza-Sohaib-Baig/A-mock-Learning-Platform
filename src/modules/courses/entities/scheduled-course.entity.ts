@@ -71,7 +71,11 @@ export class ScheduledCourse {
     };
   };
 
-  @Column({ type: 'timestamp', nullable: true, name: 'registration_start_date' })
+  @Column({
+    type: 'timestamp',
+    nullable: true,
+    name: 'registration_start_date',
+  })
   registrationStartDate: Date | null;
 
   @Column({ type: 'timestamp', nullable: true, name: 'registration_end_date' })

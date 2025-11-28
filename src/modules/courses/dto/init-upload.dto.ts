@@ -1,10 +1,17 @@
-import { IsString, IsNumber, IsNotEmpty, Min, Max, IsOptional } from 'class-validator';
+import {
+  IsString,
+  IsNumber,
+  IsNotEmpty,
+  Min,
+  Max,
+  IsOptional,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class InitUploadDto {
   @ApiProperty({
     description: 'Name of the file to upload',
-    example: 'lecture-video.mp4'
+    example: 'lecture-video.mp4',
   })
   @IsString()
   @IsNotEmpty()
@@ -12,7 +19,7 @@ export class InitUploadDto {
 
   @ApiProperty({
     description: 'MIME type of the file',
-    example: 'video/mp4'
+    example: 'video/mp4',
   })
   @IsString()
   @IsNotEmpty()
@@ -22,7 +29,7 @@ export class InitUploadDto {
     description: 'Number of chunks the file will be split into',
     example: 5,
     minimum: 1,
-    maximum: 10000
+    maximum: 10000,
   })
   @IsNumber()
   @Min(1)
@@ -32,9 +39,9 @@ export class InitUploadDto {
   @ApiProperty({
     description: 'Optional bucket name (uses default if not provided)',
     example: 'my-course-bucket',
-    required: false
+    required: false,
   })
   @IsOptional()
   @IsString()
   bucketName?: string;
-} 
+}

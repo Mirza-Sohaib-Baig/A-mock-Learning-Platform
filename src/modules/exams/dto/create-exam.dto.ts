@@ -32,7 +32,8 @@ export class CreateExamDto {
   description?: string;
 
   @ApiProperty({
-    description: 'Category of exam (practicum, proctored, practice_assignment, pre_assessment, post_assessment). Pre/Post assessments do not require a subtype.',
+    description:
+      'Category of exam (practicum, proctored, practice_assignment, pre_assessment, post_assessment). Pre/Post assessments do not require a subtype.',
     enum: ExamCategory,
     example: ExamCategory.PRACTICUM,
     required: false,
@@ -42,7 +43,8 @@ export class CreateExamDto {
   examCategory?: ExamCategory;
 
   @ApiProperty({
-    description: 'Subtype of exam (final, midterm, quiz, assignment, practical, project, homework). Required for practicum, proctored, and practice_assignment categories. Not used for pre_assessment or post_assessment.',
+    description:
+      'Subtype of exam (final, midterm, quiz, assignment, practical, project, homework). Required for practicum, proctored, and practice_assignment categories. Not used for pre_assessment or post_assessment.',
     enum: ExamSubtype,
     example: ExamSubtype.FINAL,
     required: false,

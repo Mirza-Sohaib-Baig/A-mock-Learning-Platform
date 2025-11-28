@@ -43,7 +43,11 @@ export class CourseEnrollment {
   })
   enrollmentStatus: EnrollmentStatus;
 
-  @Column({ type: 'timestamp', name: 'enrollment_date', default: () => 'now()' })
+  @Column({
+    type: 'timestamp',
+    name: 'enrollment_date',
+    default: () => 'now()',
+  })
   enrollmentDate: Date;
 
   @Column({ type: 'timestamp', name: 'completion_date', nullable: true })

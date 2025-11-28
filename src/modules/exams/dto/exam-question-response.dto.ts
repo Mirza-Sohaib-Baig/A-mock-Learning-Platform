@@ -16,7 +16,21 @@ export class ExamQuestionResponseDto {
   @ApiProperty({
     description: 'Type of question',
     example: 'multiple_choice',
-    enum: ['multiple_choice', 'true_false', 'essay', 'short_answer', 'matching', 'fill_in_the_blank', 'numerical', 'likert_scale', 'ranking', 'rating', 'single_choice', 'text', 'long_text'],
+    enum: [
+      'multiple_choice',
+      'true_false',
+      'essay',
+      'short_answer',
+      'matching',
+      'fill_in_the_blank',
+      'numerical',
+      'likert_scale',
+      'ranking',
+      'rating',
+      'single_choice',
+      'text',
+      'long_text',
+    ],
   })
   questionType: string;
 
@@ -26,7 +40,7 @@ export class ExamQuestionResponseDto {
       { id: 'a', text: 'list = {1, 2, 3}' },
       { id: 'b', text: 'list = [1, 2, 3]' },
       { id: 'c', text: 'list = (1, 2, 3)' },
-      { id: 'd', text: 'list = <1, 2, 3>' }
+      { id: 'd', text: 'list = <1, 2, 3>' },
     ],
   })
   options?: any;
@@ -50,7 +64,7 @@ export class ExamQuestionResponseDto {
   isRequired: boolean;
 
   @ApiProperty({
-    description: 'User\'s current answer (if any)',
+    description: "User's current answer (if any)",
     example: 'option_b',
     required: false,
   })
@@ -123,4 +137,3 @@ export class ExamSessionResponseDto {
     canSubmit: boolean;
   };
 }
-

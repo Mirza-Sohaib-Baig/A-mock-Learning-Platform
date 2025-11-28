@@ -62,4 +62,3 @@ export class RQAssessmentQuestion {
   @OneToMany(() => RQAssessmentAnswer, (answer) => answer.question)
   answers: RQAssessmentAnswer[];
 }
-

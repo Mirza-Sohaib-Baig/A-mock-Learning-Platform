@@ -17,11 +17,10 @@ import { ThrottlerGuard } from '@nestjs/throttler';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 
 async function bootstrap() {
-
   const app = await NestFactory.create(AppModule);
 
-  // const app = await NestFactory.create(AppModule, 
-  //   process.env.NODE_ENV !== 'development' 
+  // const app = await NestFactory.create(AppModule,
+  //   process.env.NODE_ENV !== 'development'
   //     ? {
   //         logger: WinstonModule.createLogger({
   //           transports: [
@@ -78,24 +77,39 @@ async function bootstrap() {
   );
 
   // Serve static files from uploads directory
-  app.use('/api/uploads', express.static(join(process.cwd(), 'uploads'), {
-    setHeaders: (res, path) => {
-      // Set proper headers for images
-      if (path.endsWith('.jpg') || path.endsWith('.jpeg') || path.endsWith('.png') || path.endsWith('.gif')) {
-        res.setHeader('Content-Type', 'image/jpeg');
-        res.setHeader('Cache-Control', 'public, max-age=31536000');
-        res.setHeader('Access-Control-Allow-Origin', '*');
-      }
-      // Set proper headers for documents
-      if (path.endsWith('.pdf') || path.endsWith('.doc') || path.endsWith('.docx')) {
-        res.setHeader('Content-Type', 'application/octet-stream');
-        res.setHeader('Content-Disposition', 'inline');
-        res.setHeader('Cache-Control', 'public, max-age=31536000');
-        res.setHeader('Access-Control-Allow-Origin', '*');
-      }
-    }
-  }));
-  console.log('📁 Static files configured for:', join(process.cwd(), 'uploads'));
+  app.use(
+    '/api/uploads',
+    express.static(join(process.cwd(), 'uploads'), {
+      setHeaders: (res, path) => {
+        // Set proper headers for images
+        if (
+          path.endsWith('.jpg') ||
+          path.endsWith('.jpeg') ||
+          path.endsWith('.png') ||
+          path.endsWith('.gif')
+        ) {
+          res.setHeader('Content-Type', 'image/jpeg');
+          res.setHeader('Cache-Control', 'public, max-age=31536000');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+        }
+        // Set proper headers for documents
+        if (
+          path.endsWith('.pdf') ||
+          path.endsWith('.doc') ||
+          path.endsWith('.docx')
+        ) {
+          res.setHeader('Content-Type', 'application/octet-stream');
+          res.setHeader('Content-Disposition', 'inline');
+          res.setHeader('Cache-Control', 'public, max-age=31536000');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+        }
+      },
+    }),
+  );
+  console.log(
+    '📁 Static files configured for:',
+    join(process.cwd(), 'uploads'),
+  );
 
   const reflector = app.get(Reflector);
   app.setGlobalPrefix('api');

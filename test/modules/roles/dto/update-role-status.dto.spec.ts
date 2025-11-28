@@ -41,4 +41,4 @@ describe('UpdateRoleStatusDto', () => {
       expect(dto).toHaveProperty('status');
     });
   });
-}); 
+});

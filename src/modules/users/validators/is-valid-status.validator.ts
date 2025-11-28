@@ -1,4 +1,8 @@
-import { ValidatorConstraint, ValidatorConstraintInterface, ValidationArguments } from 'class-validator';
+import {
+  ValidatorConstraint,
+  ValidatorConstraintInterface,
+  ValidationArguments,
+} from 'class-validator';
 
 @ValidatorConstraint({ name: 'isValidStatus', async: false })
 export class IsValidStatus implements ValidatorConstraintInterface {
@@ -6,12 +10,17 @@ export class IsValidStatus implements ValidatorConstraintInterface {
     if (value === undefined || value === null) {
       return true; // Allow undefined/null for optional fields
     }
-    
+
     // Accept both string and number values
-    if (value === 'active' || value === 'inactive' || value === 1 || value === 0) {
+    if (
+      value === 'active' ||
+      value === 'inactive' ||
+      value === 1 ||
+      value === 0
+    ) {
       return true;
     }
-    
+
     return false;
   }
 
@@ -19,15 +28,3 @@ export class IsValidStatus implements ValidatorConstraintInterface {
     return 'Status must be one of: active, inactive, 1, or 0';
   }
 }
-
-
-
-
-
-
-
-
-
-
-
-

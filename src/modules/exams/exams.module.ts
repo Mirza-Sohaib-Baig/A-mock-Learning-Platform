@@ -9,6 +9,7 @@ import { ExamRubric } from './entities/exam-rubric.entity';
 import { ExamTimeslot } from './entities/exam-timeslot.entity';
 import { ExamBooking } from './entities/exam-booking.entity';
 import { ExamInstance } from './entities/exam-instance.entity';
+import { ExamAttempt } from './entities/exam-attempt.entity';
 import { CourseProgress } from '../learner/resources/entities/course-progress.entity';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
 import { QuestionLibraryModule } from '../question-library/question-library.module';
@@ -22,6 +23,7 @@ import { QuestionLibraryModule } from '../question-library/question-library.modu
       ExamTimeslot,
       ExamBooking,
       ExamInstance,
+      ExamAttempt,
       CourseProgress,
       CourseEnrollment,
     ]),

@@ -3,11 +3,11 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 
 export class UpdateUserStatusDto {
-  @ApiProperty({ 
-    example: 1, 
-    description: 'User status (1=active, 0=inactive)', 
+  @ApiProperty({
+    example: 1,
+    description: 'User status (1=active, 0=inactive)',
     enum: [0, 1],
-    required: true 
+    required: true,
   })
   @IsIn([0, 1])
   @Transform(({ value }) => {
@@ -16,4 +16,4 @@ export class UpdateUserStatusDto {
     return value;
   })
   status: number;
-} 
+}

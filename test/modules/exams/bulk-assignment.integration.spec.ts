@@ -3,11 +3,18 @@ import { INestApplication } from '@nestjs/common';
 import * as request from 'supertest';
 import { AppModule } from '../../../src/app.module';
 import { DataSource } from 'typeorm';
-import { Exam, ExamType, ExamStatus } from '../../../src/modules/exams/entities/exam.entity';
+import {
+  Exam,
+  ExamType,
+  ExamStatus,
+} from '../../../src/modules/exams/entities/exam.entity';
 import { ExamTimeslot } from '../../../src/modules/exams/entities/exam-timeslot.entity';
 import { User } from '../../../src/modules/users/entities/user.entity';
 import { Course } from '../../../src/modules/courses/entities/course.entity';
-import { CourseEnrollment, EnrollmentStatus } from '../../../src/modules/courses/entities/course-enrollment.entity';
+import {
+  CourseEnrollment,
+  EnrollmentStatus,
+} from '../../../src/modules/courses/entities/course-enrollment.entity';
 import { Role } from '../../../src/common/enums/role.enum';
 
 describe('Bulk Exam Assignment (e2e)', () => {
@@ -45,7 +52,7 @@ describe('Bulk Exam Assignment (e2e)', () => {
       .post('/auth/login')
       .send({
         email: 'admin@test.com',
-        password: 'password123'
+        password: 'password123',
       });
 
     adminToken = adminResponse.body.access_token;
@@ -85,7 +92,7 @@ describe('Bulk Exam Assignment (e2e)', () => {
       courseId,
       userId: student1Id,
       enrollmentStatus: EnrollmentStatus.ENROLLED,
-      enrollmentDate: new Date()
+      enrollmentDate: new Date(),
     });
     await dataSource.getRepository(CourseEnrollment).save(enrollment1);
 
@@ -93,7 +100,7 @@ describe('Bulk Exam Assignment (e2e)', () => {
       courseId,
       userId: student2Id,
       enrollmentStatus: EnrollmentStatus.ENROLLED,
-      enrollmentDate: new Date()
+      enrollmentDate: new Date(),
     });
     await dataSource.getRepository(CourseEnrollment).save(enrollment2);
 
@@ -106,7 +113,7 @@ describe('Bulk Exam Assignment (e2e)', () => {
       examType: ExamType.PROCTORED,
       status: ExamStatus.PUBLISHED,
       duration: 60,
-      maxAttempts: 1
+      maxAttempts: 1,
     });
     await dataSource.getRepository(Exam).save(exam1);
     exam1Id = exam1.examId;
@@ -119,7 +126,7 @@ describe('Bulk Exam Assignment (e2e)', () => {
       examType: ExamType.PROCTORED,
       status: ExamStatus.PUBLISHED,
       duration: 90,
-      maxAttempts: 1
+      maxAttempts: 1,
     });
     await dataSource.getRepository(Exam).save(exam2);
     exam2Id = exam2.examId;
@@ -132,7 +139,7 @@ describe('Bulk Exam Assignment (e2e)', () => {
       startTime: '10:00',
       endTime: '11:00',
       maxCapacity: 10,
-      currentBookings: 0
+      currentBookings: 0,
     });
     await dataSource.getRepository(ExamTimeslot).save(timeslot1);
     timeslot1Id = timeslot1.timeslotId;
@@ -156,12 +163,9 @@ describe('Bulk Exam Assignment (e2e)', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           studentIds: [student1Id, student2Id],
-          exams: [
-            { examId: exam1Id },
-            { examId: exam2Id }
-          ],
+          exams: [{ examId: exam1Id }, { examId: exam2Id }],
           courseId,
-          notes: 'Test bulk assignment'
+          notes: 'Test bulk assignment',
         })
         .expect(201);
 
@@ -179,7 +183,7 @@ describe('Bulk Exam Assignment (e2e)', () => {
         .send({
           studentIds: [student1Id],
           exams: [{ examId: exam1Id }],
-          courseId
+          courseId,
         });
 
       // Try to assign again (should fail for student1, succeed for student2)
@@ -189,7 +193,7 @@ describe('Bulk Exam Assignment (e2e)', () => {
         .send({
           studentIds: [student1Id, student2Id],
           exams: [{ examId: exam1Id }],
-          courseId
+          courseId,
         })
         .expect(201);
 
@@ -208,7 +212,7 @@ describe('Bulk Exam Assignment (e2e)', () => {
           examId: exam1Id,
           studentIds: [student1Id, student2Id],
           courseId,
-          notes: 'Test student assignment'
+          notes: 'Test student assignment',
         })
         .expect(201);
 
@@ -224,12 +228,9 @@ describe('Bulk Exam Assignment (e2e)', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           studentId: student1Id,
-          exams: [
-            { examId: exam1Id },
-            { examId: exam2Id }
-          ],
+          exams: [{ examId: exam1Id }, { examId: exam2Id }],
           courseId,
-          notes: 'Test exam assignment to student'
+          notes: 'Test exam assignment to student',
         })
         .expect(201);
 
@@ -246,7 +247,7 @@ describe('Bulk Exam Assignment (e2e)', () => {
         .send({
           studentIds: ['invalid-uuid'],
           exams: [{ examId: exam1Id }],
-          courseId
+          courseId,
         })
         .expect(400);
     });
@@ -268,12 +269,14 @@ describe('Bulk Exam Assignment (e2e)', () => {
         .send({
           studentIds: [unenrolledStudent.userId],
           exams: [{ examId: exam1Id }],
-          courseId
+          courseId,
         })
         .expect(400);
 
       // Cleanup
-      await dataSource.getRepository(User).delete({ userId: unenrolledStudent.userId });
+      await dataSource
+        .getRepository(User)
+        .delete({ userId: unenrolledStudent.userId });
     });
 
     it('should return 404 for non-existent exam', async () => {
@@ -283,7 +286,7 @@ describe('Bulk Exam Assignment (e2e)', () => {
         .send({
           studentIds: [student1Id],
           exams: [{ examId: 'non-existent-exam' }],
-          courseId
+          courseId,
         })
         .expect(400);
     });

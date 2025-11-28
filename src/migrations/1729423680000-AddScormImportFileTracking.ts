@@ -44,4 +44,3 @@ export class AddScormImportFileTracking1729423680000
     await queryRunner.dropColumn('scorm_imports', 'total_files');
   }
 }
-

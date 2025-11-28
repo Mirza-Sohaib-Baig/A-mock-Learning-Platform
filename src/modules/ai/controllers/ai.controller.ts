@@ -42,7 +42,8 @@ export class AiController {
   @Throttle({ default: { ttl: 60000, limit: 10 } }) // 10 requests per minute
   @ApiOperation({
     summary: 'Generate AI-powered question suggestions',
-    description: 'Generate relevant questions for a course using OpenAI API. Rate limited to 10 requests per minute.',
+    description:
+      'Generate relevant questions for a course using OpenAI API. Rate limited to 10 requests per minute.',
   })
   @ApiBody({
     type: GenerateQuestionsDto,
@@ -80,7 +81,8 @@ export class AiController {
         value: {
           suggestions: [
             {
-              question: 'What is the primary purpose of CS101 - Introduction to Computer Science?',
+              question:
+                'What is the primary purpose of CS101 - Introduction to Computer Science?',
               options: {
                 A: 'To teach basic concepts',
                 B: 'To provide advanced knowledge',
@@ -88,12 +90,14 @@ export class AiController {
                 D: 'To develop practical skills',
               },
               correctAnswer: 'A',
-              explanation: 'This course focuses on fundamental concepts and principles.',
+              explanation:
+                'This course focuses on fundamental concepts and principles.',
               difficulty: 'easy',
               category: 'general',
             },
             {
-              question: 'Which programming paradigms emphasize data and functions that operate on that data?',
+              question:
+                'Which programming paradigms emphasize data and functions that operate on that data?',
               options: {
                 A: 'Procedural programming',
                 B: 'Object-oriented programming',
@@ -101,7 +105,8 @@ export class AiController {
                 D: 'Event-driven programming',
               },
               correctAnswer: ['B', 'C'],
-              explanation: 'Both object-oriented and functional programming emphasize data and functions that operate on that data.',
+              explanation:
+                'Both object-oriented and functional programming emphasize data and functions that operate on that data.',
               difficulty: 'medium',
               category: 'programming',
             },
@@ -115,17 +120,19 @@ export class AiController {
     description: 'Unauthorized - Invalid or missing JWT token',
   })
   @ApiTooManyRequestsResponse({
-    description: 'Too Many Requests - Rate limit exceeded (10 requests per minute)',
+    description:
+      'Too Many Requests - Rate limit exceeded (10 requests per minute)',
   })
   @ApiInternalServerErrorResponse({
-    description: 'Internal Server Error - OpenAI API error or processing failure',
+    description:
+      'Internal Server Error - OpenAI API error or processing failure',
   })
   async generateQuestions(
     @Body(new ValidationPipe({ transform: true })) dto: GenerateQuestionsDto,
     @Request() req: any,
   ): Promise<GenerateQuestionsResponseDto> {
     const userId = req.user?.userId;
-    
+
     if (!userId) {
       throw new Error('User ID not found in request');
     }
@@ -165,4 +172,4 @@ export class AiController {
   async healthCheck() {
     return await this.aiService.healthCheck();
   }
-} 
+}

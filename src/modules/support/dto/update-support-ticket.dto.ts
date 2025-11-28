@@ -1,5 +1,8 @@
 import { IsString, IsOptional, IsEnum, MaxLength } from 'class-validator';
-import { SupportTicketStatus, SupportTicketPriority } from '../entities/support-ticket.entity';
+import {
+  SupportTicketStatus,
+  SupportTicketPriority,
+} from '../entities/support-ticket.entity';
 
 export class UpdateSupportTicketDto {
   @IsOptional()
@@ -23,4 +26,3 @@ export class UpdateSupportTicketDto {
   @IsString()
   assignedTo?: string;
 }
-

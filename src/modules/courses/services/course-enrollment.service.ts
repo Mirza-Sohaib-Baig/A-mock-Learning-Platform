@@ -1,7 +1,14 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
-import { CourseEnrollment, EnrollmentStatus } from '../entities/course-enrollment.entity';
+import {
+  CourseEnrollment,
+  EnrollmentStatus,
+} from '../entities/course-enrollment.entity';
 import { Course } from '../entities/course.entity';
 import { User } from '../../users/entities/user.entity';
 
@@ -19,7 +26,10 @@ export class CourseEnrollmentService {
   /**
    * Enroll a single student in a course
    */
-  async enrollStudent(courseId: string, userId: string): Promise<CourseEnrollment> {
+  async enrollStudent(
+    courseId: string,
+    userId: string,
+  ): Promise<CourseEnrollment> {
     // Check if course exists
     const course = await this.courseRepository.findOne({ where: { courseId } });
     if (!course) {
@@ -34,7 +44,7 @@ export class CourseEnrollmentService {
 
     // Check if already enrolled
     const existingEnrollment = await this.enrollmentRepository.findOne({
-      where: { courseId, userId }
+      where: { courseId, userId },
     });
 
     if (existingEnrollment) {
@@ -45,7 +55,9 @@ export class CourseEnrollmentService {
         existingEnrollment.progressPercentage = 0;
         return await this.enrollmentRepository.save(existingEnrollment);
       } else {
-        throw new ConflictException(`User ${userId} is already enrolled in course ${courseId}`);
+        throw new ConflictException(
+          `User ${userId} is already enrolled in course ${courseId}`,
+        );
       }
     }
 
@@ -64,7 +76,10 @@ export class CourseEnrollmentService {
   /**
    * Enroll multiple students in a course
    */
-  async enrollStudents(courseId: string, userIds: string[]): Promise<CourseEnrollment[]> {
+  async enrollStudents(
+    courseId: string,
+    userIds: string[],
+  ): Promise<CourseEnrollment[]> {
     // Check if course exists
     const course = await this.courseRepository.findOne({ where: { courseId } });
     if (!course) {
@@ -72,20 +87,24 @@ export class CourseEnrollmentService {
     }
 
     // Check if all users exist
-    const users = await this.userRepository.find({ where: { userId: In(userIds) } });
+    const users = await this.userRepository.find({
+      where: { userId: In(userIds) },
+    });
     if (users.length !== userIds.length) {
-      const foundUserIds = users.map(u => u.userId);
-      const missingUserIds = userIds.filter(id => !foundUserIds.includes(id));
-      throw new NotFoundException(`Users not found: ${missingUserIds.join(', ')}`);
+      const foundUserIds = users.map((u) => u.userId);
+      const missingUserIds = userIds.filter((id) => !foundUserIds.includes(id));
+      throw new NotFoundException(
+        `Users not found: ${missingUserIds.join(', ')}`,
+      );
     }
 
     // Check existing enrollments
     const existingEnrollments = await this.enrollmentRepository.find({
-      where: { courseId, userId: In(userIds) }
+      where: { courseId, userId: In(userIds) },
     });
 
-    const existingUserIds = existingEnrollments.map(e => e.userId);
-    const newUserIds = userIds.filter(id => !existingUserIds.includes(id));
+    const existingUserIds = existingEnrollments.map((e) => e.userId);
+    const newUserIds = userIds.filter((id) => !existingUserIds.includes(id));
 
     const enrollments: CourseEnrollment[] = [];
 
@@ -118,20 +137,22 @@ export class CourseEnrollmentService {
    * Update enrollment status
    */
   async updateEnrollmentStatus(
-    courseId: string, 
-    userId: string, 
-    status: EnrollmentStatus
+    courseId: string,
+    userId: string,
+    status: EnrollmentStatus,
   ): Promise<CourseEnrollment> {
     const enrollment = await this.enrollmentRepository.findOne({
-      where: { courseId, userId }
+      where: { courseId, userId },
     });
 
     if (!enrollment) {
-      throw new NotFoundException(`Enrollment not found for course ${courseId} and user ${userId}`);
+      throw new NotFoundException(
+        `Enrollment not found for course ${courseId} and user ${userId}`,
+      );
     }
 
     enrollment.enrollmentStatus = status;
-    
+
     if (status === EnrollmentStatus.COMPLETED) {
       enrollment.completionDate = new Date();
       enrollment.progressPercentage = 100;
@@ -147,7 +168,7 @@ export class CourseEnrollmentService {
     return await this.enrollmentRepository.find({
       where: { courseId },
       relations: ['user'],
-      order: { enrollmentDate: 'ASC' }
+      order: { enrollmentDate: 'ASC' },
     });
   }
 
@@ -158,7 +179,7 @@ export class CourseEnrollmentService {
     return await this.enrollmentRepository.find({
       where: { userId },
       relations: ['course'],
-      order: { enrollmentDate: 'DESC' }
+      order: { enrollmentDate: 'DESC' },
     });
   }
 
@@ -167,11 +188,14 @@ export class CourseEnrollmentService {
    */
   async isUserEnrolled(courseId: string, userId: string): Promise<boolean> {
     const enrollment = await this.enrollmentRepository.findOne({
-      where: { 
-        courseId, 
-        userId, 
-        enrollmentStatus: In([EnrollmentStatus.ENROLLED, EnrollmentStatus.COMPLETED]) 
-      }
+      where: {
+        courseId,
+        userId,
+        enrollmentStatus: In([
+          EnrollmentStatus.ENROLLED,
+          EnrollmentStatus.COMPLETED,
+        ]),
+      },
     });
     return !!enrollment;
   }
@@ -181,10 +205,13 @@ export class CourseEnrollmentService {
    */
   async getCourseEnrollmentCount(courseId: string): Promise<number> {
     return await this.enrollmentRepository.count({
-      where: { 
-        courseId, 
-        enrollmentStatus: In([EnrollmentStatus.ENROLLED, EnrollmentStatus.COMPLETED]) 
-      }
+      where: {
+        courseId,
+        enrollmentStatus: In([
+          EnrollmentStatus.ENROLLED,
+          EnrollmentStatus.COMPLETED,
+        ]),
+      },
     });
   }
 
@@ -193,11 +220,13 @@ export class CourseEnrollmentService {
    */
   async dropStudent(courseId: string, userId: string): Promise<void> {
     const enrollment = await this.enrollmentRepository.findOne({
-      where: { courseId, userId }
+      where: { courseId, userId },
     });
 
     if (!enrollment) {
-      throw new NotFoundException(`Enrollment not found for course ${courseId} and user ${userId}`);
+      throw new NotFoundException(
+        `Enrollment not found for course ${courseId} and user ${userId}`,
+      );
     }
 
     enrollment.enrollmentStatus = EnrollmentStatus.DROPPED;

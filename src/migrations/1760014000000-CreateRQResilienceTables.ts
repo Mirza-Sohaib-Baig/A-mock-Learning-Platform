@@ -1,10 +1,11 @@
-import { MigrationInterface, QueryRunner } from "typeorm";
+import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateRQResilienceTables1760014000000 implements MigrationInterface {
-
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        // Create RQ Resilience Assessment table
-        await queryRunner.query(`
+export class CreateRQResilienceTables1760014000000
+  implements MigrationInterface
+{
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    // Create RQ Resilience Assessment table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "rq_resilience_assessment" (
                 "assessment_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "title" character varying(255) NOT NULL,
@@ -22,13 +23,19 @@ export class CreateRQResilienceTables1760014000000 implements MigrationInterface
             )
         `);
 
-        // Create indexes for RQ Resilience Assessment
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "rq_assessment_course_id_idx" ON "rq_resilience_assessment" ("course_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "rq_assessment_org_id_idx" ON "rq_resilience_assessment" ("organization_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "rq_assessment_status_idx" ON "rq_resilience_assessment" ("status")`);
+    // Create indexes for RQ Resilience Assessment
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "rq_assessment_course_id_idx" ON "rq_resilience_assessment" ("course_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "rq_assessment_org_id_idx" ON "rq_resilience_assessment" ("organization_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "rq_assessment_status_idx" ON "rq_resilience_assessment" ("status")`,
+    );
 
-        // Create RQ Assessment Section table
-        await queryRunner.query(`
+    // Create RQ Assessment Section table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "rq_assessment_section" (
                 "section_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "assessment_id" uuid NOT NULL,
@@ -41,12 +48,16 @@ export class CreateRQResilienceTables1760014000000 implements MigrationInterface
             )
         `);
 
-        // Create indexes for RQ Assessment Section
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "rq_section_assessment_id_idx" ON "rq_assessment_section" ("assessment_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "rq_section_order_idx" ON "rq_assessment_section" ("order")`);
+    // Create indexes for RQ Assessment Section
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "rq_section_assessment_id_idx" ON "rq_assessment_section" ("assessment_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "rq_section_order_idx" ON "rq_assessment_section" ("order")`,
+    );
 
-        // Create RQ Assessment Question table
-        await queryRunner.query(`
+    // Create RQ Assessment Question table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "rq_assessment_question" (
                 "question_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "section_id" uuid NOT NULL,
@@ -62,13 +73,19 @@ export class CreateRQResilienceTables1760014000000 implements MigrationInterface
             )
         `);
 
-        // Create indexes for RQ Assessment Question
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "rq_question_section_id_idx" ON "rq_assessment_question" ("section_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "rq_question_order_idx" ON "rq_assessment_question" ("order")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "rq_question_type_idx" ON "rq_assessment_question" ("question_type")`);
+    // Create indexes for RQ Assessment Question
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "rq_question_section_id_idx" ON "rq_assessment_question" ("section_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "rq_question_order_idx" ON "rq_assessment_question" ("order")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "rq_question_type_idx" ON "rq_assessment_question" ("question_type")`,
+    );
 
-        // Create RQ Assessment Response table
-        await queryRunner.query(`
+    // Create RQ Assessment Response table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "rq_assessment_response" (
                 "response_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "assessment_id" uuid NOT NULL,
@@ -82,13 +99,19 @@ export class CreateRQResilienceTables1760014000000 implements MigrationInterface
             )
         `);
 
-        // Create indexes for RQ Assessment Response
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "rq_response_assessment_id_idx" ON "rq_assessment_response" ("assessment_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "rq_response_user_id_idx" ON "rq_assessment_response" ("user_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "rq_response_status_idx" ON "rq_assessment_response" ("status")`);
+    // Create indexes for RQ Assessment Response
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "rq_response_assessment_id_idx" ON "rq_assessment_response" ("assessment_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "rq_response_user_id_idx" ON "rq_assessment_response" ("user_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "rq_response_status_idx" ON "rq_assessment_response" ("status")`,
+    );
 
-        // Create RQ Assessment Answer table
-        await queryRunner.query(`
+    // Create RQ Assessment Answer table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "rq_assessment_answer" (
                 "answer_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "response_id" uuid NOT NULL,
@@ -100,12 +123,16 @@ export class CreateRQResilienceTables1760014000000 implements MigrationInterface
             )
         `);
 
-        // Create indexes for RQ Assessment Answer
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "rq_answer_response_id_idx" ON "rq_assessment_answer" ("response_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "rq_answer_question_id_idx" ON "rq_assessment_answer" ("question_id")`);
+    // Create indexes for RQ Assessment Answer
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "rq_answer_response_id_idx" ON "rq_assessment_answer" ("response_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "rq_answer_question_id_idx" ON "rq_assessment_answer" ("question_id")`,
+    );
 
-        // Add foreign key constraints
-        await queryRunner.query(`
+    // Add foreign key constraints
+    await queryRunner.query(`
             DO $$
             BEGIN
                 IF NOT EXISTS (
@@ -120,7 +147,7 @@ export class CreateRQResilienceTables1760014000000 implements MigrationInterface
             END $$;
         `);
 
-        await queryRunner.query(`
+    await queryRunner.query(`
             DO $$
             BEGIN
                 IF NOT EXISTS (
@@ -135,7 +162,7 @@ export class CreateRQResilienceTables1760014000000 implements MigrationInterface
             END $$;
         `);
 
-        await queryRunner.query(`
+    await queryRunner.query(`
             DO $$
             BEGIN
                 IF NOT EXISTS (
@@ -150,7 +177,7 @@ export class CreateRQResilienceTables1760014000000 implements MigrationInterface
             END $$;
         `);
 
-        await queryRunner.query(`
+    await queryRunner.query(`
             DO $$
             BEGIN
                 IF NOT EXISTS (
@@ -165,7 +192,7 @@ export class CreateRQResilienceTables1760014000000 implements MigrationInterface
             END $$;
         `);
 
-        await queryRunner.query(`
+    await queryRunner.query(`
             DO $$
             BEGIN
                 IF NOT EXISTS (
@@ -180,7 +207,7 @@ export class CreateRQResilienceTables1760014000000 implements MigrationInterface
             END $$;
         `);
 
-        await queryRunner.query(`
+    await queryRunner.query(`
             DO $$
             BEGIN
                 IF NOT EXISTS (
@@ -195,7 +222,7 @@ export class CreateRQResilienceTables1760014000000 implements MigrationInterface
             END $$;
         `);
 
-        await queryRunner.query(`
+    await queryRunner.query(`
             DO $$
             BEGIN
                 IF NOT EXISTS (
@@ -210,7 +237,7 @@ export class CreateRQResilienceTables1760014000000 implements MigrationInterface
             END $$;
         `);
 
-        await queryRunner.query(`
+    await queryRunner.query(`
             DO $$
             BEGIN
                 IF NOT EXISTS (
@@ -225,7 +252,7 @@ export class CreateRQResilienceTables1760014000000 implements MigrationInterface
             END $$;
         `);
 
-        await queryRunner.query(`
+    await queryRunner.query(`
             DO $$
             BEGIN
                 IF NOT EXISTS (
@@ -239,42 +266,66 @@ export class CreateRQResilienceTables1760014000000 implements MigrationInterface
                 END IF;
             END $$;
         `);
-    }
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        // Drop foreign key constraints
-        await queryRunner.query(`ALTER TABLE "rq_assessment_answer" DROP CONSTRAINT IF EXISTS "rq_answer_question_id_fkey"`);
-        await queryRunner.query(`ALTER TABLE "rq_assessment_answer" DROP CONSTRAINT IF EXISTS "rq_answer_response_id_fkey"`);
-        await queryRunner.query(`ALTER TABLE "rq_assessment_response" DROP CONSTRAINT IF EXISTS "rq_response_user_id_fkey"`);
-        await queryRunner.query(`ALTER TABLE "rq_assessment_response" DROP CONSTRAINT IF EXISTS "rq_response_assessment_id_fkey"`);
-        await queryRunner.query(`ALTER TABLE "rq_assessment_question" DROP CONSTRAINT IF EXISTS "rq_question_section_id_fkey"`);
-        await queryRunner.query(`ALTER TABLE "rq_assessment_section" DROP CONSTRAINT IF EXISTS "rq_section_assessment_id_fkey"`);
-        await queryRunner.query(`ALTER TABLE "rq_resilience_assessment" DROP CONSTRAINT IF EXISTS "rq_assessment_created_by_fkey"`);
-        await queryRunner.query(`ALTER TABLE "rq_resilience_assessment" DROP CONSTRAINT IF EXISTS "rq_assessment_org_id_fkey"`);
-        await queryRunner.query(`ALTER TABLE "rq_resilience_assessment" DROP CONSTRAINT IF EXISTS "rq_assessment_course_id_fkey"`);
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    // Drop foreign key constraints
+    await queryRunner.query(
+      `ALTER TABLE "rq_assessment_answer" DROP CONSTRAINT IF EXISTS "rq_answer_question_id_fkey"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "rq_assessment_answer" DROP CONSTRAINT IF EXISTS "rq_answer_response_id_fkey"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "rq_assessment_response" DROP CONSTRAINT IF EXISTS "rq_response_user_id_fkey"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "rq_assessment_response" DROP CONSTRAINT IF EXISTS "rq_response_assessment_id_fkey"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "rq_assessment_question" DROP CONSTRAINT IF EXISTS "rq_question_section_id_fkey"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "rq_assessment_section" DROP CONSTRAINT IF EXISTS "rq_section_assessment_id_fkey"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "rq_resilience_assessment" DROP CONSTRAINT IF EXISTS "rq_assessment_created_by_fkey"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "rq_resilience_assessment" DROP CONSTRAINT IF EXISTS "rq_assessment_org_id_fkey"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "rq_resilience_assessment" DROP CONSTRAINT IF EXISTS "rq_assessment_course_id_fkey"`,
+    );
 
-        // Drop indexes
-        await queryRunner.query(`DROP INDEX IF EXISTS "rq_answer_question_id_idx"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "rq_answer_response_id_idx"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "rq_response_status_idx"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "rq_response_user_id_idx"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "rq_response_assessment_id_idx"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "rq_question_type_idx"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "rq_question_order_idx"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "rq_question_section_id_idx"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "rq_section_order_idx"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "rq_section_assessment_id_idx"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "rq_assessment_status_idx"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "rq_assessment_org_id_idx"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "rq_assessment_course_id_idx"`);
+    // Drop indexes
+    await queryRunner.query(`DROP INDEX IF EXISTS "rq_answer_question_id_idx"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "rq_answer_response_id_idx"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "rq_response_status_idx"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "rq_response_user_id_idx"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "rq_response_assessment_id_idx"`,
+    );
+    await queryRunner.query(`DROP INDEX IF EXISTS "rq_question_type_idx"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "rq_question_order_idx"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "rq_question_section_id_idx"`,
+    );
+    await queryRunner.query(`DROP INDEX IF EXISTS "rq_section_order_idx"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "rq_section_assessment_id_idx"`,
+    );
+    await queryRunner.query(`DROP INDEX IF EXISTS "rq_assessment_status_idx"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "rq_assessment_org_id_idx"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "rq_assessment_course_id_idx"`,
+    );
 
-        // Drop tables
-        await queryRunner.query(`DROP TABLE IF EXISTS "rq_assessment_answer"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "rq_assessment_response"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "rq_assessment_question"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "rq_assessment_section"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "rq_resilience_assessment"`);
-    }
-
+    // Drop tables
+    await queryRunner.query(`DROP TABLE IF EXISTS "rq_assessment_answer"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "rq_assessment_response"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "rq_assessment_question"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "rq_assessment_section"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "rq_resilience_assessment"`);
+  }
 }
-

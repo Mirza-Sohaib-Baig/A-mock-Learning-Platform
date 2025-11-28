@@ -1,12 +1,23 @@
-import { Injectable, NotFoundException, ForbiddenException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  Logger,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder, In } from 'typeorm';
 import { Resource } from '../../../resources/entities/resource.entity';
-import { UserResourceInteraction, InteractionType } from '../entities/user-resource-interaction.entity';
+import {
+  UserResourceInteraction,
+  InteractionType,
+} from '../entities/user-resource-interaction.entity';
 import { User } from '../../../users/entities/user.entity';
 import { Course } from '../../../courses/entities/course.entity';
 import { CourseProgress } from '../entities/course-progress.entity';
-import { Category, CategoryType } from '../../../categories/entities/category.entity';
+import {
+  Category,
+  CategoryType,
+} from '../../../categories/entities/category.entity';
 import { Attachment } from '../../../attachments/entities/attachment.entity';
 import { LearnerResourceResponseDto } from '../dto/learner-resource-response.dto';
 import { CreateResourceInteractionDto } from '../dto/resource-interaction.dto';
@@ -67,8 +78,8 @@ export class LearnerResourcesService {
         'resource.viewCount',
         'resource.createdAt',
         'resource.updatedAt',
-        'resource.bucketUrl',  // Explicitly select this
-        'resource.fileKey',    // Explicitly select this
+        'resource.bucketUrl', // Explicitly select this
+        'resource.fileKey', // Explicitly select this
       ])
       .leftJoinAndSelect('resource.category', 'category')
       .leftJoinAndSelect('resource.course', 'course')
@@ -77,7 +88,9 @@ export class LearnerResourcesService {
 
     // Apply filters
     if (categoryId) {
-      queryBuilder.andWhere('resource.categoryId = :categoryId', { categoryId });
+      queryBuilder.andWhere('resource.categoryId = :categoryId', {
+        categoryId,
+      });
     }
 
     if (search) {
@@ -97,24 +110,32 @@ export class LearnerResourcesService {
 
     // Handle favorites filter
     if (showFavoritesOnly) {
-      queryBuilder
-        .innerJoin(
-          UserResourceInteraction,
-          'interaction',
-          'interaction.resourceId = resource.resourceId AND interaction.userId = :userId AND interaction.interactionType = :favoriteType AND interaction.isActive = :isActive',
-          { userId, favoriteType: InteractionType.FAVORITE, isActive: true },
-        );
+      queryBuilder.innerJoin(
+        UserResourceInteraction,
+        'interaction',
+        'interaction.resourceId = resource.resourceId AND interaction.userId = :userId AND interaction.interactionType = :favoriteType AND interaction.isActive = :isActive',
+        { userId, favoriteType: InteractionType.FAVORITE, isActive: true },
+      );
     }
 
     // Get total count
     const total = await queryBuilder.getCount();
 
     // Apply sorting
-    const validSortFields = ['title', 'createdAt', 'updatedAt', 'downloadCount', 'viewCount'];
+    const validSortFields = [
+      'title',
+      'createdAt',
+      'updatedAt',
+      'downloadCount',
+      'viewCount',
+    ];
     const validSortOrders = ['asc', 'desc'];
-    
+
     if (sortBy && validSortFields.includes(sortBy)) {
-              const order = sortOrder && validSortOrders.includes(sortOrder.toLowerCase()) ? sortOrder.toUpperCase() : 'DESC';
+      const order =
+        sortOrder && validSortOrders.includes(sortOrder.toLowerCase())
+          ? sortOrder.toUpperCase()
+          : 'DESC';
       queryBuilder.orderBy(`resource.${sortBy}`, order as any);
     } else {
       queryBuilder.orderBy('resource.createdAt', 'DESC');
@@ -122,9 +143,7 @@ export class LearnerResourcesService {
 
     // Apply pagination
     const offset = (page - 1) * limit;
-    queryBuilder
-      .skip(offset)
-      .take(limit);
+    queryBuilder.skip(offset).take(limit);
 
     const resources = await queryBuilder.getMany();
 
@@ -140,15 +159,18 @@ export class LearnerResourcesService {
     }
 
     // Get user interactions for all resources
-    const resourceIds = resources.map(r => r.resourceId);
-    const userInteractions = await this.getUserInteractions(userId, resourceIds);
+    const resourceIds = resources.map((r) => r.resourceId);
+    const userInteractions = await this.getUserInteractions(
+      userId,
+      resourceIds,
+    );
 
     // Get course enrollment status for the user
     const userEnrolledCourses = await this.getUserEnrolledCourses(userId);
 
     // Transform to response DTOs
     const items = await Promise.all(
-      resources.map(resource =>
+      resources.map((resource) =>
         this.transformToLearnerResponse(
           resource,
           userInteractions[resource.resourceId] || {},
@@ -166,7 +188,10 @@ export class LearnerResourcesService {
     };
   }
 
-  async findOne(resourceId: string, userId: string): Promise<LearnerResourceResponseDto> {
+  async findOne(
+    resourceId: string,
+    userId: string,
+  ): Promise<LearnerResourceResponseDto> {
     const resource = await this.resourceRepository.findOne({
       where: { resourceId, isActive: true },
       relations: ['category', 'course', 'uploadedBy'],
@@ -183,9 +208,9 @@ export class LearnerResourcesService {
         viewCount: true,
         createdAt: true,
         updatedAt: true,
-        bucketUrl: true,  // Explicitly select this
-        fileKey: true,    // Explicitly select this
-      }
+        bucketUrl: true, // Explicitly select this
+        fileKey: true, // Explicitly select this
+      },
     });
 
     if (!resource) {
@@ -196,7 +221,9 @@ export class LearnerResourcesService {
     await this.incrementViewCount(resourceId);
 
     // Get user interactions
-    const userInteractions = await this.getUserInteractions(userId, [resourceId]);
+    const userInteractions = await this.getUserInteractions(userId, [
+      resourceId,
+    ]);
 
     // Get course enrollment status
     const userEnrolledCourses = await this.getUserEnrolledCourses(userId);
@@ -256,7 +283,10 @@ export class LearnerResourcesService {
     }
   }
 
-  async getUserInteractions(userId: string, resourceIds: string[]): Promise<Record<string, any>> {
+  async getUserInteractions(
+    userId: string,
+    resourceIds: string[],
+  ): Promise<Record<string, any>> {
     if (resourceIds.length === 0) return {};
 
     const interactions = await this.interactionRepository.find({
@@ -268,7 +298,7 @@ export class LearnerResourcesService {
     });
 
     const result: Record<string, any> = {};
-    resourceIds.forEach(resourceId => {
+    resourceIds.forEach((resourceId) => {
       result[resourceId] = {
         isFavorited: false,
         isLiked: false,
@@ -276,7 +306,7 @@ export class LearnerResourcesService {
       };
     });
 
-    interactions.forEach(interaction => {
+    interactions.forEach((interaction) => {
       if (result[interaction.resourceId]) {
         // Map interaction types to their correct property names
         const propertyMap = {
@@ -284,7 +314,7 @@ export class LearnerResourcesService {
           [InteractionType.LIKE]: 'isLiked',
           [InteractionType.DISLIKE]: 'isDisliked',
         };
-        
+
         const propertyName = propertyMap[interaction.interactionType];
         if (propertyName) {
           result[interaction.resourceId][propertyName] = true;
@@ -336,10 +366,17 @@ export class LearnerResourcesService {
       where: { userId },
       select: ['courseId'],
     });
-    return progresses.filter(p => !!p.courseId).map(p => p.courseId as string);
+    return progresses
+      .filter((p) => !!p.courseId)
+      .map((p) => p.courseId as string);
   }
 
-  async getLearnerCourses(userId: string, search?: string): Promise<Array<{ courseId: string; title: string; imageUrl: string | null }>> {
+  async getLearnerCourses(
+    userId: string,
+    search?: string,
+  ): Promise<
+    Array<{ courseId: string; title: string; imageUrl: string | null }>
+  > {
     const subQuery = this.courseProgressRepository
       .createQueryBuilder('cp')
       .select('cp.courseId', 'courseId')
@@ -351,16 +388,36 @@ export class LearnerResourcesService {
       .setParameters(subQuery.getParameters());
 
     if (search) {
-      qb.andWhere('course.title ILIKE :search OR course.description ILIKE :search', { search: `%${search}%` });
+      qb.andWhere(
+        'course.title ILIKE :search OR course.description ILIKE :search',
+        { search: `%${search}%` },
+      );
     }
 
     qb.orderBy('course.title', 'ASC');
     const courses = await qb.getMany();
-    return courses.map(c => ({ courseId: c.courseId, title: c.title ?? 'Untitled', imageUrl: c.imageUrl ?? null }));
+    return courses.map((c) => ({
+      courseId: c.courseId,
+      title: c.title ?? 'Untitled',
+      imageUrl: c.imageUrl ?? null,
+    }));
   }
 
-  async getLearnerCourseDetail(userId: string, courseId: string): Promise<{ courseId: string; title: string; description: string | null; imageUrl: string | null; duration: number | null; level: string | null; language: string | null } | null> {
-    const enrolled = await this.courseProgressRepository.findOne({ where: { userId, courseId } });
+  async getLearnerCourseDetail(
+    userId: string,
+    courseId: string,
+  ): Promise<{
+    courseId: string;
+    title: string;
+    description: string | null;
+    imageUrl: string | null;
+    duration: number | null;
+    level: string | null;
+    language: string | null;
+  } | null> {
+    const enrolled = await this.courseProgressRepository.findOne({
+      where: { userId, courseId },
+    });
     if (!enrolled) {
       throw new ForbiddenException('You are not enrolled in this course');
     }
@@ -399,48 +456,61 @@ export class LearnerResourcesService {
       }
 
       // Get attachments
-      const attachments = await this.attachmentsService.getAttachments('Resource', id);
+      const attachments = await this.attachmentsService.getAttachments(
+        'Resource',
+        id,
+      );
 
       // Create PDF content with attachments info
       const pdfContent = await this.generatePDFContent(resource, attachments);
 
       // Create ZIP file with PDF and attachments
-      const zipBuffer = await this.createResourcePackage(resource, pdfContent, attachments);
+      const zipBuffer = await this.createResourcePackage(
+        resource,
+        pdfContent,
+        attachments,
+      );
 
       // Increment download count
       await this.incrementDownloadCount(id);
 
       // Set response headers
       res.setHeader('Content-Type', 'application/zip');
-      res.setHeader('Content-Disposition', `attachment; filename="${resource.title.replace(/[^a-zA-Z0-9]/g, '_')}_package.zip"`);
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${resource.title.replace(/[^a-zA-Z0-9]/g, '_')}_package.zip"`,
+      );
       res.setHeader('Content-Length', zipBuffer.length);
 
       // Send the ZIP file
       res.send(zipBuffer);
-
     } catch (error) {
-      this.logger.error(`Failed to download resource package: ${error.message}`);
+      this.logger.error(
+        `Failed to download resource package: ${error.message}`,
+      );
       throw error;
     }
   }
 
-  async getAllCategories(): Promise<Array<{
-    categoryId: string;
-    name: string;
-    description: string;
-    color: string;
-    icon: string;
-    sortOrder: number;
-  }>> {
+  async getAllCategories(): Promise<
+    Array<{
+      categoryId: string;
+      name: string;
+      description: string;
+      color: string;
+      icon: string;
+      sortOrder: number;
+    }>
+  > {
     const categories = await this.categoryRepository.find({
-      where: { 
+      where: {
         isActive: true,
-        type: CategoryType.RESOURCE // Only fetch resource categories
+        type: CategoryType.RESOURCE, // Only fetch resource categories
       },
       order: { sortOrder: 'ASC' }, // Sort by sort_order field
     });
 
-    return categories.map(category => ({
+    return categories.map((category) => ({
       categoryId: category.categoryId,
       name: category.name,
       description: category.description,
@@ -450,20 +520,22 @@ export class LearnerResourcesService {
     }));
   }
 
-  async getResourceAttachments(resourceId: string): Promise<Array<{
-    attachmentId: string;
-    originalName: string;
-    fileName: string;
-    filePath: string;
-    mimeType: string;
-    fileSize: number;
-    type: string;
-    field: string;
-    downloadCount: number;
-    url: string;
-    directUrl: string;
-    staticUrl: string;
-  }>> {
+  async getResourceAttachments(resourceId: string): Promise<
+    Array<{
+      attachmentId: string;
+      originalName: string;
+      fileName: string;
+      filePath: string;
+      mimeType: string;
+      fileSize: number;
+      type: string;
+      field: string;
+      downloadCount: number;
+      url: string;
+      directUrl: string;
+      staticUrl: string;
+    }>
+  > {
     const attachments = await this.attachmentRepository.find({
       where: {
         attachableType: 'Resource',
@@ -475,7 +547,7 @@ export class LearnerResourcesService {
       },
     });
 
-    return attachments.map(attachment => ({
+    return attachments.map((attachment) => ({
       attachmentId: attachment.attachmentId,
       originalName: attachment.originalName,
       fileName: attachment.fileName,
@@ -562,9 +634,12 @@ export class LearnerResourcesService {
     }
   }
 
-  private async generatePDFContent(resource: Resource, attachments: any[]): Promise<Buffer> {
+  private async generatePDFContent(
+    resource: Resource,
+    attachments: any[],
+  ): Promise<Buffer> {
     const puppeteer = require('puppeteer');
-    
+
     // Generate HTML content similar to detail page
     const htmlContent = `
       <!DOCTYPE html>
@@ -657,30 +732,38 @@ export class LearnerResourcesService {
             ${resource.content || 'No content available'}
           </div>
           
-          ${attachments.length > 0 ? `
+          ${
+            attachments.length > 0
+              ? `
             <div class="attachments">
               <h2>Attachments (${attachments.length})</h2>
-              ${attachments.map(att => `
+              ${attachments
+                .map(
+                  (att) => `
                 <div class="attachment-item">
                   <div class="attachment-name">${att.originalName}</div>
                   <div class="attachment-size">${(att.fileSize / 1024).toFixed(2)} KB</div>
                 </div>
-              `).join('')}
+              `,
+                )
+                .join('')}
             </div>
-          ` : ''}
+          `
+              : ''
+          }
         </div>
       </body>
       </html>
     `;
 
     try {
-      const browser = await puppeteer.launch({ 
+      const browser = await puppeteer.launch({
         headless: true,
-        args: ['--no-sandbox', '--disable-setuid-sandbox']
+        args: ['--no-sandbox', '--disable-setuid-sandbox'],
       });
       const page = await browser.newPage();
       await page.setContent(htmlContent);
-      
+
       const pdfBuffer = await page.pdf({
         format: 'A4',
         printBackground: true,
@@ -688,10 +771,10 @@ export class LearnerResourcesService {
           top: '20mm',
           right: '20mm',
           bottom: '20mm',
-          left: '20mm'
-        }
+          left: '20mm',
+        },
       });
-      
+
       await browser.close();
       return pdfBuffer;
     } catch (error) {
@@ -700,7 +783,11 @@ export class LearnerResourcesService {
     }
   }
 
-  private async createResourcePackage(resource: Resource, pdfContent: Buffer, attachments: any[]): Promise<Buffer> {
+  private async createResourcePackage(
+    resource: Resource,
+    pdfContent: Buffer,
+    attachments: any[],
+  ): Promise<Buffer> {
     const archiver = require('archiver');
     const fs = require('fs');
     const path = require('path');
@@ -717,22 +804,24 @@ export class LearnerResourcesService {
         // Add PDF content as buffer using stream
         const pdfFileName = `${resource.title.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
         const { Readable } = require('stream');
-        
+
         // Create a readable stream from buffer
         const pdfStream = new Readable();
         pdfStream.push(pdfContent);
         pdfStream.push(null); // End the stream
-        
+
         archive.append(pdfStream, { name: pdfFileName });
         this.logger.log(`✅ Added PDF: ${pdfFileName}`);
 
         // Add attachments
         attachments.forEach((attachment) => {
           const filePath = path.join(process.cwd(), attachment.filePath);
-          
+
           // Check if file exists before adding
           if (fs.existsSync(filePath)) {
-            archive.file(filePath, { name: `attachments/${attachment.originalName}` });
+            archive.file(filePath, {
+              name: `attachments/${attachment.originalName}`,
+            });
             this.logger.log(`✅ Added attachment: ${attachment.originalName}`);
           } else {
             this.logger.warn(`❌ File not found: ${filePath}`);
@@ -746,4 +835,4 @@ export class LearnerResourcesService {
       }
     });
   }
-} 
+}

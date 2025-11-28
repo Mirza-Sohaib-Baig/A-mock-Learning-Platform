@@ -14,14 +14,19 @@ export class FeedbackService {
     private readonly feedbackRepository: Repository<Feedback>,
   ) {}
 
-  async create(dto: CreateFeedbackDto, userId?: string): Promise<FeedbackResponseDto> {
+  async create(
+    dto: CreateFeedbackDto,
+    userId?: string,
+  ): Promise<FeedbackResponseDto> {
     const feedback = this.feedbackRepository.create({
       ...dto,
       userId: userId || null,
     });
 
     const saved = await this.feedbackRepository.save(feedback);
-    this.logger.log(`Feedback submitted: ${saved.feedbackId} (rating: ${saved.rating})`);
+    this.logger.log(
+      `Feedback submitted: ${saved.feedbackId} (rating: ${saved.rating})`,
+    );
     return this.map(saved);
   }
 
@@ -30,7 +35,9 @@ export class FeedbackService {
     limit?: number,
     offset?: number,
   ): Promise<{ feedback: FeedbackResponseDto[]; total: number }> {
-    const qb = this.feedbackRepository.createQueryBuilder('feedback').orderBy('feedback.createdAt', 'DESC');
+    const qb = this.feedbackRepository
+      .createQueryBuilder('feedback')
+      .orderBy('feedback.createdAt', 'DESC');
 
     if (rating !== undefined) {
       qb.where('feedback.rating = :rating', { rating });
@@ -62,4 +69,3 @@ export class FeedbackService {
     };
   }
 }
-

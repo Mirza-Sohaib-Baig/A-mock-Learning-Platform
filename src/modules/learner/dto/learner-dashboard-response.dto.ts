@@ -228,8 +228,9 @@ export class LearnerDashboardResponseDto {
 
   @ApiProperty({
     type: Array,
-    description: 'List of upcoming webinars (deprecated - use Events API with type=webinar instead)',
-    example: []
+    description:
+      'List of upcoming webinars (deprecated - use Events API with type=webinar instead)',
+    example: [],
   })
   webinars: any[]; // Deprecated - use Events API with type=webinar instead
 }

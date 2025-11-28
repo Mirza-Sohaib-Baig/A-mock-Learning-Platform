@@ -1,10 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import {
-  IsEnum,
-  IsOptional,
-  IsDateString,
-  IsBoolean,
-} from 'class-validator';
+import { IsEnum, IsOptional, IsDateString, IsBoolean } from 'class-validator';
 import { ExamStatus } from '../entities/exam.entity';
 
 export class PublishExamDto {
@@ -33,4 +28,4 @@ export class PublishExamDto {
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;
-} 
+}

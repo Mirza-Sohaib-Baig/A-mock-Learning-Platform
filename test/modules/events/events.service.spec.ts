@@ -2,8 +2,18 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { EventsService } from '../../../src/modules/events/services/events.service';
-import { Event, EventType, HostRole, EventStatus, EventVisibility, EventFormat } from '../../../src/modules/events/entities/event.entity';
-import { EventRegistration, EventRegistrationStatus } from '../../../src/modules/events/entities/event-registration.entity';
+import {
+  Event,
+  EventType,
+  HostRole,
+  EventStatus,
+  EventVisibility,
+  EventFormat,
+} from '../../../src/modules/events/entities/event.entity';
+import {
+  EventRegistration,
+  EventRegistrationStatus,
+} from '../../../src/modules/events/entities/event-registration.entity';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { CreateEventDto } from '../../../src/modules/events/dto/create-event.dto';
 import { UpdateEventDto } from '../../../src/modules/events/dto/update-event.dto';
@@ -89,9 +99,9 @@ describe('EventsService', () => {
     }).compile();
 
     service = module.get<EventsService>(EventsService);
-    eventRepository = module.get<Repository<Event>>(getRepositoryToken(Event)) as jest.Mocked<
-      Repository<Event>
-    >;
+    eventRepository = module.get<Repository<Event>>(
+      getRepositoryToken(Event),
+    ) as jest.Mocked<Repository<Event>>;
     registrationRepository = module.get<Repository<EventRegistration>>(
       getRepositoryToken(EventRegistration),
     ) as jest.Mocked<Repository<EventRegistration>>;
@@ -141,16 +151,20 @@ describe('EventsService', () => {
         endTime: futureEndISO,
       };
 
-      const createdEvent = { 
-        ...mockEvent, 
+      const createdEvent = {
+        ...mockEvent,
         ...createEventDto,
         startTime: new Date(createEventDto.startTime),
         endTime: new Date(createEventDto.endTime),
       };
       const savedEvent = { ...createdEvent, id: 'new-id' };
 
-      jest.spyOn(eventRepository, 'create').mockReturnValue(createdEvent as Event);
-      jest.spyOn(eventRepository, 'save').mockResolvedValue(savedEvent as Event);
+      jest
+        .spyOn(eventRepository, 'create')
+        .mockReturnValue(createdEvent as Event);
+      jest
+        .spyOn(eventRepository, 'save')
+        .mockResolvedValue(savedEvent as Event);
 
       const result = await service.create(createEventDto);
 
@@ -178,14 +192,18 @@ describe('EventsService', () => {
         endTime: futureEndISO,
       };
 
-      const createdEvent = { 
-        ...mockEvent, 
+      const createdEvent = {
+        ...mockEvent,
         ...createEventDto,
         startTime: new Date(createEventDto.startTime),
         endTime: new Date(createEventDto.endTime),
       };
-      jest.spyOn(eventRepository, 'create').mockReturnValue(createdEvent as Event);
-      jest.spyOn(eventRepository, 'save').mockResolvedValue(createdEvent as Event);
+      jest
+        .spyOn(eventRepository, 'create')
+        .mockReturnValue(createdEvent as Event);
+      jest
+        .spyOn(eventRepository, 'save')
+        .mockResolvedValue(createdEvent as Event);
 
       await service.create(createEventDto);
 
@@ -203,11 +221,15 @@ describe('EventsService', () => {
   describe('findOne', () => {
     it('should return an event by id', async () => {
       const eventId = '550e8400-e29b-41d4-a716-446655440001';
-      jest.spyOn(eventRepository, 'findOne').mockResolvedValue(mockEvent as Event);
+      jest
+        .spyOn(eventRepository, 'findOne')
+        .mockResolvedValue(mockEvent as Event);
 
       const result = await service.findOne(eventId);
 
-      expect(eventRepository.findOne).toHaveBeenCalledWith({ where: { id: eventId } });
+      expect(eventRepository.findOne).toHaveBeenCalledWith({
+        where: { id: eventId },
+      });
       expect(result.id).toBe(mockEvent.id);
       expect(result.title).toBe(mockEvent.title);
     });
@@ -217,7 +239,9 @@ describe('EventsService', () => {
       jest.spyOn(eventRepository, 'findOne').mockResolvedValue(null);
 
       await expect(service.findOne(eventId)).rejects.toThrow(NotFoundException);
-      expect(eventRepository.findOne).toHaveBeenCalledWith({ where: { id: eventId } });
+      expect(eventRepository.findOne).toHaveBeenCalledWith({
+        where: { id: eventId },
+      });
     });
   });
 
@@ -237,37 +261,59 @@ describe('EventsService', () => {
         user: {} as any,
       } as unknown as EventRegistration;
 
-      jest.spyOn(eventRepository, 'findOne').mockResolvedValue(mockEvent as Event);
-      registrationRepository.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(registrationRecord);
-      registrationRepository.count.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
-      jest.spyOn(registrationRepository, 'create').mockReturnValue(registrationRecord);
-      jest.spyOn(registrationRepository, 'save').mockResolvedValue(registrationRecord);
+      jest
+        .spyOn(eventRepository, 'findOne')
+        .mockResolvedValue(mockEvent as Event);
+      registrationRepository.findOne
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(registrationRecord);
+      registrationRepository.count
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(1);
+      jest
+        .spyOn(registrationRepository, 'create')
+        .mockReturnValue(registrationRecord);
+      jest
+        .spyOn(registrationRepository, 'save')
+        .mockResolvedValue(registrationRecord);
 
       const result = await service.register(eventId, userId);
 
-      expect(eventRepository.findOne).toHaveBeenCalledWith({ where: { id: eventId } });
+      expect(eventRepository.findOne).toHaveBeenCalledWith({
+        where: { id: eventId },
+      });
       expect(registrationRepository.create).toHaveBeenCalledWith({
         eventId,
         userId,
         status: EventRegistrationStatus.REGISTERED,
       });
-      expect(registrationRepository.save).toHaveBeenCalledWith(registrationRecord);
+      expect(registrationRepository.save).toHaveBeenCalledWith(
+        registrationRecord,
+      );
       expect(result.isRegistered).toBe(true);
-      expect(result.registrationStatus).toBe(EventRegistrationStatus.REGISTERED);
+      expect(result.registrationStatus).toBe(
+        EventRegistrationStatus.REGISTERED,
+      );
     });
 
     it('should throw ConflictException when event is full', async () => {
-      jest.spyOn(eventRepository, 'findOne').mockResolvedValue(mockEvent as Event);
+      jest
+        .spyOn(eventRepository, 'findOne')
+        .mockResolvedValue(mockEvent as Event);
       registrationRepository.findOne.mockResolvedValue(null);
       registrationRepository.count.mockResolvedValue(mockEvent.capacity ?? 0);
 
-      await expect(service.register(eventId, userId)).rejects.toThrow(ConflictException);
+      await expect(service.register(eventId, userId)).rejects.toThrow(
+        ConflictException,
+      );
 
       expect(registrationRepository.save).not.toHaveBeenCalled();
     });
 
     it('should throw ConflictException when user already registered', async () => {
-      jest.spyOn(eventRepository, 'findOne').mockResolvedValue(mockEvent as Event);
+      jest
+        .spyOn(eventRepository, 'findOne')
+        .mockResolvedValue(mockEvent as Event);
       registrationRepository.findOne.mockResolvedValue({
         id: 'reg-existing',
         eventId,
@@ -279,7 +325,9 @@ describe('EventsService', () => {
         user: {} as any,
       } as unknown as EventRegistration);
 
-      await expect(service.register(eventId, userId)).rejects.toThrow(ConflictException);
+      await expect(service.register(eventId, userId)).rejects.toThrow(
+        ConflictException,
+      );
     });
 
     it('should throw BadRequestException when event is cancelled', async () => {
@@ -288,7 +336,9 @@ describe('EventsService', () => {
         status: EventStatus.CANCELLED,
       } as Event);
 
-      await expect(service.register(eventId, userId)).rejects.toThrow(BadRequestException);
+      await expect(service.register(eventId, userId)).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 
@@ -300,7 +350,10 @@ describe('EventsService', () => {
       const result = await service.list({});
 
       expect(eventRepository.createQueryBuilder).toHaveBeenCalledWith('e');
-      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith('e.start_time', 'ASC');
+      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith(
+        'e.start_time',
+        'ASC',
+      );
       expect(mockQueryBuilder.getMany).toHaveBeenCalled();
       expect(result).toHaveLength(2);
     });
@@ -322,9 +375,12 @@ describe('EventsService', () => {
 
       await service.list({ hostRole: HostRole.INSTRUCTOR });
 
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('e.host_role = :hostRole', {
-        hostRole: HostRole.INSTRUCTOR,
-      });
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'e.host_role = :hostRole',
+        {
+          hostRole: HostRole.INSTRUCTOR,
+        },
+      );
     });
 
     it('should filter events by status', async () => {
@@ -333,9 +389,12 @@ describe('EventsService', () => {
 
       await service.list({ status: EventStatus.PUBLISHED });
 
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('e.status = :status', {
-        status: EventStatus.PUBLISHED,
-      });
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'e.status = :status',
+        {
+          status: EventStatus.PUBLISHED,
+        },
+      );
     });
 
     it('should filter events by search query', async () => {
@@ -356,7 +415,9 @@ describe('EventsService', () => {
 
       await service.list({ upcoming: true });
 
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('e.start_time >= NOW()');
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'e.start_time >= NOW()',
+      );
     });
 
     it('should apply pagination', async () => {
@@ -391,14 +452,18 @@ describe('EventsService', () => {
       ];
 
       mockQueryBuilder.getMany.mockResolvedValue(events);
-      jest.spyOn(registrationRepository, 'find').mockResolvedValue(registrations);
+      jest
+        .spyOn(registrationRepository, 'find')
+        .mockResolvedValue(registrations);
 
       const result = await service.list({ userId });
 
       expect(registrationRepository.find).toHaveBeenCalledWith({
         where: { eventId: In([mockEvent.id]), userId },
       });
-      expect(result[0].registrationStatus).toBe(EventRegistrationStatus.REGISTERED);
+      expect(result[0].registrationStatus).toBe(
+        EventRegistrationStatus.REGISTERED,
+      );
       expect(result[0].isRegistered).toBe(true);
     });
 
@@ -436,12 +501,18 @@ describe('EventsService', () => {
       };
 
       const updatedEvent = { ...mockEvent, ...updateEventDto };
-      jest.spyOn(eventRepository, 'findOne').mockResolvedValue(mockEvent as Event);
-      jest.spyOn(eventRepository, 'save').mockResolvedValue(updatedEvent as Event);
+      jest
+        .spyOn(eventRepository, 'findOne')
+        .mockResolvedValue(mockEvent as Event);
+      jest
+        .spyOn(eventRepository, 'save')
+        .mockResolvedValue(updatedEvent as Event);
 
       const result = await service.update(eventId, updateEventDto);
 
-      expect(eventRepository.findOne).toHaveBeenCalledWith({ where: { id: eventId } });
+      expect(eventRepository.findOne).toHaveBeenCalledWith({
+        where: { id: eventId },
+      });
       expect(eventRepository.save).toHaveBeenCalledWith(
         expect.objectContaining(updateEventDto),
       );
@@ -461,8 +532,12 @@ describe('EventsService', () => {
         endTime: new Date(updateEventDto.endTime!),
       };
 
-      jest.spyOn(eventRepository, 'findOne').mockResolvedValue(mockEvent as Event);
-      jest.spyOn(eventRepository, 'save').mockResolvedValue(updatedEvent as Event);
+      jest
+        .spyOn(eventRepository, 'findOne')
+        .mockResolvedValue(mockEvent as Event);
+      jest
+        .spyOn(eventRepository, 'save')
+        .mockResolvedValue(updatedEvent as Event);
 
       await service.update(eventId, updateEventDto);
 
@@ -480,7 +555,9 @@ describe('EventsService', () => {
 
       jest.spyOn(eventRepository, 'findOne').mockResolvedValue(null);
 
-      await expect(service.update(eventId, updateEventDto)).rejects.toThrow(NotFoundException);
+      await expect(service.update(eventId, updateEventDto)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(eventRepository.save).not.toHaveBeenCalled();
     });
   });
@@ -488,12 +565,18 @@ describe('EventsService', () => {
   describe('remove', () => {
     it('should remove an event successfully', async () => {
       const eventId = '550e8400-e29b-41d4-a716-446655440001';
-      jest.spyOn(eventRepository, 'findOne').mockResolvedValue(mockEvent as Event);
-      jest.spyOn(eventRepository, 'remove').mockResolvedValue(mockEvent as Event);
+      jest
+        .spyOn(eventRepository, 'findOne')
+        .mockResolvedValue(mockEvent as Event);
+      jest
+        .spyOn(eventRepository, 'remove')
+        .mockResolvedValue(mockEvent as Event);
 
       await service.remove(eventId);
 
-      expect(eventRepository.findOne).toHaveBeenCalledWith({ where: { id: eventId } });
+      expect(eventRepository.findOne).toHaveBeenCalledWith({
+        where: { id: eventId },
+      });
       expect(eventRepository.remove).toHaveBeenCalledWith(mockEvent);
     });
 
@@ -503,9 +586,10 @@ describe('EventsService', () => {
 
       await service.remove(eventId);
 
-      expect(eventRepository.findOne).toHaveBeenCalledWith({ where: { id: eventId } });
+      expect(eventRepository.findOne).toHaveBeenCalledWith({
+        where: { id: eventId },
+      });
       expect(eventRepository.remove).not.toHaveBeenCalled();
     });
   });
 });
-

@@ -134,12 +134,16 @@ export class VideoAnalyticsService {
     progressEvent: VideoProgressEvent,
   ): Promise<void> {
     const progressMeasure = progressEvent.progressPercentage / 100;
-    const completionStatus = progressEvent.progressPercentage >= 95 ? 'completed' : 'incomplete';
+    const completionStatus =
+      progressEvent.progressPercentage >= 95 ? 'completed' : 'incomplete';
 
     await this.scormProgressService.updateScormProgress(session.userId, {
       sessionId: session.sessionId,
       completionStatus: completionStatus as any,
-      successStatus: completionStatus === 'completed' ? 'passed' as any : 'unknown' as any,
+      successStatus:
+        completionStatus === 'completed'
+          ? ('passed' as any)
+          : ('unknown' as any),
       progressMeasure,
       sessionTime: Math.floor(progressEvent.currentTime),
       lessonLocation: `video_${Math.floor(progressEvent.currentTime)}`,
@@ -196,7 +200,7 @@ export class VideoAnalyticsService {
     // Update content progress with video data
     const videoKey = `video_${progressEvent.playbackId}`;
     const existingContentProgress = lessonProgress.contentProgress || {};
-    
+
     const updatedContentProgress = {
       ...existingContentProgress,
       [videoKey]: {
@@ -215,8 +219,11 @@ export class VideoAnalyticsService {
     };
 
     // Calculate overall lesson progress
-    const overallProgress = this.calculateOverallLessonProgress(updatedContentProgress);
-    const completionStatus = overallProgress >= 95 ? 'completed' as any : 'in_progress' as any;
+    const overallProgress = this.calculateOverallLessonProgress(
+      updatedContentProgress,
+    );
+    const completionStatus =
+      overallProgress >= 95 ? ('completed' as any) : ('in_progress' as any);
 
     await this.scormProgressService.updateLessonProgress(userId, {
       courseId,
@@ -249,20 +256,20 @@ export class VideoAnalyticsService {
    */
   private calculateEngagementScore(progressEvent: VideoProgressEvent): number {
     let score = 0;
-    
+
     // Base score from progress percentage
     score += progressEvent.progressPercentage * 0.6;
-    
+
     // Bonus for completion
     if (progressEvent.eventType === 'complete') {
       score += 20;
     }
-    
+
     // Bonus for seeking (indicates active engagement)
     if (progressEvent.eventType === 'seek') {
       score += 10;
     }
-    
+
     return Math.min(score, 100);
   }
 
@@ -299,7 +306,7 @@ export class VideoAnalyticsService {
 
       const videoKey = `video_${playbackId}`;
       const videoProgressData = lessonProgressRecords
-        .map(record => record.contentProgress?.[videoKey])
+        .map((record) => record.contentProgress?.[videoKey])
         .filter(Boolean);
 
       if (videoProgressData.length === 0) {
@@ -314,16 +321,21 @@ export class VideoAnalyticsService {
       }
 
       const totalViews = videoProgressData.length;
-      const averageWatchTime = videoProgressData.reduce(
-        (sum, data) => sum + (data.timeSpent || 0),
-        0,
-      ) / totalViews;
-      
-      const completionRate = (videoProgressData.filter(data => data.completed).length / totalViews) * 100;
-      const engagementScore = videoProgressData.reduce(
-        (sum, data) => sum + (data.metadata?.engagement || 0),
-        0,
-      ) / totalViews;
+      const averageWatchTime =
+        videoProgressData.reduce(
+          (sum, data) => sum + (data.timeSpent || 0),
+          0,
+        ) / totalViews;
+
+      const completionRate =
+        (videoProgressData.filter((data) => data.completed).length /
+          totalViews) *
+        100;
+      const engagementScore =
+        videoProgressData.reduce(
+          (sum, data) => sum + (data.metadata?.engagement || 0),
+          0,
+        ) / totalViews;
 
       // Calculate drop-off points (simplified - in real implementation, you'd analyze time-based data)
       const dropOffPoints = this.calculateDropOffPoints(videoProgressData);
@@ -349,7 +361,7 @@ export class VideoAnalyticsService {
     // Simplified implementation - in real scenario, you'd analyze time-based data
     // to identify where users typically stop watching
     const timePoints = videoProgressData
-      .map(data => data.timeSpent)
+      .map((data) => data.timeSpent)
       .filter(Boolean)
       .sort((a, b) => a - b);
 
@@ -362,8 +374,9 @@ export class VideoAnalyticsService {
     for (let i = 0; i < timePoints.length - 1; i++) {
       const currentTime = timePoints[i];
       const nextTime = timePoints[i + 1];
-      
-      if (nextTime - currentTime > 30) { // 30 second gap
+
+      if (nextTime - currentTime > 30) {
+        // 30 second gap
         dropOffPoints.push(currentTime);
       }
     }

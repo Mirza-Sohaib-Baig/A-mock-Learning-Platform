@@ -26,20 +26,20 @@ export class ScormImportLog {
   @Column({ type: 'uuid', name: 'import_id' })
   importId: string;
 
-  @Column({ 
-    type: 'enum', 
-    enum: ScormLogLevel, 
-    name: 'log_level' 
+  @Column({
+    type: 'enum',
+    enum: ScormLogLevel,
+    name: 'log_level',
   })
   logLevel: ScormLogLevel;
 
   @Column({ type: 'text', name: 'log_message' })
   logMessage: string;
 
-  @Column({ 
-    type: 'jsonb', 
-    nullable: true, 
-    name: 'log_data' 
+  @Column({
+    type: 'jsonb',
+    nullable: true,
+    name: 'log_data',
   })
   logData: any;
 
@@ -47,12 +47,9 @@ export class ScormImportLog {
   createdAt: Date;
 
   // Relations
-  @ManyToOne(() => ScormImport, (scormImport) => scormImport.logs, { 
-    onDelete: 'CASCADE' 
+  @ManyToOne(() => ScormImport, (scormImport) => scormImport.logs, {
+    onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'import_id' })
   scormImport: ScormImport;
 }
-
-
-

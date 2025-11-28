@@ -90,22 +90,29 @@ export class CourseQuizAttempt {
   @JoinColumn({ name: 'userId' })
   user: User;
 
-  @OneToMany(() => CourseQuizQuestionAttempt, (questionAttempt) => questionAttempt.attempt)
+  @OneToMany(
+    () => CourseQuizQuestionAttempt,
+    (questionAttempt) => questionAttempt.attempt,
+  )
   questionAttempts: CourseQuizQuestionAttempt[];
 
   // Computed properties
   get isExpired(): boolean {
     if (!this.startedAt || !this.quiz?.timeLimit) return false;
     const now = new Date();
-    const expiryTime = new Date(this.startedAt.getTime() + this.quiz.timeLimit * 60 * 1000);
+    const expiryTime = new Date(
+      this.startedAt.getTime() + this.quiz.timeLimit * 60 * 1000,
+    );
     return now > expiryTime;
   }
 
   get remainingTimeInMinutes(): number {
     if (!this.startedAt || !this.quiz?.timeLimit) return 0;
     const now = new Date();
-    const expiryTime = new Date(this.startedAt.getTime() + this.quiz.timeLimit * 60 * 1000);
+    const expiryTime = new Date(
+      this.startedAt.getTime() + this.quiz.timeLimit * 60 * 1000,
+    );
     const remainingMs = expiryTime.getTime() - now.getTime();
     return Math.max(0, Math.floor(remainingMs / (1000 * 60)));
   }
-} 
+}

@@ -1,11 +1,11 @@
-import { MigrationInterface, QueryRunner } from "typeorm";
+import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class CreateExamTables1754301749659 implements MigrationInterface {
-    name = 'CreateExamTables1754301749659'
+  name = 'CreateExamTables1754301749659';
 
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        // Create exams table
-        await queryRunner.query(`
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    // Create exams table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "exams" (
                 "examId" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "title" character varying NOT NULL,
@@ -33,8 +33,8 @@ export class CreateExamTables1754301749659 implements MigrationInterface {
             )
         `);
 
-        // Create exam_instances table
-        await queryRunner.query(`
+    // Create exam_instances table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "exam_instances" (
                 "instanceId" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "examId" uuid NOT NULL,
@@ -58,8 +58,8 @@ export class CreateExamTables1754301749659 implements MigrationInterface {
             )
         `);
 
-        // Create exam_questions table
-        await queryRunner.query(`
+    // Create exam_questions table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "exam_questions" (
                 "questionId" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "examId" uuid NOT NULL,
@@ -72,8 +72,8 @@ export class CreateExamTables1754301749659 implements MigrationInterface {
             )
         `);
 
-        // Create exam_rubrics table
-        await queryRunner.query(`
+    // Create exam_rubrics table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "exam_rubrics" (
                 "rubricId" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "examId" uuid NOT NULL,
@@ -88,60 +88,108 @@ export class CreateExamTables1754301749659 implements MigrationInterface {
             )
         `);
 
-        // Create indexes for better performance
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exams_course" ON "exams" ("courseId")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exams_instructor" ON "exams" ("instructorId")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exams_status" ON "exams" ("status")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exams_type" ON "exams" ("examType")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exams_category" ON "exams" ("examCategory")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exams_active" ON "exams" ("isActive")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exams_date" ON "exams" ("examDate")`);
-        
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_instances_exam" ON "exam_instances" ("examId")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_instances_user" ON "exam_instances" ("userId")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_instances_status" ON "exam_instances" ("status")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_instances_attempt" ON "exam_instances" ("attemptNumber")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_instances_started" ON "exam_instances" ("startedAt")`);
-        
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_questions_exam" ON "exam_questions" ("examId")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_questions_order" ON "exam_questions" ("order")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_questions_library" ON "exam_questions" ("questionLibraryId")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_questions_difficulty" ON "exam_questions" ("difficultyLevel")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_questions_category" ON "exam_questions" ("category")`);
-        
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_rubrics_exam" ON "exam_rubrics" ("examId")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_rubrics_active" ON "exam_rubrics" ("isActive")`);
+    // Create indexes for better performance
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exams_course" ON "exams" ("courseId")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exams_instructor" ON "exams" ("instructorId")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exams_status" ON "exams" ("status")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exams_type" ON "exams" ("examType")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exams_category" ON "exams" ("examCategory")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exams_active" ON "exams" ("isActive")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exams_date" ON "exams" ("examDate")`,
+    );
 
-        // Note: Foreign key constraints will be added in a separate migration
-        // after ensuring all referenced tables exist and data is consistent
-    }
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exam_instances_exam" ON "exam_instances" ("examId")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exam_instances_user" ON "exam_instances" ("userId")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exam_instances_status" ON "exam_instances" ("status")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exam_instances_attempt" ON "exam_instances" ("attemptNumber")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exam_instances_started" ON "exam_instances" ("startedAt")`,
+    );
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        // Drop indexes
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_rubrics_active"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_rubrics_exam"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_questions_category"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_questions_difficulty"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_questions_library"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_questions_order"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_questions_exam"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_instances_started"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_instances_attempt"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_instances_status"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_instances_user"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_instances_exam"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exams_date"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exams_active"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exams_category"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exams_type"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exams_status"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exams_instructor"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exams_course"`);
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exam_questions_exam" ON "exam_questions" ("examId")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exam_questions_order" ON "exam_questions" ("order")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exam_questions_library" ON "exam_questions" ("questionLibraryId")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exam_questions_difficulty" ON "exam_questions" ("difficultyLevel")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exam_questions_category" ON "exam_questions" ("category")`,
+    );
 
-        // Drop tables
-        await queryRunner.query(`DROP TABLE IF EXISTS "exam_rubrics"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "exam_questions"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "exam_instances"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "exams"`);
-    }
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exam_rubrics_exam" ON "exam_rubrics" ("examId")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exam_rubrics_active" ON "exam_rubrics" ("isActive")`,
+    );
+
+    // Note: Foreign key constraints will be added in a separate migration
+    // after ensuring all referenced tables exist and data is consistent
+  }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    // Drop indexes
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_rubrics_active"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_rubrics_exam"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_exam_questions_category"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_exam_questions_difficulty"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_exam_questions_library"`,
+    );
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_questions_order"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_questions_exam"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_exam_instances_started"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_exam_instances_attempt"`,
+    );
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_instances_status"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_instances_user"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exam_instances_exam"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exams_date"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exams_active"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exams_category"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exams_type"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exams_status"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exams_instructor"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_exams_course"`);
+
+    // Drop tables
+    await queryRunner.query(`DROP TABLE IF EXISTS "exam_rubrics"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "exam_questions"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "exam_instances"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "exams"`);
+  }
 }

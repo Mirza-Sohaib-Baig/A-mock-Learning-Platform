@@ -37,10 +37,13 @@ export class ZoomService {
     try {
       this.accountId = this.configService.get<string>('ZOOM_ACCOUNT_ID') || '';
       this.clientId = this.configService.get<string>('ZOOM_CLIENT_ID') || '';
-      this.clientSecret = this.configService.get<string>('ZOOM_CLIENT_SECRET') || '';
+      this.clientSecret =
+        this.configService.get<string>('ZOOM_CLIENT_SECRET') || '';
 
       if (!this.accountId || !this.clientId || !this.clientSecret) {
-        this.logger.warn('Zoom credentials not configured. Zoom integration will be disabled.');
+        this.logger.warn(
+          'Zoom credentials not configured. Zoom integration will be disabled.',
+        );
         return;
       }
 
@@ -66,7 +69,9 @@ export class ZoomService {
 
     try {
       // Zoom uses Server-to-Server OAuth
-      const credentials = Buffer.from(`${this.clientId}:${this.clientSecret}`).toString('base64');
+      const credentials = Buffer.from(
+        `${this.clientId}:${this.clientSecret}`,
+      ).toString('base64');
 
       const response = await axios.post(
         `https://zoom.us/oauth/token?grant_type=account_credentials&account_id=${this.accountId}`,
@@ -91,7 +96,9 @@ export class ZoomService {
       return token; // Return the validated token directly
     } catch (error: any) {
       this.logger.error('Failed to get Zoom access token', error);
-      throw new BadRequestException(`Failed to authenticate with Zoom: ${error.message}`);
+      throw new BadRequestException(
+        `Failed to authenticate with Zoom: ${error.message}`,
+      );
     }
   }
 
@@ -106,7 +113,9 @@ export class ZoomService {
       const accessToken = await this.getAccessToken();
 
       // Calculate duration in minutes
-      const duration = Math.round((options.endTime.getTime() - options.startTime.getTime()) / (1000 * 60));
+      const duration = Math.round(
+        (options.endTime.getTime() - options.startTime.getTime()) / (1000 * 60),
+      );
 
       const meetingData = {
         topic: options.title,
@@ -128,12 +137,16 @@ export class ZoomService {
         },
       };
 
-      const response = await this.axiosInstance.post('/users/me/meetings', meetingData, {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
+      const response = await this.axiosInstance.post(
+        '/users/me/meetings',
+        meetingData,
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
         },
-      });
+      );
 
       const meeting = response.data;
       const meetingLink = meeting.join_url;
@@ -148,16 +161,23 @@ export class ZoomService {
         meetingLink,
         meetingId,
         passcode,
-        dialInNumber: meeting.settings?.audio_conference_info?.toll_free_numbers?.[0] || undefined,
+        dialInNumber:
+          meeting.settings?.audio_conference_info?.toll_free_numbers?.[0] ||
+          undefined,
         organizerEmail: meeting.host_email,
       };
     } catch (error: any) {
       this.logger.error('Failed to create Zoom meeting', error);
-      throw new BadRequestException(`Failed to create Zoom meeting: ${error.response?.data?.message || error.message}`);
+      throw new BadRequestException(
+        `Failed to create Zoom meeting: ${error.response?.data?.message || error.message}`,
+      );
     }
   }
 
-  async updateMeeting(meetingId: string, options: Partial<CreateMeetingOptions>): Promise<MeetingDetails> {
+  async updateMeeting(
+    meetingId: string,
+    options: Partial<CreateMeetingOptions>,
+  ): Promise<MeetingDetails> {
     if (!this.axiosInstance) {
       throw new BadRequestException('Zoom integration is not configured');
     }
@@ -168,21 +188,31 @@ export class ZoomService {
       const updateData: any = {};
 
       if (options.title) updateData.topic = options.title;
-      if (options.description !== undefined) updateData.agenda = options.description || '';
+      if (options.description !== undefined)
+        updateData.agenda = options.description || '';
       if (options.startTime) {
-        updateData.start_time = options.startTime.toISOString().replace(/\.\d{3}Z$/, 'Z');
+        updateData.start_time = options.startTime
+          .toISOString()
+          .replace(/\.\d{3}Z$/, 'Z');
       }
       if (options.endTime && options.startTime) {
-        const duration = Math.round((options.endTime.getTime() - options.startTime.getTime()) / (1000 * 60));
+        const duration = Math.round(
+          (options.endTime.getTime() - options.startTime.getTime()) /
+            (1000 * 60),
+        );
         updateData.duration = duration;
       }
 
-      const response = await this.axiosInstance.patch(`/meetings/${meetingId}`, updateData, {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
+      const response = await this.axiosInstance.patch(
+        `/meetings/${meetingId}`,
+        updateData,
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
         },
-      });
+      );
 
       const meeting = response.data;
       const meetingLink = meeting.join_url || '';
@@ -191,12 +221,16 @@ export class ZoomService {
         meetingLink,
         meetingId: meeting.id?.toString() || meetingId,
         passcode: meeting.password || undefined,
-        dialInNumber: meeting.settings?.audio_conference_info?.toll_free_numbers?.[0] || undefined,
+        dialInNumber:
+          meeting.settings?.audio_conference_info?.toll_free_numbers?.[0] ||
+          undefined,
         organizerEmail: meeting.host_email,
       };
     } catch (error: any) {
       this.logger.error('Failed to update Zoom meeting', error);
-      throw new BadRequestException(`Failed to update Zoom meeting: ${error.response?.data?.message || error.message}`);
+      throw new BadRequestException(
+        `Failed to update Zoom meeting: ${error.response?.data?.message || error.message}`,
+      );
     }
   }
 
@@ -215,13 +249,18 @@ export class ZoomService {
       });
     } catch (error: any) {
       this.logger.error('Failed to delete Zoom meeting', error);
-      throw new BadRequestException(`Failed to delete Zoom meeting: ${error.response?.data?.message || error.message}`);
+      throw new BadRequestException(
+        `Failed to delete Zoom meeting: ${error.response?.data?.message || error.message}`,
+      );
     }
   }
 
   isConfigured(): boolean {
-    return !!this.axiosInstance && !!this.accountId && !!this.clientId && !!this.clientSecret;
+    return (
+      !!this.axiosInstance &&
+      !!this.accountId &&
+      !!this.clientId &&
+      !!this.clientSecret
+    );
   }
 }
-
-

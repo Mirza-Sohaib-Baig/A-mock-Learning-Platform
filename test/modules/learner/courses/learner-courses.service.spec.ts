@@ -4,7 +4,10 @@ import { Repository, SelectQueryBuilder } from 'typeorm';
 import { LearnerCoursesService } from '../../../../src/modules/learner/courses/services/learner-courses.service';
 import { Course } from '../../../../src/modules/courses/entities/course.entity';
 import { User } from '../../../../src/modules/users/entities/user.entity';
-import { LearnerCoursesFilterDto, CourseLevel } from '../../../../src/modules/learner/courses/dto/learner-courses-filter.dto';
+import {
+  LearnerCoursesFilterDto,
+  CourseLevel,
+} from '../../../../src/modules/learner/courses/dto/learner-courses-filter.dto';
 
 describe('LearnerCoursesService', () => {
   let service: LearnerCoursesService;
@@ -50,7 +53,9 @@ describe('LearnerCoursesService', () => {
     }).compile();
 
     service = module.get<LearnerCoursesService>(LearnerCoursesService);
-    courseRepository = module.get<Repository<Course>>(getRepositoryToken(Course));
+    courseRepository = module.get<Repository<Course>>(
+      getRepositoryToken(Course),
+    );
     userRepository = module.get<Repository<User>>(getRepositoryToken(User));
   });
 
@@ -112,7 +117,7 @@ describe('LearnerCoursesService', () => {
 
       expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
         '(course.title ILIKE :search OR course.description ILIKE :search)',
-        { search: '%programming%' }
+        { search: '%programming%' },
       );
     });
 
@@ -121,12 +126,14 @@ describe('LearnerCoursesService', () => {
       mockQueryBuilder.getCount.mockResolvedValue(0);
       mockQueryBuilder.getRawMany.mockResolvedValue([]);
 
-      const filterDto: LearnerCoursesFilterDto = { level: CourseLevel.BEGINNER };
+      const filterDto: LearnerCoursesFilterDto = {
+        level: CourseLevel.BEGINNER,
+      };
       await service.findAllCourses(filterDto);
 
       expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
         'course.level = :level',
-        { level: 'Beginner' }
+        { level: 'Beginner' },
       );
     });
   });
@@ -167,7 +174,9 @@ describe('LearnerCoursesService', () => {
       mockCourseRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
       mockQueryBuilder.getRawOne.mockResolvedValue(null);
 
-      await expect(service.findCourseById('999')).rejects.toThrow('Course with ID 999 not found');
+      await expect(service.findCourseById('999')).rejects.toThrow(
+        'Course with ID 999 not found',
+      );
     });
   });
 
@@ -189,7 +198,7 @@ describe('LearnerCoursesService', () => {
       await service.findCoursesByInstructor('1', filterDto);
 
       expect(mockUserRepository.findOne).toHaveBeenCalledWith({
-        where: { userId: '1' }
+        where: { userId: '1' },
       });
     });
 
@@ -197,9 +206,9 @@ describe('LearnerCoursesService', () => {
       mockUserRepository.findOne.mockResolvedValue(null);
 
       const filterDto: LearnerCoursesFilterDto = {};
-      await expect(service.findCoursesByInstructor('999', filterDto)).rejects.toThrow(
-        'Instructor with ID 999 not found'
-      );
+      await expect(
+        service.findCoursesByInstructor('999', filterDto),
+      ).rejects.toThrow('Instructor with ID 999 not found');
     });
   });
 
@@ -219,9 +228,9 @@ describe('LearnerCoursesService', () => {
 
       expect(result.totalCourses).toBe(10);
       expect(result.coursesByLevel).toEqual({
-        'Beginner': 5,
-        'Intermediate': 3,
-        'Advanced': 2,
+        Beginner: 5,
+        Intermediate: 3,
+        Advanced: 2,
       });
     });
   });

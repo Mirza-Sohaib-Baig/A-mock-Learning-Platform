@@ -1,15 +1,23 @@
-import { MigrationInterface, QueryRunner } from "typeorm";
+import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class CreateEventsOnly1762192000000 implements MigrationInterface {
-    name = 'CreateEventsOnly1762192000000'
+  name = 'CreateEventsOnly1762192000000';
 
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`CREATE TYPE "public"."events_type_enum" AS ENUM('coach', 'webinar', 'group_coaching')`);
-        await queryRunner.query(`CREATE TYPE "public"."events_host_role_enum" AS ENUM('learner', 'instructor', 'company_admin')`);
-        await queryRunner.query(`CREATE TYPE "public"."events_visibility_enum" AS ENUM('public', 'org', 'private')`);
-        await queryRunner.query(`CREATE TYPE "public"."events_status_enum" AS ENUM('published', 'completed', 'cancelled')`);
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(
+      `CREATE TYPE "public"."events_type_enum" AS ENUM('coach', 'webinar', 'group_coaching')`,
+    );
+    await queryRunner.query(
+      `CREATE TYPE "public"."events_host_role_enum" AS ENUM('learner', 'instructor', 'company_admin')`,
+    );
+    await queryRunner.query(
+      `CREATE TYPE "public"."events_visibility_enum" AS ENUM('public', 'org', 'private')`,
+    );
+    await queryRunner.query(
+      `CREATE TYPE "public"."events_status_enum" AS ENUM('published', 'completed', 'cancelled')`,
+    );
 
-        await queryRunner.query(`CREATE TABLE "events" (
+    await queryRunner.query(`CREATE TABLE "events" (
             "id" uuid NOT NULL DEFAULT gen_random_uuid(),
             "title" character varying(200) NOT NULL,
             "description" text,
@@ -31,21 +39,31 @@ export class CreateEventsOnly1762192000000 implements MigrationInterface {
             CONSTRAINT "PK_events_id" PRIMARY KEY ("id")
         )`);
 
-        await queryRunner.query(`CREATE INDEX "IDX_events_start_time" ON "events" ("start_time")`);
-        await queryRunner.query(`CREATE INDEX "IDX_events_type" ON "events" ("type")`);
-        await queryRunner.query(`CREATE INDEX "IDX_events_host_role" ON "events" ("host_role")`);
-    }
+    await queryRunner.query(
+      `CREATE INDEX "IDX_events_start_time" ON "events" ("start_time")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_events_type" ON "events" ("type")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_events_host_role" ON "events" ("host_role")`,
+    );
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_events_host_role"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_events_type"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_events_start_time"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "events"`);
-        await queryRunner.query(`DROP TYPE IF EXISTS "public"."events_status_enum"`);
-        await queryRunner.query(`DROP TYPE IF EXISTS "public"."events_visibility_enum"`);
-        await queryRunner.query(`DROP TYPE IF EXISTS "public"."events_host_role_enum"`);
-        await queryRunner.query(`DROP TYPE IF EXISTS "public"."events_type_enum"`);
-    }
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_events_host_role"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_events_type"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_events_start_time"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "events"`);
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."events_status_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."events_visibility_enum"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE IF EXISTS "public"."events_host_role_enum"`,
+    );
+    await queryRunner.query(`DROP TYPE IF EXISTS "public"."events_type_enum"`);
+  }
 }
-
-

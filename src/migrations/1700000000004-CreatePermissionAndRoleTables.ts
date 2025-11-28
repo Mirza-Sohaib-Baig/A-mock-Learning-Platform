@@ -1,11 +1,13 @@
-import { MigrationInterface, QueryRunner } from "typeorm";
+import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreatePermissionAndRoleTables1754301749658 implements MigrationInterface {
-    name = 'CreatePermissionAndRoleTables1754301749658'
+export class CreatePermissionAndRoleTables1754301749658
+  implements MigrationInterface
+{
+  name = 'CreatePermissionAndRoleTables1754301749658';
 
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        // Create permission table
-        await queryRunner.query(`
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    // Create permission table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "permission" (
                 "name" character varying NOT NULL,
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
@@ -17,8 +19,8 @@ export class CreatePermissionAndRoleTables1754301749658 implements MigrationInte
             )
         `);
 
-        // Create role table
-        await queryRunner.query(`
+    // Create role table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "role" (
                 "name" character varying NOT NULL,
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
@@ -30,8 +32,8 @@ export class CreatePermissionAndRoleTables1754301749658 implements MigrationInte
             )
         `);
 
-        // Create role_permissions junction table
-        await queryRunner.query(`
+    // Create role_permissions junction table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "role_permissions" (
                 "role_id" uuid NOT NULL,
                 "permission_id" uuid NOT NULL,
@@ -39,8 +41,8 @@ export class CreatePermissionAndRoleTables1754301749658 implements MigrationInte
             )
         `);
 
-        // Create user_roles junction table
-        await queryRunner.query(`
+    // Create user_roles junction table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "user_roles" (
                 "user_id" uuid NOT NULL,
                 "role_id" uuid NOT NULL,
@@ -48,8 +50,8 @@ export class CreatePermissionAndRoleTables1754301749658 implements MigrationInte
             )
         `);
 
-        // Create user_permissions junction table
-        await queryRunner.query(`
+    // Create user_permissions junction table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "user_permissions" (
                 "user_id" uuid NOT NULL,
                 "permission_id" uuid NOT NULL,
@@ -57,51 +59,81 @@ export class CreatePermissionAndRoleTables1754301749658 implements MigrationInte
             )
         `);
 
-        // Create indexes for better performance
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_permission_module" ON "permission" ("module")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_permission_function" ON "permission" ("function")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_permission_action" ON "permission" ("action")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_permission_active" ON "permission" ("isActive")`);
-        
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_role_name" ON "role" ("name")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_role_status" ON "role" ("status")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_role_created" ON "role" ("createdAt")`);
-        
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_role_permissions_role" ON "role_permissions" ("role_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_role_permissions_permission" ON "role_permissions" ("permission_id")`);
-        
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_user_roles_user" ON "user_roles" ("user_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_user_roles_role" ON "user_roles" ("role_id")`);
-        
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_user_permissions_user" ON "user_permissions" ("user_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_user_permissions_permission" ON "user_permissions" ("permission_id")`);
+    // Create indexes for better performance
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_permission_module" ON "permission" ("module")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_permission_function" ON "permission" ("function")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_permission_action" ON "permission" ("action")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_permission_active" ON "permission" ("isActive")`,
+    );
 
-        // Foreign key constraints will be added in a separate migration after all tables are created
-    }
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_role_name" ON "role" ("name")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_role_status" ON "role" ("status")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_role_created" ON "role" ("createdAt")`,
+    );
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        // Foreign key constraints will be dropped in a separate migration
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_role_permissions_role" ON "role_permissions" ("role_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_role_permissions_permission" ON "role_permissions" ("permission_id")`,
+    );
 
-        // Drop indexes
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_user_permissions_permission"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_user_permissions_user"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_user_roles_role"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_user_roles_user"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_role_permissions_permission"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_role_permissions_role"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_role_created"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_role_status"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_role_name"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_permission_active"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_permission_action"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_permission_function"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_permission_module"`);
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_user_roles_user" ON "user_roles" ("user_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_user_roles_role" ON "user_roles" ("role_id")`,
+    );
 
-        // Drop tables
-        await queryRunner.query(`DROP TABLE IF EXISTS "user_permissions"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "user_roles"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "role_permissions"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "role"`);
-        await queryRunner.query(`DROP TABLE IF EXISTS "permission"`);
-    }
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_user_permissions_user" ON "user_permissions" ("user_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_user_permissions_permission" ON "user_permissions" ("permission_id")`,
+    );
+
+    // Foreign key constraints will be added in a separate migration after all tables are created
+  }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    // Foreign key constraints will be dropped in a separate migration
+
+    // Drop indexes
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_user_permissions_permission"`,
+    );
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_user_permissions_user"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_user_roles_role"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_user_roles_user"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_role_permissions_permission"`,
+    );
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_role_permissions_role"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_role_created"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_role_status"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_role_name"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_permission_active"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_permission_action"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_permission_function"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_permission_module"`);
+
+    // Drop tables
+    await queryRunner.query(`DROP TABLE IF EXISTS "user_permissions"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "user_roles"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "role_permissions"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "role"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "permission"`);
+  }
 }

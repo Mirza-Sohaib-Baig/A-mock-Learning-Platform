@@ -261,11 +261,12 @@ export class CoursesService {
             );
           }
 
-          // If user has no organization access and course has no organization, 
+          // If user has no organization access and course has no organization,
           // check if user is creator/instructor
           if (!hasAccess && !course.organizationId) {
             hasAccess =
-              course.createdBy === userId || course.instructor?.userId === userId;
+              course.createdBy === userId ||
+              course.instructor?.userId === userId;
           }
 
           if (!hasAccess) {
@@ -289,15 +290,21 @@ export class CoursesService {
     let scheduledCourses: any[] = [];
     if (course.isInstructorLed) {
       try {
-        const { ScheduledCourseService } = await import('./scheduled-course.service');
+        const { ScheduledCourseService } = await import(
+          './scheduled-course.service'
+        );
         const scheduledCourseService = new ScheduledCourseService(
           this.scheduledCourseRepository,
           this.courseSessionRepository,
           this.userRepository,
         );
-        scheduledCourses = await scheduledCourseService.getScheduledCoursesByCourseId(courseId);
+        scheduledCourses =
+          await scheduledCourseService.getScheduledCoursesByCourseId(courseId);
       } catch (error) {
-        this.logger.error(`Failed to fetch scheduled courses for course ${courseId}:`, error);
+        this.logger.error(
+          `Failed to fetch scheduled courses for course ${courseId}:`,
+          error,
+        );
         // Don't fail the entire request if scheduled course fetch fails
       }
     }
@@ -974,7 +981,10 @@ export class CoursesService {
         module.lessons?.forEach((lesson: any) => {
           lessonLocks.set(lesson.slug, true);
           lesson.files?.forEach((file: any) => {
-            fileLocks.set(file.path || `${module.slug}/${lesson.slug}/${file.title}`, true);
+            fileLocks.set(
+              file.path || `${module.slug}/${lesson.slug}/${file.title}`,
+              true,
+            );
           });
         });
       });
@@ -996,7 +1006,9 @@ export class CoursesService {
       // Process lessons sequentially within module
       let previousLessonCompleted = previousModuleCompleted;
       for (const lesson of module.lessons || []) {
-        const lessonKey = module.slug ? `${module.slug}:${lesson.slug}` : lesson.slug;
+        const lessonKey = module.slug
+          ? `${module.slug}:${lesson.slug}`
+          : lesson.slug;
         const lessonProgress = unifiedProgress?.getLessonProgress(
           lesson.slug,
           module.slug,
@@ -1004,16 +1016,17 @@ export class CoursesService {
 
         // Check if lesson is completed
         const isLessonCompleted =
-          lessonProgress?.completionStatus === UnifiedCompletionStatus.COMPLETED;
+          lessonProgress?.completionStatus ===
+          UnifiedCompletionStatus.COMPLETED;
 
         // Lock lesson if previous lesson not completed or module is locked
-        const isLessonLocked =
-          isModuleLocked || !previousLessonCompleted;
+        const isLessonLocked = isModuleLocked || !previousLessonCompleted;
         lessonLocks.set(lesson.slug, isLessonLocked);
 
         // Lock all files in lesson if lesson is locked
         for (const file of lesson.files || []) {
-          const fileKey = file.path || `${module.slug}/${lesson.slug}/${file.title}`;
+          const fileKey =
+            file.path || `${module.slug}/${lesson.slug}/${file.title}`;
           fileLocks.set(fileKey, isLessonLocked);
         }
 
@@ -1022,16 +1035,21 @@ export class CoursesService {
       }
 
       // Check if all lessons in module are completed
-      const allLessonsCompleted = (module.lessons || []).every((lesson: any) => {
-        const lessonKey = module.slug ? `${module.slug}:${lesson.slug}` : lesson.slug;
-        const lessonProgress = unifiedProgress?.getLessonProgress(
-          lesson.slug,
-          module.slug,
-        );
-        return (
-          lessonProgress?.completionStatus === UnifiedCompletionStatus.COMPLETED
-        );
-      });
+      const allLessonsCompleted = (module.lessons || []).every(
+        (lesson: any) => {
+          const lessonKey = module.slug
+            ? `${module.slug}:${lesson.slug}`
+            : lesson.slug;
+          const lessonProgress = unifiedProgress?.getLessonProgress(
+            lesson.slug,
+            module.slug,
+          );
+          return (
+            lessonProgress?.completionStatus ===
+            UnifiedCompletionStatus.COMPLETED
+          );
+        },
+      );
 
       // Update previous module status
       previousModuleCompleted = allLessonsCompleted;
@@ -1062,17 +1080,20 @@ export class CoursesService {
       modules: manifest.modules.map((module: any) => ({
         ...module,
         isLocked: moduleLocks.get(module.slug) || false,
-        lessons: module.lessons?.map((lesson: any) => ({
-          ...lesson,
-          isLocked: lessonLocks.get(lesson.slug) || false,
-          files: lesson.files?.map((file: any) => {
-            const fileKey = file.path || `${module.slug}/${lesson.slug}/${file.title}`;
-            return {
-              ...file,
-              isLocked: fileLocks.get(fileKey) || false,
-            };
-          }) || [],
-        })) || [],
+        lessons:
+          module.lessons?.map((lesson: any) => ({
+            ...lesson,
+            isLocked: lessonLocks.get(lesson.slug) || false,
+            files:
+              lesson.files?.map((file: any) => {
+                const fileKey =
+                  file.path || `${module.slug}/${lesson.slug}/${file.title}`;
+                return {
+                  ...file,
+                  isLocked: fileLocks.get(fileKey) || false,
+                };
+              }) || [],
+          })) || [],
       })),
     };
 
@@ -1244,11 +1265,11 @@ export class CoursesService {
       if (!unifiedProgress) {
         // Calculate total lessons from manifest
         const manifest = course.manifest;
-        const totalLessons = manifest?.modules?.reduce(
-          (total, module) =>
-            total + (module.lessons?.length || 0),
-          0,
-        ) || 0;
+        const totalLessons =
+          manifest?.modules?.reduce(
+            (total, module) => total + (module.lessons?.length || 0),
+            0,
+          ) || 0;
 
         // Create new unified progress record
         unifiedProgress = this.unifiedProgressRepository.create({
@@ -1269,9 +1290,8 @@ export class CoursesService {
           metadata: {},
         });
 
-        unifiedProgress = await this.unifiedProgressRepository.save(
-          unifiedProgress,
-        );
+        unifiedProgress =
+          await this.unifiedProgressRepository.save(unifiedProgress);
         this.logger.log(
           `Created unified course progress for user ${userId}, course ${courseId}`,
         );
@@ -1725,8 +1745,7 @@ export class CoursesService {
             : null;
           if (
             fileLastAccessed &&
-            (!mostRecentFile ||
-              fileLastAccessed > mostRecentFile.lastAccessed)
+            (!mostRecentFile || fileLastAccessed > mostRecentFile.lastAccessed)
           ) {
             mostRecentFile = {
               path: filePath,

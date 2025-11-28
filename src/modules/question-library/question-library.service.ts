@@ -1,13 +1,18 @@
-import { 
-  Injectable, 
-  NotFoundException, 
+import {
+  Injectable,
+  NotFoundException,
   BadRequestException,
   InternalServerErrorException,
-  Logger 
+  Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
-import { QuestionLibrary, QuestionType, DifficultyLevel, QuestionCategory } from './entities/question-library.entity';
+import {
+  QuestionLibrary,
+  QuestionType,
+  DifficultyLevel,
+  QuestionCategory,
+} from './entities/question-library.entity';
 import { CreateQuestionLibraryDto } from './dto/create-question-library.dto';
 import { UpdateQuestionLibraryDto } from './dto/update-question-library.dto';
 import { AddQuestionsToExamDto } from './dto/add-questions-to-exam.dto';
@@ -24,7 +29,10 @@ export class QuestionLibraryService {
     private readonly examQuestionRepository: Repository<ExamQuestion>,
   ) {}
 
-  async create(createQuestionLibraryDto: CreateQuestionLibraryDto, userId?: string): Promise<QuestionLibrary> {
+  async create(
+    createQuestionLibraryDto: CreateQuestionLibraryDto,
+    userId?: string,
+  ): Promise<QuestionLibrary> {
     try {
       const question = this.questionLibraryRepository.create({
         ...createQuestionLibraryDto,
@@ -33,8 +41,13 @@ export class QuestionLibraryService {
 
       return await this.questionLibraryRepository.save(question);
     } catch (error) {
-      this.logger.error(`Failed to create question in library: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to create question in library');
+      this.logger.error(
+        `Failed to create question in library: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to create question in library',
+      );
     }
   }
 
@@ -48,37 +61,41 @@ export class QuestionLibraryService {
     isActive?: boolean;
   }): Promise<{ items: QuestionLibrary[]; total: number }> {
     try {
-      const { 
-        page = 1, 
-        limit = 10, 
-        search = '', 
-        questionType, 
-        difficultyLevel, 
-        category, 
-        isActive 
+      const {
+        page = 1,
+        limit = 10,
+        search = '',
+        questionType,
+        difficultyLevel,
+        category,
+        isActive,
       } = params;
-      
+
       const skip = (page - 1) * limit;
 
-      const queryBuilder = this.questionLibraryRepository
-        .createQueryBuilder('question');
+      const queryBuilder =
+        this.questionLibraryRepository.createQueryBuilder('question');
 
       // Search functionality
       if (search) {
         queryBuilder.where(
           'question.questionText ILIKE :search OR question.explanation ILIKE :search',
-          { search: `%${search}%` }
+          { search: `%${search}%` },
         );
       }
 
       // Filter by question type - support "all"
       if (questionType && questionType !== 'all') {
-        queryBuilder.andWhere('question.questionType = :questionType', { questionType });
+        queryBuilder.andWhere('question.questionType = :questionType', {
+          questionType,
+        });
       }
 
       // Filter by difficulty level - support "all"
       if (difficultyLevel && difficultyLevel !== 'all') {
-        queryBuilder.andWhere('question.difficultyLevel = :difficultyLevel', { difficultyLevel });
+        queryBuilder.andWhere('question.difficultyLevel = :difficultyLevel', {
+          difficultyLevel,
+        });
       }
 
       // Filter by category - support "all"
@@ -99,8 +116,13 @@ export class QuestionLibraryService {
 
       return { items, total };
     } catch (error) {
-      this.logger.error(`Failed to fetch questions from library: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to fetch questions from library');
+      this.logger.error(
+        `Failed to fetch questions from library: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to fetch questions from library',
+      );
     }
   }
 
@@ -119,12 +141,20 @@ export class QuestionLibraryService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      this.logger.error(`Failed to fetch question from library: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to fetch question from library');
+      this.logger.error(
+        `Failed to fetch question from library: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to fetch question from library',
+      );
     }
   }
 
-  async update(questionId: string, updateQuestionLibraryDto: UpdateQuestionLibraryDto): Promise<QuestionLibrary> {
+  async update(
+    questionId: string,
+    updateQuestionLibraryDto: UpdateQuestionLibraryDto,
+  ): Promise<QuestionLibrary> {
     try {
       const question = await this.findOne(questionId);
 
@@ -135,8 +165,13 @@ export class QuestionLibraryService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      this.logger.error(`Failed to update question in library: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to update question in library');
+      this.logger.error(
+        `Failed to update question in library: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to update question in library',
+      );
     }
   }
 
@@ -150,20 +185,33 @@ export class QuestionLibraryService {
       });
 
       if (examQuestions.length > 0) {
-        throw new BadRequestException('Cannot delete question that is being used in exams');
+        throw new BadRequestException(
+          'Cannot delete question that is being used in exams',
+        );
       }
 
       await this.questionLibraryRepository.remove(question);
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      this.logger.error(`Failed to delete question from library: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to delete question from library');
+      this.logger.error(
+        `Failed to delete question from library: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to delete question from library',
+      );
     }
   }
 
-  async addQuestionsToExam(examId: string, addQuestionsDto: AddQuestionsToExamDto): Promise<ExamQuestion[]> {
+  async addQuestionsToExam(
+    examId: string,
+    addQuestionsDto: AddQuestionsToExamDto,
+  ): Promise<ExamQuestion[]> {
     try {
       const { questionIds, order, points } = addQuestionsDto;
 
@@ -181,7 +229,7 @@ export class QuestionLibraryService {
 
       for (let i = 0; i < questions.length; i++) {
         const libraryQuestion = questions[i];
-                         const examQuestion = this.examQuestionRepository.create({
+        const examQuestion = this.examQuestionRepository.create({
           examId,
           questionLibraryId: libraryQuestion.questionId,
           order: order ? order + i : i + 1,
@@ -196,65 +244,88 @@ export class QuestionLibraryService {
       if (error instanceof BadRequestException) {
         throw error;
       }
-      this.logger.error(`Failed to add questions to exam: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to add questions to exam: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to add questions to exam');
     }
   }
 
   async getQuestionCategories(): Promise<any> {
     try {
-      const categories = Object.entries(QuestionCategory).map(([key, value]) => ({
-        key,
-        value,
-        label: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
-      }));
+      const categories = Object.entries(QuestionCategory).map(
+        ([key, value]) => ({
+          key,
+          value,
+          label: key
+            .replace(/_/g, ' ')
+            .replace(/\b\w/g, (l) => l.toUpperCase()),
+        }),
+      );
 
       return categories;
     } catch (error) {
-      this.logger.error(`Failed to get question categories: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to get question categories');
+      this.logger.error(
+        `Failed to get question categories: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to get question categories',
+      );
     }
   }
 
-  async getQuestionsByCategory(category: QuestionCategory): Promise<QuestionLibrary[]> {
+  async getQuestionsByCategory(
+    category: QuestionCategory,
+  ): Promise<QuestionLibrary[]> {
     try {
       return await this.questionLibraryRepository.find({
         where: { category, isActive: true },
         order: { createdAt: 'DESC' },
       });
     } catch (error) {
-      this.logger.error(`Failed to get questions by category: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to get questions by category');
+      this.logger.error(
+        `Failed to get questions by category: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to get questions by category',
+      );
     }
   }
 
-  async duplicateQuestion(questionId: string, userId?: string): Promise<QuestionLibrary> {
+  async duplicateQuestion(
+    questionId: string,
+    userId?: string,
+  ): Promise<QuestionLibrary> {
     try {
       const originalQuestion = await this.findOne(questionId);
 
-             const duplicatedQuestion = this.questionLibraryRepository.create({
-         questionText: `${originalQuestion.questionText} (Copy)`,
-         questionType: originalQuestion.questionType,
-         difficultyLevel: originalQuestion.difficultyLevel,
-         category: originalQuestion.category,
-         points: originalQuestion.points,
-         options: originalQuestion.options,
-         correctAnswer: originalQuestion.correctAnswer,
-         explanation: originalQuestion.explanation,
-         isRequired: originalQuestion.isRequired,
-         isActive: originalQuestion.isActive,
-         createdBy: userId,
-       });
+      const duplicatedQuestion = this.questionLibraryRepository.create({
+        questionText: `${originalQuestion.questionText} (Copy)`,
+        questionType: originalQuestion.questionType,
+        difficultyLevel: originalQuestion.difficultyLevel,
+        category: originalQuestion.category,
+        points: originalQuestion.points,
+        options: originalQuestion.options,
+        correctAnswer: originalQuestion.correctAnswer,
+        explanation: originalQuestion.explanation,
+        isRequired: originalQuestion.isRequired,
+        isActive: originalQuestion.isActive,
+        createdBy: userId,
+      });
 
       return await this.questionLibraryRepository.save(duplicatedQuestion);
     } catch (error) {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      this.logger.error(`Failed to duplicate question: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to duplicate question: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to duplicate question');
     }
   }
-
-
 }

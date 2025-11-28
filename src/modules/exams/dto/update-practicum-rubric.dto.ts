@@ -23,27 +23,30 @@ export class UpdatePracticumRubricDto {
     example: {
       functionality: {
         maxPoints: 40,
-        criteria: 'Code works correctly and handles edge cases'
+        criteria: 'Code works correctly and handles edge cases',
       },
       codeQuality: {
         maxPoints: 30,
-        criteria: 'Clean, readable, and well-structured code'
+        criteria: 'Clean, readable, and well-structured code',
       },
       documentation: {
         maxPoints: 20,
-        criteria: 'Clear comments and documentation'
+        criteria: 'Clear comments and documentation',
       },
       efficiency: {
         maxPoints: 10,
-        criteria: 'Optimal algorithm and performance'
-      }
+        criteria: 'Optimal algorithm and performance',
+      },
     },
   })
   @IsObject()
-  criteria: Record<string, {
-    maxPoints: number;
-    criteria: string;
-  }>;
+  criteria: Record<
+    string,
+    {
+      maxPoints: number;
+      criteria: string;
+    }
+  >;
 
   @ApiProperty({
     description: 'Total points for the rubric',
@@ -62,4 +65,4 @@ export class UpdatePracticumRubricDto {
   @IsString()
   @IsOptional()
   instructions?: string;
-} 
+}

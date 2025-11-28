@@ -1,12 +1,12 @@
 import {
-    Controller,
-    Post,
-    Body,
-    UnauthorizedException,
-    Logger,
-    Get,
-    Req,
-    UseGuards,
+  Controller,
+  Post,
+  Body,
+  UnauthorizedException,
+  Logger,
+  Get,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { AuthService } from '../services/auth.service';
@@ -18,98 +18,106 @@ import { CreateUserDto } from 'src/modules/users/dto/create-user.dto';
 
 @Controller('auth')
 export class AuthController {
-    constructor(private readonly authService: AuthService) { }
-    @Public()
-    @Post('login')
-    async login(@Body() loginDto: LoginDto) {
-        const user = await this.authService.validateUser(loginDto.email, loginDto.password);
-        if (!user) {
-            throw new UnauthorizedException('Invalid credentials');
-        }
-        return this.authService.login(user);
+  constructor(private readonly authService: AuthService) {}
+  @Public()
+  @Post('login')
+  async login(@Body() loginDto: LoginDto) {
+    const user = await this.authService.validateUser(
+      loginDto.email,
+      loginDto.password,
+    );
+    if (!user) {
+      throw new UnauthorizedException('Invalid credentials');
     }
+    return this.authService.login(user);
+  }
 
-    @Public()
-    @Post('student-signup')
-    async studentSignup(@Body() signupDto: CreateUserDto) {
-        return this.authService.studentSignup(signupDto);
+  @Public()
+  @Post('student-signup')
+  async studentSignup(@Body() signupDto: CreateUserDto) {
+    return this.authService.studentSignup(signupDto);
+  }
+
+  // Redirect to Google for OAuth
+  @Public()
+  @Get('google')
+  @UseGuards(AuthGuard('google'))
+  async googleAuth() {
+    // This route triggers Google OAuth redirect
+  }
+
+  // Callback route after Google login
+  @Public()
+  @Get('google/redirect')
+  @UseGuards(AuthGuard('google'))
+  async googleAuthRedirect(@Req() req) {
+    // req.user will have data from Google profile
+    const user = req.user;
+
+    // Optionally save user in DB if not exists, etc.
+    return this.authService.loginOAuthUser(user);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Get('/whoami')
+  async whoami(@Req() req: any) {
+    try {
+      console.log(
+        '📥 Whoami endpoint called - FULL req.user:',
+        JSON.stringify(req.user, null, 2),
+      );
+
+      if (!req.user) {
+        throw new UnauthorizedException('No user data found in request');
+      }
+
+      // User already has organization info from JWT strategy
+      return {
+        ...req.user,
+        timestamp: new Date().toISOString(),
+      };
+    } catch (error) {
+      console.error('Whoami endpoint error:', {
+        error: error.message,
+        stack: error.stack,
+        timestamp: new Date().toISOString(),
+      });
+      throw error;
     }
+  }
 
-    // Redirect to Google for OAuth
-    @Public()
-    @Get('google')
-    @UseGuards(AuthGuard('google'))
-    async googleAuth() {
-        // This route triggers Google OAuth redirect
+  @UseGuards(JwtAuthGuard)
+  @Get('/debug/token')
+  async debugToken(@Req() req: any) {
+    try {
+      const token = req.headers.authorization?.replace('Bearer ', '');
+      if (!token) {
+        throw new UnauthorizedException('No token provided');
+      }
+
+      // Decode token without verification to get payload
+      const payload = JSON.parse(
+        Buffer.from(token.split('.')[1], 'base64').toString(),
+      );
+      const currentTime = Math.floor(Date.now() / 1000);
+
+      return {
+        tokenInfo: {
+          issuedAt: new Date(payload.iat * 1000).toISOString(),
+          expiresAt: new Date(payload.exp * 1000).toISOString(),
+          currentTime: new Date(currentTime * 1000).toISOString(),
+          isExpired: payload.exp < currentTime,
+          timeUntilExpiry: payload.exp - currentTime,
+          userId: payload.sub || payload.userId,
+          email: payload.email,
+          roles: payload.roles,
+        },
+        userData: req.user,
+        timestamp: new Date().toISOString(),
+      };
+    } catch (error) {
+      console.error('Token debug error:', error);
+      throw new UnauthorizedException('Invalid token or debug error');
     }
-
-    // Callback route after Google login
-    @Public()
-    @Get('google/redirect')
-    @UseGuards(AuthGuard('google'))
-    async googleAuthRedirect(@Req() req) {
-        // req.user will have data from Google profile
-        const user = req.user;
-
-        // Optionally save user in DB if not exists, etc.
-        return this.authService.loginOAuthUser(user);
-    }
-
-    @UseGuards(JwtAuthGuard, RolesGuard)
-    @Get('/whoami')
-    async whoami(@Req() req: any) {
-        try {
-            console.log('📥 Whoami endpoint called - FULL req.user:', JSON.stringify(req.user, null, 2));
-            
-            if (!req.user) {
-                throw new UnauthorizedException('No user data found in request');
-            }
-            
-            // User already has organization info from JWT strategy
-            return {
-                ...req.user,
-                timestamp: new Date().toISOString()
-            };
-        } catch (error) {
-            console.error('Whoami endpoint error:', {
-                error: error.message,
-                stack: error.stack,
-                timestamp: new Date().toISOString()
-            });
-            throw error;
-        }
-    }
-
-    @UseGuards(JwtAuthGuard)
-    @Get('/debug/token')
-    async debugToken(@Req() req: any) {
-        try {
-            const token = req.headers.authorization?.replace('Bearer ', '');
-            if (!token) {
-                throw new UnauthorizedException('No token provided');
-            }
-
-            // Decode token without verification to get payload
-            const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64').toString());
-            const currentTime = Math.floor(Date.now() / 1000);
-            
-            return {
-                tokenInfo: {
-                    issuedAt: new Date(payload.iat * 1000).toISOString(),
-                    expiresAt: new Date(payload.exp * 1000).toISOString(),
-                    currentTime: new Date(currentTime * 1000).toISOString(),
-                    isExpired: payload.exp < currentTime,
-                    timeUntilExpiry: payload.exp - currentTime,
-                    userId: payload.sub || payload.userId,
-                    email: payload.email,
-                    roles: payload.roles
-                },
-                userData: req.user,
-                timestamp: new Date().toISOString()
-            };
-        } catch (error) {
-            console.error('Token debug error:', error);
-            throw new UnauthorizedException('Invalid token or debug error');
-        }
-    }
+  }
 }

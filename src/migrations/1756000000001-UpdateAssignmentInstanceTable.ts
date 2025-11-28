@@ -1,6 +1,8 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class UpdateAssignmentInstanceTable1756000000001 implements MigrationInterface {
+export class UpdateAssignmentInstanceTable1756000000001
+  implements MigrationInterface
+{
   name = 'UpdateAssignmentInstanceTable1756000000001';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -71,21 +73,45 @@ export class UpdateAssignmentInstanceTable1756000000001 implements MigrationInte
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     // Drop indexes
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_assignment_instance_submission_status"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_assignment_instance_assignment_path"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_assignment_instance_course_id"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_assignment_instance_submission_status"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_assignment_instance_assignment_path"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_assignment_instance_course_id"`,
+    );
 
     // Drop foreign key constraint
-    await queryRunner.query(`ALTER TABLE "assignment_instance" DROP CONSTRAINT IF EXISTS "FK_assignment_instance_course_id"`);
+    await queryRunner.query(
+      `ALTER TABLE "assignment_instance" DROP CONSTRAINT IF EXISTS "FK_assignment_instance_course_id"`,
+    );
 
     // Drop columns
-    await queryRunner.query(`ALTER TABLE "assignment_instance" DROP COLUMN IF EXISTS "updated_at"`);
-    await queryRunner.query(`ALTER TABLE "assignment_instance" DROP COLUMN IF EXISTS "created_at"`);
-    await queryRunner.query(`ALTER TABLE "assignment_instance" DROP COLUMN IF EXISTS "grading_info"`);
-    await queryRunner.query(`ALTER TABLE "assignment_instance" DROP COLUMN IF EXISTS "submission_metadata"`);
-    await queryRunner.query(`ALTER TABLE "assignment_instance" DROP COLUMN IF EXISTS "submission_status"`);
-    await queryRunner.query(`ALTER TABLE "assignment_instance" DROP COLUMN IF EXISTS "requirement_submissions"`);
-    await queryRunner.query(`ALTER TABLE "assignment_instance" DROP COLUMN IF EXISTS "assignment_path"`);
-    await queryRunner.query(`ALTER TABLE "assignment_instance" DROP COLUMN IF EXISTS "course_id"`);
+    await queryRunner.query(
+      `ALTER TABLE "assignment_instance" DROP COLUMN IF EXISTS "updated_at"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "assignment_instance" DROP COLUMN IF EXISTS "created_at"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "assignment_instance" DROP COLUMN IF EXISTS "grading_info"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "assignment_instance" DROP COLUMN IF EXISTS "submission_metadata"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "assignment_instance" DROP COLUMN IF EXISTS "submission_status"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "assignment_instance" DROP COLUMN IF EXISTS "requirement_submissions"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "assignment_instance" DROP COLUMN IF EXISTS "assignment_path"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "assignment_instance" DROP COLUMN IF EXISTS "course_id"`,
+    );
   }
 }

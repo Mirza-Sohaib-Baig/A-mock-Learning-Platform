@@ -15,7 +15,8 @@ export class UpcomingExamResponseDto {
   status: string;
 
   @ApiProperty({
-    description: 'When the booking was made (ISO string, converted to user timezone)',
+    description:
+      'When the booking was made (ISO string, converted to user timezone)',
     example: '2025-08-15T10:29:50.261Z',
   })
   bookingDate: string;
@@ -94,4 +95,3 @@ export class UpcomingExamResponseDto {
     requiresOnlinePresence: boolean;
   };
 }
-

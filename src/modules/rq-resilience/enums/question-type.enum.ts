@@ -9,4 +9,3 @@ export enum RQQuestionType {
   TRUE_FALSE = 'true_false',
   RATING = 'rating',
 }
-

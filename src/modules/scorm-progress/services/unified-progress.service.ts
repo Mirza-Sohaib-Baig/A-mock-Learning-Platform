@@ -1,21 +1,21 @@
 import {
-    ForbiddenException,
-    Injectable,
-    Logger,
-    NotFoundException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
-    CourseEnrollment,
-    EnrollmentStatus,
+  CourseEnrollment,
+  EnrollmentStatus,
 } from '../../courses/entities/course-enrollment.entity';
 import { Course } from '../../courses/entities/course.entity';
 import { User } from '../../users/entities/user.entity';
 import {
-    UnifiedCompletionStatus,
-    UnifiedCourseProgress,
-    UnifiedSuccessStatus,
+  UnifiedCompletionStatus,
+  UnifiedCourseProgress,
+  UnifiedSuccessStatus,
 } from '../entities/unified-course-progress.entity';
 
 export interface VideoProgressEvent {
@@ -174,17 +174,24 @@ export class UnifiedProgressService {
     if (progress.totalLessons === 0 || !progress.totalLessons) {
       const totalLessons = this.calculateTotalLessonsFromManifest(manifest);
       progress.totalLessons = totalLessons;
-      progress.notStartedLessons = totalLessons - progress.completedLessons - progress.inProgressLessons;
+      progress.notStartedLessons =
+        totalLessons - progress.completedLessons - progress.inProgressLessons;
     }
 
     // Get current lesson progress
-    const currentLessonProgress = progress.getLessonProgress(updateData.lessonSlug, updateData.moduleSlug);
-    
+    const currentLessonProgress = progress.getLessonProgress(
+      updateData.lessonSlug,
+      updateData.moduleSlug,
+    );
+
     // Merge or replace content progress if provided
     let mergedContentProgress = currentLessonProgress?.contentProgress || {};
     if (updateData.contentProgress) {
       // Check if we want to replace completely (when contentProgress is explicitly set to empty object)
-      if (Object.keys(updateData.contentProgress).length === 0 && updateData.contentProgress.constructor === Object) {
+      if (
+        Object.keys(updateData.contentProgress).length === 0 &&
+        updateData.contentProgress.constructor === Object
+      ) {
         // Replace completely with empty object
         mergedContentProgress = {};
       } else {
@@ -198,11 +205,15 @@ export class UnifiedProgressService {
 
     // Calculate lesson progress from file progress if contentProgress is provided
     let calculatedProgressPercentage = updateData.progressPercentage || 0;
-    let calculatedCompletionStatus = updateData.completionStatus || UnifiedCompletionStatus.NOT_STARTED;
+    let calculatedCompletionStatus =
+      updateData.completionStatus || UnifiedCompletionStatus.NOT_STARTED;
     let calculatedTimeSpent = updateData.timeSpent || 0;
 
     // Always recalculate lesson progress if we have content progress (new or existing)
-    if (mergedContentProgress && Object.keys(mergedContentProgress).length > 0) {
+    if (
+      mergedContentProgress &&
+      Object.keys(mergedContentProgress).length > 0
+    ) {
       const fileProgressData = this.calculateLessonProgressFromFiles(
         mergedContentProgress,
         targetLesson.files || [],
@@ -212,8 +223,10 @@ export class UnifiedProgressService {
       calculatedTimeSpent = fileProgressData.timeSpent;
     }
 
-      // Update lesson progress with calculated values
-      progress.updateLessonProgress(updateData.lessonSlug, {
+    // Update lesson progress with calculated values
+    progress.updateLessonProgress(
+      updateData.lessonSlug,
+      {
         completionStatus: calculatedCompletionStatus,
         progressPercentage: calculatedProgressPercentage,
         timeSpent: calculatedTimeSpent,
@@ -225,7 +238,9 @@ export class UnifiedProgressService {
         scormData: updateData.scormData,
         metadata: updateData.metadata,
         lastAccessed: new Date(),
-      }, updateData.moduleSlug);
+      },
+      updateData.moduleSlug,
+    );
 
     // Update current lesson
     progress.currentLessonSlug = updateData.lessonSlug;
@@ -628,9 +643,8 @@ export class UnifiedProgressService {
       });
 
       // Calculate overall progress percentage
-      const progressPercentage = startedFiles > 0 
-        ? Math.round(totalProgress / startedFiles) 
-        : 0;
+      const progressPercentage =
+        startedFiles > 0 ? Math.round(totalProgress / startedFiles) : 0;
 
       // Determine completion status
       let completionStatus: UnifiedCompletionStatus;
@@ -650,7 +664,7 @@ export class UnifiedProgressService {
     } else {
       // Fallback: calculate based on contentProgress data only
       const contentItems = Object.values(contentProgress);
-      
+
       contentItems.forEach((item: any) => {
         startedFiles++;
         totalProgress += item.progressPercentage || 0;
@@ -663,9 +677,8 @@ export class UnifiedProgressService {
       });
 
       // Calculate overall progress percentage
-      const progressPercentage = startedFiles > 0 
-        ? Math.round(totalProgress / startedFiles) 
-        : 0;
+      const progressPercentage =
+        startedFiles > 0 ? Math.round(totalProgress / startedFiles) : 0;
 
       // Determine completion status based on file completion
       let completionStatus: UnifiedCompletionStatus;
@@ -693,7 +706,7 @@ export class UnifiedProgressService {
     if (file.path) {
       return file.path;
     }
-    
+
     // Fallback to type-based key
     const typePrefix = file.type || 'file';
     const order = file.order || 1;
@@ -713,24 +726,24 @@ export class UnifiedProgressService {
       case 'video':
         // Video is completed if progress >= 95%
         return progressPercentage >= 95;
-      
+
       case 'quiz':
         // Quiz is completed if it's marked as completed OR if it has high progress
         return fileProgress.completed === true || progressPercentage >= 95;
-      
+
       case 'lecture':
       case 'document':
         // Reading material is completed if progress >= 95%
         return progressPercentage >= 95;
-      
+
       case 'assignment':
         // Assignment is completed if it's marked as completed
         return fileProgress.completed === true;
-      
+
       case 'interactive':
         // Interactive content is completed if progress >= 90%
         return progressPercentage >= 90;
-      
+
       default:
         // Default: completed if progress >= 95%
         return progressPercentage >= 95;
@@ -750,24 +763,24 @@ export class UnifiedProgressService {
       case 'video':
         // Video is completed if progress >= 95%
         return progressPercentage >= 95;
-      
+
       case 'quiz':
         // Quiz is completed if it's marked as completed OR if it has high progress
         return fileProgress.completed === true || progressPercentage >= 95;
-      
+
       case 'lecture':
       case 'document':
         // Reading material is completed if progress >= 95%
         return progressPercentage >= 95;
-      
+
       case 'assignment':
         // Assignment is completed if it's marked as completed
         return fileProgress.completed === true;
-      
+
       case 'interactive':
         // Interactive content is completed if progress >= 90%
         return progressPercentage >= 90;
-      
+
       default:
         // Default: completed if progress >= 95%
         return progressPercentage >= 95;

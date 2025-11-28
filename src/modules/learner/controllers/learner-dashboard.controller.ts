@@ -53,7 +53,7 @@ interface AuthenticatedRequest extends ExpressRequest {
 export class LearnerDashboardController {
   constructor(
     private readonly learnerDashboardService: LearnerDashboardService,
-  ) { }
+  ) {}
 
   @Get()
   @HttpCode(HttpStatus.OK)
@@ -256,7 +256,6 @@ export class LearnerDashboardController {
     }
     return this.learnerDashboardService.getAssignments(userId, filterDto);
   }
-
 
   @Post('track-time')
   @HttpCode(HttpStatus.OK)

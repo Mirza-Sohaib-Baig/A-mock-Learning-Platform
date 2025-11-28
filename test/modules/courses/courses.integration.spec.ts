@@ -43,8 +43,12 @@ describe('Courses Integration Tests', () => {
     app = moduleFixture.createNestApplication();
     await app.init();
 
-    courseRepository = moduleFixture.get<Repository<Course>>(getRepositoryToken(Course));
-    userRepository = moduleFixture.get<Repository<User>>(getRepositoryToken(User));
+    courseRepository = moduleFixture.get<Repository<Course>>(
+      getRepositoryToken(Course),
+    );
+    userRepository = moduleFixture.get<Repository<User>>(
+      getRepositoryToken(User),
+    );
   });
 
   beforeEach(async () => {
@@ -84,8 +88,10 @@ describe('Courses Integration Tests', () => {
     });
 
     it('should create a course with instructor', async () => {
-      const user = await userRepository.findOne({ where: { userId: testUser.userId } });
-      
+      const user = await userRepository.findOne({
+        where: { userId: testUser.userId },
+      });
+
       const createCourseDto: CreateCourseDto = {
         title: 'Test Course with Instructor',
         description: 'Test Description',
@@ -151,7 +157,9 @@ describe('Courses Integration Tests', () => {
         description: 'Test Description',
       } as any);
 
-      const user = await userRepository.findOne({ where: { userId: testUser.userId } });
+      const user = await userRepository.findOne({
+        where: { userId: testUser.userId },
+      });
 
       await courseRepository.update(course.courseId, { instructor: user! });
 
@@ -224,8 +232,10 @@ describe('Courses Integration Tests', () => {
 
   describe('Course Relationships', () => {
     it('should load instructor relationship', async () => {
-      const user = await userRepository.findOne({ where: { userId: testUser.userId } });
-      
+      const user = await userRepository.findOne({
+        where: { userId: testUser.userId },
+      });
+
       const course = await courseRepository.save({
         title: 'Test Course',
         description: 'Test Description',
@@ -239,7 +249,9 @@ describe('Courses Integration Tests', () => {
 
       expect(courseWithInstructor!.instructor).toBeDefined();
       expect(courseWithInstructor!.instructor.userId).toBe(testUser.userId);
-      expect(courseWithInstructor!.instructor.firstName).toBe(testUser.firstName);
+      expect(courseWithInstructor!.instructor.firstName).toBe(
+        testUser.firstName,
+      );
       expect(courseWithInstructor!.instructor.lastName).toBe(testUser.lastName);
     });
 

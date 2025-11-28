@@ -1,8 +1,17 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ValidationPipe, BadRequestException, InternalServerErrorException } from '@nestjs/common';
+import {
+  ValidationPipe,
+  BadRequestException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { AiController } from '../../../src/modules/ai/controllers/ai.controller';
 import { AiService } from '../../../src/modules/ai/services/ai.service';
-import { GenerateQuestionsDto, QuestionType, DifficultyLevel, QuestionCategory } from '../../../src/modules/ai/dto/generate-questions.dto';
+import {
+  GenerateQuestionsDto,
+  QuestionType,
+  DifficultyLevel,
+  QuestionCategory,
+} from '../../../src/modules/ai/dto/generate-questions.dto';
 import { JwtAuthGuard } from '../../../src/common/guards/jwt-auth.guard';
 import { ThrottlerGuard } from '@nestjs/throttler';
 
@@ -89,46 +98,52 @@ describe('AiController', () => {
     it('should generate questions successfully', async () => {
       mockAiService.generateQuestions.mockResolvedValue(mockSuggestions);
 
-      const result = await controller.generateQuestions(mockDto, mockRequest as any);
+      const result = await controller.generateQuestions(
+        mockDto,
+        mockRequest as any,
+      );
 
       expect(result).toEqual({
         suggestions: mockSuggestions,
         totalGenerated: 2,
       });
-      expect(service.generateQuestions).toHaveBeenCalledWith(mockDto, 'test-user-id');
+      expect(service.generateQuestions).toHaveBeenCalledWith(
+        mockDto,
+        'test-user-id',
+      );
     });
 
     it('should throw error when user ID is not found in request', async () => {
       const requestWithoutUser = {};
 
-      await expect(controller.generateQuestions(mockDto, requestWithoutUser as any))
-        .rejects
-        .toThrow('User ID not found in request');
+      await expect(
+        controller.generateQuestions(mockDto, requestWithoutUser as any),
+      ).rejects.toThrow('User ID not found in request');
     });
 
     it('should throw error when user ID is null', async () => {
       const requestWithNullUser = { user: { userId: null } };
 
-      await expect(controller.generateQuestions(mockDto, requestWithNullUser as any))
-        .rejects
-        .toThrow('User ID not found in request');
+      await expect(
+        controller.generateQuestions(mockDto, requestWithNullUser as any),
+      ).rejects.toThrow('User ID not found in request');
     });
 
     it('should throw error when user ID is undefined', async () => {
       const requestWithUndefinedUser = { user: { userId: undefined } };
 
-      await expect(controller.generateQuestions(mockDto, requestWithUndefinedUser as any))
-        .rejects
-        .toThrow('User ID not found in request');
+      await expect(
+        controller.generateQuestions(mockDto, requestWithUndefinedUser as any),
+      ).rejects.toThrow('User ID not found in request');
     });
 
     it('should handle service errors and re-throw them', async () => {
       const serviceError = new InternalServerErrorException('OpenAI API error');
       mockAiService.generateQuestions.mockRejectedValue(serviceError);
 
-      await expect(controller.generateQuestions(mockDto, mockRequest as any))
-        .rejects
-        .toThrow(InternalServerErrorException);
+      await expect(
+        controller.generateQuestions(mockDto, mockRequest as any),
+      ).rejects.toThrow(InternalServerErrorException);
     });
 
     it('should handle validation errors', async () => {
@@ -153,7 +168,8 @@ describe('AiController', () => {
           question: 'Explain the concept of recursion in programming.',
           options: null,
           correctAnswer: 'Recursion is when a function calls itself...',
-          explanation: 'Recursion allows functions to solve problems by breaking them into smaller sub-problems.',
+          explanation:
+            'Recursion allows functions to solve problems by breaking them into smaller sub-problems.',
           difficulty: 'hard',
           category: 'programming',
         },
@@ -161,7 +177,10 @@ describe('AiController', () => {
 
       mockAiService.generateQuestions.mockResolvedValue(essaySuggestions);
 
-      const result = await controller.generateQuestions(essayDto, mockRequest as any);
+      const result = await controller.generateQuestions(
+        essayDto,
+        mockRequest as any,
+      );
 
       expect(result.suggestions[0].options).toBeNull();
       expect(result.suggestions[0].question).toContain('recursion');
@@ -176,7 +195,10 @@ describe('AiController', () => {
       const singleSuggestion = [mockSuggestions[0]];
       mockAiService.generateQuestions.mockResolvedValue(singleSuggestion);
 
-      const result = await controller.generateQuestions(singleQuestionDto, mockRequest as any);
+      const result = await controller.generateQuestions(
+        singleQuestionDto,
+        mockRequest as any,
+      );
 
       expect(result.totalGenerated).toBe(1);
       expect(result.suggestions).toHaveLength(1);
@@ -191,7 +213,10 @@ describe('AiController', () => {
       const maxSuggestions = Array(10).fill(mockSuggestions[0]);
       mockAiService.generateQuestions.mockResolvedValue(maxSuggestions);
 
-      const result = await controller.generateQuestions(maxQuestionsDto, mockRequest as any);
+      const result = await controller.generateQuestions(
+        maxQuestionsDto,
+        mockRequest as any,
+      );
 
       expect(result.totalGenerated).toBe(10);
       expect(result.suggestions).toHaveLength(10);
@@ -200,7 +225,10 @@ describe('AiController', () => {
     it('should handle empty suggestions from service', async () => {
       mockAiService.generateQuestions.mockResolvedValue([]);
 
-      const result = await controller.generateQuestions(mockDto, mockRequest as any);
+      const result = await controller.generateQuestions(
+        mockDto,
+        mockRequest as any,
+      );
 
       expect(result.totalGenerated).toBe(0);
       expect(result.suggestions).toHaveLength(0);
@@ -237,12 +265,14 @@ describe('AiController', () => {
     });
 
     it('should handle service errors in health check', async () => {
-      const serviceError = new InternalServerErrorException('Service unavailable');
+      const serviceError = new InternalServerErrorException(
+        'Service unavailable',
+      );
       mockAiService.healthCheck.mockRejectedValue(serviceError);
 
-      await expect(controller.healthCheck())
-        .rejects
-        .toThrow(InternalServerErrorException);
+      await expect(controller.healthCheck()).rejects.toThrow(
+        InternalServerErrorException,
+      );
     });
   });
 
@@ -266,12 +296,16 @@ describe('AiController', () => {
     });
 
     it('should validate question type enum values', () => {
-      expect(Object.values(QuestionType)).toContain(QuestionType.MULTIPLE_CHOICE);
+      expect(Object.values(QuestionType)).toContain(
+        QuestionType.MULTIPLE_CHOICE,
+      );
       expect(Object.values(QuestionType)).toContain(QuestionType.TRUE_FALSE);
       expect(Object.values(QuestionType)).toContain(QuestionType.ESSAY);
       expect(Object.values(QuestionType)).toContain(QuestionType.SHORT_ANSWER);
       expect(Object.values(QuestionType)).toContain(QuestionType.MATCHING);
-      expect(Object.values(QuestionType)).toContain(QuestionType.FILL_IN_THE_BLANK);
+      expect(Object.values(QuestionType)).toContain(
+        QuestionType.FILL_IN_THE_BLANK,
+      );
       expect(Object.values(QuestionType)).toContain(QuestionType.NUMERICAL);
     });
 
@@ -282,21 +316,51 @@ describe('AiController', () => {
     });
 
     it('should validate question category enum values', () => {
-      expect(Object.values(QuestionCategory)).toContain(QuestionCategory.GENERAL);
-      expect(Object.values(QuestionCategory)).toContain(QuestionCategory.SCIENCE);
-      expect(Object.values(QuestionCategory)).toContain(QuestionCategory.MATHEMATICS);
-      expect(Object.values(QuestionCategory)).toContain(QuestionCategory.PROGRAMMING);
-      expect(Object.values(QuestionCategory)).toContain(QuestionCategory.LITERATURE);
-      expect(Object.values(QuestionCategory)).toContain(QuestionCategory.HISTORY);
-      expect(Object.values(QuestionCategory)).toContain(QuestionCategory.GEOGRAPHY);
-      expect(Object.values(QuestionCategory)).toContain(QuestionCategory.PHYSICS);
-      expect(Object.values(QuestionCategory)).toContain(QuestionCategory.CHEMISTRY);
-      expect(Object.values(QuestionCategory)).toContain(QuestionCategory.BIOLOGY);
-      expect(Object.values(QuestionCategory)).toContain(QuestionCategory.COMPUTER_SCIENCE);
-      expect(Object.values(QuestionCategory)).toContain(QuestionCategory.BUSINESS);
-      expect(Object.values(QuestionCategory)).toContain(QuestionCategory.ECONOMICS);
-      expect(Object.values(QuestionCategory)).toContain(QuestionCategory.PSYCHOLOGY);
-      expect(Object.values(QuestionCategory)).toContain(QuestionCategory.SOCIOLOGY);
+      expect(Object.values(QuestionCategory)).toContain(
+        QuestionCategory.GENERAL,
+      );
+      expect(Object.values(QuestionCategory)).toContain(
+        QuestionCategory.SCIENCE,
+      );
+      expect(Object.values(QuestionCategory)).toContain(
+        QuestionCategory.MATHEMATICS,
+      );
+      expect(Object.values(QuestionCategory)).toContain(
+        QuestionCategory.PROGRAMMING,
+      );
+      expect(Object.values(QuestionCategory)).toContain(
+        QuestionCategory.LITERATURE,
+      );
+      expect(Object.values(QuestionCategory)).toContain(
+        QuestionCategory.HISTORY,
+      );
+      expect(Object.values(QuestionCategory)).toContain(
+        QuestionCategory.GEOGRAPHY,
+      );
+      expect(Object.values(QuestionCategory)).toContain(
+        QuestionCategory.PHYSICS,
+      );
+      expect(Object.values(QuestionCategory)).toContain(
+        QuestionCategory.CHEMISTRY,
+      );
+      expect(Object.values(QuestionCategory)).toContain(
+        QuestionCategory.BIOLOGY,
+      );
+      expect(Object.values(QuestionCategory)).toContain(
+        QuestionCategory.COMPUTER_SCIENCE,
+      );
+      expect(Object.values(QuestionCategory)).toContain(
+        QuestionCategory.BUSINESS,
+      );
+      expect(Object.values(QuestionCategory)).toContain(
+        QuestionCategory.ECONOMICS,
+      );
+      expect(Object.values(QuestionCategory)).toContain(
+        QuestionCategory.PSYCHOLOGY,
+      );
+      expect(Object.values(QuestionCategory)).toContain(
+        QuestionCategory.SOCIOLOGY,
+      );
       expect(Object.values(QuestionCategory)).toContain(QuestionCategory.OTHER);
     });
   });
@@ -311,7 +375,10 @@ describe('AiController', () => {
 
     it('should not apply rate limiting to health check endpoint', () => {
       // Health check endpoint should not have rate limiting
-      const healthCheckMethod = Reflect.getMetadata('throttle:limit', controller.healthCheck);
+      const healthCheckMethod = Reflect.getMetadata(
+        'throttle:limit',
+        controller.healthCheck,
+      );
       expect(healthCheckMethod).toBeUndefined();
     });
   });
@@ -319,13 +386,19 @@ describe('AiController', () => {
   describe('Authentication', () => {
     it('should require authentication for generate questions endpoint', () => {
       // This test verifies that the @UseGuards decorator is applied
-      const generateQuestionsMethod = Reflect.getMetadata('__guards__', controller.generateQuestions);
+      const generateQuestionsMethod = Reflect.getMetadata(
+        '__guards__',
+        controller.generateQuestions,
+      );
       expect(generateQuestionsMethod).toBeDefined();
     });
 
     it('should not require authentication for health check endpoint', () => {
       // Health check endpoint should be public
-      const healthCheckMethod = Reflect.getMetadata('__guards__', controller.healthCheck);
+      const healthCheckMethod = Reflect.getMetadata(
+        '__guards__',
+        controller.healthCheck,
+      );
       expect(healthCheckMethod).toBeUndefined();
     });
   });
@@ -335,27 +408,27 @@ describe('AiController', () => {
       const badRequestError = new BadRequestException('Invalid parameters');
       mockAiService.generateQuestions.mockRejectedValue(badRequestError);
 
-      await expect(controller.generateQuestions(mockDto, mockRequest as any))
-        .rejects
-        .toThrow(BadRequestException);
+      await expect(
+        controller.generateQuestions(mockDto, mockRequest as any),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('should handle InternalServerErrorException from service', async () => {
       const internalError = new InternalServerErrorException('Service error');
       mockAiService.generateQuestions.mockRejectedValue(internalError);
 
-      await expect(controller.generateQuestions(mockDto, mockRequest as any))
-        .rejects
-        .toThrow(InternalServerErrorException);
+      await expect(
+        controller.generateQuestions(mockDto, mockRequest as any),
+      ).rejects.toThrow(InternalServerErrorException);
     });
 
     it('should handle generic errors from service', async () => {
       const genericError = new Error('Generic error');
       mockAiService.generateQuestions.mockRejectedValue(genericError);
 
-      await expect(controller.generateQuestions(mockDto, mockRequest as any))
-        .rejects
-        .toThrow('Generic error');
+      await expect(
+        controller.generateQuestions(mockDto, mockRequest as any),
+      ).rejects.toThrow('Generic error');
     });
   });
 
@@ -364,7 +437,12 @@ describe('AiController', () => {
       const mockSuggestions = [
         {
           question: 'What is programming?',
-          options: { A: 'Writing code', B: 'Reading books', C: 'Watching videos', D: 'Playing games' },
+          options: {
+            A: 'Writing code',
+            B: 'Reading books',
+            C: 'Watching videos',
+            D: 'Playing games',
+          },
           correctAnswer: 'A',
           explanation: 'Programming is the process of writing code.',
           difficulty: 'medium',
@@ -374,7 +452,10 @@ describe('AiController', () => {
 
       mockAiService.generateQuestions.mockResolvedValue(mockSuggestions);
 
-      const result = await controller.generateQuestions(mockDto, mockRequest as any);
+      const result = await controller.generateQuestions(
+        mockDto,
+        mockRequest as any,
+      );
 
       expect(result).toHaveProperty('suggestions');
       expect(result).toHaveProperty('totalGenerated');
@@ -399,4 +480,4 @@ describe('AiController', () => {
       expect(typeof result.openaiConfigured).toBe('boolean');
     });
   });
-}); 
+});

@@ -2,7 +2,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
 import { Repository } from 'typeorm';
-import { BadRequestException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { AiCourseGenerationService } from '../../../src/modules/courses/services/ai-course-generation.service';
 import { CourseConversation } from '../../../src/modules/courses/entities/course-conversation.entity';
 import { ConversationMessage } from '../../../src/modules/courses/entities/conversation-message.entity';
@@ -14,7 +18,7 @@ import {
   ModifyCourseContentDto,
   SaveCourseContentDto,
   DifficultyLevel,
-  ModificationType
+  ModificationType,
 } from '../../../src/modules/courses/dto/generate-course-content.dto';
 import { CoursesService } from '../../../src/modules/courses/services/courses.service';
 
@@ -128,10 +132,12 @@ describe('AiCourseGenerationService', () => {
     conversationMessageRepository = module.get<Repository<ConversationMessage>>(
       getRepositoryToken(ConversationMessage),
     );
-    courseContentSnapshotRepository = module.get<Repository<CourseContentSnapshot>>(
-      getRepositoryToken(CourseContentSnapshot),
+    courseContentSnapshotRepository = module.get<
+      Repository<CourseContentSnapshot>
+    >(getRepositoryToken(CourseContentSnapshot));
+    courseRepository = module.get<Repository<Course>>(
+      getRepositoryToken(Course),
     );
-    courseRepository = module.get<Repository<Course>>(getRepositoryToken(Course));
     configService = module.get<ConfigService>(ConfigService);
     coursesService = module.get<CoursesService>(CoursesService);
 
@@ -187,20 +193,23 @@ describe('AiCourseGenerationService', () => {
                     {
                       title: 'Lecture 1',
                       type: 'lecture',
-                      path: 'module-1/lesson-1/lecture.html'
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        }
-      }
+                      path: 'module-1/lesson-1/lecture.html',
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
     };
 
     it('should generate course content successfully for course with manifest', async () => {
       // Mock course with manifest
-      const courseWithManifest = { ...mockCourse, manifest: mockCourseOutline.data.manifest };
+      const courseWithManifest = {
+        ...mockCourse,
+        manifest: mockCourseOutline.data.manifest,
+      };
       mockCoursesService.getCourseById.mockResolvedValue(courseWithManifest);
 
       // Mock conversation repository
@@ -237,7 +246,10 @@ describe('AiCourseGenerationService', () => {
         }),
       });
 
-      const result = await service.generateCourseContent(generateDto, 'user-123');
+      const result = await service.generateCourseContent(
+        generateDto,
+        'user-123',
+      );
 
       expect(result).toHaveProperty('generatedContent');
       expect(result).toHaveProperty('conversationId');
@@ -285,13 +297,21 @@ describe('AiCourseGenerationService', () => {
         }),
       });
 
-      const result = await service.generateCourseContent(generateDto, 'user-123');
+      const result = await service.generateCourseContent(
+        generateDto,
+        'user-123',
+      );
 
-      expect(mockCoursesService.getCourseById).toHaveBeenCalledWith('course-123');
-      expect(mockCoursesService.updateCourseManifest).toHaveBeenCalledWith('course-123', {
-        title: 'Test Course',
-        modules: []
-      });
+      expect(mockCoursesService.getCourseById).toHaveBeenCalledWith(
+        'course-123',
+      );
+      expect(mockCoursesService.updateCourseManifest).toHaveBeenCalledWith(
+        'course-123',
+        {
+          title: 'Test Course',
+          modules: [],
+        },
+      );
       expect(result).toHaveProperty('generatedContent');
       expect(result).toHaveProperty('conversationId');
       expect(result).toHaveProperty('message');
@@ -300,9 +320,9 @@ describe('AiCourseGenerationService', () => {
     it('should throw NotFoundException when course not found', async () => {
       mockCoursesService.getCourseById.mockResolvedValue(null);
 
-      await expect(service.generateCourseContent(generateDto, 'user-123')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.generateCourseContent(generateDto, 'user-123'),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('should throw BadRequestException when user is not course instructor', async () => {
@@ -310,11 +330,13 @@ describe('AiCourseGenerationService', () => {
         ...mockCourse,
         instructor: { ...mockUser, userId: 'different-user' },
       };
-      mockCourseRepository.findOne.mockResolvedValue(courseWithDifferentInstructor);
-
-      await expect(service.generateCourseContent(generateDto, 'user-123')).rejects.toThrow(
-        BadRequestException,
+      mockCourseRepository.findOne.mockResolvedValue(
+        courseWithDifferentInstructor,
       );
+
+      await expect(
+        service.generateCourseContent(generateDto, 'user-123'),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('should throw InternalServerErrorException when OpenAI API fails', async () => {
@@ -328,9 +350,9 @@ describe('AiCourseGenerationService', () => {
         json: jest.fn().mockResolvedValue({ error: { message: 'API Error' } }),
       });
 
-      await expect(service.generateCourseContent(generateDto, 'user-123')).rejects.toThrow(
-        InternalServerErrorException,
-      );
+      await expect(
+        service.generateCourseContent(generateDto, 'user-123'),
+      ).rejects.toThrow(InternalServerErrorException);
     });
   });
 
@@ -345,8 +367,14 @@ describe('AiCourseGenerationService', () => {
 
     it('should modify course content successfully', async () => {
       // Mock conversation repository
-      const mockConversation = { id: 'conv-123', conversationId: 'conv-uuid', userId: 'user-123' };
-      mockCourseConversationRepository.findOne.mockResolvedValue(mockConversation);
+      const mockConversation = {
+        id: 'conv-123',
+        conversationId: 'conv-uuid',
+        userId: 'user-123',
+      };
+      mockCourseConversationRepository.findOne.mockResolvedValue(
+        mockConversation,
+      );
 
       // Mock message repository
       const mockMessages = [
@@ -405,9 +433,9 @@ describe('AiCourseGenerationService', () => {
     it('should throw NotFoundException when conversation not found', async () => {
       mockCourseConversationRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.modifyCourseContent(modifyDto, 'user-123')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.modifyCourseContent(modifyDto, 'user-123'),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('should throw BadRequestException when user is not conversation owner', async () => {
@@ -416,11 +444,13 @@ describe('AiCourseGenerationService', () => {
         conversationId: 'conv-uuid',
         userId: 'different-user',
       };
-      mockCourseConversationRepository.findOne.mockResolvedValue(conversationWithDifferentUser);
-
-      await expect(service.modifyCourseContent(modifyDto, 'user-123')).rejects.toThrow(
-        BadRequestException,
+      mockCourseConversationRepository.findOne.mockResolvedValue(
+        conversationWithDifferentUser,
       );
+
+      await expect(
+        service.modifyCourseContent(modifyDto, 'user-123'),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
@@ -430,8 +460,15 @@ describe('AiCourseGenerationService', () => {
       const userId = 'user-123';
 
       // Mock conversation repository
-      const mockConversation = { id: 'conv-123', conversationId, userId, courseId: 'course-123' };
-      mockCourseConversationRepository.findOne.mockResolvedValue(mockConversation);
+      const mockConversation = {
+        id: 'conv-123',
+        conversationId,
+        userId,
+        courseId: 'course-123',
+      };
+      mockCourseConversationRepository.findOne.mockResolvedValue(
+        mockConversation,
+      );
 
       // Mock message repository
       const mockMessages = [
@@ -451,7 +488,9 @@ describe('AiCourseGenerationService', () => {
 
       // Mock snapshot repository
       const mockSnapshot = { content: mockGeneratedContent };
-      mockCourseContentSnapshotRepository.findOne.mockResolvedValue(mockSnapshot);
+      mockCourseContentSnapshotRepository.findOne.mockResolvedValue(
+        mockSnapshot,
+      );
 
       const result = await service.getConversation(conversationId, userId);
 
@@ -467,8 +506,15 @@ describe('AiCourseGenerationService', () => {
       const conversationId = 'conv-uuid';
       const userId = 'user-123';
 
-      const mockConversation = { id: 'conv-123', conversationId, userId, courseId: 'course-123' };
-      mockCourseConversationRepository.findOne.mockResolvedValue(mockConversation);
+      const mockConversation = {
+        id: 'conv-123',
+        conversationId,
+        userId,
+        courseId: 'course-123',
+      };
+      mockCourseConversationRepository.findOne.mockResolvedValue(
+        mockConversation,
+      );
       mockConversationMessageRepository.find.mockResolvedValue([]);
       mockCourseContentSnapshotRepository.findOne.mockResolvedValue(null);
 
@@ -498,20 +544,33 @@ describe('AiCourseGenerationService', () => {
       mockCourseRepository.findOne.mockResolvedValue(mockCourse);
 
       // Mock conversation repository
-      const mockConversation = { id: 'conv-123', conversationId: 'conv-uuid', userId };
-      mockCourseConversationRepository.findOne.mockResolvedValue(mockConversation);
+      const mockConversation = {
+        id: 'conv-123',
+        conversationId: 'conv-uuid',
+        userId,
+      };
+      mockCourseConversationRepository.findOne.mockResolvedValue(
+        mockConversation,
+      );
 
       // Mock repository updates
       mockCourseRepository.update.mockResolvedValue({ affected: 1 });
-      mockCourseContentSnapshotRepository.update.mockResolvedValue({ affected: 1 });
-      mockCourseConversationRepository.update.mockResolvedValue({ affected: 1 });
+      mockCourseContentSnapshotRepository.update.mockResolvedValue({
+        affected: 1,
+      });
+      mockCourseConversationRepository.update.mockResolvedValue({
+        affected: 1,
+      });
 
       const result = await service.saveCourseContent(courseId, saveDto, userId);
 
       expect(result).toHaveProperty('courseId', courseId);
       expect(result).toHaveProperty('message');
       expect(result).toHaveProperty('savedAt');
-      expect(mockCourseRepository.update).toHaveBeenCalledWith(courseId, expect.any(Object));
+      expect(mockCourseRepository.update).toHaveBeenCalledWith(
+        courseId,
+        expect.any(Object),
+      );
       expect(mockCourseContentSnapshotRepository.update).toHaveBeenCalledWith(
         { conversationId: 'conv-uuid' },
         { isFinal: true },
@@ -528,9 +587,9 @@ describe('AiCourseGenerationService', () => {
 
       mockCourseRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.saveCourseContent(courseId, saveDto, userId)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.saveCourseContent(courseId, saveDto, userId),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('should throw NotFoundException when conversation not found', async () => {
@@ -540,9 +599,9 @@ describe('AiCourseGenerationService', () => {
       mockCourseRepository.findOne.mockResolvedValue(mockCourse);
       mockCourseConversationRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.saveCourseContent(courseId, saveDto, userId)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.saveCourseContent(courseId, saveDto, userId),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -560,12 +619,14 @@ describe('AiCourseGenerationService', () => {
       (global.fetch as jest.Mock).mockResolvedValue({
         ok: false,
         status: 429,
-        json: jest.fn().mockResolvedValue({ error: { message: 'Rate limit exceeded' } }),
+        json: jest
+          .fn()
+          .mockResolvedValue({ error: { message: 'Rate limit exceeded' } }),
       });
 
-      await expect(service.generateCourseContent(generateDto, 'user-123')).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.generateCourseContent(generateDto, 'user-123'),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('should handle authentication errors', async () => {
@@ -581,12 +642,14 @@ describe('AiCourseGenerationService', () => {
       (global.fetch as jest.Mock).mockResolvedValue({
         ok: false,
         status: 401,
-        json: jest.fn().mockResolvedValue({ error: { message: 'Authentication failed' } }),
+        json: jest
+          .fn()
+          .mockResolvedValue({ error: { message: 'Authentication failed' } }),
       });
 
-      await expect(service.generateCourseContent(generateDto, 'user-123')).rejects.toThrow(
-        InternalServerErrorException,
-      );
+      await expect(
+        service.generateCourseContent(generateDto, 'user-123'),
+      ).rejects.toThrow(InternalServerErrorException);
     });
 
     it('should handle timeout errors', async () => {
@@ -601,9 +664,9 @@ describe('AiCourseGenerationService', () => {
 
       (global.fetch as jest.Mock).mockRejectedValue(new Error('timeout'));
 
-      await expect(service.generateCourseContent(generateDto, 'user-123')).rejects.toThrow(
-        InternalServerErrorException,
-      );
+      await expect(
+        service.generateCourseContent(generateDto, 'user-123'),
+      ).rejects.toThrow(InternalServerErrorException);
     });
   });
 
@@ -637,9 +700,9 @@ describe('AiCourseGenerationService', () => {
         }),
       });
 
-      await expect(service.generateCourseContent(generateDto, 'user-123')).rejects.toThrow(
-        InternalServerErrorException,
-      );
+      await expect(
+        service.generateCourseContent(generateDto, 'user-123'),
+      ).rejects.toThrow(InternalServerErrorException);
     });
 
     it('should validate required fields in generated content', async () => {
@@ -676,9 +739,9 @@ describe('AiCourseGenerationService', () => {
         }),
       });
 
-      await expect(service.generateCourseContent(generateDto, 'user-123')).rejects.toThrow(
-        InternalServerErrorException,
-      );
+      await expect(
+        service.generateCourseContent(generateDto, 'user-123'),
+      ).rejects.toThrow(InternalServerErrorException);
     });
   });
 });

@@ -2,7 +2,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { LearnerCoursesController } from '../../../../src/modules/learner/courses/controllers/learner-courses.controller';
 import { LearnerCoursesService } from '../../../../src/modules/learner/courses/services/learner-courses.service';
 import { LearnerCoursesFilterDto } from '../../../../src/modules/learner/courses/dto/learner-courses-filter.dto';
-import { PaginatedLearnerCoursesResponseDto, LearnerCourseResponseDto } from '../../../../src/modules/learner/courses/dto/learner-courses-response.dto';
+import {
+  PaginatedLearnerCoursesResponseDto,
+  LearnerCourseResponseDto,
+} from '../../../../src/modules/learner/courses/dto/learner-courses-response.dto';
 
 describe('LearnerCoursesController', () => {
   let controller: LearnerCoursesController;
@@ -57,7 +60,11 @@ describe('LearnerCoursesController', () => {
       const result = await controller.getAllCourses(filterDto, mockReq);
 
       expect(result).toEqual(mockResponse);
-      expect(service.findAllCourses).toHaveBeenCalledWith(filterDto, 'user-123', mockReq.user);
+      expect(service.findAllCourses).toHaveBeenCalledWith(
+        filterDto,
+        'user-123',
+        mockReq.user,
+      );
     });
 
     it('should handle search filter', async () => {
@@ -78,7 +85,11 @@ describe('LearnerCoursesController', () => {
       const result = await controller.getAllCourses(filterDto, mockReq);
 
       expect(result).toEqual(mockResponse);
-      expect(service.findAllCourses).toHaveBeenCalledWith(filterDto, 'user-123', mockReq.user);
+      expect(service.findAllCourses).toHaveBeenCalledWith(
+        filterDto,
+        'user-123',
+        mockReq.user,
+      );
     });
   });
 
@@ -86,9 +97,9 @@ describe('LearnerCoursesController', () => {
     it('should return course statistics', async () => {
       const mockStats = {
         totalCourses: 10,
-        coursesByLevel: { 'Beginner': 5, 'Intermediate': 3, 'Advanced': 2 },
-        coursesByLanguage: { 'English': 8, 'Spanish': 2 },
-        coursesByDeliveryMode: { 'Online': 7, 'Offline': 2, 'Hybrid': 1 },
+        coursesByLevel: { Beginner: 5, Intermediate: 3, Advanced: 2 },
+        coursesByLanguage: { English: 8, Spanish: 2 },
+        coursesByDeliveryMode: { Online: 7, Offline: 2, Hybrid: 1 },
       };
 
       mockLearnerCoursesService.getCourseStats.mockResolvedValue(mockStats);
@@ -147,12 +158,22 @@ describe('LearnerCoursesController', () => {
 
       const filterDto: LearnerCoursesFilterDto = { page: 1, limit: 10 };
       const mockReq = { user: { userId: 'user-123' } } as any;
-      mockLearnerCoursesService.findCoursesByInstructor.mockResolvedValue(mockResponse);
+      mockLearnerCoursesService.findCoursesByInstructor.mockResolvedValue(
+        mockResponse,
+      );
 
-      const result = await controller.getCoursesByInstructor('1', filterDto, mockReq);
+      const result = await controller.getCoursesByInstructor(
+        '1',
+        filterDto,
+        mockReq,
+      );
 
       expect(result).toEqual(mockResponse);
-      expect(service.findCoursesByInstructor).toHaveBeenCalledWith('1', filterDto, 'user-123');
+      expect(service.findCoursesByInstructor).toHaveBeenCalledWith(
+        '1',
+        filterDto,
+        'user-123',
+      );
     });
   });
 });

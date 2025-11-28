@@ -1,6 +1,8 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class RemoveOldProgressTables1757300000003 implements MigrationInterface {
+export class RemoveOldProgressTables1757300000003
+  implements MigrationInterface
+{
   name = 'RemoveOldProgressTables1757300000003';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -8,44 +10,74 @@ export class RemoveOldProgressTables1757300000003 implements MigrationInterface 
 
     // Drop indexes first
     console.log('Dropping indexes...');
-    
+
     // Drop indexes for scorm_sessions
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_scorm_sessions_user_course_sco"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_scorm_sessions_session_status"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_scorm_sessions_course_id"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_scorm_sessions_user_id"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_scorm_sessions_user_course_sco"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_scorm_sessions_session_status"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_scorm_sessions_course_id"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_scorm_sessions_user_id"`,
+    );
     await queryRunner.query(`DROP INDEX IF EXISTS "IDX_scorm_sessions_sco_id"`);
 
     // Drop indexes for lesson_progress
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_lesson_progress_user_course_lesson"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_lesson_progress_completion_status"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_lesson_progress_lesson_slug"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_lesson_progress_user_id"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_lesson_progress_course_id"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_lesson_progress_user_course_lesson"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_lesson_progress_completion_status"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_lesson_progress_lesson_slug"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_lesson_progress_user_id"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_lesson_progress_course_id"`,
+    );
 
     // Drop indexes for course_progress_summary
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_progress_summary_user_course"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_progress_summary_overall_completion_status"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_progress_summary_user_id"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_progress_summary_course_id"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_course_progress_summary_user_course"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_course_progress_summary_overall_completion_status"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_course_progress_summary_user_id"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_course_progress_summary_course_id"`,
+    );
 
     console.log('Dropping tables...');
 
     // Drop tables in reverse dependency order
     await queryRunner.query(`DROP TABLE IF EXISTS "scorm_sessions" CASCADE`);
     await queryRunner.query(`DROP TABLE IF EXISTS "lesson_progress" CASCADE`);
-    await queryRunner.query(`DROP TABLE IF EXISTS "course_progress_summary" CASCADE`);
-    
+    await queryRunner.query(
+      `DROP TABLE IF EXISTS "course_progress_summary" CASCADE`,
+    );
+
     // Keep the old course_progress table for now (it might be used by other modules)
     // await queryRunner.query(`DROP TABLE IF EXISTS "course_progress" CASCADE`);
 
     console.log('Old progress tracking tables removed successfully!');
-    console.log('Note: course_progress table was kept for backward compatibility');
+    console.log(
+      'Note: course_progress table was kept for backward compatibility',
+    );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     console.log('Recreating old progress tracking tables...');
-    
+
     // Recreate course_progress_summary table
     await queryRunner.query(`
       CREATE TABLE IF NOT EXISTS "course_progress_summary" (
@@ -160,27 +192,57 @@ export class RemoveOldProgressTables1757300000003 implements MigrationInterface 
 
     // Recreate indexes
     console.log('Recreating indexes...');
-    
+
     // Indexes for course_progress_summary
-    await queryRunner.query(`CREATE INDEX "IDX_course_progress_summary_course_id" ON "course_progress_summary" ("course_id")`);
-    await queryRunner.query(`CREATE INDEX "IDX_course_progress_summary_user_id" ON "course_progress_summary" ("user_id")`);
-    await queryRunner.query(`CREATE INDEX "IDX_course_progress_summary_overall_completion_status" ON "course_progress_summary" ("overall_completion_status")`);
-    await queryRunner.query(`CREATE INDEX "IDX_course_progress_summary_user_course" ON "course_progress_summary" ("user_id", "course_id")`);
+    await queryRunner.query(
+      `CREATE INDEX "IDX_course_progress_summary_course_id" ON "course_progress_summary" ("course_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_course_progress_summary_user_id" ON "course_progress_summary" ("user_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_course_progress_summary_overall_completion_status" ON "course_progress_summary" ("overall_completion_status")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_course_progress_summary_user_course" ON "course_progress_summary" ("user_id", "course_id")`,
+    );
 
     // Indexes for lesson_progress
-    await queryRunner.query(`CREATE INDEX "IDX_lesson_progress_course_id" ON "lesson_progress" ("course_id")`);
-    await queryRunner.query(`CREATE INDEX "IDX_lesson_progress_user_id" ON "lesson_progress" ("user_id")`);
-    await queryRunner.query(`CREATE INDEX "IDX_lesson_progress_lesson_slug" ON "lesson_progress" ("lesson_slug")`);
-    await queryRunner.query(`CREATE INDEX "IDX_lesson_progress_completion_status" ON "lesson_progress" ("completion_status")`);
-    await queryRunner.query(`CREATE INDEX "IDX_lesson_progress_user_course" ON "lesson_progress" ("user_id", "course_id")`);
-    await queryRunner.query(`CREATE INDEX "IDX_lesson_progress_user_course_lesson" ON "lesson_progress" ("user_id", "course_id", "lesson_slug")`);
+    await queryRunner.query(
+      `CREATE INDEX "IDX_lesson_progress_course_id" ON "lesson_progress" ("course_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_lesson_progress_user_id" ON "lesson_progress" ("user_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_lesson_progress_lesson_slug" ON "lesson_progress" ("lesson_slug")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_lesson_progress_completion_status" ON "lesson_progress" ("completion_status")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_lesson_progress_user_course" ON "lesson_progress" ("user_id", "course_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_lesson_progress_user_course_lesson" ON "lesson_progress" ("user_id", "course_id", "lesson_slug")`,
+    );
 
     // Indexes for scorm_sessions
-    await queryRunner.query(`CREATE INDEX "IDX_scorm_sessions_course_id" ON "scorm_sessions" ("course_id")`);
-    await queryRunner.query(`CREATE INDEX "IDX_scorm_sessions_user_id" ON "scorm_sessions" ("user_id")`);
-    await queryRunner.query(`CREATE INDEX "IDX_scorm_sessions_sco_id" ON "scorm_sessions" ("sco_id")`);
-    await queryRunner.query(`CREATE INDEX "IDX_scorm_sessions_session_status" ON "scorm_sessions" ("session_status")`);
-    await queryRunner.query(`CREATE INDEX "IDX_scorm_sessions_user_course_sco" ON "scorm_sessions" ("user_id", "course_id", "sco_id")`);
+    await queryRunner.query(
+      `CREATE INDEX "IDX_scorm_sessions_course_id" ON "scorm_sessions" ("course_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_scorm_sessions_user_id" ON "scorm_sessions" ("user_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_scorm_sessions_sco_id" ON "scorm_sessions" ("sco_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_scorm_sessions_session_status" ON "scorm_sessions" ("session_status")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX "IDX_scorm_sessions_user_course_sco" ON "scorm_sessions" ("user_id", "course_id", "sco_id")`,
+    );
 
     console.log('Old progress tracking tables recreated successfully!');
   }

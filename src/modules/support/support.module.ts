@@ -15,12 +15,21 @@ import { AttachmentsModule } from '../attachments/attachments.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([SupportTicket, SupportTicketComment, Feedback, NewIdea, User]),
+    TypeOrmModule.forFeature([
+      SupportTicket,
+      SupportTicketComment,
+      Feedback,
+      NewIdea,
+      User,
+    ]),
     AttachmentsModule,
   ],
-  controllers: [SupportTicketsController, FeedbackController, NewIdeasController],
+  controllers: [
+    SupportTicketsController,
+    FeedbackController,
+    NewIdeasController,
+  ],
   providers: [SupportTicketsService, FeedbackService, NewIdeasService],
   exports: [SupportTicketsService, FeedbackService, NewIdeasService],
 })
 export class SupportModule {}
-

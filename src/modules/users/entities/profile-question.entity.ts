@@ -1,5 +1,5 @@
-import { Column, Entity, PrimaryGeneratedColumn, OneToMany } from "typeorm";
-import { ProfileQuestionAnswer } from "./profile-question-answer.entity";
+import { Column, Entity, PrimaryGeneratedColumn, OneToMany } from 'typeorm';
+import { ProfileQuestionAnswer } from './profile-question-answer.entity';
 
 export enum QuestionType {
   SINGLE_CHOICE = 'single_choice',
@@ -22,7 +22,12 @@ export class ProfileQuestion {
   @Column({ type: 'text', nullable: true, name: 'description' })
   description: string;
 
-  @Column({ type: 'enum', enum: QuestionType, default: QuestionType.SINGLE_CHOICE, name: 'question_type' })
+  @Column({
+    type: 'enum',
+    enum: QuestionType,
+    default: QuestionType.SINGLE_CHOICE,
+    name: 'question_type',
+  })
   questionType: QuestionType;
 
   @Column({ type: 'jsonb', nullable: true, name: 'options' })
@@ -43,13 +48,22 @@ export class ProfileQuestion {
   @Column({ type: 'varchar', nullable: true, name: 'category' })
   category: string; // e.g., 'experience', 'education', 'preferences'
 
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP', name: 'created_at' })
+  @Column({
+    type: 'timestamp',
+    default: () => 'CURRENT_TIMESTAMP',
+    name: 'created_at',
+  })
   createdAt: Date;
 
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP', onUpdate: 'CURRENT_TIMESTAMP', name: 'updated_at' })
+  @Column({
+    type: 'timestamp',
+    default: () => 'CURRENT_TIMESTAMP',
+    onUpdate: 'CURRENT_TIMESTAMP',
+    name: 'updated_at',
+  })
   updatedAt: Date;
 
   // Relations
   @OneToMany(() => ProfileQuestionAnswer, (answer) => answer.question)
   answers: ProfileQuestionAnswer[];
-} 
+}

@@ -1,5 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsOptional, IsString, IsNumber, Min, Max, IsEnum } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  IsNumber,
+  Min,
+  Max,
+  IsEnum,
+} from 'class-validator';
 import { Transform } from 'class-transformer';
 
 export enum SortOrder {
@@ -8,21 +15,21 @@ export enum SortOrder {
 }
 
 export class FindCoursesDto {
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Search term for course title or description',
     required: false,
-    example: 'programming'
+    example: 'programming',
   })
   @IsOptional()
   @IsString()
   search?: string;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Page number for pagination',
     required: false,
     minimum: 1,
     default: 1,
-    example: 1
+    example: 1,
   })
   @IsOptional()
   @Transform(({ value }) => parseInt(value))
@@ -30,13 +37,13 @@ export class FindCoursesDto {
   @Min(1)
   page?: number = 1;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Number of items per page',
     required: false,
     minimum: 1,
     maximum: 100,
     default: 10,
-    example: 10
+    example: 10,
   })
   @IsOptional()
   @Transform(({ value }) => parseInt(value))
@@ -45,12 +52,12 @@ export class FindCoursesDto {
   @Max(100)
   limit?: number = 10;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Sort order',
     required: false,
     enum: SortOrder,
     default: SortOrder.DESC,
-    example: SortOrder.DESC
+    example: SortOrder.DESC,
   })
   @IsOptional()
   @IsEnum(SortOrder)

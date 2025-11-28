@@ -1,24 +1,24 @@
 import { ApiProperty } from '@nestjs/swagger';
 
 export class UserDropdownItemDto {
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'User ID',
-    example: '550e8400-e29b-41d4-a716-446655440001'
+    example: '550e8400-e29b-41d4-a716-446655440001',
   })
   userId: string;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'User full name (firstName + lastName)',
-    example: 'John Doe'
+    example: 'John Doe',
   })
   fullName: string;
 }
 
 export class UsersByRoleResponseDto {
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Array of users with userId and fullName',
     type: [UserDropdownItemDto],
-    isArray: true
+    isArray: true,
   })
   items: UserDropdownItemDto[];
 }

@@ -46,4 +46,3 @@ export class RQAssessmentAnswer {
   @JoinColumn({ name: 'question_id' })
   question: RQAssessmentQuestion;
 }
-

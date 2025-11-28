@@ -104,4 +104,4 @@ export class CourseQuiz {
 
   @OneToMany(() => CourseQuizAttempt, (attempt) => attempt.quiz)
   attempts: CourseQuizAttempt[];
-} 
+}

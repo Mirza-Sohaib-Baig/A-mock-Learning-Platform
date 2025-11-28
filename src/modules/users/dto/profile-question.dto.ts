@@ -1,4 +1,13 @@
-import { IsString, IsOptional, IsEnum, IsBoolean, IsInt, IsArray, Min, IsUUID } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsEnum,
+  IsBoolean,
+  IsInt,
+  IsArray,
+  Min,
+  IsUUID,
+} from 'class-validator';
 import { QuestionType } from '../entities/profile-question.entity';
 
 export class CreateProfileQuestionDto {
@@ -134,4 +143,4 @@ export class ProfileQuestionAnswerResponseDto {
   answeredAt: Date;
   updatedAt: Date;
   question?: ProfileQuestionResponseDto;
-} 
+}

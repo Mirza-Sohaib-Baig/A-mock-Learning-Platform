@@ -1,8 +1,17 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { Course } from '../../../courses/entities/course.entity';
 import { User } from '../../../users/entities/user.entity';
 
-@Index('course_progress_user_id_course_id_key', ['userId', 'courseId'], { unique: true })
+@Index('course_progress_user_id_course_id_key', ['userId', 'courseId'], {
+  unique: true,
+})
 @Entity('course_progress', { schema: 'public' })
 export class CourseProgress {
   @PrimaryGeneratedColumn('uuid', { name: 'progress_id' })
@@ -17,7 +26,10 @@ export class CourseProgress {
   @Column('jsonb', { name: 'progress_details', nullable: true })
   progressDetails: Record<string, any> | null;
 
-  @Column('timestamp without time zone', { name: 'last_accessed', nullable: true })
+  @Column('timestamp without time zone', {
+    name: 'last_accessed',
+    nullable: true,
+  })
   lastAccessed: Date | null;
 
   @ManyToOne(() => Course)
@@ -28,5 +40,3 @@ export class CourseProgress {
   @JoinColumn([{ name: 'user_id', referencedColumnName: 'userId' }])
   user: User;
 }
-
-

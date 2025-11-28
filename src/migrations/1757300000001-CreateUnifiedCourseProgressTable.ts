@@ -1,6 +1,8 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateUnifiedCourseProgressTable1757300000001 implements MigrationInterface {
+export class CreateUnifiedCourseProgressTable1757300000001
+  implements MigrationInterface
+{
   name = 'CreateUnifiedCourseProgressTable1757300000001';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -116,15 +118,33 @@ export class CreateUnifiedCourseProgressTable1757300000001 implements MigrationI
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     // Drop indexes first
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_progress_unified_incomplete"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_progress_unified_active_sessions"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_progress_unified_scorm_sessions_gin"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_progress_unified_content_progress_gin"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_progress_unified_lesson_progress_gin"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_progress_unified_user_course"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_progress_unified_completion_status"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_progress_unified_course_id"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_progress_unified_user_id"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_course_progress_unified_incomplete"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_course_progress_unified_active_sessions"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_course_progress_unified_scorm_sessions_gin"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_course_progress_unified_content_progress_gin"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_course_progress_unified_lesson_progress_gin"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_course_progress_unified_user_course"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_course_progress_unified_completion_status"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_course_progress_unified_course_id"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_course_progress_unified_user_id"`,
+    );
 
     // Drop the table
     await queryRunner.query(`DROP TABLE IF EXISTS "course_progress_unified"`);

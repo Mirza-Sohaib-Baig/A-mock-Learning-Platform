@@ -18,4 +18,3 @@ export class StartExamDto {
   @IsUUID()
   bookingId: string;
 }
-

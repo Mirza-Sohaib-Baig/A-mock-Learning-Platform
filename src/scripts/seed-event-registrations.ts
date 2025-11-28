@@ -3,18 +3,27 @@ import AppDataSource from '../../data-source';
 import { Repository } from 'typeorm';
 import { User } from '../modules/users/entities/user.entity';
 import { Event } from '../modules/events/entities/event.entity';
-import { EventRegistration, EventRegistrationStatus } from '../modules/events/entities/event-registration.entity';
+import {
+  EventRegistration,
+  EventRegistrationStatus,
+} from '../modules/events/entities/event-registration.entity';
 
 async function main(): Promise<void> {
   const TEST_EMAIL = 'username@gmail.com';
 
   await AppDataSource.initialize();
   const userRepo: Repository<User> = AppDataSource.getRepository(User as any);
-  const eventRepo: Repository<Event> = AppDataSource.getRepository(Event as any);
-  const regRepo: Repository<EventRegistration> = AppDataSource.getRepository(EventRegistration as any);
+  const eventRepo: Repository<Event> = AppDataSource.getRepository(
+    Event as any,
+  );
+  const regRepo: Repository<EventRegistration> = AppDataSource.getRepository(
+    EventRegistration as any,
+  );
 
   // Ensure user exists
-  let user: User | null = await userRepo.findOne({ where: { email: TEST_EMAIL } as any });
+  let user: User | null = await userRepo.findOne({
+    where: { email: TEST_EMAIL } as any,
+  });
   if (!user) {
     const createdUser = userRepo.create({
       email: TEST_EMAIL,
@@ -30,19 +39,23 @@ async function main(): Promise<void> {
   }
 
   // Pick one past event to mark as attended
-  const pastEvent = await eventRepo.createQueryBuilder('e')
+  const pastEvent = await eventRepo
+    .createQueryBuilder('e')
     .where('e.end_time < NOW()')
     .orderBy('e.end_time', 'DESC')
     .getOne();
 
   // Pick one upcoming event to mark as registered
-  const upcomingEvent = await eventRepo.createQueryBuilder('e')
+  const upcomingEvent = await eventRepo
+    .createQueryBuilder('e')
     .where('e.start_time > NOW()')
     .orderBy('e.start_time', 'ASC')
     .getOne();
 
   if (pastEvent) {
-    const existing = await regRepo.findOne({ where: { eventId: pastEvent.id, userId: (user as any).userId } as any });
+    const existing = await regRepo.findOne({
+      where: { eventId: pastEvent.id, userId: (user as any).userId } as any,
+    });
     if (!existing) {
       const reg = regRepo.create({
         eventId: pastEvent.id,
@@ -59,7 +72,9 @@ async function main(): Promise<void> {
   }
 
   if (upcomingEvent) {
-    const existing = await regRepo.findOne({ where: { eventId: upcomingEvent.id, userId: (user as any).userId } as any });
+    const existing = await regRepo.findOne({
+      where: { eventId: upcomingEvent.id, userId: (user as any).userId } as any,
+    });
     if (!existing) {
       const reg = regRepo.create({
         eventId: upcomingEvent.id,
@@ -76,8 +91,8 @@ async function main(): Promise<void> {
 
 main().catch(async (err) => {
   console.error('❌ Failed to seed event registrations:', err);
-  try { await AppDataSource.destroy(); } catch {}
+  try {
+    await AppDataSource.destroy();
+  } catch {}
   process.exit(1);
 });
-
-

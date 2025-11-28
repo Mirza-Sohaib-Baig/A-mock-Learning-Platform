@@ -2,33 +2,36 @@ import { IsArray, IsUUID, IsOptional, IsString } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class EligibleStudentsRequestDto {
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Array of exam IDs to check eligibility for',
     type: [String],
-    example: ['123e4567-e89b-12d3-a456-426614174000', '123e4567-e89b-12d3-a456-426614174001']
+    example: [
+      '123e4567-e89b-12d3-a456-426614174000',
+      '123e4567-e89b-12d3-a456-426614174001',
+    ],
   })
   @IsArray()
   @IsUUID('4', { each: true })
   examIds: string[];
 
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Search term to filter students by name or email',
-    example: 'john'
+    example: 'john',
   })
   @IsOptional()
   @IsString()
   search?: string;
 
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Page number for pagination',
-    example: 1
+    example: 1,
   })
   @IsOptional()
   page?: number = 1;
 
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Number of students per page',
-    example: 10
+    example: 10,
   })
   @IsOptional()
   limit?: number = 10;
@@ -70,9 +73,9 @@ export class EnrolledCourseDto {
   @ApiProperty({ description: 'Enrollment date' })
   enrollmentDate: Date;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Exams in this course that the student is eligible for',
-    type: [EligibleExamDto]
+    type: [EligibleExamDto],
   })
   eligibleExams: EligibleExamDto[];
 }
@@ -93,13 +96,16 @@ export class EligibleStudentDto {
   @ApiProperty({ description: 'Student username' })
   username: string;
 
-  @ApiProperty({ 
-    description: 'Courses the student is enrolled in that contain the selected exams',
-    type: [EnrolledCourseDto]
+  @ApiProperty({
+    description:
+      'Courses the student is enrolled in that contain the selected exams',
+    type: [EnrolledCourseDto],
   })
   enrolledCourses: EnrolledCourseDto[];
 
-  @ApiProperty({ description: 'Total number of eligible exams across all courses' })
+  @ApiProperty({
+    description: 'Total number of eligible exams across all courses',
+  })
   totalEligibleExams: number;
 }
 
@@ -118,15 +124,15 @@ export class EligibleStudentsSummaryDto {
 }
 
 export class EligibleStudentsResponseDto {
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'List of eligible students',
-    type: [EligibleStudentDto]
+    type: [EligibleStudentDto],
   })
   eligibleStudents: EligibleStudentDto[];
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Summary statistics',
-    type: EligibleStudentsSummaryDto
+    type: EligibleStudentsSummaryDto,
   })
   summary: EligibleStudentsSummaryDto;
 

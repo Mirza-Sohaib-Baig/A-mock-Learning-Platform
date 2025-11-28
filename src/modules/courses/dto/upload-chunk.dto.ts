@@ -5,7 +5,7 @@ export class UploadChunkDto {
   @ApiProperty({
     description: 'Part number in the multipart upload',
     example: 1,
-    minimum: 1
+    minimum: 1,
   })
   @IsNumber()
   @Min(1)
@@ -13,7 +13,7 @@ export class UploadChunkDto {
 
   @ApiProperty({
     description: 'Upload ID from the init response',
-    example: 'abc123def456'
+    example: 'abc123def456',
   })
   @IsString()
   @IsNotEmpty()
@@ -21,9 +21,9 @@ export class UploadChunkDto {
 
   @ApiProperty({
     description: 'File key from the init response',
-    example: 'uploads/1234567890-video.mp4'
+    example: 'uploads/1234567890-video.mp4',
   })
   @IsString()
   @IsNotEmpty()
   fileKey: string;
-} 
+}

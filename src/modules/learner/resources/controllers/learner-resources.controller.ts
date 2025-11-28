@@ -11,7 +11,13 @@ import {
   ParseIntPipe,
   DefaultValuePipe,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiQuery,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { Response } from 'express';
 import { LearnerResourcesService } from '../services/learner-resources.service';
 import { LearnerResourceResponseDto } from '../dto/learner-resource-response.dto';
@@ -27,35 +33,117 @@ import { Role } from '../../../../common/enums/role.enum';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.Learner, Role.Student, Role.StudentUpper, Role.Admin)
 export class LearnerResourcesController {
-  constructor(private readonly learnerResourcesService: LearnerResourcesService) {}
+  constructor(
+    private readonly learnerResourcesService: LearnerResourcesService,
+  ) {}
   @Get('courses')
-  @ApiOperation({ summary: 'Get list of courses the learner is enrolled in (for listings and dropdowns)' })
-  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search by course title or description' })
-  @ApiResponse({ status: HttpStatus.OK, description: 'Courses retrieved successfully' })
+  @ApiOperation({
+    summary:
+      'Get list of courses the learner is enrolled in (for listings and dropdowns)',
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search by course title or description',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Courses retrieved successfully',
+  })
   async getLearnerCourses(@Req() req: any, @Query('search') search?: string) {
-    return this.learnerResourcesService.getLearnerCourses(req.user.userId, search);
+    return this.learnerResourcesService.getLearnerCourses(
+      req.user.userId,
+      search,
+    );
   }
 
   @Get('courses/:courseId')
-  @ApiOperation({ summary: 'Get details of a specific course the learner is enrolled in' })
-  @ApiResponse({ status: HttpStatus.OK, description: 'Course detail retrieved successfully' })
-  @ApiResponse({ status: HttpStatus.FORBIDDEN, description: 'Not enrolled in this course' })
-  @ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Course not found' })
-  async getLearnerCourseDetail(@Req() req: any, @Param('courseId') courseId: string) {
-    return this.learnerResourcesService.getLearnerCourseDetail(req.user.userId, courseId);
+  @ApiOperation({
+    summary: 'Get details of a specific course the learner is enrolled in',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Course detail retrieved successfully',
+  })
+  @ApiResponse({
+    status: HttpStatus.FORBIDDEN,
+    description: 'Not enrolled in this course',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Course not found',
+  })
+  async getLearnerCourseDetail(
+    @Req() req: any,
+    @Param('courseId') courseId: string,
+  ) {
+    return this.learnerResourcesService.getLearnerCourseDetail(
+      req.user.userId,
+      courseId,
+    );
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all resources available to learners with pagination and filtering' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number (default: 1)' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page (default: 10)' })
-  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term for title or content' })
-  @ApiQuery({ name: 'categoryId', required: false, type: String, description: 'Filter by category ID' })
-  @ApiQuery({ name: 'format', required: false, type: String, description: 'Filter by resource format' })
-  @ApiQuery({ name: 'courseId', required: false, type: String, description: 'Filter by course ID' })
-  @ApiQuery({ name: 'showFavoritesOnly', required: false, type: Boolean, description: 'Show only favorited resources' })
-  @ApiQuery({ name: 'sortBy', required: false, type: String, description: 'Sort by field (title, createdAt, updatedAt, downloadCount, viewCount)' })
-  @ApiQuery({ name: 'sortOrder', required: false, type: String, description: 'Sort order (asc, desc)' })
+  @ApiOperation({
+    summary:
+      'Get all resources available to learners with pagination and filtering',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Page number (default: 1)',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Items per page (default: 10)',
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search term for title or content',
+  })
+  @ApiQuery({
+    name: 'categoryId',
+    required: false,
+    type: String,
+    description: 'Filter by category ID',
+  })
+  @ApiQuery({
+    name: 'format',
+    required: false,
+    type: String,
+    description: 'Filter by resource format',
+  })
+  @ApiQuery({
+    name: 'courseId',
+    required: false,
+    type: String,
+    description: 'Filter by course ID',
+  })
+  @ApiQuery({
+    name: 'showFavoritesOnly',
+    required: false,
+    type: Boolean,
+    description: 'Show only favorited resources',
+  })
+  @ApiQuery({
+    name: 'sortBy',
+    required: false,
+    type: String,
+    description:
+      'Sort by field (title, createdAt, updatedAt, downloadCount, viewCount)',
+  })
+  @ApiQuery({
+    name: 'sortOrder',
+    required: false,
+    type: String,
+    description: 'Sort order (asc, desc)',
+  })
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Resources retrieved successfully',
@@ -154,11 +242,32 @@ export class LearnerResourcesController {
   }
 
   @Get('favorites')
-  @ApiOperation({ summary: 'Get user\'s favorite resources' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number (default: 1)' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page (default: 10)' })
-  @ApiQuery({ name: 'sortBy', required: false, type: String, description: 'Sort by field (title, createdAt, updatedAt, downloadCount, viewCount)' })
-  @ApiQuery({ name: 'sortOrder', required: false, type: String, description: 'Sort order (asc, desc)' })
+  @ApiOperation({ summary: "Get user's favorite resources" })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Page number (default: 1)',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Items per page (default: 10)',
+  })
+  @ApiQuery({
+    name: 'sortBy',
+    required: false,
+    type: String,
+    description:
+      'Sort by field (title, createdAt, updatedAt, downloadCount, viewCount)',
+  })
+  @ApiQuery({
+    name: 'sortOrder',
+    required: false,
+    type: String,
+    description: 'Sort order (asc, desc)',
+  })
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Favorite resources retrieved successfully',
@@ -208,12 +317,18 @@ export class LearnerResourcesController {
     status: HttpStatus.NOT_FOUND,
     description: 'Resource not found',
   })
-  async findOne(@Param('id') id: string, @Req() req: any): Promise<LearnerResourceResponseDto> {
+  async findOne(
+    @Param('id') id: string,
+    @Req() req: any,
+  ): Promise<LearnerResourceResponseDto> {
     return this.learnerResourcesService.findOne(id, req.user.userId);
   }
 
   @Post(':id/interactions')
-  @ApiOperation({ summary: 'Toggle user interaction with a resource (like, dislike, favorite)' })
+  @ApiOperation({
+    summary:
+      'Toggle user interaction with a resource (like, dislike, favorite)',
+  })
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Interaction toggled successfully',
@@ -238,7 +353,10 @@ export class LearnerResourcesController {
       resourceId,
       interactionType: interactionType as any,
     };
-    return this.learnerResourcesService.toggleInteraction(req.user.userId, createInteractionDto);
+    return this.learnerResourcesService.toggleInteraction(
+      req.user.userId,
+      createInteractionDto,
+    );
   }
 
   @Post(':id/like')
@@ -259,7 +377,10 @@ export class LearnerResourcesController {
       resourceId,
       interactionType: 'like' as any,
     };
-    return this.learnerResourcesService.toggleInteraction(req.user.userId, createInteractionDto);
+    return this.learnerResourcesService.toggleInteraction(
+      req.user.userId,
+      createInteractionDto,
+    );
   }
 
   @Post(':id/dislike')
@@ -280,7 +401,10 @@ export class LearnerResourcesController {
       resourceId,
       interactionType: 'dislike' as any,
     };
-    return this.learnerResourcesService.toggleInteraction(req.user.userId, createInteractionDto);
+    return this.learnerResourcesService.toggleInteraction(
+      req.user.userId,
+      createInteractionDto,
+    );
   }
 
   @Post(':id/favorite')
@@ -301,7 +425,10 @@ export class LearnerResourcesController {
       resourceId,
       interactionType: 'favorite' as any,
     };
-    return this.learnerResourcesService.toggleInteraction(req.user.userId, createInteractionDto);
+    return this.learnerResourcesService.toggleInteraction(
+      req.user.userId,
+      createInteractionDto,
+    );
   }
 
   @Post(':id/download')
@@ -319,7 +446,9 @@ export class LearnerResourcesController {
   }
 
   @Get(':id/download-package')
-  @ApiOperation({ summary: 'Download complete resource package (PDF + Attachments as ZIP)' })
+  @ApiOperation({
+    summary: 'Download complete resource package (PDF + Attachments as ZIP)',
+  })
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Resource package downloaded successfully',
@@ -328,7 +457,10 @@ export class LearnerResourcesController {
     status: HttpStatus.NOT_FOUND,
     description: 'Resource not found',
   })
-  async downloadResourcePackage(@Param('id') id: string, @Res() res: Response): Promise<void> {
+  async downloadResourcePackage(
+    @Param('id') id: string,
+    @Res() res: Response,
+  ): Promise<void> {
     return this.learnerResourcesService.downloadResourcePackage(id, res);
   }
-} 
+}

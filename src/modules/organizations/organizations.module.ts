@@ -16,4 +16,3 @@ import { Role } from '../roles/entities/role.entity';
   exports: [OrganizationsService],
 })
 export class OrganizationsModule {}
-

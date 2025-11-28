@@ -1,10 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import {
-  IsString,
-  IsNotEmpty,
-  IsOptional,
-  IsObject,
-} from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsObject } from 'class-validator';
 
 export class CreateRubricDto {
   @ApiProperty({
@@ -17,7 +12,8 @@ export class CreateRubricDto {
 
   @ApiProperty({
     description: 'Rubric description',
-    example: 'This rubric evaluates essay responses based on content, structure, and grammar.',
+    example:
+      'This rubric evaluates essay responses based on content, structure, and grammar.',
     required: false,
   })
   @IsString()
@@ -44,4 +40,4 @@ export class CreateRubricDto {
   @IsString()
   @IsOptional()
   instructions?: string;
-} 
+}

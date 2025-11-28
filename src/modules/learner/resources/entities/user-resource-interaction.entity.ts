@@ -57,4 +57,4 @@ export class UserResourceInteraction {
   @ManyToOne(() => Resource)
   @JoinColumn({ name: 'resource_id' })
   resource: Resource;
-} 
+}

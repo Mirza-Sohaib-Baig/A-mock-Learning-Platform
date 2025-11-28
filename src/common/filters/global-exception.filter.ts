@@ -30,7 +30,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const finalMessage =
       typeof message === 'string'
         ? message
-        : (message as any)?.message || 'Something went wrong. Please try again.';
+        : (message as any)?.message ||
+          'Something went wrong. Please try again.';
 
     // Skip logging for Phoenix LiveView WebSocket connection attempts
     // These are expected requests from frontend frameworks that don't need WebSocket support

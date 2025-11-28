@@ -1,6 +1,19 @@
-import { IsString, IsEnum, IsOptional, IsNumber, IsBoolean, IsObject, IsUUID, IsIn } from 'class-validator';
+import {
+  IsString,
+  IsEnum,
+  IsOptional,
+  IsNumber,
+  IsBoolean,
+  IsObject,
+  IsUUID,
+  IsIn,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { QuestionType, DifficultyLevel, QuestionCategory } from '../entities/question-library.entity';
+import {
+  QuestionType,
+  DifficultyLevel,
+  QuestionCategory,
+} from '../entities/question-library.entity';
 
 export class CreateQuestionLibraryDto {
   @ApiProperty({ description: 'The question text' })
@@ -9,7 +22,21 @@ export class CreateQuestionLibraryDto {
 
   @ApiProperty({ description: 'Type of question' })
   @IsString()
-  @IsIn(['multiple_choice', 'true_false', 'essay', 'short_answer', 'matching', 'fill_in_the_blank', 'numerical', 'likert_scale', 'ranking', 'rating', 'single_choice', 'text', 'long_text'])
+  @IsIn([
+    'multiple_choice',
+    'true_false',
+    'essay',
+    'short_answer',
+    'matching',
+    'fill_in_the_blank',
+    'numerical',
+    'likert_scale',
+    'ranking',
+    'rating',
+    'single_choice',
+    'text',
+    'long_text',
+  ])
   questionType: string;
 
   @ApiPropertyOptional({ description: 'Difficulty level of the question' })
@@ -21,7 +48,24 @@ export class CreateQuestionLibraryDto {
   @ApiPropertyOptional({ description: 'Category of the question' })
   @IsOptional()
   @IsString()
-  @IsIn(['general', 'science', 'mathematics', 'programming', 'literature', 'history', 'geography', 'physics', 'chemistry', 'biology', 'computer_science', 'business', 'economics', 'psychology', 'sociology', 'other'])
+  @IsIn([
+    'general',
+    'science',
+    'mathematics',
+    'programming',
+    'literature',
+    'history',
+    'geography',
+    'physics',
+    'chemistry',
+    'biology',
+    'computer_science',
+    'business',
+    'economics',
+    'psychology',
+    'sociology',
+    'other',
+  ])
   category?: string;
 
   @ApiPropertyOptional({ description: 'Points for this question' })
@@ -29,14 +73,20 @@ export class CreateQuestionLibraryDto {
   @IsNumber()
   points?: number;
 
-  @ApiPropertyOptional({ description: 'Options for multiple choice, true/false, matching questions' })
+  @ApiPropertyOptional({
+    description: 'Options for multiple choice, true/false, matching questions',
+  })
   @IsOptional()
   @IsObject()
   options?: any;
 
   @ApiPropertyOptional({
-    description: 'Correct answer data - can be single answer or array for multiple choice',
-    example: { answer: 'B', explanation: 'let is the modern way to declare variables' }
+    description:
+      'Correct answer data - can be single answer or array for multiple choice',
+    example: {
+      answer: 'B',
+      explanation: 'let is the modern way to declare variables',
+    },
   })
   @IsOptional()
   @IsObject()

@@ -14,7 +14,10 @@ export class NewIdeasService {
     private readonly ideaRepository: Repository<NewIdea>,
   ) {}
 
-  async create(dto: CreateNewIdeaDto, userId?: string): Promise<NewIdeaResponseDto> {
+  async create(
+    dto: CreateNewIdeaDto,
+    userId?: string,
+  ): Promise<NewIdeaResponseDto> {
     const idea = this.ideaRepository.create({
       ...dto,
       userId: userId || null,
@@ -22,7 +25,9 @@ export class NewIdeasService {
     });
 
     const saved = await this.ideaRepository.save(idea);
-    this.logger.log(`New idea submitted: ${saved.ideaId} (importance: ${saved.importanceLevel})`);
+    this.logger.log(
+      `New idea submitted: ${saved.ideaId} (importance: ${saved.importanceLevel})`,
+    );
     return this.map(saved);
   }
 
@@ -32,7 +37,9 @@ export class NewIdeasService {
     limit?: number,
     offset?: number,
   ): Promise<{ ideas: NewIdeaResponseDto[]; total: number }> {
-    const qb = this.ideaRepository.createQueryBuilder('idea').orderBy('idea.createdAt', 'DESC');
+    const qb = this.ideaRepository
+      .createQueryBuilder('idea')
+      .orderBy('idea.createdAt', 'DESC');
 
     if (importanceLevel) {
       qb.where('idea.importanceLevel = :importanceLevel', { importanceLevel });
@@ -80,4 +87,3 @@ export class NewIdeasService {
     };
   }
 }
-

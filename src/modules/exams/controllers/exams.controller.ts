@@ -55,6 +55,11 @@ import { SubmitExamDto, ExamResultResponseDto } from '../dto/submit-exam.dto';
 import { ExamSessionResponseDto } from '../dto/exam-question-response.dto';
 import { ExamSummaryDto } from '../dto/exam-summary.dto';
 import { ExamReviewResponseDto } from '../dto/exam-review-response.dto';
+import { StartExamAttemptDto } from '../dto/start-exam-attempt.dto';
+import {
+  StartExamAttemptResponseDto,
+  ExamAttemptsSummaryDto,
+} from '../dto/exam-attempts-response.dto';
 import {
   BulkAssignExamsDto,
   AssignStudentsToExamDto,
@@ -1415,7 +1420,8 @@ export class ExamsController {
   @Roles(Role.Learner, Role.Student, Role.StudentUpper)
   @ApiOperation({
     summary: "Get user's exam bookings",
-    description: 'Get all exam bookings for the authenticated user with computed fields',
+    description:
+      'Get all exam bookings for the authenticated user with computed fields',
   })
   @ApiQuery({
     name: 'courseId',
@@ -2114,5 +2120,119 @@ export class ExamsController {
       isCompleted,
       examId: postAssessment.examId,
     };
+  }
+
+  // ===== Exam Attempt Management Endpoints =====
+
+  @Post(':examId/attempts')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Learner, Role.User)
+  @ApiOperation({
+    summary: 'Start a new exam attempt',
+    description:
+      'Creates a new exam attempt for the authenticated user. Enforces attempt limits server-side. Returns 409 if max attempts reached.',
+  })
+  @ApiParam({
+    name: 'examId',
+    description: 'The ID of the exam to start an attempt for',
+    type: String,
+  })
+  @ApiBody({
+    type: StartExamAttemptDto,
+    description: 'Optional booking ID for proctored exams with timeslots',
+    required: false,
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Attempt started successfully',
+    type: StartExamAttemptResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Exam not published or booking validation failed',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Exam not found',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Maximum attempts reached',
+  })
+  async startExamAttempt(
+    @Param('examId') examId: string,
+    @Request() req: any,
+    @Body() startExamAttemptDto: StartExamAttemptDto = {},
+  ): Promise<{ data: StartExamAttemptResponseDto }> {
+    const userId = req.user.userId;
+    const attemptData = await this.examsService.startExamAttempt(
+      examId,
+      userId,
+      startExamAttemptDto,
+    );
+
+    return { data: attemptData };
+  }
+
+  @Get(':examId/attempts/me')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Learner, Role.User)
+  @ApiOperation({
+    summary: 'Get exam attempts summary',
+    description:
+      'Returns the number of attempts made, max attempts allowed, and remaining attempts for the authenticated user on a specific exam.',
+  })
+  @ApiParam({
+    name: 'examId',
+    description: 'The ID of the exam',
+    type: String,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Attempts summary retrieved successfully',
+    type: ExamAttemptsSummaryDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Exam not found',
+  })
+  async getExamAttemptsSummary(
+    @Param('examId') examId: string,
+    @Request() req: any,
+  ): Promise<{ data: ExamAttemptsSummaryDto }> {
+    const userId = req.user.userId;
+    const summary = await this.examsService.getAttemptsSummary(examId, userId);
+
+    return { data: summary };
+  }
+
+  @Get(':examId/attempts/me/list')
+  @UseGuards(RolesGuard)
+  @Roles(Role.Learner, Role.User, Role.Admin, Role.Instructor)
+  @ApiOperation({
+    summary: 'Get all user attempts for an exam',
+    description:
+      'Returns detailed list of all attempts made by the authenticated user on a specific exam.',
+  })
+  @ApiParam({
+    name: 'examId',
+    description: 'The ID of the exam',
+    type: String,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'User attempts retrieved successfully',
+  })
+  async getUserExamAttempts(
+    @Param('examId') examId: string,
+    @Request() req: any,
+  ): Promise<{ data: any[] }> {
+    const userId = req.user.userId;
+    const attempts = await this.examsService.getUserExamAttempts(
+      examId,
+      userId,
+    );
+
+    return { data: attempts };
   }
 }

@@ -51,4 +51,3 @@ export class UpdateQuestionDto {
   @IsOptional()
   settings?: any;
 }
-

@@ -1,4 +1,12 @@
-import { IsString, IsOptional, IsInt, IsBoolean, Min, Max, IsUUID } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsInt,
+  IsBoolean,
+  Min,
+  Max,
+  IsUUID,
+} from 'class-validator';
 
 export class CreateCareerObjectiveDto {
   @IsString()
@@ -52,4 +60,4 @@ export class CareerObjectiveResponseDto {
   sortOrder: number;
   createdAt: Date;
   updatedAt: Date;
-} 
+}

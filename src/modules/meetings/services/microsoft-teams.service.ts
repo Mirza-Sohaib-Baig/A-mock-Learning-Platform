@@ -35,18 +35,30 @@ export class MicrosoftTeamsService {
     try {
       const tenantId = this.configService.get<string>('MICROSOFT_TENANT_ID');
       const clientId = this.configService.get<string>('MICROSOFT_CLIENT_ID');
-      const clientSecret = this.configService.get<string>('MICROSOFT_CLIENT_SECRET');
-      this.organizerEmail = this.configService.get<string>('MICROSOFT_ORGANIZER_EMAIL') || '';
+      const clientSecret = this.configService.get<string>(
+        'MICROSOFT_CLIENT_SECRET',
+      );
+      this.organizerEmail =
+        this.configService.get<string>('MICROSOFT_ORGANIZER_EMAIL') || '';
 
       if (!tenantId || !clientId || !clientSecret) {
-        this.logger.warn('Microsoft Teams credentials not configured. Microsoft Teams integration will be disabled.');
+        this.logger.warn(
+          'Microsoft Teams credentials not configured. Microsoft Teams integration will be disabled.',
+        );
         return;
       }
 
-      const credential = new ClientSecretCredential(tenantId, clientId, clientSecret);
-      const authProvider = new TokenCredentialAuthenticationProvider(credential, {
-        scopes: ['https://graph.microsoft.com/.default'],
-      });
+      const credential = new ClientSecretCredential(
+        tenantId,
+        clientId,
+        clientSecret,
+      );
+      const authProvider = new TokenCredentialAuthenticationProvider(
+        credential,
+        {
+          scopes: ['https://graph.microsoft.com/.default'],
+        },
+      );
 
       this.graphClient = Client.initWithMiddleware({ authProvider });
       this.logger.log('Microsoft Graph API initialized successfully');
@@ -63,7 +75,9 @@ export class MicrosoftTeamsService {
     }
 
     if (!this.organizerEmail) {
-      throw new BadRequestException('MICROSOFT_ORGANIZER_EMAIL is required for creating Teams meetings');
+      throw new BadRequestException(
+        'MICROSOFT_ORGANIZER_EMAIL is required for creating Teams meetings',
+      );
     }
 
     try {
@@ -92,7 +106,9 @@ export class MicrosoftTeamsService {
             `Organizer user "${this.organizerEmail}" not found in Azure AD. Please verify the MICROSOFT_ORGANIZER_EMAIL environment variable is correct and the user exists in your tenant.`,
           );
         }
-        this.logger.warn(`Could not verify organizer user: ${userError.message}`);
+        this.logger.warn(
+          `Could not verify organizer user: ${userError.message}`,
+        );
       }
 
       const onlineMeeting = {
@@ -100,15 +116,17 @@ export class MicrosoftTeamsService {
         startDateTime: options.startTime.toISOString(),
         endDateTime: options.endTime.toISOString(),
         participants: {
-          attendees: options.attendeeEmails?.map((email) => ({
-            upn: email,
-            role: 'attendee',
-          })) || [],
+          attendees:
+            options.attendeeEmails?.map((email) => ({
+              upn: email,
+              role: 'attendee',
+            })) || [],
         },
       };
 
       // Use object ID if available, otherwise fall back to email/UPN
-      const userIdentifier = userObjectId || userPrincipalName || this.organizerEmail;
+      const userIdentifier =
+        userObjectId || userPrincipalName || this.organizerEmail;
 
       // Create online meeting
       const meeting = await this.graphClient
@@ -119,7 +137,9 @@ export class MicrosoftTeamsService {
       const meetingId = meeting.id;
 
       if (!meetingLink) {
-        throw new BadRequestException('Failed to create Microsoft Teams meeting link');
+        throw new BadRequestException(
+          'Failed to create Microsoft Teams meeting link',
+        );
       }
 
       return {
@@ -139,7 +159,10 @@ export class MicrosoftTeamsService {
             ? JSON.parse(error.body)?.message || ''
             : error.message || '';
 
-        if (errorMessage.includes('user') || errorMessage.includes('not found')) {
+        if (
+          errorMessage.includes('user') ||
+          errorMessage.includes('not found')
+        ) {
           throw new BadRequestException(
             `Organizer user "${this.organizerEmail}" not found or doesn't have a valid Teams license. Please verify: 1) The user exists in Azure AD, 2) The user has a Microsoft Teams license, 3) The email address is correct.`,
           );
@@ -155,7 +178,9 @@ export class MicrosoftTeamsService {
         if (error.body) {
           try {
             const errorBody =
-              typeof error.body === 'string' ? JSON.parse(error.body) : error.body;
+              typeof error.body === 'string'
+                ? JSON.parse(error.body)
+                : error.body;
             if (errorBody.message) {
               errorMessage = errorBody.message;
             }
@@ -190,7 +215,9 @@ export class MicrosoftTeamsService {
       if (error.body) {
         try {
           const errorBody =
-            typeof error.body === 'string' ? JSON.parse(error.body) : error.body;
+            typeof error.body === 'string'
+              ? JSON.parse(error.body)
+              : error.body;
           if (errorBody.message) {
             errorMessage = errorBody.message;
           } else if (errorBody.error?.message) {
@@ -207,9 +234,14 @@ export class MicrosoftTeamsService {
     }
   }
 
-  async updateMeeting(meetingId: string, options: Partial<CreateMeetingOptions>): Promise<MeetingDetails> {
+  async updateMeeting(
+    meetingId: string,
+    options: Partial<CreateMeetingOptions>,
+  ): Promise<MeetingDetails> {
     if (!this.graphClient) {
-      throw new BadRequestException('Microsoft Teams integration is not configured');
+      throw new BadRequestException(
+        'Microsoft Teams integration is not configured',
+      );
     }
 
     if (!this.organizerEmail) {
@@ -220,8 +252,10 @@ export class MicrosoftTeamsService {
       const updateData: any = {};
 
       if (options.title) updateData.subject = options.title;
-      if (options.startTime) updateData.startDateTime = options.startTime.toISOString();
-      if (options.endTime) updateData.endDateTime = options.endTime.toISOString();
+      if (options.startTime)
+        updateData.startDateTime = options.startTime.toISOString();
+      if (options.endTime)
+        updateData.endDateTime = options.endTime.toISOString();
 
       const meeting = await this.graphClient
         .api(`/users/${this.organizerEmail}/onlineMeetings/${meetingId}`)
@@ -238,13 +272,17 @@ export class MicrosoftTeamsService {
       };
     } catch (error) {
       this.logger.error('Failed to update Microsoft Teams meeting', error);
-      throw new BadRequestException(`Failed to update Microsoft Teams meeting: ${error.message}`);
+      throw new BadRequestException(
+        `Failed to update Microsoft Teams meeting: ${error.message}`,
+      );
     }
   }
 
   async deleteMeeting(meetingId: string): Promise<void> {
     if (!this.graphClient) {
-      throw new BadRequestException('Microsoft Teams integration is not configured');
+      throw new BadRequestException(
+        'Microsoft Teams integration is not configured',
+      );
     }
 
     if (!this.organizerEmail) {
@@ -257,7 +295,9 @@ export class MicrosoftTeamsService {
         .delete();
     } catch (error) {
       this.logger.error('Failed to delete Microsoft Teams meeting', error);
-      throw new BadRequestException(`Failed to delete Microsoft Teams meeting: ${error.message}`);
+      throw new BadRequestException(
+        `Failed to delete Microsoft Teams meeting: ${error.message}`,
+      );
     }
   }
 
@@ -265,6 +305,3 @@ export class MicrosoftTeamsService {
     return !!this.graphClient && !!this.organizerEmail;
   }
 }
-
-
-

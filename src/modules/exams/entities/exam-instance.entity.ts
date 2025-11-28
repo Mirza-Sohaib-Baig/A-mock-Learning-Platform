@@ -99,16 +99,19 @@ export class ExamInstance {
   get isExpired(): boolean {
     if (!this.startedAt || !this.exam?.duration) return false;
     const now = new Date();
-    const expiryTime = new Date(this.startedAt.getTime() + this.exam.duration * 60 * 1000);
+    const expiryTime = new Date(
+      this.startedAt.getTime() + this.exam.duration * 60 * 1000,
+    );
     return now > expiryTime;
   }
 
   get remainingTimeInMinutes(): number {
     if (!this.startedAt || !this.exam?.duration) return 0;
     const now = new Date();
-    const expiryTime = new Date(this.startedAt.getTime() + this.exam.duration * 60 * 1000);
+    const expiryTime = new Date(
+      this.startedAt.getTime() + this.exam.duration * 60 * 1000,
+    );
     const remainingMs = expiryTime.getTime() - now.getTime();
     return Math.max(0, Math.floor(remainingMs / (1000 * 60)));
   }
 }
-

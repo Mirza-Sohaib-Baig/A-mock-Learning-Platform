@@ -1,6 +1,8 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class MigrateDataToUnifiedTable1757300000002 implements MigrationInterface {
+export class MigrateDataToUnifiedTable1757300000002
+  implements MigrationInterface
+{
   name = 'MigrateDataToUnifiedTable1757300000002';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -326,10 +328,10 @@ export class MigrateDataToUnifiedTable1757300000002 implements MigrationInterfac
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     console.log('Rolling back data migration...');
-    
+
     // Clear the unified table
     await queryRunner.query(`DELETE FROM course_progress_unified`);
-    
+
     console.log('Rollback completed - unified table cleared');
   }
 }

@@ -1,5 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsOptional, IsNumber, IsBoolean } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsNumber,
+  IsBoolean,
+} from 'class-validator';
 
 export class CreateSectionDto {
   @ApiProperty({
@@ -37,4 +43,3 @@ export class CreateSectionDto {
   @IsOptional()
   isRequired?: boolean;
 }
-

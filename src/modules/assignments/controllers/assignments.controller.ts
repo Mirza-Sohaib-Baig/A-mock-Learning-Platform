@@ -23,7 +23,11 @@ import {
 } from '@nestjs/swagger';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { AssignmentsService } from '../services/assignments.service';
-import { SubmitAssignmentFormDataDto, AssignmentSubmissionResponseDto, AssignmentDetailsResponseDto } from '../dto/submit-assignment.dto';
+import {
+  SubmitAssignmentFormDataDto,
+  AssignmentSubmissionResponseDto,
+  AssignmentDetailsResponseDto,
+} from '../dto/submit-assignment.dto';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { Roles } from '../../../common/decorators/roles.decorator';
@@ -45,14 +49,17 @@ export class AssignmentsController {
 
   @Post(':courseId/assignments/:assignmentPath/submit')
   @HttpCode(HttpStatus.OK)
-  @UseInterceptors(FileFieldsInterceptor([
-    { name: 'files', maxCount: 10 }, // For file requirements
-    { name: 'zipFiles', maxCount: 5 } // For ZIP code submissions
-  ]))
+  @UseInterceptors(
+    FileFieldsInterceptor([
+      { name: 'files', maxCount: 10 }, // For file requirements
+      { name: 'zipFiles', maxCount: 5 }, // For ZIP code submissions
+    ]),
+  )
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
     summary: 'Submit assignment with mixed content types',
-    description: 'Submit an assignment that may contain files, links, text, or code submissions. Supports multiple requirement types in a single submission.',
+    description:
+      'Submit an assignment that may contain files, links, text, or code submissions. Supports multiple requirement types in a single submission.',
   })
   @ApiParam({
     name: 'courseId',
@@ -86,9 +93,10 @@ export class AssignmentsController {
     @Param('courseId') courseId: string,
     @Param('assignmentPath') assignmentPath: string,
     @Body() submitDto: SubmitAssignmentFormDataDto,
-    @UploadedFiles() files: {
-      files?: Express.Multer.File[],
-      zipFiles?: Express.Multer.File[]
+    @UploadedFiles()
+    files: {
+      files?: Express.Multer.File[];
+      zipFiles?: Express.Multer.File[];
     },
     @Request() req: AuthenticatedRequest,
   ): Promise<AssignmentSubmissionResponseDto> {
@@ -102,7 +110,7 @@ export class AssignmentsController {
       assignmentPath,
       submitDto,
       files,
-      userId
+      userId,
     );
   }
 
@@ -110,7 +118,8 @@ export class AssignmentsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get assignment details with user submissions',
-    description: 'Retrieve assignment content, requirements, and user submission history for a specific assignment.',
+    description:
+      'Retrieve assignment content, requirements, and user submission history for a specific assignment.',
   })
   @ApiParam({
     name: 'courseId',
@@ -142,14 +151,19 @@ export class AssignmentsController {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    return this.assignmentsService.getAssignmentDetails(courseId, assignmentPath, userId);
+    return this.assignmentsService.getAssignmentDetails(
+      courseId,
+      assignmentPath,
+      userId,
+    );
   }
 
   @Get(':courseId/assignments/:assignmentPath/submissions')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get user assignment submissions',
-    description: 'Retrieve all submissions made by the current user for a specific assignment.',
+    description:
+      'Retrieve all submissions made by the current user for a specific assignment.',
   })
   @ApiParam({
     name: 'courseId',
@@ -181,7 +195,10 @@ export class AssignmentsController {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    return this.assignmentsService.getUserSubmissions(userId, courseId, assignmentPath);
+    return this.assignmentsService.getUserSubmissions(
+      userId,
+      courseId,
+      assignmentPath,
+    );
   }
-
 }

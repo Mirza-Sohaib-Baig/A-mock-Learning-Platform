@@ -1,6 +1,8 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateOrganizationTables1757268000000 implements MigrationInterface {
+export class CreateOrganizationTables1757268000000
+  implements MigrationInterface
+{
   name = 'CreateOrganizationTables1757268000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -77,14 +79,28 @@ export class CreateOrganizationTables1757268000000 implements MigrationInterface
     `);
 
     // Create indexes if they don't exist
-    await queryRunner.query(`CREATE INDEX IF NOT EXISTS "organization_name_idx" ON "organization" ("name")`);
-    await queryRunner.query(`CREATE INDEX IF NOT EXISTS "organization_status_idx" ON "organization" ("status")`);
-    await queryRunner.query(`CREATE INDEX IF NOT EXISTS "organization_created_at_idx" ON "organization" ("created_at")`);
-    
-    await queryRunner.query(`CREATE INDEX IF NOT EXISTS "user_org_user_id_idx" ON "user_org" ("user_id")`);
-    await queryRunner.query(`CREATE INDEX IF NOT EXISTS "user_org_organization_id_idx" ON "user_org" ("organization_id")`);
-    await queryRunner.query(`CREATE INDEX IF NOT EXISTS "user_org_is_admin_idx" ON "user_org" ("is_admin")`);
-    await queryRunner.query(`CREATE INDEX IF NOT EXISTS "user_org_status_idx" ON "user_org" ("status")`);
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "organization_name_idx" ON "organization" ("name")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "organization_status_idx" ON "organization" ("status")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "organization_created_at_idx" ON "organization" ("created_at")`,
+    );
+
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "user_org_user_id_idx" ON "user_org" ("user_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "user_org_organization_id_idx" ON "user_org" ("organization_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "user_org_is_admin_idx" ON "user_org" ("is_admin")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "user_org_status_idx" ON "user_org" ("status")`,
+    );
 
     // Create foreign keys if they don't exist
     await queryRunner.query(`
@@ -120,15 +136,23 @@ export class CreateOrganizationTables1757268000000 implements MigrationInterface
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     // Drop foreign keys if they exist
-    await queryRunner.query(`ALTER TABLE "user_org" DROP CONSTRAINT IF EXISTS "user_org_user_id_fkey"`);
-    await queryRunner.query(`ALTER TABLE "user_org" DROP CONSTRAINT IF EXISTS "user_org_organization_id_fkey"`);
+    await queryRunner.query(
+      `ALTER TABLE "user_org" DROP CONSTRAINT IF EXISTS "user_org_user_id_fkey"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "user_org" DROP CONSTRAINT IF EXISTS "user_org_organization_id_fkey"`,
+    );
 
     // Drop indexes if they exist
     await queryRunner.query(`DROP INDEX IF EXISTS "user_org_status_idx"`);
     await queryRunner.query(`DROP INDEX IF EXISTS "user_org_is_admin_idx"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "user_org_organization_id_idx"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "user_org_organization_id_idx"`,
+    );
     await queryRunner.query(`DROP INDEX IF EXISTS "user_org_user_id_idx"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "organization_created_at_idx"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "organization_created_at_idx"`,
+    );
     await queryRunner.query(`DROP INDEX IF EXISTS "organization_status_idx"`);
     await queryRunner.query(`DROP INDEX IF EXISTS "organization_name_idx"`);
 

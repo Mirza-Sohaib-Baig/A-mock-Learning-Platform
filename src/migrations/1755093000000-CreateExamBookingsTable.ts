@@ -1,11 +1,13 @@
-import { MigrationInterface, QueryRunner } from "typeorm";
+import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateExamBookingsTable1755093000000 implements MigrationInterface {
-    name = 'CreateExamBookingsTable1755093000000'
+export class CreateExamBookingsTable1755093000000
+  implements MigrationInterface
+{
+  name = 'CreateExamBookingsTable1755093000000';
 
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        // Create booking status enum (only if it doesn't exist)
-        await queryRunner.query(`
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    // Create booking status enum (only if it doesn't exist)
+    await queryRunner.query(`
             DO $$ BEGIN
                 CREATE TYPE "public"."exam_bookings_status_enum" AS ENUM('booked', 'cancelled', 'completed', 'no_show');
             EXCEPTION
@@ -13,8 +15,8 @@ export class CreateExamBookingsTable1755093000000 implements MigrationInterface 
             END $$;
         `);
 
-        // Create exam_bookings table (only if it doesn't exist)
-        await queryRunner.query(`
+    // Create exam_bookings table (only if it doesn't exist)
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "exam_bookings" (
                 "bookingId" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "userId" uuid NOT NULL,
@@ -31,19 +33,33 @@ export class CreateExamBookingsTable1755093000000 implements MigrationInterface 
             )
         `);
 
-        // Create indexes (only if they don't exist)
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_bookings_userId" ON "exam_bookings" ("userId")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_bookings_courseId" ON "exam_bookings" ("courseId")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_bookings_examId" ON "exam_bookings" ("examId")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_bookings_timeslotId" ON "exam_bookings" ("timeslotId")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_bookings_status" ON "exam_bookings" ("status")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_exam_bookings_bookingDate" ON "exam_bookings" ("bookingDate")`);
-        
-        // Create unique constraint to prevent duplicate bookings (only if it doesn't exist)
-        await queryRunner.query(`CREATE UNIQUE INDEX IF NOT EXISTS "IDX_exam_bookings_user_timeslot" ON "exam_bookings" ("userId", "timeslotId")`);
+    // Create indexes (only if they don't exist)
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exam_bookings_userId" ON "exam_bookings" ("userId")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exam_bookings_courseId" ON "exam_bookings" ("courseId")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exam_bookings_examId" ON "exam_bookings" ("examId")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exam_bookings_timeslotId" ON "exam_bookings" ("timeslotId")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exam_bookings_status" ON "exam_bookings" ("status")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_exam_bookings_bookingDate" ON "exam_bookings" ("bookingDate")`,
+    );
 
-        // Add foreign key constraints (only if they don't exist)
-        await queryRunner.query(`
+    // Create unique constraint to prevent duplicate bookings (only if it doesn't exist)
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX IF NOT EXISTS "IDX_exam_bookings_user_timeslot" ON "exam_bookings" ("userId", "timeslotId")`,
+    );
+
+    // Add foreign key constraints (only if they don't exist)
+    await queryRunner.query(`
             DO $$ BEGIN
                 ALTER TABLE "exam_bookings"
                 ADD CONSTRAINT "FK_exam_bookings_userId"
@@ -53,7 +69,7 @@ export class CreateExamBookingsTable1755093000000 implements MigrationInterface 
             END $$;
         `);
 
-        await queryRunner.query(`
+    await queryRunner.query(`
             DO $$ BEGIN
                 ALTER TABLE "exam_bookings"
                 ADD CONSTRAINT "FK_exam_bookings_courseId"
@@ -63,7 +79,7 @@ export class CreateExamBookingsTable1755093000000 implements MigrationInterface 
             END $$;
         `);
 
-        await queryRunner.query(`
+    await queryRunner.query(`
             DO $$ BEGIN
                 ALTER TABLE "exam_bookings"
                 ADD CONSTRAINT "FK_exam_bookings_examId"
@@ -73,7 +89,7 @@ export class CreateExamBookingsTable1755093000000 implements MigrationInterface 
             END $$;
         `);
 
-        await queryRunner.query(`
+    await queryRunner.query(`
             DO $$ BEGIN
                 ALTER TABLE "exam_bookings"
                 ADD CONSTRAINT "FK_exam_bookings_timeslotId"
@@ -82,26 +98,40 @@ export class CreateExamBookingsTable1755093000000 implements MigrationInterface 
                 WHEN duplicate_object THEN null;
             END $$;
         `);
-    }
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        // Remove foreign key constraints
-        await queryRunner.query(`ALTER TABLE "exam_bookings" DROP CONSTRAINT "FK_exam_bookings_timeslotId"`);
-        await queryRunner.query(`ALTER TABLE "exam_bookings" DROP CONSTRAINT "FK_exam_bookings_examId"`);
-        await queryRunner.query(`ALTER TABLE "exam_bookings" DROP CONSTRAINT "FK_exam_bookings_courseId"`);
-        await queryRunner.query(`ALTER TABLE "exam_bookings" DROP CONSTRAINT "FK_exam_bookings_userId"`);
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    // Remove foreign key constraints
+    await queryRunner.query(
+      `ALTER TABLE "exam_bookings" DROP CONSTRAINT "FK_exam_bookings_timeslotId"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "exam_bookings" DROP CONSTRAINT "FK_exam_bookings_examId"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "exam_bookings" DROP CONSTRAINT "FK_exam_bookings_courseId"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "exam_bookings" DROP CONSTRAINT "FK_exam_bookings_userId"`,
+    );
 
-        // Remove indexes
-        await queryRunner.query(`DROP INDEX "public"."IDX_exam_bookings_user_timeslot"`);
-        await queryRunner.query(`DROP INDEX "public"."IDX_exam_bookings_bookingDate"`);
-        await queryRunner.query(`DROP INDEX "public"."IDX_exam_bookings_status"`);
-        await queryRunner.query(`DROP INDEX "public"."IDX_exam_bookings_timeslotId"`);
-        await queryRunner.query(`DROP INDEX "public"."IDX_exam_bookings_examId"`);
-        await queryRunner.query(`DROP INDEX "public"."IDX_exam_bookings_courseId"`);
-        await queryRunner.query(`DROP INDEX "public"."IDX_exam_bookings_userId"`);
+    // Remove indexes
+    await queryRunner.query(
+      `DROP INDEX "public"."IDX_exam_bookings_user_timeslot"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX "public"."IDX_exam_bookings_bookingDate"`,
+    );
+    await queryRunner.query(`DROP INDEX "public"."IDX_exam_bookings_status"`);
+    await queryRunner.query(
+      `DROP INDEX "public"."IDX_exam_bookings_timeslotId"`,
+    );
+    await queryRunner.query(`DROP INDEX "public"."IDX_exam_bookings_examId"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_exam_bookings_courseId"`);
+    await queryRunner.query(`DROP INDEX "public"."IDX_exam_bookings_userId"`);
 
-        // Drop table and enum
-        await queryRunner.query(`DROP TABLE "exam_bookings"`);
-        await queryRunner.query(`DROP TYPE "public"."exam_bookings_status_enum"`);
-    }
+    // Drop table and enum
+    await queryRunner.query(`DROP TABLE "exam_bookings"`);
+    await queryRunner.query(`DROP TYPE "public"."exam_bookings_status_enum"`);
+  }
 }

@@ -11,4 +11,3 @@ import { UserProfile } from '../modules/users/entities/user-profile.entity';
   exports: [TimezoneService, TimezoneInterceptor],
 })
 export class CommonModule {}
-

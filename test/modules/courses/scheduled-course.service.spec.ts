@@ -6,7 +6,10 @@ import { ScheduledCourse } from '../../../src/modules/courses/entities/scheduled
 import { CourseSession } from '../../../src/modules/courses/entities/course-session.entity';
 import { User } from '../../../src/modules/users/entities/user.entity';
 import { CreateScheduledCourseDto } from '../../../src/modules/courses/dto/create-scheduled-course.dto';
-import { RecurrenceType, DayOfWeek } from '../../../src/modules/courses/entities/scheduled-course.entity';
+import {
+  RecurrenceType,
+  DayOfWeek,
+} from '../../../src/modules/courses/entities/scheduled-course.entity';
 
 describe('ScheduledCourseService', () => {
   let service: ScheduledCourseService;
@@ -101,11 +104,18 @@ describe('ScheduledCourseService', () => {
       };
 
       jest.spyOn(userRepository, 'findOne').mockResolvedValue(mockUser as User);
-      jest.spyOn(scheduledCourseRepository, 'create').mockReturnValue(mockScheduledCourse as ScheduledCourse);
-      jest.spyOn(scheduledCourseRepository, 'save').mockResolvedValue(mockScheduledCourse as ScheduledCourse);
+      jest
+        .spyOn(scheduledCourseRepository, 'create')
+        .mockReturnValue(mockScheduledCourse as ScheduledCourse);
+      jest
+        .spyOn(scheduledCourseRepository, 'save')
+        .mockResolvedValue(mockScheduledCourse as ScheduledCourse);
       jest.spyOn(courseSessionRepository, 'save').mockResolvedValue({} as any);
 
-      const result = await service.createScheduledCourse(createDto, 'creator-123');
+      const result = await service.createScheduledCourse(
+        createDto,
+        'creator-123',
+      );
 
       expect(result).toBeDefined();
       expect(result.courseName).toBe('Test Course');
@@ -132,9 +142,9 @@ describe('ScheduledCourseService', () => {
 
       jest.spyOn(userRepository, 'findOne').mockResolvedValue(null);
 
-      await expect(service.createScheduledCourse(createDto, 'creator-123')).rejects.toThrow(
-        'Instructor with ID non-existent-user not found',
-      );
+      await expect(
+        service.createScheduledCourse(createDto, 'creator-123'),
+      ).rejects.toThrow('Instructor with ID non-existent-user not found');
     });
 
     it('should throw BadRequestException when end date is before start date', async () => {
@@ -154,9 +164,9 @@ describe('ScheduledCourseService', () => {
 
       jest.spyOn(userRepository, 'findOne').mockResolvedValue(mockUser as User);
 
-      await expect(service.createScheduledCourse(createDto, 'creator-123')).rejects.toThrow(
-        'End date must be after start date',
-      );
+      await expect(
+        service.createScheduledCourse(createDto, 'creator-123'),
+      ).rejects.toThrow('End date must be after start date');
     });
 
     it('should throw BadRequestException when no days are selected', async () => {
@@ -171,9 +181,9 @@ describe('ScheduledCourseService', () => {
 
       jest.spyOn(userRepository, 'findOne').mockResolvedValue(mockUser as User);
 
-      await expect(service.createScheduledCourse(createDto, 'creator-123')).rejects.toThrow(
-        'At least one day must be selected',
-      );
+      await expect(
+        service.createScheduledCourse(createDto, 'creator-123'),
+      ).rejects.toThrow('At least one day must be selected');
     });
 
     it('should throw BadRequestException when end time is before start time', async () => {
@@ -193,9 +203,9 @@ describe('ScheduledCourseService', () => {
 
       jest.spyOn(userRepository, 'findOne').mockResolvedValue(mockUser as User);
 
-      await expect(service.createScheduledCourse(createDto, 'creator-123')).rejects.toThrow(
-        'End time must be after start time for monday',
-      );
+      await expect(
+        service.createScheduledCourse(createDto, 'creator-123'),
+      ).rejects.toThrow('End time must be after start time for monday');
     });
   });
 
@@ -207,7 +217,9 @@ describe('ScheduledCourseService', () => {
         sessions: [],
       };
 
-      jest.spyOn(scheduledCourseRepository, 'findOne').mockResolvedValue(scheduledCourseWithRelations as any);
+      jest
+        .spyOn(scheduledCourseRepository, 'findOne')
+        .mockResolvedValue(scheduledCourseWithRelations as any);
 
       const result = await service.getScheduledCourse('scheduled-course-123');
 
@@ -222,9 +234,9 @@ describe('ScheduledCourseService', () => {
     it('should throw NotFoundException when scheduled course not found', async () => {
       jest.spyOn(scheduledCourseRepository, 'findOne').mockResolvedValue(null);
 
-      await expect(service.getScheduledCourse('non-existent-id')).rejects.toThrow(
-        'Scheduled course with ID non-existent-id not found',
-      );
+      await expect(
+        service.getScheduledCourse('non-existent-id'),
+      ).rejects.toThrow('Scheduled course with ID non-existent-id not found');
     });
   });
 });

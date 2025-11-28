@@ -28,4 +28,4 @@ import { CourseProgress } from './entities/course-progress.entity';
   providers: [LearnerResourcesService],
   exports: [LearnerResourcesService],
 })
-export class LearnerResourcesModule {} 
+export class LearnerResourcesModule {}

@@ -1,14 +1,18 @@
 import { ApiProperty } from '@nestjs/swagger';
 
 // Custom validator for profile image file types
-export const ProfileImageFileFilter = (req: any, file: Express.Multer.File, callback: any) => {
+export const ProfileImageFileFilter = (
+  req: any,
+  file: Express.Multer.File,
+  callback: any,
+) => {
   // Allowed file types for profile images
   const allowedMimeTypes = [
     'image/jpeg',
     'image/jpg',
     'image/png',
     'image/webp',
-    'image/gif'
+    'image/gif',
   ];
 
   const allowedExtensions = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
@@ -20,13 +24,20 @@ export const ProfileImageFileFilter = (req: any, file: Express.Multer.File, call
   }
 
   // Check file extension as fallback
-  const fileExtension = file.originalname.toLowerCase().substring(file.originalname.lastIndexOf('.'));
+  const fileExtension = file.originalname
+    .toLowerCase()
+    .substring(file.originalname.lastIndexOf('.'));
   if (allowedExtensions.includes(fileExtension)) {
     callback(null, true);
     return;
   }
 
-  callback(new Error('Invalid file type. Only JPG, JPEG, PNG, WebP, and GIF images are allowed.'), false);
+  callback(
+    new Error(
+      'Invalid file type. Only JPG, JPEG, PNG, WebP, and GIF images are allowed.',
+    ),
+    false,
+  );
 };
 
 // Custom validator for banner image file types (same as profile for now)
@@ -48,9 +59,9 @@ export class ProfileImageResponseDto {
   @ApiProperty({ description: 'File MIME type' })
   mimeType: string;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Image dimensions',
-    example: { width: 400, height: 400 }
+    example: { width: 400, height: 400 },
   })
   dimensions: {
     width: number;
@@ -80,9 +91,9 @@ export class BannerImageResponseDto {
   @ApiProperty({ description: 'File MIME type' })
   mimeType: string;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Image dimensions',
-    example: { width: 1200, height: 300 }
+    example: { width: 1200, height: 300 },
   })
   dimensions: {
     width: number;
@@ -102,4 +113,4 @@ export class UserImagesResponseDto {
 
   @ApiProperty({ description: 'Banner image information', required: false })
   bannerImage?: BannerImageResponseDto;
-} 
+}

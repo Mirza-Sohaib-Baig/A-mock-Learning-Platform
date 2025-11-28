@@ -19,6 +19,3 @@ export class AddProgressPercentageToScormImports1758000000003
         `);
   }
 }
-
-
-

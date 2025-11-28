@@ -20,7 +20,13 @@ import {
 } from '@nestjs/common';
 import { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiQuery,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { ResourcesService } from '../services/resources.service';
 import { AttachmentsService } from '../../attachments/services/attachments.service';
 import { SpacesService } from '../../courses/services/spaces.service';
@@ -54,92 +60,130 @@ export class ResourcesController {
   /**
    * Process video file through MUX (same as course videos)
    */
-  private async processVideoFile(fileKey: string, resourceId: string): Promise<{ url: string; key: string }> {
+  private async processVideoFile(
+    fileKey: string,
+    resourceId: string,
+  ): Promise<{ url: string; key: string }> {
     const bucketName = process.env.RESOURCES_BUCKET_NAME || 'stellar-resources';
-    this.logger.log(`🪣 Using bucket: ${bucketName} (env var: ${process.env.RESOURCES_BUCKET_NAME})`);
+    this.logger.log(
+      `🪣 Using bucket: ${bucketName} (env var: ${process.env.RESOURCES_BUCKET_NAME})`,
+    );
     const fileName = fileKey.split('/').pop() || 'video.mp4';
     const metadataPath = `resources/${resourceId}/${fileName.replace(/\.[^/.]+$/, '.json')}`;
 
-    this.logger.log(`Initiating MUX processing for fileKey: ${fileKey}, resourceId: ${resourceId}`);
-    
+    this.logger.log(
+      `Initiating MUX processing for fileKey: ${fileKey}, resourceId: ${resourceId}`,
+    );
+
     // Check if file exists in bucket first
     this.logger.log(`🔍 Checking if file exists in bucket ${bucketName}...`);
     try {
-      const fileExists = await this.spacesService.fileExists(bucketName, fileKey);
+      const fileExists = await this.spacesService.fileExists(
+        bucketName,
+        fileKey,
+      );
       this.logger.log(`🔍 File exists check: ${fileExists}`);
       if (!fileExists) {
         throw new BadRequestException(`File not found in bucket: ${fileKey}`);
       }
     } catch (existsError) {
-      this.logger.error(`❌ Error checking file existence: ${existsError.message}`);
+      this.logger.error(
+        `❌ Error checking file existence: ${existsError.message}`,
+      );
     }
-    
+
     // Test public URL first (simpler approach)
     const publicUrl = `https://${bucketName}.nyc3.digitaloceanspaces.com/${fileKey}`;
     this.logger.log(`🔍 Testing public URL: ${publicUrl}`);
-    
+
     let signedUrl: string;
     try {
       const publicResponse = await fetch(publicUrl, { method: 'HEAD' });
-        const headers = Object.fromEntries(publicResponse.headers.entries());
-        this.logger.log(`🔍 Public URL test - Status: ${publicResponse.status}`);
-        this.logger.log(`🔍 File info - Content-Type: ${headers['content-type']}, Content-Length: ${headers['content-length']}, Last-Modified: ${headers['last-modified']}`);
-        
-        if (publicResponse.ok) {
-          this.logger.log(`✅ Public URL accessible! Using public URL for MUX.`);
-          signedUrl = publicUrl;
-          
-          // Additional file integrity check
-          if (headers['content-length'] === '0') {
-            this.logger.error(`❌ File is empty! Content-Length: 0`);
-            throw new BadRequestException(`Uploaded file is empty or corrupted`);
-          }
-          
-          if (!headers['content-type']?.startsWith('video/')) {
-            this.logger.warn(`⚠️ File content-type is not video: ${headers['content-type']} - this might indicate corruption`);
-          }
-        } else {
-          this.logger.log(`❌ Public URL failed (${publicResponse.status}), generating signed URL...`);
-          signedUrl = await this.spacesService.getDownloadUrl(bucketName, fileKey, 3600);
-          this.logger.log(`Generated signed URL: ${signedUrl}`);
+      const headers = Object.fromEntries(publicResponse.headers.entries());
+      this.logger.log(`🔍 Public URL test - Status: ${publicResponse.status}`);
+      this.logger.log(
+        `🔍 File info - Content-Type: ${headers['content-type']}, Content-Length: ${headers['content-length']}, Last-Modified: ${headers['last-modified']}`,
+      );
+
+      if (publicResponse.ok) {
+        this.logger.log(`✅ Public URL accessible! Using public URL for MUX.`);
+        signedUrl = publicUrl;
+
+        // Additional file integrity check
+        if (headers['content-length'] === '0') {
+          this.logger.error(`❌ File is empty! Content-Length: 0`);
+          throw new BadRequestException(`Uploaded file is empty or corrupted`);
         }
+
+        if (!headers['content-type']?.startsWith('video/')) {
+          this.logger.warn(
+            `⚠️ File content-type is not video: ${headers['content-type']} - this might indicate corruption`,
+          );
+        }
+      } else {
+        this.logger.log(
+          `❌ Public URL failed (${publicResponse.status}), generating signed URL...`,
+        );
+        signedUrl = await this.spacesService.getDownloadUrl(
+          bucketName,
+          fileKey,
+          3600,
+        );
+        this.logger.log(`Generated signed URL: ${signedUrl}`);
+      }
     } catch (publicError) {
-      this.logger.error(`❌ Public URL test failed: ${publicError.message}, generating signed URL...`);
-      signedUrl = await this.spacesService.getDownloadUrl(bucketName, fileKey, 3600);
+      this.logger.error(
+        `❌ Public URL test failed: ${publicError.message}, generating signed URL...`,
+      );
+      signedUrl = await this.spacesService.getDownloadUrl(
+        bucketName,
+        fileKey,
+        3600,
+      );
       this.logger.log(`Generated signed URL: ${signedUrl}`);
     }
 
     try {
       // Send video to MUX for processing
-      this.logger.log(`Sending video to MUX for processing from signed URL: ${signedUrl}`);
-      
+      this.logger.log(
+        `Sending video to MUX for processing from signed URL: ${signedUrl}`,
+      );
+
       // Test if the signed URL is accessible
       this.logger.log(`🔍 Testing signed URL accessibility...`);
       try {
         const testResponse = await fetch(signedUrl, { method: 'HEAD' });
         const headers = Object.fromEntries(testResponse.headers.entries());
         this.logger.log(`🔍 Signed URL test - Status: ${testResponse.status}`);
-        this.logger.log(`🔍 Content-Type: ${headers['content-type']}, Content-Length: ${headers['content-length']}`);
+        this.logger.log(
+          `🔍 Content-Type: ${headers['content-type']}, Content-Length: ${headers['content-length']}`,
+        );
         this.logger.log(`🔍 All headers: ${JSON.stringify(headers)}`);
-        
+
         if (!testResponse.ok) {
-          this.logger.error(`❌ Signed URL is not accessible: ${testResponse.status} ${testResponse.statusText}`);
+          this.logger.error(
+            `❌ Signed URL is not accessible: ${testResponse.status} ${testResponse.statusText}`,
+          );
         } else if (headers['content-length'] === '0') {
           this.logger.error(`❌ File appears to be empty (Content-Length: 0)`);
         } else if (!headers['content-type']?.startsWith('video/')) {
-          this.logger.warn(`⚠️ File content-type is not video: ${headers['content-type']}`);
+          this.logger.warn(
+            `⚠️ File content-type is not video: ${headers['content-type']}`,
+          );
         }
       } catch (urlError) {
         this.logger.error(`❌ Failed to test signed URL: ${urlError.message}`);
       }
-      
+
       const muxData = await this.muxService.createAssetFromUrl(
         signedUrl,
         fileName,
       );
 
       // ✅ SUCCESS: Video is now on MUX - clean up Digital Ocean
-      this.logger.log(`MUX processing successful for ${fileKey}. Deleting original file from Digital Ocean.`);
+      this.logger.log(
+        `MUX processing successful for ${fileKey}. Deleting original file from Digital Ocean.`,
+      );
       await this.spacesService.deleteFile(bucketName, fileKey);
       this.logger.log(`Cleaned up temporary video file: ${fileKey}`);
 
@@ -157,13 +201,15 @@ export class ResourcesController {
       };
 
       // Upload metadata JSON to Digital Ocean
-      this.logger.log(`Uploading MUX metadata JSON to Digital Ocean at: ${metadataPath}`);
+      this.logger.log(
+        `Uploading MUX metadata JSON to Digital Ocean at: ${metadataPath}`,
+      );
       const { url } = await this.spacesService.uploadFile(
         bucketName,
         metadataPath,
         JSON.stringify(videoMetadata, null, 2),
         'application/json',
-        true // makePublic
+        true, // makePublic
       );
 
       this.logger.log(`MUX metadata uploaded to: ${url}`);
@@ -172,20 +218,31 @@ export class ResourcesController {
       this.logger.error('❌ MUX processing failed:', error);
       // Keep the original file on Digital Ocean for debugging
       this.logger.log(`Keeping temporary video file for debugging: ${fileKey}`);
-      throw new BadRequestException(`Failed to process video: ${error.message}`);
+      throw new BadRequestException(
+        `Failed to process video: ${error.message}`,
+      );
     }
   }
 
   /**
    * Upload non-video files (PDF, Document, Audio) to Digital Ocean
    */
-  private async uploadNonVideoFileToDigitalOcean(file: Express.Multer.File, resourceId: string): Promise<{ url: string; key: string }> {
-    this.logger.log(`Attempting to upload non-video file to Digital Ocean: ${file.originalname}`);
-    
+  private async uploadNonVideoFileToDigitalOcean(
+    file: Express.Multer.File,
+    resourceId: string,
+  ): Promise<{ url: string; key: string }> {
+    this.logger.log(
+      `Attempting to upload non-video file to Digital Ocean: ${file.originalname}`,
+    );
+
     // CRITICAL: Double-check to ensure no video files slip through
     if (file.mimetype.startsWith('video/')) {
-      this.logger.error(`❌ CRITICAL: Video file detected in non-video upload path: ${file.mimetype} - BLOCKED`);
-      throw new BadRequestException('Video files must use multipart upload - detected video file in wrong upload path');
+      this.logger.error(
+        `❌ CRITICAL: Video file detected in non-video upload path: ${file.mimetype} - BLOCKED`,
+      );
+      throw new BadRequestException(
+        'Video files must use multipart upload - detected video file in wrong upload path',
+      );
     }
 
     const bucketName = process.env.RESOURCES_BUCKET_NAME || 'stellar-resources';
@@ -198,7 +255,7 @@ export class ResourcesController {
       fileKey,
       file.buffer,
       file.mimetype,
-      true // makePublic
+      true, // makePublic
     );
 
     this.logger.log(`File uploaded to: ${url}`);
@@ -208,38 +265,48 @@ export class ResourcesController {
   /**
    * Process a file that was uploaded via multipart upload (using fileKey)
    */
-  private async processMultipartFileForResource(fileKey: string, resourceId: string, format: string): Promise<{ url: string; key: string }> {
+  private async processMultipartFileForResource(
+    fileKey: string,
+    resourceId: string,
+    format: string,
+  ): Promise<{ url: string; key: string }> {
     this.logger.log(`Processing multipart uploaded ${format} file: ${fileKey}`);
-    
+
     const bucketName = process.env.RESOURCES_BUCKET_NAME || 'stellar-resources';
-    
+
     // Extract original filename from fileKey (e.g., "uploads/1764101786078-document.pdf" -> "document.pdf")
-    const originalFileName = fileKey.split('/').pop()?.replace(/^\d+-/, '') || `file.${format}`;
+    const originalFileName =
+      fileKey.split('/').pop()?.replace(/^\d+-/, '') || `file.${format}`;
     const cleanFileName = originalFileName.replace(/[^a-zA-Z0-9.-]/g, '_');
     const finalFileKey = `resources/${resourceId}/${cleanFileName}`;
-    
+
     this.logger.log(`Moving file from ${fileKey} to ${finalFileKey}`);
-    
+
     // Copy file from uploads/ to resources/ location
     try {
       await this.spacesService.copyFile(bucketName, fileKey, finalFileKey);
       this.logger.log(`✅ File copied to final location: ${finalFileKey}`);
-      
+
       // Make the copied file public
       await this.spacesService.makeFilePublic(bucketName, finalFileKey);
       this.logger.log(`✅ File made public: ${finalFileKey}`);
-      
+
       // Delete the temporary upload file
       await this.spacesService.deleteFile(bucketName, fileKey);
       this.logger.log(`✅ Temporary file deleted: ${fileKey}`);
-      
+
       // Generate the public URL
       const url = `https://${bucketName}.nyc3.digitaloceanspaces.com/${finalFileKey}`;
-      
+
       return { url, key: finalFileKey };
     } catch (error) {
-      this.logger.error(`❌ Failed to move file from ${fileKey} to ${finalFileKey}:`, error.message);
-      throw new BadRequestException(`Failed to process uploaded file: ${error.message}`);
+      this.logger.error(
+        `❌ Failed to move file from ${fileKey} to ${finalFileKey}:`,
+        error.message,
+      );
+      throw new BadRequestException(
+        `Failed to process uploaded file: ${error.message}`,
+      );
     }
   }
 
@@ -263,7 +330,7 @@ export class ResourcesController {
   async create(
     @Body() createResourceDto: CreateResourceDto,
     @UploadedFile() file: Express.Multer.File,
-    @Req() req: any
+    @Req() req: any,
   ): Promise<ResourceResponseDto> {
     // Extract form fields from request body
     const dtoData: any = {};
@@ -276,69 +343,101 @@ export class ResourcesController {
 
     // CRITICAL: Block videos from this endpoint entirely
     if (dtoData.format === 'video') {
-      this.logger.error(`❌ Video resource creation attempted via /resources endpoint - BLOCKED. Use /resources/video instead.`);
-      throw new BadRequestException('Video resources must be created via the dedicated /resources/video endpoint.');
+      this.logger.error(
+        `❌ Video resource creation attempted via /resources endpoint - BLOCKED. Use /resources/video instead.`,
+      );
+      throw new BadRequestException(
+        'Video resources must be created via the dedicated /resources/video endpoint.',
+      );
     }
 
     // First create the resource
-    const resource = await this.resourcesService.create(dtoData, req.user.userId);
+    const resource = await this.resourcesService.create(
+      dtoData,
+      req.user.userId,
+    );
 
     // Handle file upload for single-file formats (PDF, Document, Audio)
     const format = dtoData.format;
     const fileKey = dtoData.fileKey;
-    
+
     if (['pdf', 'document', 'audio', 'other', 'image'].includes(format)) {
       // Handle multipart upload (fileKey provided) or direct upload (file provided)
       if (fileKey) {
         // Frontend uploaded via multipart, we have fileKey
         try {
-          const uploadResult = await this.processMultipartFileForResource(fileKey, resource.resourceId, format);
-          
+          const uploadResult = await this.processMultipartFileForResource(
+            fileKey,
+            resource.resourceId,
+            format,
+          );
+
           // Update the resource with Digital Ocean URLs
-          const updatedResource = await this.resourcesService.update(resource.resourceId, {
-            bucketUrl: uploadResult.url,
-            fileKey: uploadResult.key,
-          } as any);
-          
+          const updatedResource = await this.resourcesService.update(
+            resource.resourceId,
+            {
+              bucketUrl: uploadResult.url,
+              fileKey: uploadResult.key,
+            } as any,
+          );
+
           return updatedResource;
         } catch (error) {
-          this.logger.error(`❌ Failed to process ${format} from fileKey:`, error.message);
-          throw new BadRequestException(`Failed to process ${format}: ${error.message}`);
+          this.logger.error(
+            `❌ Failed to process ${format} from fileKey:`,
+            error.message,
+          );
+          throw new BadRequestException(
+            `Failed to process ${format}: ${error.message}`,
+          );
         }
       } else if (file && file.buffer && file.buffer.length > 0) {
         // Direct file upload (legacy path)
         try {
           // Upload single file to Digital Ocean for direct access
-          const uploadResult = await this.uploadNonVideoFileToDigitalOcean(file, resource.resourceId);
-          
+          const uploadResult = await this.uploadNonVideoFileToDigitalOcean(
+            file,
+            resource.resourceId,
+          );
+
           // Update the resource with Digital Ocean URLs
-          const updatedResource = await this.resourcesService.update(resource.resourceId, {
-            bucketUrl: uploadResult.url,
-            fileKey: uploadResult.key,
-          } as any);
-          
-          this.logger.log(`✅ ${format} uploaded successfully: ${uploadResult.url}`);
-          
+          const updatedResource = await this.resourcesService.update(
+            resource.resourceId,
+            {
+              bucketUrl: uploadResult.url,
+              fileKey: uploadResult.key,
+            } as any,
+          );
+
+          this.logger.log(
+            `✅ ${format} uploaded successfully: ${uploadResult.url}`,
+          );
+
           // For images, also create an attachment record for backward compatibility
           if (format === 'image') {
             try {
               await this.attachmentsService.uploadAttachment({
-          file,
-          attachableType: 'Resource',
-          attachableId: resource.resourceId,
-          field: 'image',
-          uploadedById: req.user.userId,
-        });
+                file,
+                attachableType: 'Resource',
+                attachableId: resource.resourceId,
+                field: 'image',
+                uploadedById: req.user.userId,
+              });
             } catch (attachmentError) {
-              this.logger.warn('⚠️ Failed to create attachment record for image:', attachmentError.message);
+              this.logger.warn(
+                '⚠️ Failed to create attachment record for image:',
+                attachmentError.message,
+              );
               // Don't fail the main upload if attachment creation fails
             }
           }
-          
+
           return updatedResource;
-      } catch (error) {
+        } catch (error) {
           this.logger.error(`❌ Failed to upload ${format}:`, error.message);
-          throw new BadRequestException(`Failed to upload ${format}: ${error.message}`);
+          throw new BadRequestException(
+            `Failed to upload ${format}: ${error.message}`,
+          );
         }
       }
     }
@@ -364,9 +463,11 @@ export class ResourcesController {
   })
   async createVideoResource(
     @Body() createResourceDto: CreateResourceDto,
-    @Req() req: any
+    @Req() req: any,
   ): Promise<ResourceResponseDto> {
-    this.logger.log(`Attempting to create video resource with DTO: ${JSON.stringify(createResourceDto)}`);
+    this.logger.log(
+      `Attempting to create video resource with DTO: ${JSON.stringify(createResourceDto)}`,
+    );
 
     const dtoData: any = { ...createResourceDto };
     const format = dtoData.format;
@@ -374,52 +475,99 @@ export class ResourcesController {
 
     // Ensure format is 'video'
     if (format !== 'video') {
-      this.logger.error(`❌ Non-video format (${format}) attempted via /resources/video endpoint - BLOCKED.`);
-      throw new BadRequestException('This endpoint is only for video resources. Use /resources for other formats.');
+      this.logger.error(
+        `❌ Non-video format (${format}) attempted via /resources/video endpoint - BLOCKED.`,
+      );
+      throw new BadRequestException(
+        'This endpoint is only for video resources. Use /resources for other formats.',
+      );
     }
 
     // Validate fileKey is provided
     if (!fileKey) {
-      this.logger.error(`❌ Video resource creation attempted without fileKey - BLOCKED.`);
-      throw new BadRequestException('Video resources require fileKey from multipart upload.');
+      this.logger.error(
+        `❌ Video resource creation attempted without fileKey - BLOCKED.`,
+      );
+      throw new BadRequestException(
+        'Video resources require fileKey from multipart upload.',
+      );
     }
 
     // For videos, we'll process through MUX after resource creation
     dtoData.bucketUrl = null; // Will be set after MUX processing
 
     // Create the resource first
-    const resource = await this.resourcesService.create(dtoData, req.user.userId);
-    this.logger.log(`Initial video resource created with ID: ${resource.resourceId}`);
+    const resource = await this.resourcesService.create(
+      dtoData,
+      req.user.userId,
+    );
+    this.logger.log(
+      `Initial video resource created with ID: ${resource.resourceId}`,
+    );
 
     // Handle video processing for frontend uploads
     try {
-      this.logger.log(`Initiating MUX processing for video resource ID: ${resource.resourceId}, fileKey: ${fileKey}`);
-      const muxResult = await this.processVideoFile(fileKey, resource.resourceId);
-      this.logger.log(`MUX processing completed for resource ID: ${resource.resourceId}. MUX URL: ${muxResult.url}`);
+      this.logger.log(
+        `Initiating MUX processing for video resource ID: ${resource.resourceId}, fileKey: ${fileKey}`,
+      );
+      const muxResult = await this.processVideoFile(
+        fileKey,
+        resource.resourceId,
+      );
+      this.logger.log(
+        `MUX processing completed for resource ID: ${resource.resourceId}. MUX URL: ${muxResult.url}`,
+      );
 
       // Update the resource with MUX metadata URL
-      const updatedResource = await this.resourcesService.update(resource.resourceId, {
-        bucketUrl: muxResult.url,
-        fileKey: muxResult.key,
-      } as any); // Cast to any to allow partial update
+      const updatedResource = await this.resourcesService.update(
+        resource.resourceId,
+        {
+          bucketUrl: muxResult.url,
+          fileKey: muxResult.key,
+        } as any,
+      ); // Cast to any to allow partial update
 
       // Return the updated resource
       return updatedResource;
     } catch (error) {
-      this.logger.error(`❌ Failed to process video through MUX for resource ${resource.resourceId}: ${error.message}`);
+      this.logger.error(
+        `❌ Failed to process video through MUX for resource ${resource.resourceId}: ${error.message}`,
+      );
       // Don't fail the resource creation if MUX processing fails, but log it.
       // The resource will exist, but without a valid video URL.
-      throw new InternalServerErrorException(`Failed to process video for resource ${resource.resourceId}: ${error.message}`);
+      throw new InternalServerErrorException(
+        `Failed to process video for resource ${resource.resourceId}: ${error.message}`,
+      );
     }
   }
 
   @Get()
   // @Roles(Role.Admin)
   @ApiOperation({ summary: 'Get all resources with pagination and filtering' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number (default: 1)' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page (default: 10)' })
-  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term for title or content' })
-  @ApiQuery({ name: 'categoryId', required: false, type: String, description: 'Filter by category ID' })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Page number (default: 1)',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Items per page (default: 10)',
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search term for title or content',
+  })
+  @ApiQuery({
+    name: 'categoryId',
+    required: false,
+    type: String,
+    description: 'Filter by category ID',
+  })
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Resources retrieved successfully',
@@ -517,7 +665,10 @@ export class ResourcesController {
     status: HttpStatus.NOT_FOUND,
     description: 'Resource not found',
   })
-  async findOne(@Param('id') id: string, @Req() req: any): Promise<ResourceResponseDto> {
+  async findOne(
+    @Param('id') id: string,
+    @Req() req: any,
+  ): Promise<ResourceResponseDto> {
     return this.resourcesService.findOne(id, req.user);
   }
 
@@ -542,7 +693,7 @@ export class ResourcesController {
     @Param('id') id: string,
     @Body() updateResourceDto: UpdateResourceDto,
     @UploadedFile() file: Express.Multer.File,
-    @Req() req: any
+    @Req() req: any,
   ): Promise<ResourceResponseDto> {
     console.log('🔍 DEBUG: Controller received body:', req.body);
     console.log('🔍 DEBUG: Controller received DTO:', updateResourceDto);
@@ -564,7 +715,10 @@ export class ResourcesController {
     console.log('🔍 DEBUG: categoryId from form:', dtoData.categoryId);
     console.log('🔍 DEBUG: fileKey from form:', dtoData.fileKey);
     console.log('🔍 DEBUG: bucketUrl from form:', dtoData.bucketUrl);
-    console.log('🔍 DEBUG: Full request body:', JSON.stringify(req.body, null, 2));
+    console.log(
+      '🔍 DEBUG: Full request body:',
+      JSON.stringify(req.body, null, 2),
+    );
 
     // Get current resource for file cleanup
     const currentResource = await this.resourcesService.findOne(id, req.user);
@@ -572,34 +726,64 @@ export class ResourcesController {
 
     // Handle fileKey from multipart upload BEFORE updating the resource
     if (dtoData.fileKey) {
-      this.logger.log(`🔄 PATCH: Processing fileKey from multipart upload: ${dtoData.fileKey}`);
-      this.logger.log(`🔄 PATCH: Current resource bucketUrl: ${currentResource.bucketUrl}`);
-      this.logger.log(`🔄 PATCH: Current resource fileKey: ${currentResource.fileKey}`);
-      
+      this.logger.log(
+        `🔄 PATCH: Processing fileKey from multipart upload: ${dtoData.fileKey}`,
+      );
+      this.logger.log(
+        `🔄 PATCH: Current resource bucketUrl: ${currentResource.bucketUrl}`,
+      );
+      this.logger.log(
+        `🔄 PATCH: Current resource fileKey: ${currentResource.fileKey}`,
+      );
+
       try {
         // 🗑️ CLEANUP: Delete old file if it exists
-        if (currentResource.fileKey && currentResource.fileKey !== dtoData.fileKey) {
-          const bucketName = process.env.RESOURCES_BUCKET_NAME || 'stellar-resources';
-          this.logger.log(`🗑️ PATCH: Deleting old file: ${currentResource.fileKey}`);
+        if (
+          currentResource.fileKey &&
+          currentResource.fileKey !== dtoData.fileKey
+        ) {
+          const bucketName =
+            process.env.RESOURCES_BUCKET_NAME || 'stellar-resources';
+          this.logger.log(
+            `🗑️ PATCH: Deleting old file: ${currentResource.fileKey}`,
+          );
           try {
-            await this.spacesService.deleteFile(bucketName, currentResource.fileKey);
-            this.logger.log(`✅ PATCH: Old file deleted: ${currentResource.fileKey}`);
+            await this.spacesService.deleteFile(
+              bucketName,
+              currentResource.fileKey,
+            );
+            this.logger.log(
+              `✅ PATCH: Old file deleted: ${currentResource.fileKey}`,
+            );
           } catch (deleteError) {
-            this.logger.warn(`⚠️ PATCH: Failed to delete old file (continuing anyway): ${deleteError.message}`);
+            this.logger.warn(
+              `⚠️ PATCH: Failed to delete old file (continuing anyway): ${deleteError.message}`,
+            );
           }
         }
 
         // 📁 PROCESS: Move new file to final location
-        const processResult = await this.processMultipartFileForResource(dtoData.fileKey, id, format);
+        const processResult = await this.processMultipartFileForResource(
+          dtoData.fileKey,
+          id,
+          format,
+        );
         dtoData.bucketUrl = processResult.url;
         dtoData.fileKey = processResult.key;
-        
-        this.logger.log(`✅ PATCH: Multipart file processed for resource: ${id}`);
+
+        this.logger.log(
+          `✅ PATCH: Multipart file processed for resource: ${id}`,
+        );
         this.logger.log(`✅ PATCH: New bucketUrl: ${processResult.url}`);
         this.logger.log(`✅ PATCH: New fileKey: ${processResult.key}`);
       } catch (error) {
-        this.logger.error(`❌ PATCH: Failed to process multipart file for resource ${id}:`, error.message);
-        throw new BadRequestException(`Failed to process multipart file: ${error.message}`);
+        this.logger.error(
+          `❌ PATCH: Failed to process multipart file for resource ${id}:`,
+          error.message,
+        );
+        throw new BadRequestException(
+          `Failed to process multipart file: ${error.message}`,
+        );
       }
     }
 
@@ -608,19 +792,24 @@ export class ResourcesController {
       title: dtoData.title,
       bucketUrl: dtoData.bucketUrl,
       fileKey: dtoData.fileKey,
-      format: dtoData.format
+      format: dtoData.format,
     });
-    
+
     const resource = await this.resourcesService.update(id, dtoData);
 
     // Then handle file upload if present
     if (file && file.buffer && file.buffer.length > 0) {
       try {
         // Delete existing image attachment if any
-        const existingAttachments = await this.attachmentsService.getAttachments('Resource', id);
-        const existingImage = existingAttachments.find(att => att.field === 'image');
+        const existingAttachments =
+          await this.attachmentsService.getAttachments('Resource', id);
+        const existingImage = existingAttachments.find(
+          (att) => att.field === 'image',
+        );
         if (existingImage) {
-          await this.attachmentsService.deleteAttachment(existingImage.attachmentId);
+          await this.attachmentsService.deleteAttachment(
+            existingImage.attachmentId,
+          );
         }
 
         // Upload new image
@@ -639,24 +828,42 @@ export class ResourcesController {
     }
 
     this.logger.log(`✅ PATCH: Resource updated successfully: ${id}`);
-    this.logger.log(`✅ PATCH: Final resource bucketUrl: ${resource.bucketUrl}`);
+    this.logger.log(
+      `✅ PATCH: Final resource bucketUrl: ${resource.bucketUrl}`,
+    );
     this.logger.log(`✅ PATCH: Final resource fileKey: ${resource.fileKey}`);
-    this.logger.log(`✅ PATCH: Final resource directUrl: ${resource.directUrl}`);
-    
+    this.logger.log(
+      `✅ PATCH: Final resource directUrl: ${resource.directUrl}`,
+    );
+
     // 🔍 VERIFICATION: Double-check the database was actually updated
     try {
-      const verificationResource = await this.resourcesService.findOne(id, req.user);
-      this.logger.log(`🔍 VERIFICATION: Database bucketUrl: ${verificationResource.bucketUrl}`);
-      this.logger.log(`🔍 VERIFICATION: Database fileKey: ${verificationResource.fileKey}`);
-      this.logger.log(`🔍 VERIFICATION: Database directUrl: ${verificationResource.directUrl}`);
-      
-      if (dtoData.bucketUrl && verificationResource.bucketUrl !== dtoData.bucketUrl) {
-        this.logger.error(`❌ DATABASE MISMATCH: Expected ${dtoData.bucketUrl}, got ${verificationResource.bucketUrl}`);
+      const verificationResource = await this.resourcesService.findOne(
+        id,
+        req.user,
+      );
+      this.logger.log(
+        `🔍 VERIFICATION: Database bucketUrl: ${verificationResource.bucketUrl}`,
+      );
+      this.logger.log(
+        `🔍 VERIFICATION: Database fileKey: ${verificationResource.fileKey}`,
+      );
+      this.logger.log(
+        `🔍 VERIFICATION: Database directUrl: ${verificationResource.directUrl}`,
+      );
+
+      if (
+        dtoData.bucketUrl &&
+        verificationResource.bucketUrl !== dtoData.bucketUrl
+      ) {
+        this.logger.error(
+          `❌ DATABASE MISMATCH: Expected ${dtoData.bucketUrl}, got ${verificationResource.bucketUrl}`,
+        );
       }
     } catch (verifyError) {
       this.logger.error(`❌ VERIFICATION FAILED: ${verifyError.message}`);
     }
-    
+
     return resource;
   }
 
@@ -681,12 +888,12 @@ export class ResourcesController {
     @Param('id') id: string,
     @Body() updateResourceDto: UpdateResourceDto,
     @UploadedFile() file: Express.Multer.File,
-    @Req() req: any
+    @Req() req: any,
   ): Promise<ResourceResponseDto> {
     // Extract data from request body (multipart or JSON request)
     const dtoData: any = {
       ...updateResourceDto,
-      ...(req.body || {})
+      ...(req.body || {}),
     };
 
     // Get the current resource format to determine file handling
@@ -699,42 +906,68 @@ export class ResourcesController {
       try {
         // Delete old file if it exists
         if (currentResource.fileKey) {
-          const bucketName = process.env.RESOURCES_BUCKET_NAME || 'stellar-resources';
+          const bucketName =
+            process.env.RESOURCES_BUCKET_NAME || 'stellar-resources';
           try {
-            await this.spacesService.deleteFile(bucketName, currentResource.fileKey);
+            await this.spacesService.deleteFile(
+              bucketName,
+              currentResource.fileKey,
+            );
           } catch (deleteError) {
-            this.logger.warn(`Failed to delete old file: ${deleteError.message}`);
+            this.logger.warn(
+              `Failed to delete old file: ${deleteError.message}`,
+            );
           }
         }
 
         // Upload new file directly to Digital Ocean
-        const uploadResult = await this.uploadNonVideoFileToDigitalOcean(file, id);
+        const uploadResult = await this.uploadNonVideoFileToDigitalOcean(
+          file,
+          id,
+        );
         dtoData.bucketUrl = uploadResult.url;
         dtoData.fileKey = uploadResult.key;
       } catch (error) {
         this.logger.error(`Failed to upload file: ${error.message}`);
-        throw new BadRequestException(`Failed to upload file: ${error.message}`);
+        throw new BadRequestException(
+          `Failed to upload file: ${error.message}`,
+        );
       }
     } else if (dtoData.fileKey) {
       // FileKey from previous multipart upload
       try {
         // Delete old file if it exists and is different
-        if (currentResource.fileKey && currentResource.fileKey !== dtoData.fileKey) {
-          const bucketName = process.env.RESOURCES_BUCKET_NAME || 'stellar-resources';
+        if (
+          currentResource.fileKey &&
+          currentResource.fileKey !== dtoData.fileKey
+        ) {
+          const bucketName =
+            process.env.RESOURCES_BUCKET_NAME || 'stellar-resources';
           try {
-            await this.spacesService.deleteFile(bucketName, currentResource.fileKey);
+            await this.spacesService.deleteFile(
+              bucketName,
+              currentResource.fileKey,
+            );
           } catch (deleteError) {
-            this.logger.warn(`Failed to delete old file: ${deleteError.message}`);
+            this.logger.warn(
+              `Failed to delete old file: ${deleteError.message}`,
+            );
           }
         }
 
         // Move file from uploads/ to final location
-        const processResult = await this.processMultipartFileForResource(dtoData.fileKey, id, format);
+        const processResult = await this.processMultipartFileForResource(
+          dtoData.fileKey,
+          id,
+          format,
+        );
         dtoData.bucketUrl = processResult.url;
         dtoData.fileKey = processResult.key;
       } catch (error) {
         this.logger.error(`Failed to process file: ${error.message}`);
-        throw new BadRequestException(`Failed to process file: ${error.message}`);
+        throw new BadRequestException(
+          `Failed to process file: ${error.message}`,
+        );
       }
     }
 
@@ -773,7 +1006,9 @@ export class ResourcesController {
   }
 
   @Get(':id/download-package')
-  @ApiOperation({ summary: 'Download complete resource package (PDF + Attachments as ZIP)' })
+  @ApiOperation({
+    summary: 'Download complete resource package (PDF + Attachments as ZIP)',
+  })
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Resource package downloaded successfully',
@@ -782,7 +1017,10 @@ export class ResourcesController {
     status: HttpStatus.NOT_FOUND,
     description: 'Resource not found',
   })
-  async downloadResourcePackage(@Param('id') id: string, @Res() res: Response): Promise<void> {
+  async downloadResourcePackage(
+    @Param('id') id: string,
+    @Res() res: Response,
+  ): Promise<void> {
     return this.resourcesService.downloadResourcePackage(id, res);
   }
 }

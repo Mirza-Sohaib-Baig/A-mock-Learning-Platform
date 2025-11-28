@@ -10,9 +10,9 @@ export class UserFilterUtils {
    */
   static isSuperadmin(user: User): boolean {
     if (!user.roles) return false;
-    
+
     // Handle both cases: role objects with .name property and role strings
-    return user.roles.some(role => {
+    return user.roles.some((role) => {
       if (typeof role === 'string') {
         return role === 'superadmin';
       } else if (role && typeof role === 'object' && 'name' in role) {
@@ -34,8 +34,8 @@ export class UserFilterUtils {
     return {
       $or: [
         { createdBy: userId }, // Courses created by the user
-        { instructor: { userId } } // Courses where user is the instructor
-      ]
+        { instructor: { userId } }, // Courses where user is the instructor
+      ],
     };
   }
 
@@ -51,8 +51,8 @@ export class UserFilterUtils {
     return {
       $or: [
         { createdBy: userId }, // Exams created by the user
-        { 'course.instructor.userId': userId } // Exams for courses where user is instructor
-      ]
+        { 'course.instructor.userId': userId }, // Exams for courses where user is instructor
+      ],
     };
   }
 
@@ -66,7 +66,7 @@ export class UserFilterUtils {
     }
 
     return {
-      uploadedById: userId // Resources uploaded by the user
+      uploadedById: userId, // Resources uploaded by the user
     };
   }
 
@@ -80,7 +80,7 @@ export class UserFilterUtils {
     }
 
     return {
-      userId: userId // Users can only see themselves
+      userId: userId, // Users can only see themselves
     };
   }
 
@@ -88,15 +88,15 @@ export class UserFilterUtils {
    * Add user-based filtering to a TypeORM query builder
    */
   static addCourseFilterToQueryBuilder(
-    queryBuilder: any, 
-    userId: string, 
+    queryBuilder: any,
+    userId: string,
     isSuperadmin: boolean,
-    alias: string = 'course'
+    alias: string = 'course',
   ) {
     if (!isSuperadmin) {
       queryBuilder.andWhere(
         `(${alias}.created_by = :userId OR ${alias}.instructor_id = :userId)`,
-        { userId }
+        { userId },
       );
     }
     return queryBuilder;
@@ -106,17 +106,17 @@ export class UserFilterUtils {
    * Add user-based filtering to a TypeORM query builder for exams
    */
   static addExamFilterToQueryBuilder(
-    queryBuilder: any, 
-    userId: string, 
+    queryBuilder: any,
+    userId: string,
     isSuperadmin: boolean,
-    alias: string = 'exam'
+    alias: string = 'exam',
   ) {
     if (!isSuperadmin) {
       queryBuilder
         .leftJoin(`${alias}.course`, 'course')
         .andWhere(
           `(${alias}.created_by = :userId OR course.instructor_id = :userId)`,
-          { userId }
+          { userId },
         );
     }
     return queryBuilder;
@@ -126,10 +126,10 @@ export class UserFilterUtils {
    * Add user-based filtering to a TypeORM query builder for resources
    */
   static addResourceFilterToQueryBuilder(
-    queryBuilder: any, 
-    userId: string, 
+    queryBuilder: any,
+    userId: string,
     isSuperadmin: boolean,
-    alias: string = 'resource'
+    alias: string = 'resource',
   ) {
     if (!isSuperadmin) {
       queryBuilder.andWhere(`${alias}.uploaded_by_id = :userId`, { userId });
@@ -141,10 +141,10 @@ export class UserFilterUtils {
    * Add user-based filtering to a TypeORM query builder for users
    */
   static addUserFilterToQueryBuilder(
-    queryBuilder: any, 
-    userId: string, 
+    queryBuilder: any,
+    userId: string,
     isSuperadmin: boolean,
-    alias: string = 'user'
+    alias: string = 'user',
   ) {
     if (!isSuperadmin) {
       queryBuilder.andWhere(`${alias}.user_id = :userId`, { userId });

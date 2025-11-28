@@ -1,11 +1,26 @@
-import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  Logger,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { ScheduledCourse, RecurrenceType, DayOfWeek } from '../entities/scheduled-course.entity';
-import { CourseSession, SessionStatus } from '../entities/course-session.entity';
+import {
+  ScheduledCourse,
+  RecurrenceType,
+  DayOfWeek,
+} from '../entities/scheduled-course.entity';
+import {
+  CourseSession,
+  SessionStatus,
+} from '../entities/course-session.entity';
 import { User } from '../../users/entities/user.entity';
 import { CreateScheduledCourseDto } from '../dto/create-scheduled-course.dto';
-import { ScheduledCourseResponseDto, CourseSessionResponseDto } from '../dto/scheduled-course-response.dto';
+import {
+  ScheduledCourseResponseDto,
+  CourseSessionResponseDto,
+} from '../dto/scheduled-course-response.dto';
 
 @Injectable()
 export class ScheduledCourseService {
@@ -30,7 +45,9 @@ export class ScheduledCourseService {
     });
 
     if (!instructor) {
-      throw new NotFoundException(`Instructor with ID ${createDto.instructorId} not found`);
+      throw new NotFoundException(
+        `Instructor with ID ${createDto.instructorId} not found`,
+      );
     }
 
     // Validate dates
@@ -45,26 +62,33 @@ export class ScheduledCourseService {
     scheduledCourse.endDate = new Date(createDto.endDate);
     scheduledCourse.recurrence = createDto.recurrence;
     scheduledCourse.daySchedules = createDto.daySchedules;
-    scheduledCourse.registrationStartDate = createDto.registrationStartDate ? new Date(createDto.registrationStartDate) : null;
-    scheduledCourse.registrationEndDate = createDto.registrationEndDate ? new Date(createDto.registrationEndDate) : null;
-    scheduledCourse.totalCourseDurationWeeks = createDto.totalCourseDurationWeeks || null;
+    scheduledCourse.registrationStartDate = createDto.registrationStartDate
+      ? new Date(createDto.registrationStartDate)
+      : null;
+    scheduledCourse.registrationEndDate = createDto.registrationEndDate
+      ? new Date(createDto.registrationEndDate)
+      : null;
+    scheduledCourse.totalCourseDurationWeeks =
+      createDto.totalCourseDurationWeeks || null;
     scheduledCourse.customRecurrenceConfig = createDto.customRecurrenceConfig;
 
-    const savedScheduledCourse = await this.scheduledCourseRepository.save(scheduledCourse);
+    const savedScheduledCourse =
+      await this.scheduledCourseRepository.save(scheduledCourse);
 
     // Handle case where save returns an array (shouldn't happen with single entity)
-    const scheduledCourseEntity = Array.isArray(savedScheduledCourse) 
-      ? savedScheduledCourse[0] 
+    const scheduledCourseEntity = Array.isArray(savedScheduledCourse)
+      ? savedScheduledCourse[0]
       : savedScheduledCourse;
 
     // Generate sessions based on the schedule
     await this.generateSessions(scheduledCourseEntity);
 
     // Fetch the scheduled course with relations for response
-    const scheduledCourseWithRelations = await this.scheduledCourseRepository.findOne({
-      where: { scheduledCourseId: scheduledCourseEntity.scheduledCourseId },
-      relations: ['instructor', 'sessions'],
-    });
+    const scheduledCourseWithRelations =
+      await this.scheduledCourseRepository.findOne({
+        where: { scheduledCourseId: scheduledCourseEntity.scheduledCourseId },
+        relations: ['instructor', 'sessions'],
+      });
 
     if (!scheduledCourseWithRelations) {
       throw new Error('Failed to retrieve created scheduled course');
@@ -74,37 +98,45 @@ export class ScheduledCourseService {
     return this.mapToResponseDto(scheduledCourseWithRelations);
   }
 
-  async getScheduledCourse(scheduledCourseId: string): Promise<ScheduledCourseResponseDto> {
+  async getScheduledCourse(
+    scheduledCourseId: string,
+  ): Promise<ScheduledCourseResponseDto> {
     const scheduledCourse = await this.scheduledCourseRepository.findOne({
       where: { scheduledCourseId },
       relations: ['instructor', 'sessions'],
     });
 
     if (!scheduledCourse) {
-      throw new NotFoundException(`Scheduled course with ID ${scheduledCourseId} not found`);
+      throw new NotFoundException(
+        `Scheduled course with ID ${scheduledCourseId} not found`,
+      );
     }
 
     return this.mapToResponseDto(scheduledCourse);
   }
 
-  async getScheduledCoursesByInstructor(instructorId: string): Promise<ScheduledCourseResponseDto[]> {
+  async getScheduledCoursesByInstructor(
+    instructorId: string,
+  ): Promise<ScheduledCourseResponseDto[]> {
     const scheduledCourses = await this.scheduledCourseRepository.find({
       where: { instructorId },
       relations: ['instructor', 'sessions'],
       order: { createdAt: 'DESC' },
     });
 
-    return scheduledCourses.map(course => this.mapToResponseDto(course));
+    return scheduledCourses.map((course) => this.mapToResponseDto(course));
   }
 
-  async getScheduledCoursesByCourseId(courseId: string): Promise<ScheduledCourseResponseDto[]> {
+  async getScheduledCoursesByCourseId(
+    courseId: string,
+  ): Promise<ScheduledCourseResponseDto[]> {
     const scheduledCourses = await this.scheduledCourseRepository.find({
       where: { courseId },
       relations: ['instructor', 'sessions'],
       order: { createdAt: 'DESC' },
     });
 
-    return scheduledCourses.map(course => this.mapToResponseDto(course));
+    return scheduledCourses.map((course) => this.mapToResponseDto(course));
   }
 
   async updateScheduledCourse(
@@ -117,15 +149,23 @@ export class ScheduledCourseService {
     });
 
     if (!scheduledCourse) {
-      throw new NotFoundException(`Scheduled course with ID ${scheduledCourseId} not found`);
+      throw new NotFoundException(
+        `Scheduled course with ID ${scheduledCourseId} not found`,
+      );
     }
 
     // Update the scheduled course
     Object.assign(scheduledCourse, updateData);
-    const updatedScheduledCourse = await this.scheduledCourseRepository.save(scheduledCourse);
+    const updatedScheduledCourse =
+      await this.scheduledCourseRepository.save(scheduledCourse);
 
     // Regenerate sessions if schedule changed
-    if (updateData.startDate || updateData.endDate || updateData.daySchedules || updateData.recurrence) {
+    if (
+      updateData.startDate ||
+      updateData.endDate ||
+      updateData.daySchedules ||
+      updateData.recurrence
+    ) {
       // Delete existing future sessions
       await this.courseSessionRepository.delete({
         scheduledCourseId,
@@ -145,17 +185,21 @@ export class ScheduledCourseService {
     });
 
     if (!scheduledCourse) {
-      throw new NotFoundException(`Scheduled course with ID ${scheduledCourseId} not found`);
+      throw new NotFoundException(
+        `Scheduled course with ID ${scheduledCourseId} not found`,
+      );
     }
 
     // Delete all sessions first (cascade should handle this, but being explicit)
     await this.courseSessionRepository.delete({ scheduledCourseId });
-    
+
     // Delete the scheduled course
     await this.scheduledCourseRepository.remove(scheduledCourse);
   }
 
-  private validateScheduledCourseData(createDto: CreateScheduledCourseDto): void {
+  private validateScheduledCourseData(
+    createDto: CreateScheduledCourseDto,
+  ): void {
     const startDate = new Date(createDto.startDate);
     const endDate = new Date(createDto.endDate);
 
@@ -166,21 +210,27 @@ export class ScheduledCourseService {
 
     // Validate day selection based on recurrence type
     const selectedDays = Object.keys(createDto.daySchedules);
-    
+
     if (createDto.recurrence === RecurrenceType.BI_WEEKLY) {
       // Bi-weekly: exactly 2 days must be selected
       if (selectedDays.length !== 2) {
-        throw new BadRequestException('Bi-weekly recurrence requires exactly 2 days to be selected');
+        throw new BadRequestException(
+          'Bi-weekly recurrence requires exactly 2 days to be selected',
+        );
       }
     } else if (createDto.recurrence === RecurrenceType.CUSTOM) {
       // Custom: at least one day must be selected
       if (selectedDays.length === 0) {
-        throw new BadRequestException('Custom recurrence requires at least one day to be selected');
+        throw new BadRequestException(
+          'Custom recurrence requires at least one day to be selected',
+        );
       }
     } else if (createDto.recurrence === RecurrenceType.WEEKLY) {
       // Weekly: at least one day must be selected
       if (selectedDays.length === 0) {
-        throw new BadRequestException('Weekly recurrence requires at least one day to be selected in daySchedules');
+        throw new BadRequestException(
+          'Weekly recurrence requires at least one day to be selected in daySchedules',
+        );
       }
     }
 
@@ -192,7 +242,9 @@ export class ScheduledCourseService {
       const endTime = this.parseTime(schedule.endTime);
 
       if (endTime <= startTime) {
-        throw new BadRequestException(`End time must be after start time for ${day}`);
+        throw new BadRequestException(
+          `End time must be after start time for ${day}`,
+        );
       }
     }
 
@@ -202,7 +254,9 @@ export class ScheduledCourseService {
       const regEndDate = new Date(createDto.registrationEndDate);
 
       if (regEndDate <= regStartDate) {
-        throw new BadRequestException('Registration end date must be after registration start date');
+        throw new BadRequestException(
+          'Registration end date must be after registration start date',
+        );
       }
     }
   }
@@ -212,13 +266,17 @@ export class ScheduledCourseService {
     return hours * 60 + minutes; // Convert to minutes for comparison
   }
 
-  private async generateSessions(scheduledCourse: ScheduledCourse): Promise<void> {
+  private async generateSessions(
+    scheduledCourse: ScheduledCourse,
+  ): Promise<void> {
     const sessions: CourseSession[] = [];
     const startDate = new Date(scheduledCourse.startDate);
     const endDate = new Date(scheduledCourse.endDate);
 
     // Get selected days
-    const selectedDays = Object.keys(scheduledCourse.daySchedules) as DayOfWeek[];
+    const selectedDays = Object.keys(
+      scheduledCourse.daySchedules,
+    ) as DayOfWeek[];
     const dayOfWeekMap = {
       [DayOfWeek.MONDAY]: 1,
       [DayOfWeek.TUESDAY]: 2,
@@ -243,7 +301,7 @@ export class ScheduledCourseService {
       for (const day of selectedDays) {
         const dayOfWeek = dayOfWeekMap[day];
         const sessionDate = new Date(currentDate);
-        
+
         // Find the next occurrence of this day
         while (sessionDate.getDay() !== dayOfWeek) {
           sessionDate.setDate(sessionDate.getDate() + 1);
@@ -266,7 +324,7 @@ export class ScheduledCourseService {
       }
 
       // Move to next interval
-      currentDate.setDate(currentDate.getDate() + (7 * interval));
+      currentDate.setDate(currentDate.getDate() + 7 * interval);
     }
 
     // Save all sessions
@@ -275,38 +333,48 @@ export class ScheduledCourseService {
     }
   }
 
-  private mapToResponseDto(scheduledCourse: ScheduledCourse): ScheduledCourseResponseDto {
+  private mapToResponseDto(
+    scheduledCourse: ScheduledCourse,
+  ): ScheduledCourseResponseDto {
     return {
       scheduledCourseId: scheduledCourse.scheduledCourseId,
       courseId: scheduledCourse.courseId,
       courseName: scheduledCourse.courseName,
       instructorId: scheduledCourse.instructorId,
-      instructorName: scheduledCourse.instructor?.firstName && scheduledCourse.instructor?.lastName 
-        ? `${scheduledCourse.instructor.firstName} ${scheduledCourse.instructor.lastName}`
-        : scheduledCourse.instructor?.email,
-      startDate: scheduledCourse.startDate instanceof Date 
-        ? scheduledCourse.startDate.toISOString().split('T')[0]
-        : scheduledCourse.startDate,
-      endDate: scheduledCourse.endDate instanceof Date 
-        ? scheduledCourse.endDate.toISOString().split('T')[0]
-        : scheduledCourse.endDate,
+      instructorName:
+        scheduledCourse.instructor?.firstName &&
+        scheduledCourse.instructor?.lastName
+          ? `${scheduledCourse.instructor.firstName} ${scheduledCourse.instructor.lastName}`
+          : scheduledCourse.instructor?.email,
+      startDate:
+        scheduledCourse.startDate instanceof Date
+          ? scheduledCourse.startDate.toISOString().split('T')[0]
+          : scheduledCourse.startDate,
+      endDate:
+        scheduledCourse.endDate instanceof Date
+          ? scheduledCourse.endDate.toISOString().split('T')[0]
+          : scheduledCourse.endDate,
       recurrence: scheduledCourse.recurrence,
       daySchedules: scheduledCourse.daySchedules,
-      registrationStartDate: scheduledCourse.registrationStartDate instanceof Date 
-        ? scheduledCourse.registrationStartDate.toISOString()
-        : scheduledCourse.registrationStartDate || undefined,
-      registrationEndDate: scheduledCourse.registrationEndDate instanceof Date 
-        ? scheduledCourse.registrationEndDate.toISOString()
-        : scheduledCourse.registrationEndDate || undefined,
-      totalCourseDurationWeeks: scheduledCourse.totalCourseDurationWeeks ?? undefined,
+      registrationStartDate:
+        scheduledCourse.registrationStartDate instanceof Date
+          ? scheduledCourse.registrationStartDate.toISOString()
+          : scheduledCourse.registrationStartDate || undefined,
+      registrationEndDate:
+        scheduledCourse.registrationEndDate instanceof Date
+          ? scheduledCourse.registrationEndDate.toISOString()
+          : scheduledCourse.registrationEndDate || undefined,
+      totalCourseDurationWeeks:
+        scheduledCourse.totalCourseDurationWeeks ?? undefined,
       isActive: scheduledCourse.isActive,
       createdAt: scheduledCourse.createdAt.toISOString(),
       updatedAt: scheduledCourse.updatedAt.toISOString(),
-      sessions: scheduledCourse.sessions?.map(session => ({
+      sessions: scheduledCourse.sessions?.map((session) => ({
         sessionId: session.sessionId,
-        sessionDate: session.sessionDate instanceof Date 
-          ? session.sessionDate.toISOString().split('T')[0]
-          : session.sessionDate,
+        sessionDate:
+          session.sessionDate instanceof Date
+            ? session.sessionDate.toISOString().split('T')[0]
+            : session.sessionDate,
         startTime: session.startTime,
         endTime: session.endTime,
         status: session.status,

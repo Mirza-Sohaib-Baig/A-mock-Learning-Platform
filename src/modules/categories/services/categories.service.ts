@@ -39,7 +39,10 @@ export class CategoriesService {
       const category = this.categoryRepository.create(createCategoryDto);
       return await this.categoryRepository.save(category);
     } catch (error) {
-      this.logger.error(`Failed to create category: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to create category: ${error.message}`,
+        error.stack,
+      );
       if (error instanceof ConflictException) {
         throw error;
       }
@@ -47,19 +50,24 @@ export class CategoriesService {
     }
   }
 
-  async findAll(params: {
-    type?: CategoryType;
-    isActive?: boolean;
-  } = {}): Promise<Category[]> {
+  async findAll(
+    params: {
+      type?: CategoryType;
+      isActive?: boolean;
+    } = {},
+  ): Promise<Category[]> {
     try {
-      const queryBuilder = this.categoryRepository.createQueryBuilder('category');
+      const queryBuilder =
+        this.categoryRepository.createQueryBuilder('category');
 
       if (params.type) {
         queryBuilder.andWhere('category.type = :type', { type: params.type });
       }
 
       if (params.isActive !== undefined) {
-        queryBuilder.andWhere('category.isActive = :isActive', { isActive: params.isActive });
+        queryBuilder.andWhere('category.isActive = :isActive', {
+          isActive: params.isActive,
+        });
       }
 
       return await queryBuilder
@@ -67,7 +75,10 @@ export class CategoriesService {
         .addOrderBy('category.name', 'ASC')
         .getMany();
     } catch (error) {
-      this.logger.error(`Failed to fetch categories: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to fetch categories: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to fetch categories');
     }
   }
@@ -84,7 +95,10 @@ export class CategoriesService {
 
       return category;
     } catch (error) {
-      this.logger.error(`Failed to fetch category: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to fetch category: ${error.message}`,
+        error.stack,
+      );
       if (error instanceof NotFoundException) {
         throw error;
       }
@@ -92,15 +106,18 @@ export class CategoriesService {
     }
   }
 
-  async update(categoryId: string, updateCategoryDto: {
-    name?: string;
-    description?: string;
-    type?: CategoryType;
-    color?: string;
-    icon?: string;
-    sortOrder?: number;
-    isActive?: boolean;
-  }): Promise<Category> {
+  async update(
+    categoryId: string,
+    updateCategoryDto: {
+      name?: string;
+      description?: string;
+      type?: CategoryType;
+      color?: string;
+      icon?: string;
+      sortOrder?: number;
+      isActive?: boolean;
+    },
+  ): Promise<Category> {
     try {
       const category = await this.findOne(categoryId);
 
@@ -118,8 +135,14 @@ export class CategoriesService {
       Object.assign(category, updateCategoryDto);
       return await this.categoryRepository.save(category);
     } catch (error) {
-      this.logger.error(`Failed to update category: ${error.message}`, error.stack);
-      if (error instanceof ConflictException || error instanceof NotFoundException) {
+      this.logger.error(
+        `Failed to update category: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof ConflictException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to update category');
@@ -138,15 +161,23 @@ export class CategoriesService {
         .getCount();
 
       if (resourceCount > 0) {
-        throw new ConflictException('Cannot delete category that is being used by resources');
+        throw new ConflictException(
+          'Cannot delete category that is being used by resources',
+        );
       }
 
       // Soft delete by setting isActive to false
       category.isActive = false;
       await this.categoryRepository.save(category);
     } catch (error) {
-      this.logger.error(`Failed to delete category: ${error.message}`, error.stack);
-      if (error instanceof ConflictException || error instanceof NotFoundException) {
+      this.logger.error(
+        `Failed to delete category: ${error.message}`,
+        error.stack,
+      );
+      if (
+        error instanceof ConflictException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to delete category');
@@ -156,4 +187,4 @@ export class CategoriesService {
   async getByType(type: CategoryType): Promise<Category[]> {
     return this.findAll({ type, isActive: true });
   }
-} 
+}

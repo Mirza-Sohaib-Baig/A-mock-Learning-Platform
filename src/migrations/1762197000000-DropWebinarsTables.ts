@@ -21,12 +21,20 @@ export class DropWebinarsTables1762197000000 implements MigrationInterface {
     `);
 
     // Drop indexes
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_webinar_registration_status"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_webinar_registration_user"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_webinar_registration_webinar"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_webinar_registration_status"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_webinar_registration_user"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_webinar_registration_webinar"`,
+    );
     await queryRunner.query(`DROP INDEX IF EXISTS "IDX_webinar_instructor"`);
     await queryRunner.query(`DROP INDEX IF EXISTS "IDX_webinar_status"`);
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_webinar_scheduled_date"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_webinar_scheduled_date"`,
+    );
 
     // Drop constraints
     await queryRunner.query(`
@@ -100,22 +108,22 @@ export class DropWebinarsTables1762197000000 implements MigrationInterface {
 
     // Recreate indexes
     await queryRunner.query(
-      `CREATE INDEX "IDX_webinar_scheduled_date" ON "webinars" ("scheduledDate")`
+      `CREATE INDEX "IDX_webinar_scheduled_date" ON "webinars" ("scheduledDate")`,
     );
     await queryRunner.query(
-      `CREATE INDEX "IDX_webinar_status" ON "webinars" ("status")`
+      `CREATE INDEX "IDX_webinar_status" ON "webinars" ("status")`,
     );
     await queryRunner.query(
-      `CREATE INDEX "IDX_webinar_instructor" ON "webinars" ("instructorId")`
+      `CREATE INDEX "IDX_webinar_instructor" ON "webinars" ("instructorId")`,
     );
     await queryRunner.query(
-      `CREATE INDEX "IDX_webinar_registration_webinar" ON "webinar_registrations" ("webinarId")`
+      `CREATE INDEX "IDX_webinar_registration_webinar" ON "webinar_registrations" ("webinarId")`,
     );
     await queryRunner.query(
-      `CREATE INDEX "IDX_webinar_registration_user" ON "webinar_registrations" ("userId")`
+      `CREATE INDEX "IDX_webinar_registration_user" ON "webinar_registrations" ("userId")`,
     );
     await queryRunner.query(
-      `CREATE INDEX "IDX_webinar_registration_status" ON "webinar_registrations" ("registrationStatus")`
+      `CREATE INDEX "IDX_webinar_registration_status" ON "webinar_registrations" ("registrationStatus")`,
     );
 
     // Recreate foreign keys
@@ -138,4 +146,3 @@ export class DropWebinarsTables1762197000000 implements MigrationInterface {
     `);
   }
 }
-

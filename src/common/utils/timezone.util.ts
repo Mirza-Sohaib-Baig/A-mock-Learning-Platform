@@ -73,16 +73,22 @@ export function convertToUserTimezone(
       timeZone: userTimezone,
       timeZoneName: 'longOffset',
     });
-    
+
     // Get offset by comparing UTC representation with timezone representation
     // Create a date object representing the local time in the target timezone
     const localDateString = `${year}-${month}-${day}T${hour}:${minute}:${second}`;
     // Parse as if it's in the target timezone by using a workaround
-    const tempDate = new Date(date.toLocaleString('sv-SE', { timeZone: 'UTC' }));
-    const localDate = new Date(date.toLocaleString('sv-SE', { timeZone: userTimezone }));
+    const tempDate = new Date(
+      date.toLocaleString('sv-SE', { timeZone: 'UTC' }),
+    );
+    const localDate = new Date(
+      date.toLocaleString('sv-SE', { timeZone: userTimezone }),
+    );
     const offsetMs = tempDate.getTime() - localDate.getTime();
     const offsetHours = Math.floor(Math.abs(offsetMs) / (1000 * 60 * 60));
-    const offsetMinutes = Math.floor((Math.abs(offsetMs) % (1000 * 60 * 60)) / (1000 * 60));
+    const offsetMinutes = Math.floor(
+      (Math.abs(offsetMs) % (1000 * 60 * 60)) / (1000 * 60),
+    );
     const offsetSign = offsetMs <= 0 ? '+' : '-';
     const offsetString = `${offsetSign}${String(offsetHours).padStart(2, '0')}:${String(offsetMinutes).padStart(2, '0')}`;
 
@@ -120,7 +126,9 @@ export function isValidTimezone(timezone: string): boolean {
 /**
  * Get user's timezone from profile, with fallback to UTC
  */
-export function getUserTimezone(userProfile?: { timezone?: string | null }): string {
+export function getUserTimezone(userProfile?: {
+  timezone?: string | null;
+}): string {
   if (userProfile?.timezone && isValidTimezone(userProfile.timezone)) {
     return userProfile.timezone;
   }
@@ -137,7 +145,7 @@ export function convertDatesToUserTimezone<T extends Record<string, any>>(
   dateFields: (keyof T)[],
 ): T {
   const converted = { ...data };
-  
+
   for (const field of dateFields) {
     if (converted[field] !== null && converted[field] !== undefined) {
       converted[field] = convertToUserTimezone(
@@ -147,7 +155,6 @@ export function convertDatesToUserTimezone<T extends Record<string, any>>(
       ) as T[keyof T];
     }
   }
-  
+
   return converted;
 }
-

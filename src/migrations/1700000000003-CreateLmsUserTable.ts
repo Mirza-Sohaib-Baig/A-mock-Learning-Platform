@@ -1,11 +1,11 @@
-import { MigrationInterface, QueryRunner } from "typeorm";
+import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class CreateLmsUserTable1754301749657 implements MigrationInterface {
-    name = 'CreateLmsUserTable1754301749657'
+  name = 'CreateLmsUserTable1754301749657';
 
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        // Create lms_user table
-        await queryRunner.query(`
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    // Create lms_user table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "lms_user" (
                 "user_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "first_name" character varying,
@@ -33,25 +33,39 @@ export class CreateLmsUserTable1754301749657 implements MigrationInterface {
             )
         `);
 
-        // Create indexes for better performance
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_lms_user_username" ON "lms_user" ("username")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_lms_user_email" ON "lms_user" ("email")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_lms_user_auth0" ON "lms_user" ("auth0_user_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_lms_user_stripe_customer" ON "lms_user" ("stripe_customer_id")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_lms_user_status" ON "lms_user" ("status")`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_lms_user_created" ON "lms_user" ("date_created")`);
-    }
+    // Create indexes for better performance
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_lms_user_username" ON "lms_user" ("username")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_lms_user_email" ON "lms_user" ("email")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_lms_user_auth0" ON "lms_user" ("auth0_user_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_lms_user_stripe_customer" ON "lms_user" ("stripe_customer_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_lms_user_status" ON "lms_user" ("status")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_lms_user_created" ON "lms_user" ("date_created")`,
+    );
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        // Drop indexes
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_lms_user_created"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_lms_user_status"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_lms_user_stripe_customer"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_lms_user_auth0"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_lms_user_email"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_lms_user_username"`);
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    // Drop indexes
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_lms_user_created"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_lms_user_status"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_lms_user_stripe_customer"`,
+    );
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_lms_user_auth0"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_lms_user_email"`);
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_lms_user_username"`);
 
-        // Drop table
-        await queryRunner.query(`DROP TABLE IF EXISTS "lms_user"`);
-    }
+    // Drop table
+    await queryRunner.query(`DROP TABLE IF EXISTS "lms_user"`);
+  }
 }

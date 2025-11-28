@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CourseQuiz, CourseQuizStatus } from '../entities/course-quiz.entity';
@@ -11,7 +15,10 @@ export class CourseQuizzesService {
     private readonly courseQuizRepository: Repository<CourseQuiz>,
   ) {}
 
-  async create(createDto: CreateCourseQuizDto, createdBy: string): Promise<CourseQuiz> {
+  async create(
+    createDto: CreateCourseQuizDto,
+    createdBy: string,
+  ): Promise<CourseQuiz> {
     const quiz = this.courseQuizRepository.create({
       ...createDto,
       createdBy,
@@ -46,7 +53,10 @@ export class CourseQuizzesService {
     return quiz;
   }
 
-  async findByCourseAndLesson(courseId: string, lessonSlug: string): Promise<CourseQuiz[]> {
+  async findByCourseAndLesson(
+    courseId: string,
+    lessonSlug: string,
+  ): Promise<CourseQuiz[]> {
     return await this.courseQuizRepository.find({
       where: { courseId, lessonSlug },
       relations: ['course'],
@@ -54,7 +64,10 @@ export class CourseQuizzesService {
     });
   }
 
-  async update(quizId: string, updateDto: Partial<CreateCourseQuizDto>): Promise<CourseQuiz> {
+  async update(
+    quizId: string,
+    updateDto: Partial<CreateCourseQuizDto>,
+  ): Promise<CourseQuiz> {
     const quiz = await this.findOne(quizId);
 
     // Don't allow updating published quizzes
@@ -88,4 +101,4 @@ export class CourseQuizzesService {
 
     await this.courseQuizRepository.remove(quiz);
   }
-} 
+}

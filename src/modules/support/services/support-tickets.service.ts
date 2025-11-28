@@ -1,7 +1,15 @@
-import { Injectable, NotFoundException, ForbiddenException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  Logger,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { SupportTicket, SupportTicketStatus } from '../entities/support-ticket.entity';
+import {
+  SupportTicket,
+  SupportTicketStatus,
+} from '../entities/support-ticket.entity';
 import { CreateSupportTicketDto } from '../dto/create-support-ticket.dto';
 import { UpdateSupportTicketDto } from '../dto/update-support-ticket.dto';
 import { SupportTicketResponseDto } from '../dto/support-ticket-response.dto';
@@ -18,7 +26,10 @@ export class SupportTicketsService {
     private readonly attachmentsService: AttachmentsService,
   ) {}
 
-  async create(dto: CreateSupportTicketDto, userId?: string): Promise<SupportTicketResponseDto> {
+  async create(
+    dto: CreateSupportTicketDto,
+    userId?: string,
+  ): Promise<SupportTicketResponseDto> {
     const ticket = this.ticketRepository.create({
       ...dto,
       userId: userId || null,
@@ -41,7 +52,7 @@ export class SupportTicketsService {
     }
 
     const isSuperadmin = user && TenantFilterUtils.isSuperadmin(user);
-    
+
     const qb = this.ticketRepository
       .createQueryBuilder('ticket')
       .orderBy('ticket.createdAt', 'DESC');
@@ -88,26 +99,37 @@ export class SupportTicketsService {
     };
   }
 
-  async findOne(id: string, userId?: string, user?: any): Promise<SupportTicketResponseDto> {
+  async findOne(
+    id: string,
+    userId?: string,
+    user?: any,
+  ): Promise<SupportTicketResponseDto> {
     if (!userId) {
       throw new ForbiddenException('User not authenticated');
     }
 
-    const ticket = await this.ticketRepository.findOne({ where: { supportTicketId: id } });
+    const ticket = await this.ticketRepository.findOne({
+      where: { supportTicketId: id },
+    });
 
     if (!ticket) {
       throw new NotFoundException('Support ticket not found');
     }
 
     const isSuperadmin = user && TenantFilterUtils.isSuperadmin(user);
-    
+
     // Regular users can only view their own tickets
     // Superadmins can view any ticket
     if (!isSuperadmin && ticket.userId !== userId) {
-      throw new ForbiddenException('You do not have permission to view this ticket');
+      throw new ForbiddenException(
+        'You do not have permission to view this ticket',
+      );
     }
 
-    const attachments = await this.attachmentsService.getAttachments('SupportTicket', id);
+    const attachments = await this.attachmentsService.getAttachments(
+      'SupportTicket',
+      id,
+    );
     return {
       ...this.map(ticket),
       attachmentsCount: attachments.length,
@@ -122,10 +144,14 @@ export class SupportTicketsService {
   ): Promise<SupportTicketResponseDto> {
     // Only superadmins can update support tickets
     if (!user || !TenantFilterUtils.isSuperadmin(user)) {
-      throw new ForbiddenException('Only superadmins can update support tickets');
+      throw new ForbiddenException(
+        'Only superadmins can update support tickets',
+      );
     }
 
-    const ticket = await this.ticketRepository.findOne({ where: { supportTicketId: id } });
+    const ticket = await this.ticketRepository.findOne({
+      where: { supportTicketId: id },
+    });
 
     if (!ticket) {
       throw new NotFoundException('Support ticket not found');
@@ -147,10 +173,14 @@ export class SupportTicketsService {
   async remove(id: string, userId?: string, user?: any): Promise<void> {
     // Only superadmins can delete support tickets
     if (!user || !TenantFilterUtils.isSuperadmin(user)) {
-      throw new ForbiddenException('Only superadmins can delete support tickets');
+      throw new ForbiddenException(
+        'Only superadmins can delete support tickets',
+      );
     }
 
-    const ticket = await this.ticketRepository.findOne({ where: { supportTicketId: id } });
+    const ticket = await this.ticketRepository.findOne({
+      where: { supportTicketId: id },
+    });
 
     if (!ticket) {
       throw new NotFoundException('Support ticket not found');
@@ -175,4 +205,3 @@ export class SupportTicketsService {
     };
   }
 }
-

@@ -1,4 +1,10 @@
-import { IsString, IsNotEmpty, IsOptional, IsEmail, IsEnum } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsEmail,
+  IsEnum,
+} from 'class-validator';
 import { IdeaImportanceLevel } from '../entities/new-idea.entity';
 
 export class CreateNewIdeaDto {
@@ -17,4 +23,3 @@ export class CreateNewIdeaDto {
   @IsEmail()
   email?: string;
 }
-

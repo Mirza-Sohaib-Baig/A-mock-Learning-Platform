@@ -315,7 +315,10 @@ export class AdminController {
     required: false,
     description: 'Custom end date (YYYY-MM-DD)',
   })
-  async getCoursePopularity(@Query() filter: CoursePopularityFilterDto, @Request() req) {
+  async getCoursePopularity(
+    @Query() filter: CoursePopularityFilterDto,
+    @Request() req,
+  ) {
     const user = req.user;
     return this.adminService.getCoursePopularity(filter, user);
   }

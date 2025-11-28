@@ -18,4 +18,3 @@ export class GetAvailableExamsDto {
   @IsOptional()
   search?: string;
 }
-

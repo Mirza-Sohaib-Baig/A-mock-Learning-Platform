@@ -1,17 +1,24 @@
-import { 
-  Controller, 
-  Post, 
-  Body, 
-  UseGuards, 
+import {
+  Controller,
+  Post,
+  Body,
+  UseGuards,
   Request,
   HttpStatus,
   HttpException,
   UseInterceptors,
   UploadedFile,
-  Logger
+  Logger,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiConsumes, ApiBody } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiConsumes,
+  ApiBody,
+} from '@nestjs/swagger';
 import { SpacesService } from '../services/spaces.service';
 import { InitUploadDto } from '../dto/init-upload.dto';
 import { CompleteUploadDto } from '../dto/complete-upload.dto';
@@ -23,41 +30,42 @@ import { UploadChunkDto } from '../dto/upload-chunk.dto';
 @ApiBearerAuth()
 export class UploadController {
   private readonly logger = new Logger(UploadController.name);
-  
+
   constructor(private readonly spacesService: SpacesService) {}
 
   @Post('init')
   @ApiOperation({ summary: 'Initialize a multipart upload for large files' })
-  @ApiResponse({ 
-    status: 201, 
+  @ApiResponse({
+    status: 201,
     description: 'Upload initialized successfully',
     schema: {
       type: 'object',
       properties: {
         uploadId: { type: 'string' },
         fileKey: { type: 'string' },
-        chunkUrls: { 
+        chunkUrls: {
           type: 'array',
-          items: { type: 'string' }
-        }
-      }
-    }
+          items: { type: 'string' },
+        },
+      },
+    },
   })
   @ApiResponse({ status: 400, description: 'Invalid request data' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 500, description: 'Internal server error' })
-  async initUpload(
-    @Body() body: InitUploadDto,
-    @Request() req
-  ) {
+  async initUpload(@Body() body: InitUploadDto, @Request() req) {
     try {
       const { fileName, contentType, chunkCount, bucketName } = body;
 
       // Simple environment check
-      if (!process.env.SPACES_ENDPOINT || !process.env.SPACES_ACCESS_KEY_ID || !process.env.SPACES_SECRET_ACCESS_KEY) {
+      if (
+        !process.env.SPACES_ENDPOINT ||
+        !process.env.SPACES_ACCESS_KEY_ID ||
+        !process.env.SPACES_SECRET_ACCESS_KEY
+      ) {
         throw new HttpException(
           'Digital Ocean Spaces configuration is missing. Please check your environment variables.',
-          HttpStatus.INTERNAL_SERVER_ERROR
+          HttpStatus.INTERNAL_SERVER_ERROR,
         );
       }
 
@@ -65,11 +73,12 @@ export class UploadController {
       this.validateFileType(contentType);
 
       // Initiate multipart upload
-      const { uploadId, key } = await this.spacesService.initiateMultipartUpload(
-        fileName,
-        contentType,
-        bucketName
-      );
+      const { uploadId, key } =
+        await this.spacesService.initiateMultipartUpload(
+          fileName,
+          contentType,
+          bucketName,
+        );
 
       // Generate pre-signed URLs for all chunks
       const chunkUrls: string[] = [];
@@ -78,7 +87,7 @@ export class UploadController {
           key,
           uploadId,
           partNumber,
-          bucketName
+          bucketName,
         );
         chunkUrls.push(url);
       }
@@ -87,51 +96,49 @@ export class UploadController {
         uploadId,
         fileKey: key,
         chunkUrls,
-        message: 'Upload initialized successfully. Use the chunk URLs to upload parts.'
+        message:
+          'Upload initialized successfully. Use the chunk URLs to upload parts.',
       };
     } catch (error) {
       throw new HttpException(
         `Failed to initialize upload: ${error.message}`,
-        HttpStatus.INTERNAL_SERVER_ERROR
+        HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
   }
 
   @Post('complete')
   @ApiOperation({ summary: 'Complete a multipart upload' })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Upload completed successfully',
     schema: {
       type: 'object',
       properties: {
         status: { type: 'string' },
         location: { type: 'string' },
-        etag: { type: 'string' }
-      }
-    }
+        etag: { type: 'string' },
+      },
+    },
   })
   @ApiResponse({ status: 400, description: 'Invalid request data' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 500, description: 'Internal server error' })
-  async completeUpload(
-    @Body() body: CompleteUploadDto,
-    @Request() req
-  ) {
+  async completeUpload(@Body() body: CompleteUploadDto, @Request() req) {
     try {
       const { uploadId, fileKey, parts, bucketName } = body;
 
       if (!uploadId || !fileKey || !parts || !bucketName) {
         throw new HttpException(
           `Missing required parameters: uploadId=${uploadId}, fileKey=${fileKey}, parts=${parts}, bucketName=${bucketName}`,
-          HttpStatus.BAD_REQUEST
+          HttpStatus.BAD_REQUEST,
         );
       }
 
       if (!Array.isArray(parts) || parts.length === 0) {
         throw new HttpException(
           'Parts array is required and must not be empty',
-          HttpStatus.BAD_REQUEST
+          HttpStatus.BAD_REQUEST,
         );
       }
 
@@ -141,7 +148,7 @@ export class UploadController {
         if (!part.PartNumber || !part.ETag) {
           throw new HttpException(
             `Part ${i} is missing required fields: PartNumber=${part.PartNumber}, ETag=${part.ETag}`,
-            HttpStatus.BAD_REQUEST
+            HttpStatus.BAD_REQUEST,
           );
         }
       }
@@ -151,21 +158,22 @@ export class UploadController {
         fileKey,
         uploadId,
         parts,
-        bucketName
+        bucketName,
       );
 
       return {
         status: 'completed',
         location: result.location,
         etag: result.etag,
-        message: 'Upload completed successfully. File is being processed in the background.'
+        message:
+          'Upload completed successfully. File is being processed in the background.',
       };
     } catch (error) {
       this.logger.error(`Failed to complete upload: ${error.message}`);
-      
+
       throw new HttpException(
         `Failed to complete upload: ${error.message}`,
-        HttpStatus.INTERNAL_SERVER_ERROR
+        HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
   }
@@ -176,27 +184,24 @@ export class UploadController {
   @ApiResponse({ status: 400, description: 'Invalid request data' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 500, description: 'Internal server error' })
-  async abortUpload(
-    @Body() body: AbortUploadDto,
-    @Request() req
-  ) {
+  async abortUpload(@Body() body: AbortUploadDto, @Request() req) {
     try {
       const { uploadId, fileKey, bucketName } = body;
 
       await this.spacesService.abortMultipartUpload(
         fileKey,
         uploadId,
-        bucketName
+        bucketName,
       );
 
       return {
         status: 'aborted',
-        message: 'Upload aborted successfully'
+        message: 'Upload aborted successfully',
       };
     } catch (error) {
       throw new HttpException(
         `Failed to abort upload: ${error.message}`,
-        HttpStatus.INTERNAL_SERVER_ERROR
+        HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
   }
@@ -214,39 +219,39 @@ export class UploadController {
         },
         partNumber: {
           type: 'number',
-          example: 1
+          example: 1,
         },
         uploadId: {
           type: 'string',
-          example: 'abc123def456'
+          example: 'abc123def456',
         },
         fileKey: {
           type: 'string',
-          example: 'uploads/1234567890-video.mp4'
+          example: 'uploads/1234567890-video.mp4',
         },
         bucketName: {
           type: 'string',
-          example: 'new-b5c9e0'
-        }
-      }
-    }
+          example: 'new-b5c9e0',
+        },
+      },
+    },
   })
   @ApiOperation({ summary: 'Upload a chunk of a multipart upload' })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Chunk uploaded successfully',
     schema: {
       type: 'object',
       properties: {
         ETag: { type: 'string', example: '"abc123def456"' },
-        PartNumber: { type: 'number', example: 1 }
-      }
-    }
+        PartNumber: { type: 'number', example: 1 },
+      },
+    },
   })
   async uploadChunk(
     @UploadedFile() file: Express.Multer.File,
     @Body() body: any,
-    @Request() req
+    @Request() req,
   ) {
     try {
       // Parse FormData body parameters
@@ -254,7 +259,7 @@ export class UploadController {
       const uploadId = body.uploadId;
       const fileKey = body.fileKey;
       const bucketName = body.bucketName;
-      
+
       if (!file) {
         throw new HttpException('No file uploaded', HttpStatus.BAD_REQUEST);
       }
@@ -262,16 +267,16 @@ export class UploadController {
       if (!partNumber || !uploadId || !fileKey || !bucketName) {
         throw new HttpException(
           `Missing required parameters: partNumber=${partNumber}, uploadId=${uploadId}, fileKey=${fileKey}, bucketName=${bucketName}`,
-          HttpStatus.BAD_REQUEST
+          HttpStatus.BAD_REQUEST,
         );
       }
-      
+
       // Get the pre-signed URL for this part
       const presignedUrl = await this.spacesService.generatePresignedUrl(
         fileKey,
         uploadId,
         partNumber,
-        bucketName
+        bucketName,
       );
 
       // Upload the chunk to Digital Ocean Spaces using the pre-signed URL
@@ -280,38 +285,37 @@ export class UploadController {
         body: file.buffer as any,
         headers: {
           'Content-Type': file.mimetype || 'application/octet-stream',
-        }
+        },
       });
 
       if (!response.ok) {
         const errorText = await response.text();
         throw new HttpException(
           `Failed to upload chunk: ${response.status} ${response.statusText} - ${errorText}`,
-          HttpStatus.INTERNAL_SERVER_ERROR
+          HttpStatus.INTERNAL_SERVER_ERROR,
         );
       }
 
       // Get the ETag from the response headers
       const etag = response.headers.get('etag');
-      
+
       if (!etag) {
         throw new HttpException(
           'No ETag received from Digital Ocean Spaces',
-          HttpStatus.INTERNAL_SERVER_ERROR
+          HttpStatus.INTERNAL_SERVER_ERROR,
         );
       }
 
       return {
         ETag: etag,
-        PartNumber: partNumber
+        PartNumber: partNumber,
       };
-
     } catch (error) {
       this.logger.error(`Failed to upload chunk: ${error.message}`);
-      
+
       throw new HttpException(
         `Failed to upload chunk: ${error.message}`,
-        HttpStatus.INTERNAL_SERVER_ERROR
+        HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
   }
@@ -340,14 +344,14 @@ export class UploadController {
       'audio/wav',
       'audio/mp3',
       'text/csv',
-      'application/csv'
+      'application/csv',
     ];
 
     if (!allowedTypes.includes(contentType)) {
       throw new HttpException(
         `File type ${contentType} is not allowed`,
-        HttpStatus.BAD_REQUEST
+        HttpStatus.BAD_REQUEST,
       );
     }
   }
-} 
+}

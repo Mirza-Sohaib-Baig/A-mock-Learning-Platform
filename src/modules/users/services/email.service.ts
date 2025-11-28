@@ -4,203 +4,225 @@ import * as sgMail from '@sendgrid/mail';
 import * as nodemailer from 'nodemailer';
 
 export interface EmailCredentials {
-    email: string;
-    password: string;
-    fullName: string;
+  email: string;
+  password: string;
+  fullName: string;
 }
 
 type EmailProvider = 'sendgrid' | 'mailtrap' | 'brevo';
 
 @Injectable()
 export class EmailService {
-    private readonly logger = new Logger(EmailService.name);
-    private emailProvider: EmailProvider = 'mailtrap'; // Default to mailtrap for testing
-    private transporter: nodemailer.Transporter | null = null;
+  private readonly logger = new Logger(EmailService.name);
+  private emailProvider: EmailProvider = 'mailtrap'; // Default to mailtrap for testing
+  private transporter: nodemailer.Transporter | null = null;
 
-    constructor(private configService: ConfigService) {
-        this.initializeEmailService();
+  constructor(private configService: ConfigService) {
+    this.initializeEmailService();
+  }
+
+  private initializeEmailService() {
+    // Check which email provider to use
+    const provider =
+      this.configService.get<string>('EMAIL_PROVIDER') || 'mailtrap';
+    this.emailProvider = provider as EmailProvider;
+
+    this.logger.log(
+      `Initializing email service with provider: ${this.emailProvider}`,
+    );
+
+    if (this.emailProvider === 'sendgrid') {
+      this.initializeSendGrid();
+    } else if (this.emailProvider === 'brevo') {
+      this.initializeBrevo();
+    } else if (this.emailProvider === 'mailtrap') {
+      this.initializeMailtrap();
+    }
+  }
+
+  private initializeSendGrid() {
+    const apiKey = this.configService.get<string>('SENDGRID_API_KEY');
+    if (!apiKey) {
+      this.logger.warn('SENDGRID_API_KEY not found in environment variables');
+      return;
     }
 
-    private initializeEmailService() {
-        // Check which email provider to use
-        const provider = this.configService.get<string>('EMAIL_PROVIDER') || 'mailtrap';
-        this.emailProvider = provider as EmailProvider;
-        
-        this.logger.log(`Initializing email service with provider: ${this.emailProvider}`);
-        
-        if (this.emailProvider === 'sendgrid') {
-            this.initializeSendGrid();
-        } else if (this.emailProvider === 'brevo') {
-            this.initializeBrevo();
-        } else if (this.emailProvider === 'mailtrap') {
-            this.initializeMailtrap();
-        }
+    this.logger.log('Initializing SendGrid with API key...');
+
+    sgMail.setApiKey(apiKey);
+    this.logger.log('SendGrid initialized successfully');
+  }
+
+  private initializeBrevo() {
+    const host =
+      this.configService.get<string>('BREVO_HOST') || 'smtp-relay.brevo.com';
+    const port = this.configService.get<number>('BREVO_PORT') || 587;
+    const username = this.configService.get<string>('BREVO_USERNAME');
+    const password = this.configService.get<string>('BREVO_PASSWORD');
+
+    if (!username || !password) {
+      this.logger.warn(
+        'BREVO_USERNAME or BREVO_PASSWORD not found in environment variables',
+      );
+      return;
     }
 
-    private initializeSendGrid() {
-        const apiKey = this.configService.get<string>('SENDGRID_API_KEY');
-        if (!apiKey) {
-            this.logger.warn('SENDGRID_API_KEY not found in environment variables');
-            return;
-        }
-        
-        this.logger.log('Initializing SendGrid with API key...');
-        
-        sgMail.setApiKey(apiKey);
-        this.logger.log('SendGrid initialized successfully');
+    this.logger.log('Initializing Brevo...');
+
+    this.transporter = nodemailer.createTransport({
+      host: host,
+      port: port,
+      secure: false, // true for 465, false for other ports
+      auth: {
+        user: username,
+        pass: password,
+      },
+    });
+
+    this.logger.log('Brevo initialized successfully');
+  }
+
+  private initializeMailtrap() {
+    const host =
+      this.configService.get<string>('MAILTRAP_HOST') ||
+      'sandbox.smtp.mailtrap.io';
+    const port = this.configService.get<number>('MAILTRAP_PORT') || 2525;
+    const username =
+      this.configService.get<string>('MAILTRAP_USERNAME') || '9fe917cf1a661d';
+    const password =
+      this.configService.get<string>('MAILTRAP_PASSWORD') || '8aa9d3ce76ba0e';
+
+    this.logger.log('Initializing Mailtrap...');
+
+    this.transporter = nodemailer.createTransport({
+      host: host,
+      port: port,
+      secure: false, // true for 465, false for other ports
+      auth: {
+        user: username,
+        pass: password,
+      },
+    });
+
+    this.logger.log('Mailtrap initialized successfully');
+  }
+
+  async sendUserCredentials(credentials: EmailCredentials): Promise<boolean> {
+    try {
+      this.logger.log(`Starting email send process for: ${credentials.email}`);
+
+      if (this.emailProvider === 'sendgrid') {
+        return await this.sendViaSendGrid(credentials);
+      } else if (this.emailProvider === 'brevo') {
+        return await this.sendViaBrevo(credentials);
+      } else if (this.emailProvider === 'mailtrap') {
+        return await this.sendViaMailtrap(credentials);
+      } else {
+        this.logger.error(`Unknown email provider: ${this.emailProvider}`);
+        return false;
+      }
+    } catch (error) {
+      this.logger.error(`Failed to send email to ${credentials.email}:`, error);
+      return false;
     }
+  }
 
-    private initializeBrevo() {
-        const host = this.configService.get<string>('BREVO_HOST') || 'smtp-relay.brevo.com';
-        const port = this.configService.get<number>('BREVO_PORT') || 587;
-        const username = this.configService.get<string>('BREVO_USERNAME');
-        const password = this.configService.get<string>('BREVO_PASSWORD');
+  private async sendViaSendGrid(
+    credentials: EmailCredentials,
+  ): Promise<boolean> {
+    try {
+      const fromEmail =
+        this.configService.get<string>('SENDGRID_FROM_EMAIL') ||
+        'noreply@yourcompany.com';
+      this.logger.log(`Using from email: ${fromEmail}`);
 
-        if (!username || !password) {
-            this.logger.warn('BREVO_USERNAME or BREVO_PASSWORD not found in environment variables');
-            return;
-        }
+      const msg = {
+        to: credentials.email,
+        from: `"Stellar LMS" <${fromEmail}>`,
+        subject: 'Welcome to Our LMS Platform - Your Account Credentials',
+        html: this.generateCredentialsEmail(credentials),
+      };
 
-        this.logger.log('Initializing Brevo...');
-
-        this.transporter = nodemailer.createTransport({
-            host: host,
-            port: port,
-            secure: false, // true for 465, false for other ports
-            auth: {
-                user: username,
-                pass: password,
-            },
-        });
-
-        this.logger.log('Brevo initialized successfully');
+      this.logger.log(`Sending email via SendGrid to: ${credentials.email}`);
+      const response = await sgMail.send(msg);
+      this.logger.log(
+        `Email sent successfully to ${credentials.email}: ${response[0].statusCode}`,
+      );
+      return true;
+    } catch (error) {
+      this.logger.error(`SendGrid email failed:`, error);
+      if (error.response) {
+        this.logger.error('SendGrid error details:', error.response.body);
+      }
+      return false;
     }
+  }
 
-    private initializeMailtrap() {
-        const host = this.configService.get<string>('MAILTRAP_HOST') || 'sandbox.smtp.mailtrap.io';
-        const port = this.configService.get<number>('MAILTRAP_PORT') || 2525;
-        const username = this.configService.get<string>('MAILTRAP_USERNAME') || '9fe917cf1a661d';
-        const password = this.configService.get<string>('MAILTRAP_PASSWORD') || '8aa9d3ce76ba0e';
+  private async sendViaBrevo(credentials: EmailCredentials): Promise<boolean> {
+    try {
+      if (!this.transporter) {
+        this.logger.error('Brevo transporter not initialized');
+        return false;
+      }
 
-        this.logger.log('Initializing Mailtrap...');
+      const fromEmail =
+        this.configService.get<string>('BREVO_FROM_EMAIL') ||
+        'noreply@yourcompany.com';
+      this.logger.log(`Using from email: ${fromEmail}`);
 
-        this.transporter = nodemailer.createTransport({
-            host: host,
-            port: port,
-            secure: false, // true for 465, false for other ports
-            auth: {
-                user: username,
-                pass: password,
-            },
-        });
+      const mailOptions = {
+        from: `"Stellar LMS" <${fromEmail}>`,
+        to: credentials.email,
+        subject: 'Welcome to Our LMS Platform - Your Account Credentials',
+        html: this.generateCredentialsEmail(credentials),
+      };
 
-        this.logger.log('Mailtrap initialized successfully');
+      this.logger.log(`Sending email via Brevo to: ${credentials.email}`);
+      const info = await this.transporter.sendMail(mailOptions);
+      this.logger.log(`Email sent successfully to ${credentials.email}`);
+      this.logger.log(`Message ID: ${info.messageId}`);
+      return true;
+    } catch (error) {
+      this.logger.error(`Brevo email failed:`, error);
+      return false;
     }
+  }
 
-    async sendUserCredentials(credentials: EmailCredentials): Promise<boolean> {
-        try {
-            this.logger.log(`Starting email send process for: ${credentials.email}`);
-            
-            if (this.emailProvider === 'sendgrid') {
-                return await this.sendViaSendGrid(credentials);
-            } else if (this.emailProvider === 'brevo') {
-                return await this.sendViaBrevo(credentials);
-            } else if (this.emailProvider === 'mailtrap') {
-                return await this.sendViaMailtrap(credentials);
-            } else {
-                this.logger.error(`Unknown email provider: ${this.emailProvider}`);
-                return false;
-            }
-        } catch (error) {
-            this.logger.error(`Failed to send email to ${credentials.email}:`, error);
-            return false;
-        }
+  private async sendViaMailtrap(
+    credentials: EmailCredentials,
+  ): Promise<boolean> {
+    try {
+      if (!this.transporter) {
+        this.logger.error('Mailtrap transporter not initialized');
+        return false;
+      }
+
+      const fromEmail =
+        this.configService.get<string>('MAILTRAP_FROM_EMAIL') ||
+        'noreply@yourcompany.com';
+      this.logger.log(`Using from email: ${fromEmail}`);
+
+      const mailOptions = {
+        from: `"Stellar LMS" <${fromEmail}>`,
+        to: credentials.email,
+        subject: 'Welcome to Our LMS Platform - Your Account Credentials',
+        html: this.generateCredentialsEmail(credentials),
+      };
+
+      this.logger.log(`Sending email via Mailtrap to: ${credentials.email}`);
+      const info = await this.transporter.sendMail(mailOptions);
+      this.logger.log(`Email sent successfully to ${credentials.email}`);
+      this.logger.log(`Message ID: ${info.messageId}`);
+      this.logger.log(`Preview URL: ${nodemailer.getTestMessageUrl(info)}`);
+      return true;
+    } catch (error) {
+      this.logger.error(`Mailtrap email failed:`, error);
+      return false;
     }
+  }
 
-    private async sendViaSendGrid(credentials: EmailCredentials): Promise<boolean> {
-        try {
-            const fromEmail = this.configService.get<string>('SENDGRID_FROM_EMAIL') || 'noreply@yourcompany.com';
-            this.logger.log(`Using from email: ${fromEmail}`);
-            
-            const msg = {
-                to: credentials.email,
-                from: `"Stellar LMS" <${fromEmail}>`,
-                subject: 'Welcome to Our LMS Platform - Your Account Credentials',
-                html: this.generateCredentialsEmail(credentials),
-            };
-
-            this.logger.log(`Sending email via SendGrid to: ${credentials.email}`);
-            const response = await sgMail.send(msg);
-            this.logger.log(`Email sent successfully to ${credentials.email}: ${response[0].statusCode}`);
-            return true;
-        } catch (error) {
-            this.logger.error(`SendGrid email failed:`, error);
-            if (error.response) {
-                this.logger.error('SendGrid error details:', error.response.body);
-            }
-            return false;
-        }
-    }
-
-    private async sendViaBrevo(credentials: EmailCredentials): Promise<boolean> {
-        try {
-            if (!this.transporter) {
-                this.logger.error('Brevo transporter not initialized');
-                return false;
-            }
-
-            const fromEmail = this.configService.get<string>('BREVO_FROM_EMAIL') || 'noreply@yourcompany.com';
-            this.logger.log(`Using from email: ${fromEmail}`);
-            
-            const mailOptions = {
-                from: `"Stellar LMS" <${fromEmail}>`,
-                to: credentials.email,
-                subject: 'Welcome to Our LMS Platform - Your Account Credentials',
-                html: this.generateCredentialsEmail(credentials),
-            };
-
-            this.logger.log(`Sending email via Brevo to: ${credentials.email}`);
-            const info = await this.transporter.sendMail(mailOptions);
-            this.logger.log(`Email sent successfully to ${credentials.email}`);
-            this.logger.log(`Message ID: ${info.messageId}`);
-            return true;
-        } catch (error) {
-            this.logger.error(`Brevo email failed:`, error);
-            return false;
-        }
-    }
-
-    private async sendViaMailtrap(credentials: EmailCredentials): Promise<boolean> {
-        try {
-            if (!this.transporter) {
-                this.logger.error('Mailtrap transporter not initialized');
-                return false;
-            }
-
-            const fromEmail = this.configService.get<string>('MAILTRAP_FROM_EMAIL') || 'noreply@yourcompany.com';
-            this.logger.log(`Using from email: ${fromEmail}`);
-            
-            const mailOptions = {
-                from: `"Stellar LMS" <${fromEmail}>`,
-                to: credentials.email,
-                subject: 'Welcome to Our LMS Platform - Your Account Credentials',
-                html: this.generateCredentialsEmail(credentials),
-            };
-
-            this.logger.log(`Sending email via Mailtrap to: ${credentials.email}`);
-            const info = await this.transporter.sendMail(mailOptions);
-            this.logger.log(`Email sent successfully to ${credentials.email}`);
-            this.logger.log(`Message ID: ${info.messageId}`);
-            this.logger.log(`Preview URL: ${nodemailer.getTestMessageUrl(info)}`);
-            return true;
-        } catch (error) {
-            this.logger.error(`Mailtrap email failed:`, error);
-            return false;
-        }
-    }
-
-    private generateCredentialsEmail(credentials: EmailCredentials): string {
-        return `
+  private generateCredentialsEmail(credentials: EmailCredentials): string {
+    return `
             <!DOCTYPE html>
             <html>
             <head>
@@ -318,102 +340,104 @@ export class EmailService {
             </body>
             </html>
         `;
+  }
+
+  async testConnection(): Promise<boolean> {
+    try {
+      this.logger.log(
+        `Testing connection with provider: ${this.emailProvider}`,
+      );
+
+      if (this.emailProvider === 'sendgrid') {
+        return await this.testSendGridConnection();
+      } else if (this.emailProvider === 'brevo') {
+        return await this.testBrevoConnection();
+      } else if (this.emailProvider === 'mailtrap') {
+        return await this.testMailtrapConnection();
+      } else {
+        this.logger.error(`Unknown email provider: ${this.emailProvider}`);
+        return false;
+      }
+    } catch (error) {
+      this.logger.error('Email connection test failed:', error);
+      return false;
     }
+  }
 
-    async testConnection(): Promise<boolean> {
-        try {
-            this.logger.log(`Testing connection with provider: ${this.emailProvider}`);
-            
-            if (this.emailProvider === 'sendgrid') {
-                return await this.testSendGridConnection();
-            } else if (this.emailProvider === 'brevo') {
-                return await this.testBrevoConnection();
-            } else if (this.emailProvider === 'mailtrap') {
-                return await this.testMailtrapConnection();
-            } else {
-                this.logger.error(`Unknown email provider: ${this.emailProvider}`);
-                return false;
-            }
-        } catch (error) {
-            this.logger.error('Email connection test failed:', error);
-            return false;
-        }
+  private async testSendGridConnection(): Promise<boolean> {
+    try {
+      const apiKey = this.configService.get<string>('SENDGRID_API_KEY');
+      if (!apiKey) {
+        this.logger.error('SENDGRID_API_KEY not configured');
+        return false;
+      }
+
+      const testMsg = {
+        to: 'test@example.com',
+        from: `"Stellar LMS" <${this.configService.get<string>('SENDGRID_FROM_EMAIL') || 'noreply@yourcompany.com'}>`,
+        subject: 'Test Email',
+        text: 'This is a test email to verify SendGrid connection.',
+      };
+
+      await sgMail.send(testMsg);
+      this.logger.log('SendGrid connection verified successfully');
+      return true;
+    } catch (error) {
+      this.logger.error('SendGrid connection test failed:', error);
+      return false;
     }
+  }
 
-    private async testSendGridConnection(): Promise<boolean> {
-        try {
-            const apiKey = this.configService.get<string>('SENDGRID_API_KEY');
-            if (!apiKey) {
-                this.logger.error('SENDGRID_API_KEY not configured');
-                return false;
-            }
+  private async testBrevoConnection(): Promise<boolean> {
+    try {
+      if (!this.transporter) {
+        this.logger.error('Brevo transporter not initialized');
+        return false;
+      }
 
-            const testMsg = {
-                to: 'test@example.com',
-                from: `"Stellar LMS" <${this.configService.get<string>('SENDGRID_FROM_EMAIL') || 'noreply@yourcompany.com'}>`,
-                subject: 'Test Email',
-                text: 'This is a test email to verify SendGrid connection.',
-            };
+      const testMsg = {
+        from: `"Stellar LMS" <${this.configService.get<string>('BREVO_FROM_EMAIL') || 'noreply@yourcompany.com'}>`,
+        to: 'test@example.com',
+        subject: 'Test Email',
+        text: 'This is a test email to verify Brevo connection.',
+      };
 
-            await sgMail.send(testMsg);
-            this.logger.log('SendGrid connection verified successfully');
-            return true;
-        } catch (error) {
-            this.logger.error('SendGrid connection test failed:', error);
-            return false;
-        }
+      const info = await this.transporter.sendMail(testMsg);
+      this.logger.log('Brevo connection verified successfully');
+      this.logger.log(`Test Message ID: ${info.messageId}`);
+      return true;
+    } catch (error) {
+      this.logger.error('Brevo connection test failed:', error);
+      return false;
     }
+  }
 
-    private async testBrevoConnection(): Promise<boolean> {
-        try {
-            if (!this.transporter) {
-                this.logger.error('Brevo transporter not initialized');
-                return false;
-            }
+  private async testMailtrapConnection(): Promise<boolean> {
+    try {
+      if (!this.transporter) {
+        this.logger.error('Mailtrap transporter not initialized');
+        return false;
+      }
 
-            const testMsg = {
-                from: `"Stellar LMS" <${this.configService.get<string>('BREVO_FROM_EMAIL') || 'noreply@yourcompany.com'}>`,
-                to: 'test@example.com',
-                subject: 'Test Email',
-                text: 'This is a test email to verify Brevo connection.',
-            };
+      const testMsg = {
+        from: `"Stellar LMS" <${this.configService.get<string>('MAILTRAP_FROM_EMAIL') || 'noreply@yourcompany.com'}>`,
+        to: 'test@example.com',
+        subject: 'Test Email',
+        text: 'This is a test email to verify Mailtrap connection.',
+      };
 
-            const info = await this.transporter.sendMail(testMsg);
-            this.logger.log('Brevo connection verified successfully');
-            this.logger.log(`Test Message ID: ${info.messageId}`);
-            return true;
-        } catch (error) {
-            this.logger.error('Brevo connection test failed:', error);
-            return false;
-        }
+      const info = await this.transporter.sendMail(testMsg);
+      this.logger.log('Mailtrap connection verified successfully');
+      this.logger.log(`Test Message ID: ${info.messageId}`);
+      this.logger.log(`Preview URL: ${nodemailer.getTestMessageUrl(info)}`);
+      return true;
+    } catch (error) {
+      this.logger.error('Mailtrap connection test failed:', error);
+      return false;
     }
+  }
 
-    private async testMailtrapConnection(): Promise<boolean> {
-        try {
-            if (!this.transporter) {
-                this.logger.error('Mailtrap transporter not initialized');
-                return false;
-            }
-
-            const testMsg = {
-                from: `"Stellar LMS" <${this.configService.get<string>('MAILTRAP_FROM_EMAIL') || 'noreply@yourcompany.com'}>`,
-                to: 'test@example.com',
-                subject: 'Test Email',
-                text: 'This is a test email to verify Mailtrap connection.',
-            };
-
-            const info = await this.transporter.sendMail(testMsg);
-            this.logger.log('Mailtrap connection verified successfully');
-            this.logger.log(`Test Message ID: ${info.messageId}`);
-            this.logger.log(`Preview URL: ${nodemailer.getTestMessageUrl(info)}`);
-            return true;
-        } catch (error) {
-            this.logger.error('Mailtrap connection test failed:', error);
-            return false;
-        }
-    }
-
-    getProvider(): EmailProvider {
-        return this.emailProvider;
-    }
-} 
+  getProvider(): EmailProvider {
+    return this.emailProvider;
+  }
+}

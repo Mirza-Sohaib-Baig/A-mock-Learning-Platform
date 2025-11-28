@@ -95,12 +95,13 @@ export class ExamResultResponseDto {
       canRetake: true,
       remainingAttempts: 2,
       canViewAnswers: false,
+      bookingId: 'booking-uuid-here',
     },
   })
   nextActions: {
     canRetake: boolean;
     remainingAttempts: number;
     canViewAnswers: boolean;
+    bookingId?: string;
   };
 }
-

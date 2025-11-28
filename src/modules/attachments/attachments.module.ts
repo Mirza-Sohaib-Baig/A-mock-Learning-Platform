@@ -5,11 +5,9 @@ import { AttachmentsController } from './controllers/attachments.controller';
 import { Attachment } from './entities/attachment.entity';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Attachment]),
-  ],
+  imports: [TypeOrmModule.forFeature([Attachment])],
   controllers: [AttachmentsController],
   providers: [AttachmentsService],
   exports: [AttachmentsService],
 })
-export class AttachmentsModule {} 
+export class AttachmentsModule {}

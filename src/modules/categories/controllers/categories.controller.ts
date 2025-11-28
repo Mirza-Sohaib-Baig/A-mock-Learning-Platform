@@ -10,7 +10,13 @@ import {
   UseGuards,
   HttpStatus,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { CategoriesService } from '../services/categories.service';
 import { Category, CategoryType } from '../entities/category.entity';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
@@ -37,21 +43,34 @@ export class CategoriesController {
     status: HttpStatus.CONFLICT,
     description: 'Category with this name already exists',
   })
-  async create(@Body() createCategoryDto: {
-    name: string;
-    description?: string;
-    type: CategoryType;
-    color?: string;
-    icon?: string;
-    sortOrder?: number;
-  }): Promise<Category> {
+  async create(
+    @Body()
+    createCategoryDto: {
+      name: string;
+      description?: string;
+      type: CategoryType;
+      color?: string;
+      icon?: string;
+      sortOrder?: number;
+    },
+  ): Promise<Category> {
     return this.categoriesService.create(createCategoryDto);
   }
 
   @Get()
   @ApiOperation({ summary: 'Get all categories with optional filtering' })
-  @ApiQuery({ name: 'type', required: false, enum: ['resource', 'exam', 'course', 'general'], description: 'Filter by category type' })
-  @ApiQuery({ name: 'isActive', required: false, type: Boolean, description: 'Filter by active status' })
+  @ApiQuery({
+    name: 'type',
+    required: false,
+    enum: ['resource', 'exam', 'course', 'general'],
+    description: 'Filter by category type',
+  })
+  @ApiQuery({
+    name: 'isActive',
+    required: false,
+    type: Boolean,
+    description: 'Filter by active status',
+  })
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Categories retrieved successfully',
@@ -76,7 +95,9 @@ export class CategoriesController {
   }
 
   @Get('resources')
-  @ApiOperation({ summary: 'Get all resource categories (alternative endpoint)' })
+  @ApiOperation({
+    summary: 'Get all resource categories (alternative endpoint)',
+  })
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Resource categories retrieved successfully',
@@ -141,7 +162,8 @@ export class CategoriesController {
   })
   async update(
     @Param('id') id: string,
-    @Body() updateCategoryDto: {
+    @Body()
+    updateCategoryDto: {
       name?: string;
       description?: string;
       type?: CategoryType;
@@ -172,4 +194,4 @@ export class CategoriesController {
   async remove(@Param('id') id: string): Promise<void> {
     return this.categoriesService.remove(id);
   }
-} 
+}

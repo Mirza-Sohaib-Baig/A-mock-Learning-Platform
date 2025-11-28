@@ -29,4 +29,3 @@ import { RQResilienceController } from './controllers/rq-resilience.controller';
   exports: [RQResilienceService],
 })
 export class RQResilienceModule {}
-

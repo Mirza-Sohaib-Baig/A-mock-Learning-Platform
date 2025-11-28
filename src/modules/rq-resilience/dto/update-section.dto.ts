@@ -38,4 +38,3 @@ export class UpdateSectionDto {
   @IsOptional()
   isRequired?: boolean;
 }
-

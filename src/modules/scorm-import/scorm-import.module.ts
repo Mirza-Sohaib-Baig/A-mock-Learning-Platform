@@ -11,25 +11,12 @@ import { CoursesModule } from '../courses/courses.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
-      ScormImport,
-      ScormImportLog,
-      Attachment,
-    ]),
+    TypeOrmModule.forFeature([ScormImport, ScormImportLog, Attachment]),
     AttachmentsModule,
     CoursesModule,
   ],
   controllers: [ScormImportController],
-  providers: [
-    ScormImportService,
-    ScormPackageService,
-  ],
-  exports: [
-    ScormImportService,
-    ScormPackageService,
-  ],
+  providers: [ScormImportService, ScormPackageService],
+  exports: [ScormImportService, ScormPackageService],
 })
 export class ScormImportModule {}
-
-
-

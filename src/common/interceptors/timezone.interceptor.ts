@@ -70,9 +70,13 @@ export class TimezoneInterceptor implements NestInterceptor {
     let userTimezone = 'UTC';
     if (userId) {
       userTimezone = await this.getUserTimezone(userId);
-      this.logger.debug(`Timezone interceptor: userId=${userId}, timezone=${userTimezone}, url=${url}`);
+      this.logger.debug(
+        `Timezone interceptor: userId=${userId}, timezone=${userTimezone}, url=${url}`,
+      );
     } else {
-      this.logger.debug(`Timezone interceptor: No userId found, using UTC, url=${url}`);
+      this.logger.debug(
+        `Timezone interceptor: No userId found, using UTC, url=${url}`,
+      );
     }
 
     return next.handle().pipe(
@@ -80,26 +84,35 @@ export class TimezoneInterceptor implements NestInterceptor {
         // Handle ResponseInterceptor wrapper structure: { code, status, message, data }
         if (response && typeof response === 'object' && 'data' in response) {
           // Response is wrapped by ResponseInterceptor
-          const convertedData = this.convertDatesInObject(response.data, userTimezone);
-          this.logger.debug(`Timezone interceptor: Converted response data, timezone=${userTimezone}`);
+          const convertedData = this.convertDatesInObject(
+            response.data,
+            userTimezone,
+          );
+          this.logger.debug(
+            `Timezone interceptor: Converted response data, timezone=${userTimezone}`,
+          );
           return {
             ...response,
             data: convertedData,
             _timezone: userTimezone, // Metadata about timezone used
           };
         }
-        
+
         // Handle direct responses (if ResponseInterceptor is disabled for this route)
         const converted = this.convertDatesInObject(response, userTimezone);
-        
+
         // If response is an object, add timezone info
-        if (converted && typeof converted === 'object' && !Array.isArray(converted)) {
+        if (
+          converted &&
+          typeof converted === 'object' &&
+          !Array.isArray(converted)
+        ) {
           return {
             ...converted,
             _timezone: userTimezone, // Metadata about timezone used
           };
         }
-        
+
         return converted;
       }),
     );
@@ -112,7 +125,9 @@ export class TimezoneInterceptor implements NestInterceptor {
     // Check cache first
     if (TimezoneInterceptor.timezoneCache.has(userId)) {
       const cached = TimezoneInterceptor.timezoneCache.get(userId)!;
-      this.logger.debug(`Timezone cache hit for userId=${userId}, timezone=${cached}`);
+      this.logger.debug(
+        `Timezone cache hit for userId=${userId}, timezone=${cached}`,
+      );
       return cached;
     }
 
@@ -120,27 +135,34 @@ export class TimezoneInterceptor implements NestInterceptor {
       const userProfile = await this.userProfileRepository.findOne({
         where: { user: { userId } },
       });
-      
+
       if (!userProfile) {
-        this.logger.warn(`UserProfile not found for userId=${userId}, defaulting to UTC`);
+        this.logger.warn(
+          `UserProfile not found for userId=${userId}, defaulting to UTC`,
+        );
         return 'UTC';
       }
-      
+
       const timezone = this.timezoneService.getUserTimezone(userProfile);
-      this.logger.debug(`Retrieved timezone for userId=${userId}: ${timezone} (profile timezone: ${userProfile.timezone})`);
-      
+      this.logger.debug(
+        `Retrieved timezone for userId=${userId}: ${timezone} (profile timezone: ${userProfile.timezone})`,
+      );
+
       // Cache it
       TimezoneInterceptor.timezoneCache.set(userId, timezone);
-      
+
       // Clear cache after 1 minute (reduced from 5 minutes for faster updates)
       setTimeout(() => {
         TimezoneInterceptor.timezoneCache.delete(userId);
       }, 60 * 1000);
-      
+
       return timezone;
     } catch (error) {
       // If lookup fails, default to UTC
-      this.logger.error(`Error getting timezone for userId=${userId}: ${error.message}`, error.stack);
+      this.logger.error(
+        `Error getting timezone for userId=${userId}: ${error.message}`,
+        error.stack,
+      );
       return 'UTC';
     }
   }
@@ -155,13 +177,23 @@ export class TimezoneInterceptor implements NestInterceptor {
 
     // Handle Date objects
     if (obj instanceof Date) {
-      return this.timezoneService.convertToUserTimezone(obj, userTimezone, 'iso');
+      return this.timezoneService.convertToUserTimezone(
+        obj,
+        userTimezone,
+        'iso',
+      );
     }
 
     // Handle ISO date strings
     if (typeof obj === 'string' && this.isISODateString(obj)) {
-      const converted = this.timezoneService.convertToUserTimezone(obj, userTimezone, 'iso');
-      this.logger.debug(`Converted ISO string: ${obj} -> ${converted} (timezone: ${userTimezone})`);
+      const converted = this.timezoneService.convertToUserTimezone(
+        obj,
+        userTimezone,
+        'iso',
+      );
+      this.logger.debug(
+        `Converted ISO string: ${obj} -> ${converted} (timezone: ${userTimezone})`,
+      );
       return converted;
     }
 
@@ -180,7 +212,7 @@ export class TimezoneInterceptor implements NestInterceptor {
             converted[key] = obj[key];
             continue;
           }
-          
+
           converted[key] = this.convertDatesInObject(obj[key], userTimezone);
         }
       }
@@ -201,13 +233,17 @@ export class TimezoneInterceptor implements NestInterceptor {
     // 2025-01-15T10:30:00+05:00
     // 2025-01-15 (date only)
     // More permissive pattern that matches common ISO formats
-    const isoPattern = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d{1,3})?(Z|[+-]\d{2}:?\d{2})?)?$/;
+    const isoPattern =
+      /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d{1,3})?(Z|[+-]\d{2}:?\d{2})?)?$/;
     if (isoPattern.test(str)) {
       return true;
     }
     // Also check if it's a valid date when parsed
     const date = new Date(str);
-    return !isNaN(date.getTime()) && str.includes('T') && (str.includes('Z') || str.includes('+') || str.includes('-'));
+    return (
+      !isNaN(date.getTime()) &&
+      str.includes('T') &&
+      (str.includes('Z') || str.includes('+') || str.includes('-'))
+    );
   }
 }
-

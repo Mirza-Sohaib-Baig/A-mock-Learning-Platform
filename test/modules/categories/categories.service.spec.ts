@@ -2,8 +2,15 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CategoriesService } from '../../../src/modules/categories/services/categories.service';
-import { Category, CategoryType } from '../../../src/modules/categories/entities/category.entity';
-import { ConflictException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import {
+  Category,
+  CategoryType,
+} from '../../../src/modules/categories/entities/category.entity';
+import {
+  ConflictException,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 
 describe('CategoriesService', () => {
   let service: CategoriesService;
@@ -92,7 +99,7 @@ describe('CategoriesService', () => {
       mockRepository.findOne.mockResolvedValue(mockCategory);
 
       await expect(service.create(createCategoryDto)).rejects.toThrow(
-        new ConflictException('Category with this name already exists')
+        new ConflictException('Category with this name already exists'),
       );
 
       expect(repository.findOne).toHaveBeenCalledWith({
@@ -105,10 +112,12 @@ describe('CategoriesService', () => {
     it('should handle database errors during creation', async () => {
       mockRepository.findOne.mockResolvedValue(null);
       mockRepository.create.mockReturnValue(mockCategory);
-      mockRepository.save.mockRejectedValue(new Error('Database connection failed'));
+      mockRepository.save.mockRejectedValue(
+        new Error('Database connection failed'),
+      );
 
       await expect(service.create(createCategoryDto)).rejects.toThrow(
-        new InternalServerErrorException('Failed to create category')
+        new InternalServerErrorException('Failed to create category'),
       );
 
       expect(repository.findOne).toHaveBeenCalledWith({
@@ -142,7 +151,9 @@ describe('CategoriesService', () => {
       const conflictError = new ConflictException('Custom conflict message');
       mockRepository.findOne.mockRejectedValue(conflictError);
 
-      await expect(service.create(createCategoryDto)).rejects.toThrow(ConflictException);
+      await expect(service.create(createCategoryDto)).rejects.toThrow(
+        ConflictException,
+      );
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { name: createCategoryDto.name },
       });
@@ -159,8 +170,14 @@ describe('CategoriesService', () => {
 
       expect(repository.createQueryBuilder).toHaveBeenCalledWith('category');
       expect(mockQueryBuilder.andWhere).not.toHaveBeenCalled();
-      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith('category.sortOrder', 'ASC');
-      expect(mockQueryBuilder.addOrderBy).toHaveBeenCalledWith('category.name', 'ASC');
+      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith(
+        'category.sortOrder',
+        'ASC',
+      );
+      expect(mockQueryBuilder.addOrderBy).toHaveBeenCalledWith(
+        'category.name',
+        'ASC',
+      );
       expect(mockQueryBuilder.getMany).toHaveBeenCalled();
       expect(result).toEqual(allCategories);
     });
@@ -173,9 +190,18 @@ describe('CategoriesService', () => {
       const result = await service.findAll({ type: CategoryType.RESOURCE });
 
       expect(repository.createQueryBuilder).toHaveBeenCalledWith('category');
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('category.type = :type', { type: CategoryType.RESOURCE });
-      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith('category.sortOrder', 'ASC');
-      expect(mockQueryBuilder.addOrderBy).toHaveBeenCalledWith('category.name', 'ASC');
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'category.type = :type',
+        { type: CategoryType.RESOURCE },
+      );
+      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith(
+        'category.sortOrder',
+        'ASC',
+      );
+      expect(mockQueryBuilder.addOrderBy).toHaveBeenCalledWith(
+        'category.name',
+        'ASC',
+      );
       expect(mockQueryBuilder.getMany).toHaveBeenCalled();
       expect(result).toEqual(resourceCategories);
     });
@@ -188,9 +214,18 @@ describe('CategoriesService', () => {
       const result = await service.findAll({ isActive: true });
 
       expect(repository.createQueryBuilder).toHaveBeenCalledWith('category');
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('category.isActive = :isActive', { isActive: true });
-      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith('category.sortOrder', 'ASC');
-      expect(mockQueryBuilder.addOrderBy).toHaveBeenCalledWith('category.name', 'ASC');
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'category.isActive = :isActive',
+        { isActive: true },
+      );
+      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith(
+        'category.sortOrder',
+        'ASC',
+      );
+      expect(mockQueryBuilder.addOrderBy).toHaveBeenCalledWith(
+        'category.name',
+        'ASC',
+      );
       expect(mockQueryBuilder.getMany).toHaveBeenCalled();
       expect(result).toEqual(activeCategories);
     });
@@ -200,26 +235,40 @@ describe('CategoriesService', () => {
       mockRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
       mockQueryBuilder.getMany.mockResolvedValue(filteredCategories);
 
-      const result = await service.findAll({ 
-        type: CategoryType.RESOURCE, 
-        isActive: true 
+      const result = await service.findAll({
+        type: CategoryType.RESOURCE,
+        isActive: true,
       });
 
       expect(repository.createQueryBuilder).toHaveBeenCalledWith('category');
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('category.type = :type', { type: CategoryType.RESOURCE });
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('category.isActive = :isActive', { isActive: true });
-      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith('category.sortOrder', 'ASC');
-      expect(mockQueryBuilder.addOrderBy).toHaveBeenCalledWith('category.name', 'ASC');
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'category.type = :type',
+        { type: CategoryType.RESOURCE },
+      );
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'category.isActive = :isActive',
+        { isActive: true },
+      );
+      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith(
+        'category.sortOrder',
+        'ASC',
+      );
+      expect(mockQueryBuilder.addOrderBy).toHaveBeenCalledWith(
+        'category.name',
+        'ASC',
+      );
       expect(mockQueryBuilder.getMany).toHaveBeenCalled();
       expect(result).toEqual(filteredCategories);
     });
 
     it('should handle database errors during findAll', async () => {
       mockRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
-      mockQueryBuilder.getMany.mockRejectedValue(new Error('Database connection failed'));
+      mockQueryBuilder.getMany.mockRejectedValue(
+        new Error('Database connection failed'),
+      );
 
       await expect(service.findAll()).rejects.toThrow(
-        new InternalServerErrorException('Failed to fetch categories')
+        new InternalServerErrorException('Failed to fetch categories'),
       );
 
       expect(repository.createQueryBuilder).toHaveBeenCalledWith('category');
@@ -246,10 +295,22 @@ describe('CategoriesService', () => {
       const result = await service.getByType(CategoryType.RESOURCE);
 
       expect(repository.createQueryBuilder).toHaveBeenCalledWith('category');
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('category.type = :type', { type: CategoryType.RESOURCE });
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('category.isActive = :isActive', { isActive: true });
-      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith('category.sortOrder', 'ASC');
-      expect(mockQueryBuilder.addOrderBy).toHaveBeenCalledWith('category.name', 'ASC');
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'category.type = :type',
+        { type: CategoryType.RESOURCE },
+      );
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'category.isActive = :isActive',
+        { isActive: true },
+      );
+      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith(
+        'category.sortOrder',
+        'ASC',
+      );
+      expect(mockQueryBuilder.addOrderBy).toHaveBeenCalledWith(
+        'category.name',
+        'ASC',
+      );
       expect(mockQueryBuilder.getMany).toHaveBeenCalled();
       expect(result).toEqual(resourceCategories);
     });
@@ -261,20 +322,34 @@ describe('CategoriesService', () => {
       const result = await service.getByType(CategoryType.EXAM);
 
       expect(repository.createQueryBuilder).toHaveBeenCalledWith('category');
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('category.type = :type', { type: CategoryType.EXAM });
-      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('category.isActive = :isActive', { isActive: true });
-      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith('category.sortOrder', 'ASC');
-      expect(mockQueryBuilder.addOrderBy).toHaveBeenCalledWith('category.name', 'ASC');
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'category.type = :type',
+        { type: CategoryType.EXAM },
+      );
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'category.isActive = :isActive',
+        { isActive: true },
+      );
+      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith(
+        'category.sortOrder',
+        'ASC',
+      );
+      expect(mockQueryBuilder.addOrderBy).toHaveBeenCalledWith(
+        'category.name',
+        'ASC',
+      );
       expect(mockQueryBuilder.getMany).toHaveBeenCalled();
       expect(result).toEqual([]);
     });
 
     it('should handle database errors during getByType', async () => {
       mockRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
-      mockQueryBuilder.getMany.mockRejectedValue(new Error('Database connection failed'));
+      mockQueryBuilder.getMany.mockRejectedValue(
+        new Error('Database connection failed'),
+      );
 
       await expect(service.getByType(CategoryType.RESOURCE)).rejects.toThrow(
-        new InternalServerErrorException('Failed to fetch categories')
+        new InternalServerErrorException('Failed to fetch categories'),
       );
 
       expect(repository.createQueryBuilder).toHaveBeenCalledWith('category');
@@ -299,7 +374,7 @@ describe('CategoriesService', () => {
       mockRepository.findOne.mockResolvedValue(null);
 
       await expect(service.findOne(categoryId)).rejects.toThrow(
-        new NotFoundException('Category with ID test-id-1 not found')
+        new NotFoundException('Category with ID test-id-1 not found'),
       );
 
       expect(repository.findOne).toHaveBeenCalledWith({
@@ -308,10 +383,12 @@ describe('CategoriesService', () => {
     });
 
     it('should handle database errors during findOne', async () => {
-      mockRepository.findOne.mockRejectedValue(new Error('Database connection failed'));
+      mockRepository.findOne.mockRejectedValue(
+        new Error('Database connection failed'),
+      );
 
       await expect(service.findOne(categoryId)).rejects.toThrow(
-        new InternalServerErrorException('Failed to fetch category')
+        new InternalServerErrorException('Failed to fetch category'),
       );
 
       expect(repository.findOne).toHaveBeenCalledWith({
@@ -346,8 +423,10 @@ describe('CategoriesService', () => {
     it('should throw NotFoundException when category not found during update', async () => {
       mockRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.update(categoryId, updateCategoryDto)).rejects.toThrow(
-        new NotFoundException('Category with ID test-id-1 not found')
+      await expect(
+        service.update(categoryId, updateCategoryDto),
+      ).rejects.toThrow(
+        new NotFoundException('Category with ID test-id-1 not found'),
       );
 
       expect(repository.findOne).toHaveBeenCalledWith({
@@ -360,16 +439,22 @@ describe('CategoriesService', () => {
       mockRepository.findOne
         .mockResolvedValueOnce(mockCategory) // First call for finding the category to update
         .mockResolvedValueOnce(null); // Second call for checking if name conflicts (no conflict)
-      mockRepository.save.mockRejectedValue(new Error('Database connection failed'));
+      mockRepository.save.mockRejectedValue(
+        new Error('Database connection failed'),
+      );
 
-      await expect(service.update(categoryId, updateCategoryDto)).rejects.toThrow(
-        new InternalServerErrorException('Failed to update category')
+      await expect(
+        service.update(categoryId, updateCategoryDto),
+      ).rejects.toThrow(
+        new InternalServerErrorException('Failed to update category'),
       );
 
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { categoryId },
       });
-      expect(repository.save).toHaveBeenCalledWith(expect.objectContaining(updateCategoryDto));
+      expect(repository.save).toHaveBeenCalledWith(
+        expect.objectContaining(updateCategoryDto),
+      );
     });
 
     it('should update only provided fields', async () => {
@@ -385,7 +470,9 @@ describe('CategoriesService', () => {
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { categoryId },
       });
-      expect(repository.save).toHaveBeenCalledWith(expect.objectContaining(partialUpdateDto));
+      expect(repository.save).toHaveBeenCalledWith(
+        expect.objectContaining(partialUpdateDto),
+      );
       expect(result).toEqual(updatedCategory);
     });
   });
@@ -399,14 +486,20 @@ describe('CategoriesService', () => {
       mockQueryBuilder.leftJoin.mockReturnValue(mockQueryBuilder);
       mockQueryBuilder.where.mockReturnValue(mockQueryBuilder);
       mockQueryBuilder.getCount.mockResolvedValue(0);
-      mockRepository.save.mockResolvedValue({ ...mockCategory, isActive: false });
+      mockRepository.save.mockResolvedValue({
+        ...mockCategory,
+        isActive: false,
+      });
 
       const result = await service.remove(categoryId);
 
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { categoryId },
       });
-      expect(repository.save).toHaveBeenCalledWith({ ...mockCategory, isActive: false });
+      expect(repository.save).toHaveBeenCalledWith({
+        ...mockCategory,
+        isActive: false,
+      });
       expect(result).toBeUndefined();
     });
 
@@ -414,7 +507,7 @@ describe('CategoriesService', () => {
       mockRepository.findOne.mockResolvedValue(null);
 
       await expect(service.remove(categoryId)).rejects.toThrow(
-        new NotFoundException('Category with ID test-id-1 not found')
+        new NotFoundException('Category with ID test-id-1 not found'),
       );
 
       expect(repository.findOne).toHaveBeenCalledWith({
@@ -429,16 +522,21 @@ describe('CategoriesService', () => {
       mockQueryBuilder.leftJoin.mockReturnValue(mockQueryBuilder);
       mockQueryBuilder.where.mockReturnValue(mockQueryBuilder);
       mockQueryBuilder.getCount.mockResolvedValue(0);
-      mockRepository.save.mockRejectedValue(new Error('Database connection failed'));
+      mockRepository.save.mockRejectedValue(
+        new Error('Database connection failed'),
+      );
 
       await expect(service.remove(categoryId)).rejects.toThrow(
-        new InternalServerErrorException('Failed to delete category')
+        new InternalServerErrorException('Failed to delete category'),
       );
 
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { categoryId },
       });
-      expect(repository.save).toHaveBeenCalledWith({ ...mockCategory, isActive: false });
+      expect(repository.save).toHaveBeenCalledWith({
+        ...mockCategory,
+        isActive: false,
+      });
     });
 
     it('should handle case where save succeeds', async () => {
@@ -447,19 +545,23 @@ describe('CategoriesService', () => {
       mockQueryBuilder.leftJoin.mockReturnValue(mockQueryBuilder);
       mockQueryBuilder.where.mockReturnValue(mockQueryBuilder);
       mockQueryBuilder.getCount.mockResolvedValue(0);
-      mockRepository.save.mockResolvedValue({ ...mockCategory, isActive: false });
+      mockRepository.save.mockResolvedValue({
+        ...mockCategory,
+        isActive: false,
+      });
 
       const result = await service.remove(categoryId);
 
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { categoryId },
       });
-      expect(repository.save).toHaveBeenCalledWith({ ...mockCategory, isActive: false });
+      expect(repository.save).toHaveBeenCalledWith({
+        ...mockCategory,
+        isActive: false,
+      });
       expect(result).toBeUndefined();
     });
   });
-
-
 
   describe('edge cases and validation', () => {
     it('should handle undefined parameters gracefully', async () => {
@@ -477,7 +579,10 @@ describe('CategoriesService', () => {
       mockRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
       mockQueryBuilder.getMany.mockResolvedValue([]);
 
-      const result = await service.findAll({ type: undefined, isActive: undefined });
+      const result = await service.findAll({
+        type: undefined,
+        isActive: undefined,
+      });
 
       expect(repository.createQueryBuilder).toHaveBeenCalledWith('category');
       expect(mockQueryBuilder.andWhere).not.toHaveBeenCalled();
@@ -488,7 +593,10 @@ describe('CategoriesService', () => {
       mockRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
       mockQueryBuilder.getMany.mockResolvedValue([]);
 
-      const result = await service.findAll({ type: '' as any, isActive: undefined });
+      const result = await service.findAll({
+        type: '' as any,
+        isActive: undefined,
+      });
 
       expect(repository.createQueryBuilder).toHaveBeenCalledWith('category');
       expect(mockQueryBuilder.andWhere).not.toHaveBeenCalled();
@@ -496,4 +604,3 @@ describe('CategoriesService', () => {
     });
   });
 });
-

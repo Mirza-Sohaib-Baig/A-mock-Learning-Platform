@@ -12,7 +12,7 @@ import { EmploymentHistory } from '../modules/users/entities/employment-history.
 import { ProfileQuestion } from '../modules/users/entities/profile-question.entity';
 import { ProfileQuestionAnswer } from '../modules/users/entities/profile-question-answer.entity';
 
-import { UserRepository } from "../modules/users/repositories/user.repository";
+import { UserRepository } from '../modules/users/repositories/user.repository';
 
 const AppDataSource = new DataSource({
   type: 'postgres',
@@ -22,15 +22,15 @@ const AppDataSource = new DataSource({
   password: String(process.env.DB_PASSWORD || ''),
   database: process.env.DB_NAME,
   entities: [
-    User, 
-    Role, 
+    User,
+    Role,
     Permission,
     UserProfile,
     CareerObjective,
     LearningGoal,
     EmploymentHistory,
     ProfileQuestion,
-    ProfileQuestionAnswer
+    ProfileQuestionAnswer,
   ],
   synchronize: false,
   logging: false,
@@ -48,78 +48,238 @@ async function seedSystem() {
   try {
     // Initialize the data source
     await AppDataSource.initialize();
-    console.log("✅ Data Source has been initialized!");
+    console.log('✅ Data Source has been initialized!');
 
     // Get repositories
     const userRepository = AppDataSource.getRepository(User).extend(
-      UserRepository.prototype
+      UserRepository.prototype,
     );
     const roleRepository = AppDataSource.getRepository(Role);
     const permissionRepository = AppDataSource.getRepository(Permission);
 
-    console.log("🚀 Starting system seeding...");
+    console.log('🚀 Starting system seeding...');
 
     // Step 1: Create all system permissions
-    console.log("📋 Creating system permissions...");
+    console.log('📋 Creating system permissions...');
     const systemPermissions = [
       // User Management
-      { name: 'user.create', module: 'User', function: 'Account', action: 'Create' },
-      { name: 'user.view', module: 'User', function: 'Account', action: 'View' },
-      { name: 'user.edit', module: 'User', function: 'Account', action: 'Edit' },
-      { name: 'user.delete', module: 'User', function: 'Account', action: 'Delete' },
-      { name: 'user.list', module: 'User', function: 'Account', action: 'List' },
-      
+      {
+        name: 'user.create',
+        module: 'User',
+        function: 'Account',
+        action: 'Create',
+      },
+      {
+        name: 'user.view',
+        module: 'User',
+        function: 'Account',
+        action: 'View',
+      },
+      {
+        name: 'user.edit',
+        module: 'User',
+        function: 'Account',
+        action: 'Edit',
+      },
+      {
+        name: 'user.delete',
+        module: 'User',
+        function: 'Account',
+        action: 'Delete',
+      },
+      {
+        name: 'user.list',
+        module: 'User',
+        function: 'Account',
+        action: 'List',
+      },
+
       // Role Management
-      { name: 'role.create', module: 'Role', function: 'Roles', action: 'Create' },
+      {
+        name: 'role.create',
+        module: 'Role',
+        function: 'Roles',
+        action: 'Create',
+      },
       { name: 'role.view', module: 'Role', function: 'Roles', action: 'View' },
       { name: 'role.edit', module: 'Role', function: 'Roles', action: 'Edit' },
-      { name: 'role.delete', module: 'Role', function: 'Roles', action: 'Delete' },
+      {
+        name: 'role.delete',
+        module: 'Role',
+        function: 'Roles',
+        action: 'Delete',
+      },
       { name: 'role.list', module: 'Role', function: 'Roles', action: 'List' },
-      
+
       // Permission Management
-      { name: 'permission.create', module: 'Permission', function: 'Permissions', action: 'Create' },
-      { name: 'permission.view', module: 'Permission', function: 'Permissions', action: 'View' },
-      { name: 'permission.edit', module: 'Permission', function: 'Permissions', action: 'Edit' },
-      { name: 'permission.delete', module: 'Permission', function: 'Permissions', action: 'Delete' },
-      { name: 'permission.list', module: 'Permission', function: 'Permissions', action: 'List' },
-      
+      {
+        name: 'permission.create',
+        module: 'Permission',
+        function: 'Permissions',
+        action: 'Create',
+      },
+      {
+        name: 'permission.view',
+        module: 'Permission',
+        function: 'Permissions',
+        action: 'View',
+      },
+      {
+        name: 'permission.edit',
+        module: 'Permission',
+        function: 'Permissions',
+        action: 'Edit',
+      },
+      {
+        name: 'permission.delete',
+        module: 'Permission',
+        function: 'Permissions',
+        action: 'Delete',
+      },
+      {
+        name: 'permission.list',
+        module: 'Permission',
+        function: 'Permissions',
+        action: 'List',
+      },
+
       // Course Management
-      { name: 'course.create', module: 'Course', function: 'Courses', action: 'Create' },
-      { name: 'course.view', module: 'Course', function: 'Courses', action: 'View' },
-      { name: 'course.edit', module: 'Course', function: 'Courses', action: 'Edit' },
-      { name: 'course.delete', module: 'Course', function: 'Courses', action: 'Delete' },
-      { name: 'course.list', module: 'Course', function: 'Courses', action: 'List' },
-      
+      {
+        name: 'course.create',
+        module: 'Course',
+        function: 'Courses',
+        action: 'Create',
+      },
+      {
+        name: 'course.view',
+        module: 'Course',
+        function: 'Courses',
+        action: 'View',
+      },
+      {
+        name: 'course.edit',
+        module: 'Course',
+        function: 'Courses',
+        action: 'Edit',
+      },
+      {
+        name: 'course.delete',
+        module: 'Course',
+        function: 'Courses',
+        action: 'Delete',
+      },
+      {
+        name: 'course.list',
+        module: 'Course',
+        function: 'Courses',
+        action: 'List',
+      },
+
       // Exam Management
-      { name: 'exam.create', module: 'Exam', function: 'Exams', action: 'Create' },
+      {
+        name: 'exam.create',
+        module: 'Exam',
+        function: 'Exams',
+        action: 'Create',
+      },
       { name: 'exam.view', module: 'Exam', function: 'Exams', action: 'View' },
       { name: 'exam.edit', module: 'Exam', function: 'Exams', action: 'Edit' },
-      { name: 'exam.delete', module: 'Exam', function: 'Exams', action: 'Delete' },
+      {
+        name: 'exam.delete',
+        module: 'Exam',
+        function: 'Exams',
+        action: 'Delete',
+      },
       { name: 'exam.list', module: 'Exam', function: 'Exams', action: 'List' },
-      
+
       // Resource Management
-      { name: 'resource.create', module: 'Resource', function: 'Resources', action: 'Create' },
-      { name: 'resource.view', module: 'Resource', function: 'Resources', action: 'View' },
-      { name: 'resource.edit', module: 'Resource', function: 'Resources', action: 'Edit' },
-      { name: 'resource.delete', module: 'Resource', function: 'Resources', action: 'Delete' },
-      { name: 'resource.list', module: 'Resource', function: 'Resources', action: 'List' },
-      
+      {
+        name: 'resource.create',
+        module: 'Resource',
+        function: 'Resources',
+        action: 'Create',
+      },
+      {
+        name: 'resource.view',
+        module: 'Resource',
+        function: 'Resources',
+        action: 'View',
+      },
+      {
+        name: 'resource.edit',
+        module: 'Resource',
+        function: 'Resources',
+        action: 'Edit',
+      },
+      {
+        name: 'resource.delete',
+        module: 'Resource',
+        function: 'Resources',
+        action: 'Delete',
+      },
+      {
+        name: 'resource.list',
+        module: 'Resource',
+        function: 'Resources',
+        action: 'List',
+      },
+
       // Question Library Management
-      { name: 'question.create', module: 'Question', function: 'QuestionLibrary', action: 'Create' },
-      { name: 'question.view', module: 'Question', function: 'QuestionLibrary', action: 'View' },
-      { name: 'question.edit', module: 'Question', function: 'QuestionLibrary', action: 'Edit' },
-      { name: 'question.delete', module: 'Question', function: 'QuestionLibrary', action: 'Delete' },
-      { name: 'question.list', module: 'Question', function: 'QuestionLibrary', action: 'List' },
-      
+      {
+        name: 'question.create',
+        module: 'Question',
+        function: 'QuestionLibrary',
+        action: 'Create',
+      },
+      {
+        name: 'question.view',
+        module: 'Question',
+        function: 'QuestionLibrary',
+        action: 'View',
+      },
+      {
+        name: 'question.edit',
+        module: 'Question',
+        function: 'QuestionLibrary',
+        action: 'Edit',
+      },
+      {
+        name: 'question.delete',
+        module: 'Question',
+        function: 'QuestionLibrary',
+        action: 'Delete',
+      },
+      {
+        name: 'question.list',
+        module: 'Question',
+        function: 'QuestionLibrary',
+        action: 'List',
+      },
+
       // AI Module
       { name: 'ai.generate', module: 'AI', function: 'AI', action: 'Generate' },
       { name: 'ai.view', module: 'AI', function: 'AI', action: 'View' },
       { name: 'ai.list', module: 'AI', function: 'AI', action: 'List' },
-      
+
       // System Administration
-      { name: 'system.settings', module: 'System', function: 'Settings', action: 'Manage' },
-      { name: 'system.logs', module: 'System', function: 'Logs', action: 'View' },
-      { name: 'system.backup', module: 'System', function: 'Backup', action: 'Manage' },
+      {
+        name: 'system.settings',
+        module: 'System',
+        function: 'Settings',
+        action: 'Manage',
+      },
+      {
+        name: 'system.logs',
+        module: 'System',
+        function: 'Logs',
+        action: 'View',
+      },
+      {
+        name: 'system.backup',
+        module: 'System',
+        function: 'Backup',
+        action: 'Manage',
+      },
     ];
 
     const createdPermissions: Permission[] = [];
@@ -139,8 +299,8 @@ async function seedSystem() {
     }
 
     // Step 2: Create system roles
-    console.log("👥 Creating system roles...");
-    
+    console.log('👥 Creating system roles...');
+
     // Admin Role
     let adminRole = await roleRepository.findOne({
       where: { name: 'admin' },
@@ -154,15 +314,15 @@ async function seedSystem() {
         status: true,
       });
       await roleRepository.save(adminRole);
-      console.log("  ✅ Admin role created");
+      console.log('  ✅ Admin role created');
     } else {
-      console.log("  ℹ️  Admin role already exists");
+      console.log('  ℹ️  Admin role already exists');
     }
 
     // Assign all permissions to admin role
     adminRole.permissions = createdPermissions;
     await roleRepository.save(adminRole);
-    console.log("  ✅ All permissions assigned to admin role");
+    console.log('  ✅ All permissions assigned to admin role');
 
     // Editor Role (limited permissions)
     let editorRole = await roleRepository.findOne({
@@ -177,21 +337,22 @@ async function seedSystem() {
         status: true,
       });
       await roleRepository.save(editorRole);
-      console.log("  ✅ Editor role created");
+      console.log('  ✅ Editor role created');
     } else {
-      console.log("  ℹ️  Editor role already exists");
+      console.log('  ℹ️  Editor role already exists');
     }
 
     // Assign editor permissions
-    const editorPermissions = createdPermissions.filter(p => 
-      p.module === 'Course' || 
-      p.module === 'Resource' || 
-      p.module === 'Question' ||
-      (p.module === 'User' && p.action === 'View')
+    const editorPermissions = createdPermissions.filter(
+      (p) =>
+        p.module === 'Course' ||
+        p.module === 'Resource' ||
+        p.module === 'Question' ||
+        (p.module === 'User' && p.action === 'View'),
     );
     editorRole.permissions = editorPermissions;
     await roleRepository.save(editorRole);
-    console.log("  ✅ Editor permissions assigned");
+    console.log('  ✅ Editor permissions assigned');
 
     // Viewer Role (read-only)
     let viewerRole = await roleRepository.findOne({
@@ -206,18 +367,18 @@ async function seedSystem() {
         status: true,
       });
       await roleRepository.save(viewerRole);
-      console.log("  ✅ Viewer role created");
+      console.log('  ✅ Viewer role created');
     } else {
-      console.log("  ℹ️  Viewer role already exists");
+      console.log('  ℹ️  Viewer role already exists');
     }
 
     // Assign viewer permissions (read-only)
-    const viewerPermissions = createdPermissions.filter(p => 
-      p.action === 'View' || p.action === 'List'
+    const viewerPermissions = createdPermissions.filter(
+      (p) => p.action === 'View' || p.action === 'List',
     );
     viewerRole.permissions = viewerPermissions;
     await roleRepository.save(viewerRole);
-    console.log("  ✅ Viewer permissions assigned");
+    console.log('  ✅ Viewer permissions assigned');
 
     // Learner Role (basic access)
     let learnerRole = await roleRepository.findOne({
@@ -232,24 +393,25 @@ async function seedSystem() {
         status: true,
       });
       await roleRepository.save(learnerRole);
-      console.log("  ✅ Learner role created");
+      console.log('  ✅ Learner role created');
     } else {
-      console.log("  ℹ️  Learner role already exists");
+      console.log('  ℹ️  Learner role already exists');
     }
 
     // Assign learner permissions
-    const learnerPermissions = createdPermissions.filter(p => 
-      (p.module === 'Course' && p.action === 'View') ||
-      (p.module === 'Resource' && p.action === 'View') ||
-      (p.module === 'Exam' && p.action === 'View')
+    const learnerPermissions = createdPermissions.filter(
+      (p) =>
+        (p.module === 'Course' && p.action === 'View') ||
+        (p.module === 'Resource' && p.action === 'View') ||
+        (p.module === 'Exam' && p.action === 'View'),
     );
     learnerRole.permissions = learnerPermissions;
     await roleRepository.save(learnerRole);
-    console.log("  ✅ Learner permissions assigned");
+    console.log('  ✅ Learner permissions assigned');
 
     // Step 3: Create admin user
-    console.log("👤 Creating admin user...");
-    const adminEmail = "superadmin@nebula.com";
+    console.log('👤 Creating admin user...');
+    const adminEmail = 'superadmin@nebula.com';
     const existingAdmin = await userRepository.findOne({
       where: { email: adminEmail },
       relations: ['roles'],
@@ -261,33 +423,32 @@ async function seedSystem() {
         lastName: 'Admin',
         email: 'superadmin@nebula.com',
         username: 'superadmin',
-        password: "test12345", // Plain text password - will be hashed by @BeforeInsert()
+        password: 'test12345', // Plain text password - will be hashed by @BeforeInsert()
         subscriptionIds: ['123e4567-e89b-12d3-a456-426614174100'],
         roles: [adminRole],
       });
 
       await userRepository.save(newAdmin);
-      console.log("  ✅ Admin user created successfully with admin role!");
+      console.log('  ✅ Admin user created successfully with admin role!');
     } else {
-      console.log("  ℹ️  Admin user already exists");
+      console.log('  ℹ️  Admin user already exists');
     }
 
-    console.log("🎉 System seeding completed successfully!");
-    
+    console.log('🎉 System seeding completed successfully!');
   } catch (err) {
-    console.error("❌ Error during system seeding:", err);
+    console.error('❌ Error during system seeding:', err);
     throw err;
   } finally {
     // Close the connection
     if (AppDataSource.isInitialized) {
       await AppDataSource.destroy();
-      console.log("🔌 Data Source connection closed");
+      console.log('🔌 Data Source connection closed');
     }
   }
 }
 
 // Run the seeding
 seedSystem().catch((error) => {
-  console.error("💥 Seed error:", error);
+  console.error('💥 Seed error:', error);
   process.exit(1);
-}); 
+});

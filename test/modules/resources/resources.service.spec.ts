@@ -1,9 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { NotFoundException, InternalServerErrorException } from '@nestjs/common';
+import {
+  NotFoundException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { ResourcesService } from '../../../src/modules/resources/services/resources.service';
-import { Resource, ResourceFormat } from '../../../src/modules/resources/entities/resource.entity';
+import {
+  Resource,
+  ResourceFormat,
+} from '../../../src/modules/resources/entities/resource.entity';
 import { CreateResourceDto } from '../../../src/modules/resources/dto/create-resource.dto';
 import { UpdateResourceDto } from '../../../src/modules/resources/dto/update-resource.dto';
 import { Category } from '../../../src/modules/categories/entities/category.entity';
@@ -82,8 +88,10 @@ describe('ResourcesService', () => {
     }).compile();
 
     service = module.get<ResourcesService>(ResourcesService);
-    resourceRepository = module.get<Repository<Resource>>(getRepositoryToken(Resource));
-    
+    resourceRepository = module.get<Repository<Resource>>(
+      getRepositoryToken(Resource),
+    );
+
     // Reset the createQueryBuilder mock before each test
     mockResourceRepository.createQueryBuilder.mockReset();
   });
@@ -130,12 +138,16 @@ describe('ResourcesService', () => {
         take: jest.fn().mockReturnThis(),
         getManyAndCount: jest.fn().mockResolvedValue([[mockResource], 1]),
       };
-      
-      mockResourceRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
+
+      mockResourceRepository.createQueryBuilder.mockReturnValue(
+        mockQueryBuilder,
+      );
 
       const result = await service.findAll(1, 10);
 
-      expect(mockResourceRepository.createQueryBuilder).toHaveBeenCalledWith('resource');
+      expect(mockResourceRepository.createQueryBuilder).toHaveBeenCalledWith(
+        'resource',
+      );
       expect(result).toEqual({
         items: expect.any(Array),
         total: 1,
@@ -152,12 +164,16 @@ describe('ResourcesService', () => {
         take: jest.fn().mockReturnThis(),
         getManyAndCount: jest.fn().mockResolvedValue([[mockResource], 1]),
       };
-      
-      mockResourceRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
+
+      mockResourceRepository.createQueryBuilder.mockReturnValue(
+        mockQueryBuilder,
+      );
 
       await service.findAll(1, 10, undefined, 'test');
 
-      expect(mockResourceRepository.createQueryBuilder).toHaveBeenCalledWith('resource');
+      expect(mockResourceRepository.createQueryBuilder).toHaveBeenCalledWith(
+        'resource',
+      );
     });
 
     it('should apply category filter', async () => {
@@ -170,12 +186,16 @@ describe('ResourcesService', () => {
         take: jest.fn().mockReturnThis(),
         getManyAndCount: jest.fn().mockResolvedValue([[mockResource], 1]),
       };
-      
-      mockResourceRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
+
+      mockResourceRepository.createQueryBuilder.mockReturnValue(
+        mockQueryBuilder,
+      );
 
       await service.findAll(1, 10, 'category-1');
 
-      expect(mockResourceRepository.createQueryBuilder).toHaveBeenCalledWith('resource');
+      expect(mockResourceRepository.createQueryBuilder).toHaveBeenCalledWith(
+        'resource',
+      );
     });
   });
 
@@ -198,7 +218,7 @@ describe('ResourcesService', () => {
       mockResourceRepository.findOne.mockResolvedValue(null);
 
       await expect(service.findOne('non-existent')).rejects.toThrow(
-        new NotFoundException('Resource with ID non-existent not found')
+        new NotFoundException('Resource with ID non-existent not found'),
       );
     });
   });
@@ -212,7 +232,7 @@ describe('ResourcesService', () => {
     it('should update a resource successfully', async () => {
       const existingResource = { ...mockResource, title: 'Old Title' };
       const updatedResource = { ...existingResource, ...updateResourceDto };
-      
+
       // Mock the createQueryBuilder for the update operation
       const mockUpdateQueryBuilder = {
         update: jest.fn().mockReturnThis(),
@@ -220,14 +240,18 @@ describe('ResourcesService', () => {
         where: jest.fn().mockReturnThis(),
         execute: jest.fn().mockResolvedValue({ affected: 1 }),
       };
-      
+
       mockResourceRepository.findOne
         .mockResolvedValueOnce(existingResource) // First call for finding the resource
         .mockResolvedValueOnce(null) // Second call for title conflict check
         .mockResolvedValueOnce(updatedResource); // Third call for final resource lookup
-      
-      mockResourceRepository.createQueryBuilder.mockReturnValue(mockUpdateQueryBuilder);
-      mockResourceRepository.query.mockResolvedValue([{ resource_id: 'resource-1', is_active: true }]);
+
+      mockResourceRepository.createQueryBuilder.mockReturnValue(
+        mockUpdateQueryBuilder,
+      );
+      mockResourceRepository.query.mockResolvedValue([
+        { resource_id: 'resource-1', is_active: true },
+      ]);
 
       const result = await service.update('resource-1', updateResourceDto);
 
@@ -238,8 +262,10 @@ describe('ResourcesService', () => {
     it('should throw NotFoundException when resource not found', async () => {
       mockResourceRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.update('non-existent', updateResourceDto)).rejects.toThrow(
-        new NotFoundException('Resource with ID non-existent not found')
+      await expect(
+        service.update('non-existent', updateResourceDto),
+      ).rejects.toThrow(
+        new NotFoundException('Resource with ID non-existent not found'),
       );
     });
   });
@@ -247,7 +273,10 @@ describe('ResourcesService', () => {
   describe('remove', () => {
     it('should remove a resource successfully', async () => {
       mockResourceRepository.findOne.mockResolvedValue(mockResource);
-      mockResourceRepository.save.mockResolvedValue({ ...mockResource, isActive: false });
+      mockResourceRepository.save.mockResolvedValue({
+        ...mockResource,
+        isActive: false,
+      });
 
       await service.remove('resource-1');
 
@@ -264,7 +293,7 @@ describe('ResourcesService', () => {
       mockResourceRepository.findOne.mockResolvedValue(null);
 
       await expect(service.remove('non-existent')).rejects.toThrow(
-        new NotFoundException('Resource with ID non-existent not found')
+        new NotFoundException('Resource with ID non-existent not found'),
       );
     });
   });
@@ -277,15 +306,21 @@ describe('ResourcesService', () => {
         where: jest.fn().mockReturnThis(),
         execute: jest.fn().mockResolvedValue({ affected: 1 }),
       };
-      
-      mockResourceRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
+
+      mockResourceRepository.createQueryBuilder.mockReturnValue(
+        mockQueryBuilder,
+      );
 
       await service.incrementViewCount('resource-1');
 
       expect(mockResourceRepository.createQueryBuilder).toHaveBeenCalled();
       expect(mockQueryBuilder.update).toHaveBeenCalledWith(Resource);
-      expect(mockQueryBuilder.set).toHaveBeenCalledWith({ viewCount: expect.any(Function) });
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith('resourceId = :id', { id: 'resource-1' });
+      expect(mockQueryBuilder.set).toHaveBeenCalledWith({
+        viewCount: expect.any(Function),
+      });
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith('resourceId = :id', {
+        id: 'resource-1',
+      });
     });
 
     it('should handle when no rows are affected', async () => {
@@ -295,11 +330,15 @@ describe('ResourcesService', () => {
         where: jest.fn().mockReturnThis(),
         execute: jest.fn().mockResolvedValue({ affected: 0 }),
       };
-      
-      mockResourceRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
+
+      mockResourceRepository.createQueryBuilder.mockReturnValue(
+        mockQueryBuilder,
+      );
 
       // The service doesn't throw an error, it just logs and continues
-      await expect(service.incrementViewCount('non-existent')).resolves.toBeUndefined();
+      await expect(
+        service.incrementViewCount('non-existent'),
+      ).resolves.toBeUndefined();
     });
   });
 
@@ -311,15 +350,21 @@ describe('ResourcesService', () => {
         where: jest.fn().mockReturnThis(),
         execute: jest.fn().mockResolvedValue({ affected: 1 }),
       };
-      
-      mockResourceRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
+
+      mockResourceRepository.createQueryBuilder.mockReturnValue(
+        mockQueryBuilder,
+      );
 
       await service.incrementDownloadCount('resource-1');
 
       expect(mockResourceRepository.createQueryBuilder).toHaveBeenCalled();
       expect(mockQueryBuilder.update).toHaveBeenCalledWith(Resource);
-      expect(mockQueryBuilder.set).toHaveBeenCalledWith({ downloadCount: expect.any(Function) });
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith('resourceId = :id', { id: 'resource-1' });
+      expect(mockQueryBuilder.set).toHaveBeenCalledWith({
+        downloadCount: expect.any(Function),
+      });
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith('resourceId = :id', {
+        id: 'resource-1',
+      });
     });
 
     it('should handle when no rows are affected', async () => {
@@ -329,11 +374,15 @@ describe('ResourcesService', () => {
         where: jest.fn().mockReturnThis(),
         execute: jest.fn().mockResolvedValue({ affected: 0 }),
       };
-      
-      mockResourceRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
+
+      mockResourceRepository.createQueryBuilder.mockReturnValue(
+        mockQueryBuilder,
+      );
 
       // The service doesn't throw an error, it just logs and continues
-      await expect(service.incrementDownloadCount('non-existent')).resolves.toBeUndefined();
+      await expect(
+        service.incrementDownloadCount('non-existent'),
+      ).resolves.toBeUndefined();
     });
   });
 });

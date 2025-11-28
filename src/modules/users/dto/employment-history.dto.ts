@@ -1,5 +1,20 @@
-import { IsString, IsOptional, IsEnum, IsDateString, IsBoolean, IsNumber, IsInt, Min, Max, ValidateIf, IsDate } from 'class-validator';
-import { EmploymentType, WorkMode } from '../entities/employment-history.entity';
+import {
+  IsString,
+  IsOptional,
+  IsEnum,
+  IsDateString,
+  IsBoolean,
+  IsNumber,
+  IsInt,
+  Min,
+  Max,
+  ValidateIf,
+  IsDate,
+} from 'class-validator';
+import {
+  EmploymentType,
+  WorkMode,
+} from '../entities/employment-history.entity';
 
 export class CreateEmploymentHistoryDto {
   @IsString()
@@ -17,7 +32,7 @@ export class CreateEmploymentHistoryDto {
   @IsDateString()
   startDate: string;
 
-  @ValidateIf(o => !o.isCurrent)
+  @ValidateIf((o) => !o.isCurrent)
   @IsOptional()
   @IsDateString()
   endDate?: string | null;
@@ -56,7 +71,7 @@ export class CreateEmploymentHistoryDto {
 export class UpdateEmploymentHistoryDto {
   @IsOptional()
   @IsString()
-  jobTitle?: string
+  jobTitle?: string;
 
   @IsOptional()
   @IsString()
@@ -75,7 +90,7 @@ export class UpdateEmploymentHistoryDto {
   startDate?: string;
 
   @IsOptional()
-  @ValidateIf(o => !o.isCurrent)
+  @ValidateIf((o) => !o.isCurrent)
   @IsDateString()
   endDate?: string | null;
 
@@ -127,8 +142,8 @@ export class EmploymentHistoryResponseDto {
   sortOrder: number;
   createdAt: Date;
   updatedAt: Date;
-  
+
   // Computed fields for UI display
   duration?: string; // e.g., "From Jan 2023 - Present (11 Months)"
   employmentTypeDisplay?: string; // e.g., "Full Time - Remote"
-} 
+}

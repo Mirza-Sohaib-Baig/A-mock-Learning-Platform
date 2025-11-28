@@ -11,4 +11,3 @@ export class NewIdeaResponseDto {
   createdAt: Date;
   updatedAt: Date;
 }
-

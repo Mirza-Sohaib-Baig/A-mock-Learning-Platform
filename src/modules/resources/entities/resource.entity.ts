@@ -88,4 +88,4 @@ export class Resource {
   @ManyToOne(() => Category)
   @JoinColumn({ name: 'category_id' })
   category: Category;
-} 
+}

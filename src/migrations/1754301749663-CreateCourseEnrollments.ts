@@ -1,11 +1,13 @@
-import { MigrationInterface, QueryRunner } from "typeorm";
+import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CreateCourseEnrollments1754301749663 implements MigrationInterface {
-    name = 'CreateCourseEnrollments1754301749663'
+export class CreateCourseEnrollments1754301749663
+  implements MigrationInterface
+{
+  name = 'CreateCourseEnrollments1754301749663';
 
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        // Create course_enrollments table
-        await queryRunner.query(`
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    // Create course_enrollments table
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "course_enrollments" (
                 "enrollment_id" uuid NOT NULL DEFAULT gen_random_uuid(),
                 "course_id" uuid NOT NULL,
@@ -24,49 +26,61 @@ export class CreateCourseEnrollments1754301749663 implements MigrationInterface 
             )
         `);
 
-        // Add foreign key constraints
-        await queryRunner.query(`
+    // Add foreign key constraints
+    await queryRunner.query(`
             ALTER TABLE "course_enrollments" 
             ADD CONSTRAINT "FK_course_enrollments_course_id" 
             FOREIGN KEY ("course_id") REFERENCES "course"("course_id") ON DELETE CASCADE ON UPDATE CASCADE
         `);
 
-        await queryRunner.query(`
+    await queryRunner.query(`
             ALTER TABLE "course_enrollments" 
             ADD CONSTRAINT "FK_course_enrollments_user_id" 
             FOREIGN KEY ("user_id") REFERENCES "lms_user"("user_id") ON DELETE CASCADE ON UPDATE CASCADE
         `);
 
-        // Create indexes for performance
-        await queryRunner.query(`
+    // Create indexes for performance
+    await queryRunner.query(`
             CREATE INDEX "IDX_course_enrollments_course_id" ON "course_enrollments" ("course_id")
         `);
 
-        await queryRunner.query(`
+    await queryRunner.query(`
             CREATE INDEX "IDX_course_enrollments_user_id" ON "course_enrollments" ("user_id")
         `);
 
-        await queryRunner.query(`
+    await queryRunner.query(`
             CREATE INDEX "IDX_course_enrollments_status" ON "course_enrollments" ("enrollment_status")
         `);
 
-        await queryRunner.query(`
+    await queryRunner.query(`
             CREATE INDEX "IDX_course_enrollments_enrollment_date" ON "course_enrollments" ("enrollment_date")
         `);
-    }
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        // Drop indexes
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_enrollments_enrollment_date"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_enrollments_status"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_enrollments_user_id"`);
-        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_course_enrollments_course_id"`);
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    // Drop indexes
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_course_enrollments_enrollment_date"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_course_enrollments_status"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_course_enrollments_user_id"`,
+    );
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_course_enrollments_course_id"`,
+    );
 
-        // Drop foreign key constraints
-        await queryRunner.query(`ALTER TABLE "course_enrollments" DROP CONSTRAINT IF EXISTS "FK_course_enrollments_user_id"`);
-        await queryRunner.query(`ALTER TABLE "course_enrollments" DROP CONSTRAINT IF EXISTS "FK_course_enrollments_course_id"`);
+    // Drop foreign key constraints
+    await queryRunner.query(
+      `ALTER TABLE "course_enrollments" DROP CONSTRAINT IF EXISTS "FK_course_enrollments_user_id"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "course_enrollments" DROP CONSTRAINT IF EXISTS "FK_course_enrollments_course_id"`,
+    );
 
-        // Drop table
-        await queryRunner.query(`DROP TABLE IF EXISTS "course_enrollments"`);
-    }
+    // Drop table
+    await queryRunner.query(`DROP TABLE IF EXISTS "course_enrollments"`);
+  }
 }

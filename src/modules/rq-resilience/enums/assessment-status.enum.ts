@@ -3,4 +3,3 @@ export enum RQAssessmentStatus {
   PUBLISHED = 'published',
   ARCHIVED = 'archived',
 }
-

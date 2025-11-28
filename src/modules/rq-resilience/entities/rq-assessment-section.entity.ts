@@ -41,9 +41,13 @@ export class RQAssessmentSection {
   updatedAt: Date;
 
   // Relations
-  @ManyToOne(() => RQResilienceAssessment, (assessment) => assessment.sections, {
-    onDelete: 'CASCADE',
-  })
+  @ManyToOne(
+    () => RQResilienceAssessment,
+    (assessment) => assessment.sections,
+    {
+      onDelete: 'CASCADE',
+    },
+  )
   @JoinColumn({ name: 'assessment_id' })
   assessment: RQResilienceAssessment;
 
@@ -52,4 +56,3 @@ export class RQAssessmentSection {
   })
   questions: RQAssessmentQuestion[];
 }
-

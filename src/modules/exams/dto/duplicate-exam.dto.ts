@@ -10,4 +10,4 @@ export class DuplicateExamDto {
   @IsString()
   @IsOptional()
   newTitle?: string;
-} 
+}

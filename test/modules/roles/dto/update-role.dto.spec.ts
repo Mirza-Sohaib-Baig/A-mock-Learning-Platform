@@ -9,7 +9,7 @@ describe('UpdateRoleDto', () => {
       dto.description = 'Updated description';
       dto.permissionIds = [
         '550e8400-e29b-41d4-a716-446655440000',
-        '550e8400-e29b-41d4-a716-446655440001'
+        '550e8400-e29b-41d4-a716-446655440001',
       ];
 
       const errors = await validate(dto);
@@ -36,7 +36,7 @@ describe('UpdateRoleDto', () => {
       const dto = new UpdateRoleDto();
       dto.permissionIds = [
         '550e8400-e29b-41d4-a716-446655440000',
-        '550e8400-e29b-41d4-a716-446655440001'
+        '550e8400-e29b-41d4-a716-446655440001',
       ];
 
       const errors = await validate(dto);
@@ -77,7 +77,10 @@ describe('UpdateRoleDto', () => {
 
     it('should fail validation when permissionIds contains invalid UUIDs', async () => {
       const dto = new UpdateRoleDto();
-      dto.permissionIds = ['invalid-uuid', '550e8400-e29b-41d4-a716-446655440000'];
+      dto.permissionIds = [
+        'invalid-uuid',
+        '550e8400-e29b-41d4-a716-446655440000',
+      ];
 
       const errors = await validate(dto);
       expect(errors.length).toBeGreaterThan(0);
@@ -107,4 +110,4 @@ describe('UpdateRoleDto', () => {
       expect(dto).toHaveProperty('permissionIds');
     });
   });
-}); 
+});

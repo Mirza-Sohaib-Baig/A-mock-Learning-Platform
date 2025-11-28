@@ -49,7 +49,12 @@ export class CourseSession {
   })
   status: SessionStatus;
 
-  @Column({ type: 'varchar', length: 255, nullable: true, name: 'meeting_link' })
+  @Column({
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    name: 'meeting_link',
+  })
   meetingLink: string;
 
   @Column({ type: 'varchar', length: 255, nullable: true, name: 'meeting_id' })

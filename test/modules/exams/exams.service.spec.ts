@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  NotFoundException,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
 
 // Mock the ExamsService to test business logic
 const mockExamRepository = {
@@ -162,7 +166,7 @@ class MockExamsService {
     private readonly examRepository: any,
     private readonly questionRepository: any,
     private readonly rubricRepository: any,
-  ) { }
+  ) {}
 
   async create(createExamDto: any, instructorId: string) {
     try {
@@ -189,7 +193,10 @@ class MockExamsService {
 
       return await this.examRepository.save(exam);
     } catch (error) {
-      if (error instanceof ConflictException || error instanceof BadRequestException) {
+      if (
+        error instanceof ConflictException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
       throw new Error('Failed to create exam');
@@ -198,7 +205,15 @@ class MockExamsService {
 
   async findAll(params: any) {
     try {
-      const { page = 1, limit = 10, search = '', status, examType, courseId, instructorId } = params;
+      const {
+        page = 1,
+        limit = 10,
+        search = '',
+        status,
+        examType,
+        courseId,
+        instructorId,
+      } = params;
       const skip = (page - 1) * limit;
 
       const queryBuilder = this.examRepository.createQueryBuilder('exam');
@@ -206,7 +221,7 @@ class MockExamsService {
       if (search) {
         queryBuilder.where(
           'exam.title ILIKE :search OR exam.description ILIKE :search',
-          { search: `%${search}%` }
+          { search: `%${search}%` },
         );
       }
 
@@ -223,7 +238,9 @@ class MockExamsService {
       }
 
       if (instructorId) {
-        queryBuilder.andWhere('exam.instructorId = :instructorId', { instructorId });
+        queryBuilder.andWhere('exam.instructorId = :instructorId', {
+          instructorId,
+        });
       }
 
       const [items, total] = await queryBuilder
@@ -291,7 +308,11 @@ class MockExamsService {
 
       return await this.examRepository.save(exam);
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException || error instanceof ConflictException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException ||
+        error instanceof ConflictException
+      ) {
         throw error;
       }
       throw new Error('Failed to update exam');
@@ -317,7 +338,9 @@ class MockExamsService {
       const exam = await this.findOne(examId);
 
       if (exam.status === 'published') {
-        throw new BadRequestException('Cannot add questions to a published exam');
+        throw new BadRequestException(
+          'Cannot add questions to a published exam',
+        );
       }
 
       // Validate question based on exam type
@@ -332,7 +355,10 @@ class MockExamsService {
 
       return await this.questionRepository.save(question);
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
       throw new Error('Failed to add question');
@@ -351,18 +377,26 @@ class MockExamsService {
       }
 
       if (question.exam.status === 'published') {
-        throw new BadRequestException('Cannot update questions in a published exam');
+        throw new BadRequestException(
+          'Cannot update questions in a published exam',
+        );
       }
 
       // Validate question based on exam type if question type is being updated
       if (updateQuestionDto.questionType) {
-        this.validateQuestionForExamType(question.exam.examType, { ...question, ...updateQuestionDto });
+        this.validateQuestionForExamType(question.exam.examType, {
+          ...question,
+          ...updateQuestionDto,
+        });
       }
 
       Object.assign(question, updateQuestionDto);
       return await this.questionRepository.save(question);
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
       throw new Error('Failed to update question');
@@ -381,12 +415,17 @@ class MockExamsService {
       }
 
       if (question.exam.status === 'published') {
-        throw new BadRequestException('Cannot remove questions from a published exam');
+        throw new BadRequestException(
+          'Cannot remove questions from a published exam',
+        );
       }
 
       await this.questionRepository.remove(question);
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
       throw new Error('Failed to remove question');
@@ -399,7 +438,9 @@ class MockExamsService {
 
       // Only allow rubrics for Practicum exams
       if (exam.examType !== 'practicum') {
-        throw new BadRequestException('Rubrics are only allowed for Practicum exams');
+        throw new BadRequestException(
+          'Rubrics are only allowed for Practicum exams',
+        );
       }
 
       if (exam.status === 'published') {
@@ -413,7 +454,10 @@ class MockExamsService {
 
       return await this.rubricRepository.save(rubric);
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
       throw new Error('Failed to add rubric');
@@ -432,17 +476,24 @@ class MockExamsService {
       }
 
       if (rubric.exam.examType !== 'practicum') {
-        throw new BadRequestException('Rubrics are only allowed for Practicum exams');
+        throw new BadRequestException(
+          'Rubrics are only allowed for Practicum exams',
+        );
       }
 
       if (rubric.exam.status === 'published') {
-        throw new BadRequestException('Cannot update rubrics in a published exam');
+        throw new BadRequestException(
+          'Cannot update rubrics in a published exam',
+        );
       }
 
       Object.assign(rubric, updateRubricDto);
       return await this.rubricRepository.save(rubric);
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
       throw new Error('Failed to update rubric');
@@ -461,16 +512,23 @@ class MockExamsService {
       }
 
       if (rubric.exam.examType !== 'practicum') {
-        throw new BadRequestException('Rubrics are only allowed for Practicum exams');
+        throw new BadRequestException(
+          'Rubrics are only allowed for Practicum exams',
+        );
       }
 
       if (rubric.exam.status === 'published') {
-        throw new BadRequestException('Cannot remove rubrics from a published exam');
+        throw new BadRequestException(
+          'Cannot remove rubrics from a published exam',
+        );
       }
 
       await this.rubricRepository.remove(rubric);
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
       throw new Error('Failed to remove rubric');
@@ -499,13 +557,19 @@ class MockExamsService {
 
       if (publishExamDto.status === 'published') {
         exam.publishedAt = new Date();
-      } else if (publishExamDto.status === 'scheduled' && publishExamDto.scheduledFor) {
+      } else if (
+        publishExamDto.status === 'scheduled' &&
+        publishExamDto.scheduledFor
+      ) {
         exam.scheduledFor = new Date(publishExamDto.scheduledFor);
       }
 
       return await this.examRepository.save(exam);
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
       throw new Error('Failed to publish exam');
@@ -518,11 +582,18 @@ class MockExamsService {
     // For now, all exam types have the same basic requirements
   }
 
-  private validateQuestionForExamType(examType: string, questionData: any): void {
+  private validateQuestionForExamType(
+    examType: string,
+    questionData: any,
+  ): void {
     // For Proctored and Practice Assignment exams, ensure difficulty level is set
-    if ((examType === 'proctored' || examType === 'practice_assignment') &&
-      !questionData.difficultyLevel) {
-      throw new BadRequestException('Difficulty level is required for Proctored and Practice Assignment exams');
+    if (
+      (examType === 'proctored' || examType === 'practice_assignment') &&
+      !questionData.difficultyLevel
+    ) {
+      throw new BadRequestException(
+        'Difficulty level is required for Proctored and Practice Assignment exams',
+      );
     }
 
     // Validate question types based on exam type
@@ -537,7 +608,9 @@ class MockExamsService {
       ];
 
       if (!allowedTypes.includes(questionData.questionType)) {
-        throw new BadRequestException(`Question type ${questionData.questionType} is not allowed for ${examType} exams`);
+        throw new BadRequestException(
+          `Question type ${questionData.questionType} is not allowed for ${examType} exams`,
+        );
       }
     }
   }
@@ -547,22 +620,31 @@ class MockExamsService {
     if (exam.examType === 'practicum') {
       const rubricCount = exam.rubrics?.length || 0;
       if (rubricCount === 0) {
-        throw new BadRequestException('Practicum exams must have at least one rubric before publishing');
+        throw new BadRequestException(
+          'Practicum exams must have at least one rubric before publishing',
+        );
       }
     }
 
     // For Proctored and Practice Assignment exams, ensure questions have difficulty levels
-    if (exam.examType === 'proctored' || exam.examType === 'practice_assignment') {
-      const questionsWithoutDifficulty = exam.questions?.filter((q: any) => !q.difficultyLevel) || [];
+    if (
+      exam.examType === 'proctored' ||
+      exam.examType === 'practice_assignment'
+    ) {
+      const questionsWithoutDifficulty =
+        exam.questions?.filter((q: any) => !q.difficultyLevel) || [];
       if (questionsWithoutDifficulty.length > 0) {
-        throw new BadRequestException('All questions must have difficulty levels for Proctored and Practice Assignment exams');
+        throw new BadRequestException(
+          'All questions must have difficulty levels for Proctored and Practice Assignment exams',
+        );
       }
     }
   }
 
   // Apply safe defaults for pre/post assessments
   private applyAssessmentDefaults(createExamDto: any): any {
-    const isAssessment = createExamDto.examCategory === 'pre_assessment' ||
+    const isAssessment =
+      createExamDto.examCategory === 'pre_assessment' ||
       createExamDto.examCategory === 'post_assessment';
 
     if (!isAssessment) {
@@ -603,7 +685,7 @@ describe('ExamsService', () => {
     service = new MockExamsService(
       mockExamRepository,
       mockQuestionRepository,
-      mockRubricRepository
+      mockRubricRepository,
     );
 
     examRepository = mockExamRepository;
@@ -646,7 +728,10 @@ describe('ExamsService', () => {
       });
 
       it('should create practice assignment exam successfully', async () => {
-        const practiceDto = { ...mockCreateExamDto, examType: 'practice_assignment' };
+        const practiceDto = {
+          ...mockCreateExamDto,
+          examType: 'practice_assignment',
+        };
         const practiceExam = { ...mockExam, examType: 'practice_assignment' };
         examRepository.findOne.mockResolvedValue(null);
         examRepository.create.mockReturnValue(practiceExam);
@@ -661,7 +746,9 @@ describe('ExamsService', () => {
       it('should throw conflict error for duplicate title', async () => {
         examRepository.findOne.mockResolvedValue(mockExam);
 
-        await expect(service.create(mockCreateExamDto, 'instructor-1')).rejects.toThrow(ConflictException);
+        await expect(
+          service.create(mockCreateExamDto, 'instructor-1'),
+        ).rejects.toThrow(ConflictException);
         expect(examRepository.findOne).toHaveBeenCalledWith({
           where: { title: mockCreateExamDto.title },
         });
@@ -684,11 +771,20 @@ describe('ExamsService', () => {
         expect(examRepository.createQueryBuilder).toHaveBeenCalledWith('exam');
         expect(mockQueryBuilder.where).toHaveBeenCalledWith(
           'exam.title ILIKE :search OR exam.description ILIKE :search',
-          { search: '%JavaScript%' }
+          { search: '%JavaScript%' },
         );
-        expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('exam.status = :status', { status: 'published' });
-        expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('exam.examType = :examType', { examType: 'practicum' });
-        expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith('exam.courseId = :courseId', { courseId: 'course-1' });
+        expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+          'exam.status = :status',
+          { status: 'published' },
+        );
+        expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+          'exam.examType = :examType',
+          { examType: 'practicum' },
+        );
+        expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+          'exam.courseId = :courseId',
+          { courseId: 'course-1' },
+        );
         expect(result).toEqual({ items: [mockExam], total: 1 });
       });
     });
@@ -709,7 +805,9 @@ describe('ExamsService', () => {
       it('should throw not found error', async () => {
         examRepository.findOne.mockResolvedValue(null);
 
-        await expect(service.findOne('non-existent')).rejects.toThrow(NotFoundException);
+        await expect(service.findOne('non-existent')).rejects.toThrow(
+          NotFoundException,
+        );
       });
     });
 
@@ -719,7 +817,9 @@ describe('ExamsService', () => {
         examRepository.findOne.mockResolvedValue(mockExam);
         examRepository.save.mockResolvedValue(updatedExam);
 
-        const result = await service.update('exam-1', { title: 'Updated Title' });
+        const result = await service.update('exam-1', {
+          title: 'Updated Title',
+        });
 
         expect(examRepository.save).toHaveBeenCalledWith(updatedExam);
         expect(result).toEqual(updatedExam);
@@ -729,7 +829,9 @@ describe('ExamsService', () => {
         const publishedExam = { ...mockExam, status: 'published' };
         examRepository.findOne.mockResolvedValue(publishedExam);
 
-        await expect(service.update('exam-1', { title: 'Updated Title' })).rejects.toThrow(BadRequestException);
+        await expect(
+          service.update('exam-1', { title: 'Updated Title' }),
+        ).rejects.toThrow(BadRequestException);
       });
     });
 
@@ -752,7 +854,10 @@ describe('ExamsService', () => {
         questionRepository.create.mockReturnValue(mockQuestion);
         questionRepository.save.mockResolvedValue(mockQuestion);
 
-        const result = await service.addQuestion('exam-1', mockCreateQuestionDto);
+        const result = await service.addQuestion(
+          'exam-1',
+          mockCreateQuestionDto,
+        );
 
         expect(questionRepository.create).toHaveBeenCalledWith({
           ...mockCreateQuestionDto,
@@ -764,7 +869,10 @@ describe('ExamsService', () => {
       });
 
       it('should add question to proctored exam with difficulty level', async () => {
-        const proctoredQuestion = { ...mockCreateQuestionDto, difficultyLevel: 'hard' };
+        const proctoredQuestion = {
+          ...mockCreateQuestionDto,
+          difficultyLevel: 'hard',
+        };
         const savedQuestion = { ...mockQuestion, difficultyLevel: 'hard' };
         examRepository.findOne.mockResolvedValue(mockProctoredExam);
         questionRepository.create.mockReturnValue(savedQuestion);
@@ -784,21 +892,33 @@ describe('ExamsService', () => {
         const publishedExam = { ...mockExam, status: 'published' };
         examRepository.findOne.mockResolvedValue(publishedExam);
 
-        await expect(service.addQuestion('exam-1', mockCreateQuestionDto)).rejects.toThrow(BadRequestException);
+        await expect(
+          service.addQuestion('exam-1', mockCreateQuestionDto),
+        ).rejects.toThrow(BadRequestException);
       });
 
       it('should require difficulty level for proctored exam', async () => {
-        const questionWithoutDifficulty = { ...mockCreateQuestionDto, difficultyLevel: undefined };
+        const questionWithoutDifficulty = {
+          ...mockCreateQuestionDto,
+          difficultyLevel: undefined,
+        };
         examRepository.findOne.mockResolvedValue(mockProctoredExam);
 
-        await expect(service.addQuestion('exam-2', questionWithoutDifficulty)).rejects.toThrow(BadRequestException);
+        await expect(
+          service.addQuestion('exam-2', questionWithoutDifficulty),
+        ).rejects.toThrow(BadRequestException);
       });
 
       it('should require difficulty level for practice assignment exam', async () => {
-        const questionWithoutDifficulty = { ...mockCreateQuestionDto, difficultyLevel: undefined };
+        const questionWithoutDifficulty = {
+          ...mockCreateQuestionDto,
+          difficultyLevel: undefined,
+        };
         examRepository.findOne.mockResolvedValue(mockPracticeExam);
 
-        await expect(service.addQuestion('exam-3', questionWithoutDifficulty)).rejects.toThrow(BadRequestException);
+        await expect(
+          service.addQuestion('exam-3', questionWithoutDifficulty),
+        ).rejects.toThrow(BadRequestException);
       });
     });
   });
@@ -823,13 +943,17 @@ describe('ExamsService', () => {
       it('should prevent adding rubric to proctored exam', async () => {
         examRepository.findOne.mockResolvedValue(mockProctoredExam);
 
-        await expect(service.addRubric('exam-2', mockCreateRubricDto)).rejects.toThrow(BadRequestException);
+        await expect(
+          service.addRubric('exam-2', mockCreateRubricDto),
+        ).rejects.toThrow(BadRequestException);
       });
 
       it('should prevent adding rubric to practice assignment exam', async () => {
         examRepository.findOne.mockResolvedValue(mockPracticeExam);
 
-        await expect(service.addRubric('exam-3', mockCreateRubricDto)).rejects.toThrow(BadRequestException);
+        await expect(
+          service.addRubric('exam-3', mockCreateRubricDto),
+        ).rejects.toThrow(BadRequestException);
       });
     });
   });
@@ -838,7 +962,11 @@ describe('ExamsService', () => {
     describe('publishExam', () => {
       it('should publish practicum exam successfully', async () => {
         const examWithRubrics = { ...mockExam, rubrics: [mockRubric] };
-        const publishedExam = { ...examWithRubrics, status: 'published', publishedAt: new Date() };
+        const publishedExam = {
+          ...examWithRubrics,
+          status: 'published',
+          publishedAt: new Date(),
+        };
         examRepository.findOne.mockResolvedValue(examWithRubrics);
         questionRepository.count.mockResolvedValue(5);
         examRepository.save.mockResolvedValue(publishedExam);
@@ -853,8 +981,15 @@ describe('ExamsService', () => {
       });
 
       it('should publish proctored exam successfully', async () => {
-        const examWithQuestions = { ...mockProctoredExam, questions: [mockQuestion] };
-        const publishedExam = { ...examWithQuestions, status: 'published', publishedAt: new Date() };
+        const examWithQuestions = {
+          ...mockProctoredExam,
+          questions: [mockQuestion],
+        };
+        const publishedExam = {
+          ...examWithQuestions,
+          status: 'published',
+          publishedAt: new Date(),
+        };
         examRepository.findOne.mockResolvedValue(examWithQuestions);
         questionRepository.count.mockResolvedValue(5);
         examRepository.save.mockResolvedValue(publishedExam);
@@ -868,23 +1003,35 @@ describe('ExamsService', () => {
         examRepository.findOne.mockResolvedValue(mockExam);
         questionRepository.count.mockResolvedValue(0);
 
-        await expect(service.publishExam('exam-1', mockPublishExamDto)).rejects.toThrow(BadRequestException);
+        await expect(
+          service.publishExam('exam-1', mockPublishExamDto),
+        ).rejects.toThrow(BadRequestException);
       });
 
       it('should prevent publishing practicum exam without rubrics', async () => {
         examRepository.findOne.mockResolvedValue(mockExam);
         questionRepository.count.mockResolvedValue(5);
 
-        await expect(service.publishExam('exam-1', mockPublishExamDto)).rejects.toThrow(BadRequestException);
+        await expect(
+          service.publishExam('exam-1', mockPublishExamDto),
+        ).rejects.toThrow(BadRequestException);
       });
 
       it('should prevent publishing proctored exam without difficulty levels', async () => {
-        const questionWithoutDifficulty = { ...mockQuestion, difficultyLevel: undefined };
-        const examWithQuestions = { ...mockProctoredExam, questions: [questionWithoutDifficulty] };
+        const questionWithoutDifficulty = {
+          ...mockQuestion,
+          difficultyLevel: undefined,
+        };
+        const examWithQuestions = {
+          ...mockProctoredExam,
+          questions: [questionWithoutDifficulty],
+        };
         examRepository.findOne.mockResolvedValue(examWithQuestions);
         questionRepository.count.mockResolvedValue(1);
 
-        await expect(service.publishExam('exam-2', mockPublishExamDto)).rejects.toThrow(BadRequestException);
+        await expect(
+          service.publishExam('exam-2', mockPublishExamDto),
+        ).rejects.toThrow(BadRequestException);
       });
     });
   });
@@ -929,7 +1076,7 @@ describe('ExamsService', () => {
             passingScore: 0,
             examScore: 100,
             examDate: expect.any(Date),
-          })
+          }),
         );
         expect(result).toEqual(expectedExam);
       });
@@ -972,7 +1119,7 @@ describe('ExamsService', () => {
             passingScore: 0,
             examScore: 100,
             examDate: expect.any(Date),
-          })
+          }),
         );
         expect(result).toEqual(expectedExam);
       });
@@ -1008,7 +1155,7 @@ describe('ExamsService', () => {
             passingScore: 70,
             examScore: 100,
             examDate: expect.any(Date),
-          })
+          }),
         );
         expect(result).toEqual(expectedExam);
       });
@@ -1025,7 +1172,11 @@ describe('ExamsService', () => {
 
         // Should not throw an error
         expect(() => {
-          (service as any)['validateQuestionForExamType']('proctored', questionData, 'pre_assessment');
+          (service as any)['validateQuestionForExamType'](
+            'proctored',
+            questionData,
+            'pre_assessment',
+          );
         }).not.toThrow();
       });
 
@@ -1037,44 +1188,77 @@ describe('ExamsService', () => {
 
         // Should not throw an error
         expect(() => {
-          (service as any)['validateQuestionForExamType']('proctored', questionData, 'post_assessment');
+          (service as any)['validateQuestionForExamType'](
+            'proctored',
+            questionData,
+            'post_assessment',
+          );
         }).not.toThrow();
       });
 
       it('should allow all advanced question types for assessments', () => {
-        const advancedTypes = ['likert_scale', 'ranking', 'rating', 'single_choice', 'text', 'long_text'];
+        const advancedTypes = [
+          'likert_scale',
+          'ranking',
+          'rating',
+          'single_choice',
+          'text',
+          'long_text',
+        ];
 
-        advancedTypes.forEach(questionType => {
+        advancedTypes.forEach((questionType) => {
           const questionData = {
             questionType,
             difficultyLevel: 'medium',
           };
 
           expect(() => {
-            (service as any)['validateQuestionForExamType']('proctored', questionData, 'pre_assessment');
+            (service as any)['validateQuestionForExamType'](
+              'proctored',
+              questionData,
+              'pre_assessment',
+            );
           }).not.toThrow();
 
           expect(() => {
-            (service as any)['validateQuestionForExamType']('proctored', questionData, 'post_assessment');
+            (service as any)['validateQuestionForExamType'](
+              'proctored',
+              questionData,
+              'post_assessment',
+            );
           }).not.toThrow();
         });
       });
 
       it('should still allow regular question types for assessments', () => {
-        const regularTypes = ['multiple_choice', 'true_false', 'short_answer', 'fill_in_the_blank', 'numerical'];
+        const regularTypes = [
+          'multiple_choice',
+          'true_false',
+          'short_answer',
+          'fill_in_the_blank',
+          'numerical',
+        ];
 
-        regularTypes.forEach(questionType => {
+        regularTypes.forEach((questionType) => {
           const questionData = {
             questionType,
             difficultyLevel: 'medium',
           };
 
           expect(() => {
-            (service as any)['validateQuestionForExamType']('proctored', questionData, 'pre_assessment');
+            (service as any)['validateQuestionForExamType'](
+              'proctored',
+              questionData,
+              'pre_assessment',
+            );
           }).not.toThrow();
 
           expect(() => {
-            (service as any)['validateQuestionForExamType']('proctored', questionData, 'post_assessment');
+            (service as any)['validateQuestionForExamType'](
+              'proctored',
+              questionData,
+              'post_assessment',
+            );
           }).not.toThrow();
         });
       });
@@ -1086,8 +1270,14 @@ describe('ExamsService', () => {
         };
 
         expect(() => {
-          (service as any)['validateQuestionForExamType']('proctored', questionData, 'quiz');
-        }).toThrow('Question type likert_scale is not allowed for proctored exams');
+          (service as any)['validateQuestionForExamType'](
+            'proctored',
+            questionData,
+            'quiz',
+          );
+        }).toThrow(
+          'Question type likert_scale is not allowed for proctored exams',
+        );
       });
 
       it('should provide helpful error message for assessments', () => {
@@ -1097,8 +1287,14 @@ describe('ExamsService', () => {
         };
 
         expect(() => {
-          (service as any)['validateQuestionForExamType']('proctored', questionData, 'pre_assessment');
-        }).toThrow('Question type invalid_type is not allowed for proctored exams (assessments support advanced question types)');
+          (service as any)['validateQuestionForExamType'](
+            'proctored',
+            questionData,
+            'pre_assessment',
+          );
+        }).toThrow(
+          'Question type invalid_type is not allowed for proctored exams (assessments support advanced question types)',
+        );
       });
     });
   });

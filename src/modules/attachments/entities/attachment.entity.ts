@@ -68,4 +68,4 @@ export class Attachment {
 
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
-} 
+}

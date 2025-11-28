@@ -33,4 +33,3 @@ export class Feedback {
   @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
   createdAt: Date;
 }
-

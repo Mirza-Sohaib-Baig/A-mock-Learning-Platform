@@ -7,7 +7,7 @@ export class TenantFilterUtils {
    */
   static isSuperadmin(user: any): boolean {
     if (!user || !user.roles) return false;
-    
+
     return user.roles.some((role: any) => {
       if (typeof role === 'string') {
         return role === 'superadmin';
@@ -23,14 +23,16 @@ export class TenantFilterUtils {
    */
   static getUserOrganizationIds(user: any): string[] {
     if (!user) return [];
-    
+
     // If userOrganizations is not loaded, we need to load it
     if (!user.userOrganizations) {
       // This will be handled by the service layer
       return [];
     }
-    
-    return user.userOrganizations.map((userOrg: UserOrganization) => userOrg.organizationId);
+
+    return user.userOrganizations.map(
+      (userOrg: UserOrganization) => userOrg.organizationId,
+    );
   }
 
   /**
@@ -38,14 +40,19 @@ export class TenantFilterUtils {
    */
   static isOrganizationAdmin(user: any): boolean {
     if (!user || !user.userOrganizations) return false;
-    
-    return user.userOrganizations.some((userOrg: UserOrganization) => userOrg.isAdmin);
+
+    return user.userOrganizations.some(
+      (userOrg: UserOrganization) => userOrg.isAdmin,
+    );
   }
 
   /**
    * Get organization filter conditions for queries
    */
-  static getOrganizationFilterConditions(user: any, alias: string = 'entity'): any {
+  static getOrganizationFilterConditions(
+    user: any,
+    alias: string = 'entity',
+  ): any {
     if (this.isSuperadmin(user)) {
       return {}; // Superadmin sees everything
     }
@@ -68,7 +75,7 @@ export class TenantFilterUtils {
    */
   static isLearner(user: any): boolean {
     if (!user || !user.roles) return false;
-    
+
     return user.roles.some((role: any) => {
       if (typeof role === 'string') {
         return role === 'learner' || role === 'student';
@@ -85,7 +92,7 @@ export class TenantFilterUtils {
   static getOrganizationQueryBuilderConditions(
     queryBuilder: any,
     user: any,
-    organizationField: string = 'organizationId'
+    organizationField: string = 'organizationId',
   ): any {
     if (!user) {
       return queryBuilder;
@@ -107,14 +114,17 @@ export class TenantFilterUtils {
     }
 
     // Filter out any null/undefined values
-    const validOrganizationIds = organizationIds.filter(id => id != null);
+    const validOrganizationIds = organizationIds.filter((id) => id != null);
     if (validOrganizationIds.length === 0) {
       return queryBuilder.andWhere('1 = 0'); // No valid orgs, return empty result
     }
 
-    return queryBuilder.andWhere(`${organizationField} IN (:...organizationIds)`, {
-      organizationIds: validOrganizationIds,
-    });
+    return queryBuilder.andWhere(
+      `${organizationField} IN (:...organizationIds)`,
+      {
+        organizationIds: validOrganizationIds,
+      },
+    );
   }
 
   /**
@@ -132,11 +142,14 @@ export class TenantFilterUtils {
   /**
    * Get user's role within a specific organization
    */
-  static getUserOrganizationRole(user: any, organizationId: string): string | null {
+  static getUserOrganizationRole(
+    user: any,
+    organizationId: string,
+  ): string | null {
     if (!user || !user.userOrganizations) return null;
 
     const userOrg = user.userOrganizations.find(
-      (userOrg: UserOrganization) => userOrg.organizationId === organizationId
+      (userOrg: UserOrganization) => userOrg.organizationId === organizationId,
     );
 
     return userOrg ? userOrg.role : null;
@@ -149,7 +162,7 @@ export class TenantFilterUtils {
     if (!user || !user.userOrganizations) return false;
 
     const userOrg = user.userOrganizations.find(
-      (userOrg: UserOrganization) => userOrg.organizationId === organizationId
+      (userOrg: UserOrganization) => userOrg.organizationId === organizationId,
     );
 
     return userOrg ? userOrg.isAdmin : false;
@@ -158,7 +171,9 @@ export class TenantFilterUtils {
   /**
    * Get data access level for user
    */
-  static getDataAccessLevel(user: any): 'superadmin' | 'organization_admin' | 'organization_user' | 'no_access' {
+  static getDataAccessLevel(
+    user: any,
+  ): 'superadmin' | 'organization_admin' | 'organization_user' | 'no_access' {
     if (this.isSuperadmin(user)) {
       return 'superadmin';
     }
@@ -175,4 +190,3 @@ export class TenantFilterUtils {
     return 'no_access';
   }
 }
-

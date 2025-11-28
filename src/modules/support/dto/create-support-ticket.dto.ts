@@ -1,4 +1,10 @@
-import { IsString, IsNotEmpty, MaxLength, IsOptional, IsEnum } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  MaxLength,
+  IsOptional,
+  IsEnum,
+} from 'class-validator';
 import { SupportTicketPriority } from '../entities/support-ticket.entity';
 
 export class CreateSupportTicketDto {
@@ -15,4 +21,3 @@ export class CreateSupportTicketDto {
   @IsEnum(SupportTicketPriority)
   priority?: SupportTicketPriority;
 }
-

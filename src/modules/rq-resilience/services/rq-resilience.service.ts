@@ -14,7 +14,10 @@ import { RQAssessmentResponse } from '../entities/rq-assessment-response.entity'
 import { RQAssessmentAnswer } from '../entities/rq-assessment-answer.entity';
 import { RQAssessmentOrganization } from '../entities/rq-assessment-organization.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { CourseEnrollment, EnrollmentStatus } from '../../courses/entities/course-enrollment.entity';
+import {
+  CourseEnrollment,
+  EnrollmentStatus,
+} from '../../courses/entities/course-enrollment.entity';
 import { CreateAssessmentDto } from '../dto/create-assessment.dto';
 import { UpdateAssessmentDto } from '../dto/update-assessment.dto';
 import { CreateSectionDto } from '../dto/create-section.dto';
@@ -25,7 +28,10 @@ import { UpdateQuestionDto } from '../dto/update-question.dto';
 import { ReorderQuestionsDto } from '../dto/reorder-questions.dto';
 import { SubmitAnswerDto } from '../dto/submit-answer.dto';
 import { SetCareerStageDto } from '../dto/set-career-stage.dto';
-import { AssessmentResultsDto, DomainScoreDto } from '../dto/assessment-results.dto';
+import {
+  AssessmentResultsDto,
+  DomainScoreDto,
+} from '../dto/assessment-results.dto';
 import { RQAssessmentStatus } from '../enums/assessment-status.enum';
 import { RQResponseStatus } from '../enums/response-status.enum';
 import { RQQuestionType } from '../enums/question-type.enum';
@@ -80,7 +86,10 @@ export class RQResilienceService {
 
       return await this.assessmentRepository.save(assessment);
     } catch (error) {
-      this.logger.error(`Failed to create assessment: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to create assessment: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to create assessment');
     }
   }
@@ -107,8 +116,14 @@ export class RQResilienceService {
         .leftJoinAndSelect('assessment.sections', 'sections')
         .leftJoinAndSelect('sections.questions', 'questions')
         .leftJoinAndSelect('assessment.organization', 'organization')
-        .leftJoinAndSelect('assessment.assessmentOrganizations', 'assessmentOrganizations')
-        .leftJoinAndSelect('assessmentOrganizations.organization', 'assessmentOrg');
+        .leftJoinAndSelect(
+          'assessment.assessmentOrganizations',
+          'assessmentOrganizations',
+        )
+        .leftJoinAndSelect(
+          'assessmentOrganizations.organization',
+          'assessmentOrg',
+        );
 
       // Apply organization-based tenant filtering (check both single orgId and many-to-many)
       if (user) {
@@ -118,23 +133,31 @@ export class RQResilienceService {
           } else if (TenantFilterUtils.isLearner(user)) {
             // Learners see everything - no filter needed
           } else {
-            const userOrganizationIds = TenantFilterUtils.getUserOrganizationIds(user);
+            const userOrganizationIds =
+              TenantFilterUtils.getUserOrganizationIds(user);
             if (userOrganizationIds.length === 0) {
               // No access for users without org
               queryBuilder.andWhere('1 = 0');
             } else {
               // Check both single organizationId and many-to-many relationship
-              const validOrgIds = userOrganizationIds.filter(id => id != null);
+              const validOrgIds = userOrganizationIds.filter(
+                (id) => id != null,
+              );
               queryBuilder.andWhere(
                 '(assessment.organizationId IN (:...organizationIds) OR assessmentOrganizations.organizationId IN (:...organizationIds))',
-                { organizationIds: validOrgIds }
+                { organizationIds: validOrgIds },
               );
             }
           }
         } catch (filterError) {
-          this.logger.warn(`Error applying organization filter: ${filterError.message}`);
+          this.logger.warn(
+            `Error applying organization filter: ${filterError.message}`,
+          );
           // If filter fails, restrict to no organization (safer default)
-          if (!TenantFilterUtils.isSuperadmin(user) && !TenantFilterUtils.isLearner(user)) {
+          if (
+            !TenantFilterUtils.isSuperadmin(user) &&
+            !TenantFilterUtils.isLearner(user)
+          ) {
             queryBuilder.andWhere('1 = 0');
           }
         }
@@ -171,25 +194,39 @@ export class RQResilienceService {
 
       return { items, total };
     } catch (error) {
-      this.logger.error(`Failed to fetch assessments: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to fetch assessments: ${error.message}`,
+        error.stack,
+      );
       this.logger.error(`Error details: ${JSON.stringify(error)}`);
       // Re-throw with more details if it's a known error type
       if (error instanceof Error) {
-        throw new InternalServerErrorException(`Failed to fetch assessments: ${error.message}`);
+        throw new InternalServerErrorException(
+          `Failed to fetch assessments: ${error.message}`,
+        );
       }
       throw new InternalServerErrorException('Failed to fetch assessments');
     }
   }
 
-  async findAssessmentById(assessmentId: string, user?: any): Promise<RQResilienceAssessment> {
+  async findAssessmentById(
+    assessmentId: string,
+    user?: any,
+  ): Promise<RQResilienceAssessment> {
     try {
       const queryBuilder = this.assessmentRepository
         .createQueryBuilder('assessment')
         .leftJoinAndSelect('assessment.course', 'course')
         .leftJoinAndSelect('assessment.sections', 'sections')
         .leftJoinAndSelect('sections.questions', 'questions')
-        .leftJoinAndSelect('assessment.assessmentOrganizations', 'assessmentOrganizations')
-        .leftJoinAndSelect('assessmentOrganizations.organization', 'assessmentOrg')
+        .leftJoinAndSelect(
+          'assessment.assessmentOrganizations',
+          'assessmentOrganizations',
+        )
+        .leftJoinAndSelect(
+          'assessmentOrganizations.organization',
+          'assessmentOrg',
+        )
         .where('assessment.assessmentId = :assessmentId', { assessmentId });
 
       // Apply tenant filtering (check both single orgId and many-to-many)
@@ -200,23 +237,31 @@ export class RQResilienceService {
           } else if (TenantFilterUtils.isLearner(user)) {
             // Learners see everything - no filter needed
           } else {
-            const userOrganizationIds = TenantFilterUtils.getUserOrganizationIds(user);
+            const userOrganizationIds =
+              TenantFilterUtils.getUserOrganizationIds(user);
             if (userOrganizationIds.length === 0) {
               // No access for users without org
               queryBuilder.andWhere('1 = 0');
             } else {
               // Check both single organizationId and many-to-many relationship
-              const validOrgIds = userOrganizationIds.filter(id => id != null);
+              const validOrgIds = userOrganizationIds.filter(
+                (id) => id != null,
+              );
               queryBuilder.andWhere(
                 '(assessment.organizationId IN (:...organizationIds) OR assessmentOrganizations.organizationId IN (:...organizationIds))',
-                { organizationIds: validOrgIds }
+                { organizationIds: validOrgIds },
               );
             }
           }
         } catch (filterError) {
-          this.logger.warn(`Error applying organization filter: ${filterError.message}`);
+          this.logger.warn(
+            `Error applying organization filter: ${filterError.message}`,
+          );
           // If filter fails, restrict to no organization (safer default)
-          if (!TenantFilterUtils.isSuperadmin(user) && !TenantFilterUtils.isLearner(user)) {
+          if (
+            !TenantFilterUtils.isSuperadmin(user) &&
+            !TenantFilterUtils.isLearner(user)
+          ) {
             queryBuilder.andWhere('1 = 0');
           }
         }
@@ -236,7 +281,10 @@ export class RQResilienceService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      this.logger.error(`Failed to fetch assessment: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to fetch assessment: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to fetch assessment');
     }
   }
@@ -252,28 +300,32 @@ export class RQResilienceService {
       // Allow updating organization assignments even for published assessments
       // But restrict other fields for published assessments
       const isPublished = assessment.status === RQAssessmentStatus.PUBLISHED;
-      
+
       if (isPublished) {
         // Check if any fields besides organization assignments are being updated
         const otherFields = { ...updateAssessmentDto };
         delete otherFields.organizationId;
         delete otherFields.organizationIds;
-        
+
         // Remove undefined/null values to check only actual updates
         const actualUpdates = Object.keys(otherFields).filter(
-          key => otherFields[key] !== undefined && otherFields[key] !== null
+          (key) => otherFields[key] !== undefined && otherFields[key] !== null,
         );
-        
+
         if (actualUpdates.length > 0) {
-          throw new BadRequestException('Cannot update published assessment fields other than organization assignments');
+          throw new BadRequestException(
+            'Cannot update published assessment fields other than organization assignments',
+          );
         }
       }
 
       // Handle multiple organizations (organizationIds array)
       if (updateAssessmentDto.organizationIds !== undefined) {
         // Validate all organizations exist and user has permission
-        const organizationIdsToAssign = Array.isArray(updateAssessmentDto.organizationIds) 
-          ? updateAssessmentDto.organizationIds 
+        const organizationIdsToAssign = Array.isArray(
+          updateAssessmentDto.organizationIds,
+        )
+          ? updateAssessmentDto.organizationIds
           : [updateAssessmentDto.organizationIds];
 
         // Remove duplicates
@@ -281,34 +333,46 @@ export class RQResilienceService {
 
         // Validate permissions
         if (!TenantFilterUtils.isSuperadmin(user)) {
-          const userOrganizationIds = TenantFilterUtils.getUserOrganizationIds(user);
-          
+          const userOrganizationIds =
+            TenantFilterUtils.getUserOrganizationIds(user);
+
           // Check if user has access to all organizations
-          const invalidOrgs = uniqueOrgIds.filter(orgId => !userOrganizationIds.includes(orgId));
+          const invalidOrgs = uniqueOrgIds.filter(
+            (orgId) => !userOrganizationIds.includes(orgId),
+          );
           if (invalidOrgs.length > 0) {
-            throw new BadRequestException(`You can only assign assessments to your own organizations. Invalid: ${invalidOrgs.join(', ')}`);
+            throw new BadRequestException(
+              `You can only assign assessments to your own organizations. Invalid: ${invalidOrgs.join(', ')}`,
+            );
           }
         }
 
         // Validate all organizations exist
         const organizations = await this.organizationRepository.find({
-          where: uniqueOrgIds.map(id => ({ organizationId: id })),
+          where: uniqueOrgIds.map((id) => ({ organizationId: id })),
         });
 
         if (organizations.length !== uniqueOrgIds.length) {
-          const foundIds = organizations.map(org => org.organizationId);
-          const missingIds = uniqueOrgIds.filter(id => !foundIds.includes(id));
-          throw new NotFoundException(`Organizations not found: ${missingIds.join(', ')}`);
+          const foundIds = organizations.map((org) => org.organizationId);
+          const missingIds = uniqueOrgIds.filter(
+            (id) => !foundIds.includes(id),
+          );
+          throw new NotFoundException(
+            `Organizations not found: ${missingIds.join(', ')}`,
+          );
         }
 
         // Get existing organization assignments
-        const existingAssignments = await this.assessmentOrganizationRepository.find({
-          where: { assessmentId },
-        });
-        const existingOrgIds = existingAssignments.map(a => a.organizationId);
+        const existingAssignments =
+          await this.assessmentOrganizationRepository.find({
+            where: { assessmentId },
+          });
+        const existingOrgIds = existingAssignments.map((a) => a.organizationId);
 
         // Find organizations to remove (exist but not in new list)
-        const orgIdsToRemove = existingOrgIds.filter(orgId => !uniqueOrgIds.includes(orgId));
+        const orgIdsToRemove = existingOrgIds.filter(
+          (orgId) => !uniqueOrgIds.includes(orgId),
+        );
         if (orgIdsToRemove.length > 0) {
           await this.assessmentOrganizationRepository.delete({
             assessmentId,
@@ -317,9 +381,11 @@ export class RQResilienceService {
         }
 
         // Find organizations to add (in new list but don't exist)
-        const orgIdsToAdd = uniqueOrgIds.filter(orgId => !existingOrgIds.includes(orgId));
+        const orgIdsToAdd = uniqueOrgIds.filter(
+          (orgId) => !existingOrgIds.includes(orgId),
+        );
         if (orgIdsToAdd.length > 0) {
-          const newAssignments = orgIdsToAdd.map(orgId =>
+          const newAssignments = orgIdsToAdd.map((orgId) =>
             this.assessmentOrganizationRepository.create({
               assessmentId,
               organizationId: orgId,
@@ -336,16 +402,23 @@ export class RQResilienceService {
       if (updateAssessmentDto.organizationId !== undefined) {
         // Superadmins can assign to any organization
         if (!TenantFilterUtils.isSuperadmin(user)) {
-          const userOrganizationIds = TenantFilterUtils.getUserOrganizationIds(user);
-          
+          const userOrganizationIds =
+            TenantFilterUtils.getUserOrganizationIds(user);
+
           // If setting to null, only superadmins can do this
           if (!updateAssessmentDto.organizationId) {
-            throw new BadRequestException('Only superadmins can remove organization assignment');
+            throw new BadRequestException(
+              'Only superadmins can remove organization assignment',
+            );
           }
-          
+
           // Regular users can only assign to their own organization(s)
-          if (!userOrganizationIds.includes(updateAssessmentDto.organizationId)) {
-            throw new BadRequestException('You can only assign assessments to your own organization');
+          if (
+            !userOrganizationIds.includes(updateAssessmentDto.organizationId)
+          ) {
+            throw new BadRequestException(
+              'You can only assign assessments to your own organization',
+            );
           }
         }
 
@@ -376,10 +449,16 @@ export class RQResilienceService {
       Object.assign(assessment, updateAssessmentDto);
       return await this.assessmentRepository.save(assessment);
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      this.logger.error(`Failed to update assessment: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to update assessment: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to update assessment');
     }
   }
@@ -395,15 +474,24 @@ export class RQResilienceService {
 
       await this.assessmentRepository.remove(assessment);
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      this.logger.error(`Failed to delete assessment: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to delete assessment: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to delete assessment');
     }
   }
 
-  async publishAssessment(assessmentId: string, user?: any): Promise<RQResilienceAssessment> {
+  async publishAssessment(
+    assessmentId: string,
+    user?: any,
+  ): Promise<RQResilienceAssessment> {
     try {
       const assessment = await this.findAssessmentById(assessmentId, user);
 
@@ -415,10 +503,16 @@ export class RQResilienceService {
 
       return await this.assessmentRepository.save(assessment);
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      this.logger.error(`Failed to publish assessment: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to publish assessment: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to publish assessment');
     }
   }
@@ -441,7 +535,9 @@ export class RQResilienceService {
 
     // Check sections
     if (!assessment.sections || assessment.sections.length === 0) {
-      throw new BadRequestException('Assessment must have at least one section');
+      throw new BadRequestException(
+        'Assessment must have at least one section',
+      );
     }
 
     // Check that all sections have at least one question
@@ -486,7 +582,10 @@ export class RQResilienceService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      this.logger.error(`Failed to create section: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to create section: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to create section');
     }
   }
@@ -515,7 +614,10 @@ export class RQResilienceService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      this.logger.error(`Failed to update section: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to update section: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to update section');
     }
   }
@@ -539,7 +641,10 @@ export class RQResilienceService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      this.logger.error(`Failed to delete section: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to delete section: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to delete section');
     }
   }
@@ -585,7 +690,10 @@ export class RQResilienceService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      this.logger.error(`Failed to create question: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to create question: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to create question');
     }
   }
@@ -614,7 +722,10 @@ export class RQResilienceService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      this.logger.error(`Failed to update question: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to update question: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to update question');
     }
   }
@@ -638,7 +749,10 @@ export class RQResilienceService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      this.logger.error(`Failed to delete question: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to delete question: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to delete question');
     }
   }
@@ -679,14 +793,20 @@ export class RQResilienceService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      this.logger.error(`Failed to reorder questions: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to reorder questions: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to reorder questions');
     }
   }
 
   // ==================== Learner Response Operations ====================
 
-  async startAssessment(assessmentId: string, userId: string): Promise<RQAssessmentResponse> {
+  async startAssessment(
+    assessmentId: string,
+    userId: string,
+  ): Promise<RQAssessmentResponse> {
     try {
       const assessment = await this.findAssessmentById(assessmentId);
 
@@ -704,7 +824,9 @@ export class RQResilienceService {
       });
 
       if (completedResponse) {
-        throw new BadRequestException('Assessment already completed. You cannot start it again.');
+        throw new BadRequestException(
+          'Assessment already completed. You cannot start it again.',
+        );
       }
 
       // Check if user already has an in-progress response
@@ -728,10 +850,16 @@ export class RQResilienceService {
 
       return await this.responseRepository.save(response);
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      this.logger.error(`Failed to start assessment: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to start assessment: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to start assessment');
     }
   }
@@ -745,7 +873,11 @@ export class RQResilienceService {
     try {
       const response = await this.responseRepository.findOne({
         where: { responseId, userId },
-        relations: ['assessment', 'assessment.sections', 'assessment.sections.questions'],
+        relations: [
+          'assessment',
+          'assessment.sections',
+          'assessment.sections.questions',
+        ],
       });
 
       if (!response) {
@@ -790,10 +922,16 @@ export class RQResilienceService {
 
       return savedAnswers;
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      this.logger.error(`Failed to save answers: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to save answers: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to save answers');
     }
   }
@@ -813,16 +951,24 @@ export class RQResilienceService {
       }
 
       if (response.status === RQResponseStatus.COMPLETED) {
-        throw new BadRequestException('Cannot change career stage after submission');
+        throw new BadRequestException(
+          'Cannot change career stage after submission',
+        );
       }
 
       response.careerStage = setCareerStageDto.careerStage;
       return await this.responseRepository.save(response);
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      this.logger.error(`Failed to set career stage: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to set career stage: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to set career stage');
     }
   }
@@ -834,118 +980,151 @@ export class RQResilienceService {
   private readonly SECTION_DEFINITIONS: Record<string, string> = {
     'Voice & Contribution': 'The confidence to speak up and share ideas',
     'Clarity & Expectations': 'Understanding roles, goals, and direction.',
-    'Trust & Accountability': 'Reliability and follow-through in relationships and teams.',
+    'Trust & Accountability':
+      'Reliability and follow-through in relationships and teams.',
     'Support & Belonging': 'Valuing differences and fostering belonging.',
-    'Emotional Regulation': 'Managing emotions effectively under pressure and stress.',
-    'Problem-Solving & Initiative': 'Constructive decision-making and persistence through obstacles.',
-    'Adaptability & Support': 'Flexibility under pressure and seeking help when needed.',
-    'Growth Mindset & Learning': 'Openness to feedback and learning from mistakes.',
+    'Emotional Regulation':
+      'Managing emotions effectively under pressure and stress.',
+    'Problem-Solving & Initiative':
+      'Constructive decision-making and persistence through obstacles.',
+    'Adaptability & Support':
+      'Flexibility under pressure and seeking help when needed.',
+    'Growth Mindset & Learning':
+      'Openness to feedback and learning from mistakes.',
   };
 
   /**
    * Classification details mapping
    * Maps section names and classification levels to detailed feedback
    */
-  private readonly CLASSIFICATION_DETAILS: Record<string, Record<string, {
-    definition: string;
-    your_result: string;
-    how_others_may_see_you: string;
-    quick_tip: string;
-  }>> = {
+  private readonly CLASSIFICATION_DETAILS: Record<
+    string,
+    Record<
+      string,
+      {
+        definition: string;
+        your_result: string;
+        how_others_may_see_you: string;
+        quick_tip: string;
+      }
+    >
+  > = {
     'Voice & Contribution': {
-      'Low': {
+      Low: {
         definition: 'The confidence to speak up and share ideas.',
-        your_result: 'You may hesitate to contribute, especially in unfamiliar or high-stakes situations.',
+        your_result:
+          'You may hesitate to contribute, especially in unfamiliar or high-stakes situations.',
         how_others_may_see_you: 'Quiet, cautious, or disengaged.',
         quick_tip: 'Start by sharing one small idea in group settings.',
       },
-      'Medium': {
+      Medium: {
         definition: 'The confidence to speak up and share ideas.',
-        your_result: 'You often contribute but may hold back depending on the context.',
-        how_others_may_see_you: 'Engaged and thoughtful, but sometimes reserved.',
-        quick_tip: 'Practice speaking up early in discussions to build momentum.',
+        your_result:
+          'You often contribute but may hold back depending on the context.',
+        how_others_may_see_you:
+          'Engaged and thoughtful, but sometimes reserved.',
+        quick_tip:
+          'Practice speaking up early in discussions to build momentum.',
       },
-      'High': {
+      High: {
         definition: 'The confidence to speak up and share ideas.',
-        your_result: 'You confidently voice your ideas and encourage others to do the same.',
-        how_others_may_see_you: 'Proactive, engaged, and a positive contributor.',
-        quick_tip: 'Use your confidence to draw quieter voices into the conversation.',
+        your_result:
+          'You confidently voice your ideas and encourage others to do the same.',
+        how_others_may_see_you:
+          'Proactive, engaged, and a positive contributor.',
+        quick_tip:
+          'Use your confidence to draw quieter voices into the conversation.',
       },
     },
     'Clarity & Expectations': {
-      'Low': {
+      Low: {
         definition: 'Understanding roles, goals, and direction.',
-        your_result: 'You may feel unsettled when goals are unclear or shifting.',
+        your_result:
+          'You may feel unsettled when goals are unclear or shifting.',
         how_others_may_see_you: 'Needing reassurance or direction.',
         quick_tip: 'Ask clarifying questions at the start of new tasks.',
       },
-      'Medium': {
+      Medium: {
         definition: 'Understanding roles, goals, and direction.',
-        your_result: 'You do well with clear expectations but may feel uneasy in ambiguity.',
-        how_others_may_see_you: 'Reliable when things are structured, occasionally uncertain in change.',
+        your_result:
+          'You do well with clear expectations but may feel uneasy in ambiguity.',
+        how_others_may_see_you:
+          'Reliable when things are structured, occasionally uncertain in change.',
         quick_tip: 'Break unclear goals into smaller, actionable steps.',
       },
-      'High': {
+      High: {
         definition: 'Understanding roles, goals, and direction.',
-        your_result: 'You adjust well to changing goals and remain confident in uncertainty.',
+        your_result:
+          'You adjust well to changing goals and remain confident in uncertainty.',
         how_others_may_see_you: 'Dependable, proactive, and adaptable.',
         quick_tip: 'Help others by modeling calm in ambiguous situations.',
       },
     },
     'Respect & Inclusion': {
-      'Low': {
+      Low: {
         definition: 'Valuing differences and fostering belonging.',
         your_result: 'You may overlook perspectives different from your own.',
         how_others_may_see_you: 'Closed off or selective in relationships.',
-        quick_tip: 'Intentionally ask for input from someone different than you.',
+        quick_tip:
+          'Intentionally ask for input from someone different than you.',
       },
-      'Medium': {
+      Medium: {
         definition: 'Valuing differences and fostering belonging.',
-        your_result: 'You generally respect others but may not always ensure inclusion.',
-        how_others_may_see_you: 'Approachable, but sometimes unaware of quieter voices.',
+        your_result:
+          'You generally respect others but may not always ensure inclusion.',
+        how_others_may_see_you:
+          'Approachable, but sometimes unaware of quieter voices.',
         quick_tip: 'Pause to ensure everyone has had a chance to contribute.',
       },
-      'High': {
+      High: {
         definition: 'Valuing differences and fostering belonging.',
-        your_result: 'You actively welcome diverse perspectives and create belonging.',
+        your_result:
+          'You actively welcome diverse perspectives and create belonging.',
         how_others_may_see_you: 'Inclusive, approachable, and trustworthy.',
         quick_tip: 'Continue modeling inclusion by inviting others to share.',
       },
     },
     'Support & Belonging': {
-      'Low': {
+      Low: {
         definition: 'Valuing differences and fostering belonging.',
         your_result: 'You may overlook perspectives different from your own.',
         how_others_may_see_you: 'Closed off or selective in relationships.',
-        quick_tip: 'Intentionally ask for input from someone different than you.',
+        quick_tip:
+          'Intentionally ask for input from someone different than you.',
       },
-      'Medium': {
+      Medium: {
         definition: 'Valuing differences and fostering belonging.',
-        your_result: 'You generally respect others but may not always ensure inclusion.',
-        how_others_may_see_you: 'Approachable, but sometimes unaware of quieter voices.',
+        your_result:
+          'You generally respect others but may not always ensure inclusion.',
+        how_others_may_see_you:
+          'Approachable, but sometimes unaware of quieter voices.',
         quick_tip: 'Pause to ensure everyone has had a chance to contribute.',
       },
-      'High': {
+      High: {
         definition: 'Valuing differences and fostering belonging.',
-        your_result: 'You actively welcome diverse perspectives and create belonging.',
+        your_result:
+          'You actively welcome diverse perspectives and create belonging.',
         how_others_may_see_you: 'Inclusive, approachable, and trustworthy.',
         quick_tip: 'Continue modeling inclusion by inviting others to share.',
       },
     },
     'Feedback & Growth': {
-      'Low': {
+      Low: {
         definition: 'Openness to feedback and learning from mistakes.',
         your_result: 'You may resist or take feedback personally.',
         how_others_may_see_you: 'Sensitive or defensive.',
-        quick_tip: 'Reframe feedback as information about the task, not yourself.',
+        quick_tip:
+          'Reframe feedback as information about the task, not yourself.',
       },
-      'Medium': {
+      Medium: {
         definition: 'Openness to feedback and learning from mistakes.',
-        your_result: 'You are generally open but may feel uneasy with critique.',
-        how_others_may_see_you: 'Coachable and adaptable, but occasionally sensitive.',
+        your_result:
+          'You are generally open but may feel uneasy with critique.',
+        how_others_may_see_you:
+          'Coachable and adaptable, but occasionally sensitive.',
         quick_tip: 'Ask clarifying questions to better understand feedback.',
       },
-      'High': {
+      High: {
         definition: 'Openness to feedback and learning from mistakes.',
         your_result: 'You embrace feedback as an opportunity to improve.',
         how_others_may_see_you: 'Adaptable, reflective, and growth-oriented.',
@@ -953,19 +1132,22 @@ export class RQResilienceService {
       },
     },
     'Growth Mindset & Learning': {
-      'Low': {
+      Low: {
         definition: 'Openness to feedback and learning from mistakes.',
         your_result: 'You may resist or take feedback personally.',
         how_others_may_see_you: 'Sensitive or defensive.',
-        quick_tip: 'Reframe feedback as information about the task, not yourself.',
+        quick_tip:
+          'Reframe feedback as information about the task, not yourself.',
       },
-      'Medium': {
+      Medium: {
         definition: 'Openness to feedback and learning from mistakes.',
-        your_result: 'You are generally open but may feel uneasy with critique.',
-        how_others_may_see_you: 'Coachable and adaptable, but occasionally sensitive.',
+        your_result:
+          'You are generally open but may feel uneasy with critique.',
+        how_others_may_see_you:
+          'Coachable and adaptable, but occasionally sensitive.',
         quick_tip: 'Ask clarifying questions to better understand feedback.',
       },
-      'High': {
+      High: {
         definition: 'Openness to feedback and learning from mistakes.',
         your_result: 'You embrace feedback as an opportunity to improve.',
         how_others_may_see_you: 'Adaptable, reflective, and growth-oriented.',
@@ -973,19 +1155,20 @@ export class RQResilienceService {
       },
     },
     'Trust & Accountability': {
-      'Low': {
+      Low: {
         definition: 'Reliability and follow-through in relationships.',
         your_result: 'You may struggle to follow through under stress.',
         how_others_may_see_you: 'Inconsistent or unreliable.',
         quick_tip: 'Use reminders or check-ins to reinforce commitments.',
       },
-      'Medium': {
+      Medium: {
         definition: 'Reliability and follow-through in relationships.',
-        your_result: 'You try to be dependable but sometimes slip in consistency.',
+        your_result:
+          'You try to be dependable but sometimes slip in consistency.',
         how_others_may_see_you: 'Well-intentioned but not always steady.',
         quick_tip: 'Communicate proactively when you cannot meet expectations.',
       },
-      'High': {
+      High: {
         definition: 'Reliability and follow-through in relationships.',
         your_result: 'You consistently follow through and own your outcomes.',
         how_others_may_see_you: 'Trustworthy, dependable, and accountable.',
@@ -993,101 +1176,120 @@ export class RQResilienceService {
       },
     },
     'Adaptability & Support': {
-      'Low': {
+      Low: {
         definition: 'Flexibility under pressure and willingness to seek help.',
-        your_result: 'Sudden change may feel overwhelming and asking for help feels difficult.',
+        your_result:
+          'Sudden change may feel overwhelming and asking for help feels difficult.',
         how_others_may_see_you: 'Rigid or resistant to change.',
         quick_tip: 'Practice small daily changes to build flexibility.',
       },
-      'Medium': {
+      Medium: {
         definition: 'Flexibility under pressure and willingness to seek help.',
-        your_result: 'You adapt fairly well but take time when change is sudden.',
+        your_result:
+          'You adapt fairly well but take time when change is sudden.',
         how_others_may_see_you: 'Flexible, though occasionally hesitant.',
-        quick_tip: 'Identify one supportive person to lean on during transitions.',
+        quick_tip:
+          'Identify one supportive person to lean on during transitions.',
       },
-      'High': {
+      High: {
         definition: 'Flexibility under pressure and willingness to seek help.',
-        your_result: 'You handle change with agility and seek or offer support as needed.',
-        how_others_may_see_you: 'Resourceful, supportive, and steady under pressure.',
+        your_result:
+          'You handle change with agility and seek or offer support as needed.',
+        how_others_may_see_you:
+          'Resourceful, supportive, and steady under pressure.',
         quick_tip: 'Share strategies that help you adjust quickly.',
       },
     },
     'Meaning & Motivation': {
-      'Low': {
+      Low: {
         definition: 'Connection to purpose, values, and personal drive.',
-        your_result: 'You may struggle to see meaning in daily tasks, leading to dips in motivation.',
+        your_result:
+          'You may struggle to see meaning in daily tasks, leading to dips in motivation.',
         how_others_may_see_you: 'Disengaged or uncertain about direction.',
         quick_tip: 'Reflect on why your efforts matter to your future.',
       },
-      'Medium': {
+      Medium: {
         definition: 'Connection to purpose, values, and personal drive.',
-        your_result: 'You find purpose at times but can lose drive under stress.',
-        how_others_may_see_you: 'Committed, though not always consistent in energy.',
+        your_result:
+          'You find purpose at times but can lose drive under stress.',
+        how_others_may_see_you:
+          'Committed, though not always consistent in energy.',
         quick_tip: 'Link small tasks back to your bigger goals.',
       },
-      'High': {
+      High: {
         definition: 'Connection to purpose, values, and personal drive.',
-        your_result: 'You are energized by values and purpose, sustaining motivation even in challenges.',
+        your_result:
+          'You are energized by values and purpose, sustaining motivation even in challenges.',
         how_others_may_see_you: 'Passionate, inspiring, and committed.',
         quick_tip: 'Share your "why" to encourage others.',
       },
     },
     'Emotional Regulation': {
-      'Low': {
+      Low: {
         definition: 'Connection to purpose, values, and personal drive.',
-        your_result: 'You may struggle to see meaning in daily tasks, leading to dips in motivation.',
+        your_result:
+          'You may struggle to see meaning in daily tasks, leading to dips in motivation.',
         how_others_may_see_you: 'Disengaged or uncertain about direction.',
         quick_tip: 'Reflect on why your efforts matter to your future.',
       },
-      'Medium': {
+      Medium: {
         definition: 'Connection to purpose, values, and personal drive.',
-        your_result: 'You find purpose at times but can lose drive under stress.',
-        how_others_may_see_you: 'Committed, though not always consistent in energy.',
+        your_result:
+          'You find purpose at times but can lose drive under stress.',
+        how_others_may_see_you:
+          'Committed, though not always consistent in energy.',
         quick_tip: 'Link small tasks back to your bigger goals.',
       },
-      'High': {
+      High: {
         definition: 'Connection to purpose, values, and personal drive.',
-        your_result: 'You are energized by values and purpose, sustaining motivation even in challenges.',
+        your_result:
+          'You are energized by values and purpose, sustaining motivation even in challenges.',
         how_others_may_see_you: 'Passionate, inspiring, and committed.',
         quick_tip: 'Share your "why" to encourage others.',
       },
     },
     'Problem Solving & Confidence': {
-      'Low': {
+      Low: {
         definition: 'Constructive decision-making and persistence.',
-        your_result: 'You may second-guess yourself and avoid decisions under pressure.',
+        your_result:
+          'You may second-guess yourself and avoid decisions under pressure.',
         how_others_may_see_you: 'Hesitant or lacking confidence.',
         quick_tip: 'Break challenges into smaller steps to build momentum.',
       },
-      'Medium': {
+      Medium: {
         definition: 'Constructive decision-making and persistence.',
-        your_result: 'You solve problems effectively but sometimes hesitate in complex situations.',
+        your_result:
+          'You solve problems effectively but sometimes hesitate in complex situations.',
         how_others_may_see_you: 'Thoughtful, but occasionally cautious.',
         quick_tip: 'Build confidence by tracking decisions that worked well.',
       },
-      'High': {
+      High: {
         definition: 'Constructive decision-making and persistence.',
-        your_result: 'You approach problems with confidence and persist through obstacles.',
+        your_result:
+          'You approach problems with confidence and persist through obstacles.',
         how_others_may_see_you: 'Resourceful, steady, and solution-focused.',
         quick_tip: 'Teach others how you approach problem-solving.',
       },
     },
     'Problem-Solving & Initiative': {
-      'Low': {
+      Low: {
         definition: 'Constructive decision-making and persistence.',
-        your_result: 'You may second-guess yourself and avoid decisions under pressure.',
+        your_result:
+          'You may second-guess yourself and avoid decisions under pressure.',
         how_others_may_see_you: 'Hesitant or lacking confidence.',
         quick_tip: 'Break challenges into smaller steps to build momentum.',
       },
-      'Medium': {
+      Medium: {
         definition: 'Constructive decision-making and persistence.',
-        your_result: 'You solve problems effectively but sometimes hesitate in complex situations.',
+        your_result:
+          'You solve problems effectively but sometimes hesitate in complex situations.',
         how_others_may_see_you: 'Thoughtful, but occasionally cautious.',
         quick_tip: 'Build confidence by tracking decisions that worked well.',
       },
-      'High': {
+      High: {
         definition: 'Constructive decision-making and persistence.',
-        your_result: 'You approach problems with confidence and persist through obstacles.',
+        your_result:
+          'You approach problems with confidence and persist through obstacles.',
         how_others_may_see_you: 'Resourceful, steady, and solution-focused.',
         quick_tip: 'Teach others how you approach problem-solving.',
       },
@@ -1098,7 +1300,9 @@ export class RQResilienceService {
    * Map internal classification to user-facing classification
    * Low -> Low, Developing -> Medium, Strong -> High
    */
-  private mapClassificationToUserFacing(classification: 'Low' | 'Developing' | 'Strong'): 'Low' | 'Medium' | 'High' {
+  private mapClassificationToUserFacing(
+    classification: 'Low' | 'Developing' | 'Strong',
+  ): 'Low' | 'Medium' | 'High' {
     switch (classification) {
       case 'Low':
         return 'Low';
@@ -1123,15 +1327,16 @@ export class RQResilienceService {
     how_others_may_see_you: string;
     quick_tip: string;
   } | null {
-    const userFacingClassification = this.mapClassificationToUserFacing(classification);
+    const userFacingClassification =
+      this.mapClassificationToUserFacing(classification);
     const sectionDetails = this.CLASSIFICATION_DETAILS[sectionTitle];
-    
+
     if (!sectionDetails) {
       return null;
     }
 
     const classificationDetails = sectionDetails[userFacingClassification];
-    
+
     if (!classificationDetails) {
       return null;
     }
@@ -1147,26 +1352,32 @@ export class RQResilienceService {
     sections: RQAssessmentSection[],
     answers: RQAssessmentAnswer[],
   ): {
-    domainScores: Record<string, {
-      rawScore: number;
-      percentage: number;
-      classification: 'Low' | 'Developing' | 'Strong';
-      definition: string;
-      your_result?: string;
-      how_others_may_see_you?: string;
-      quick_tip?: string;
-    }>;
+    domainScores: Record<
+      string,
+      {
+        rawScore: number;
+        percentage: number;
+        classification: 'Low' | 'Developing' | 'Strong';
+        definition: string;
+        your_result?: string;
+        how_others_may_see_you?: string;
+        quick_tip?: string;
+      }
+    >;
     overallResilienceIndex: number;
   } {
-    const domainScores: Record<string, {
-      rawScore: number;
-      percentage: number;
-      classification: 'Low' | 'Developing' | 'Strong';
-      definition: string;
-      your_result?: string;
-      how_others_may_see_you?: string;
-      quick_tip?: string;
-    }> = {};
+    const domainScores: Record<
+      string,
+      {
+        rawScore: number;
+        percentage: number;
+        classification: 'Low' | 'Developing' | 'Strong';
+        definition: string;
+        your_result?: string;
+        how_others_may_see_you?: string;
+        quick_tip?: string;
+      }
+    > = {};
 
     // Calculate score for each domain (section)
     for (const section of sections) {
@@ -1181,12 +1392,15 @@ export class RQResilienceService {
       // Extract numeric values from answers, handling different question types
       const values: number[] = [];
       const questionScales: number[] = []; // Track max scale for each question
-      
+
       for (const answer of sectionAnswers) {
         let value: number;
         if (typeof answer.answerValue === 'number') {
           value = answer.answerValue;
-        } else if (typeof answer.answerValue === 'object' && answer.answerValue.value !== undefined) {
+        } else if (
+          typeof answer.answerValue === 'object' &&
+          answer.answerValue.value !== undefined
+        ) {
           value = Number(answer.answerValue.value);
         } else if (typeof answer.answerValue === 'string') {
           value = Number(answer.answerValue);
@@ -1195,7 +1409,9 @@ export class RQResilienceService {
         }
 
         // Find the question to determine scale and reverse scoring
-        const question = section.questions.find((q) => q.questionId === answer.questionId);
+        const question = section.questions.find(
+          (q) => q.questionId === answer.questionId,
+        );
         if (!question) {
           continue;
         }
@@ -1228,13 +1444,15 @@ export class RQResilienceService {
       }
 
       // Calculate raw score (average)
-      const rawScore = values.reduce((sum, val) => sum + val, 0) / values.length;
+      const rawScore =
+        values.reduce((sum, val) => sum + val, 0) / values.length;
 
       // Use the most common scale value for percentage calculation
       // If all questions have the same scale, use that; otherwise use average
-      const maxScaleValue = questionScales.length > 0 
-        ? Math.max(...questionScales) // Use max scale if mixed, or just the scale if all same
-        : 5; // Fallback default
+      const maxScaleValue =
+        questionScales.length > 0
+          ? Math.max(...questionScales) // Use max scale if mixed, or just the scale if all same
+          : 5; // Fallback default
 
       // Calculate percentage: (Raw Score ÷ maxScaleValue) × 100
       const percentage = (rawScore / maxScaleValue) * 100;
@@ -1250,10 +1468,14 @@ export class RQResilienceService {
       }
 
       // Get definition for this section, fallback to section description if not in mapping
-      const definition = this.SECTION_DEFINITIONS[section.title] || section.description || '';
+      const definition =
+        this.SECTION_DEFINITIONS[section.title] || section.description || '';
 
       // Get classification details (your_result, how_others_may_see_you, quick_tip)
-      const classificationDetails = this.getClassificationDetails(section.title, classification);
+      const classificationDetails = this.getClassificationDetails(
+        section.title,
+        classification,
+      );
 
       domainScores[section.title] = {
         rawScore: Math.round(rawScore * 100) / 100, // Round to 2 decimal places
@@ -1283,21 +1505,28 @@ export class RQResilienceService {
     responseId: string,
     userId: string,
   ): Promise<{
-    domainScores: Record<string, {
-      rawScore: number;
-      percentage: number;
-      classification: 'Low' | 'Developing' | 'Strong';
-      definition: string;
-      your_result?: string;
-      how_others_may_see_you?: string;
-      quick_tip?: string;
-    }>;
+    domainScores: Record<
+      string,
+      {
+        rawScore: number;
+        percentage: number;
+        classification: 'Low' | 'Developing' | 'Strong';
+        definition: string;
+        your_result?: string;
+        how_others_may_see_you?: string;
+        quick_tip?: string;
+      }
+    >;
     overallResilienceIndex: number;
   }> {
     try {
       const response = await this.responseRepository.findOne({
         where: { responseId, userId },
-        relations: ['assessment', 'assessment.sections', 'assessment.sections.questions'],
+        relations: [
+          'assessment',
+          'assessment.sections',
+          'assessment.sections.questions',
+        ],
       });
 
       if (!response) {
@@ -1310,7 +1539,9 @@ export class RQResilienceService {
 
       // Validate career stage is set
       if (!response.careerStage) {
-        throw new BadRequestException('Career stage must be selected before submission');
+        throw new BadRequestException(
+          'Career stage must be selected before submission',
+        );
       }
 
       // Get all answers for this response
@@ -1322,7 +1553,9 @@ export class RQResilienceService {
       for (const section of response.assessment.sections) {
         for (const question of section.questions) {
           if (question.isRequired) {
-            const hasAnswer = answers.some((a) => a.questionId === question.questionId);
+            const hasAnswer = answers.some(
+              (a) => a.questionId === question.questionId,
+            );
             if (!hasAnswer) {
               throw new BadRequestException(
                 `Required question "${question.questionText}" is not answered`,
@@ -1353,10 +1586,16 @@ export class RQResilienceService {
         overallResilienceIndex,
       };
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      this.logger.error(`Failed to submit assessment: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to submit assessment: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to submit assessment');
     }
   }
@@ -1392,10 +1631,15 @@ export class RQResilienceService {
         definition: string;
       }> = [];
 
-      if (response.domainScores && response.status === RQResponseStatus.COMPLETED) {
+      if (
+        response.domainScores &&
+        response.status === RQResponseStatus.COMPLETED
+      ) {
         // Get sections sorted by order
-        const sortedSections = response.assessment.sections.sort((a, b) => a.order - b.order);
-        
+        const sortedSections = response.assessment.sections.sort(
+          (a, b) => a.order - b.order,
+        );
+
         // Build section scores array with section metadata
         for (const section of sortedSections) {
           const domainScore = response.domainScores[section.title];
@@ -1422,7 +1666,10 @@ export class RQResilienceService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      this.logger.error(`Failed to fetch response: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to fetch response: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to fetch response');
     }
   }
@@ -1484,17 +1731,25 @@ export class RQResilienceService {
     // Check organization-based access (direct user organization membership)
     const organizationIds = TenantFilterUtils.getUserOrganizationIds(user);
     if (organizationIds.length > 0) {
-      const validOrgIds = organizationIds.filter(id => id != null);
-      
+      const validOrgIds = organizationIds.filter((id) => id != null);
+
       // Check single organizationId
-      if (assessment.organizationId && validOrgIds.includes(assessment.organizationId)) {
+      if (
+        assessment.organizationId &&
+        validOrgIds.includes(assessment.organizationId)
+      ) {
         return true;
       }
 
       // Check many-to-many organization assignments
-      if (assessment.assessmentOrganizations && assessment.assessmentOrganizations.length > 0) {
-        const assessmentOrgIds = assessment.assessmentOrganizations.map(ao => ao.organizationId);
-        if (assessmentOrgIds.some(orgId => validOrgIds.includes(orgId))) {
+      if (
+        assessment.assessmentOrganizations &&
+        assessment.assessmentOrganizations.length > 0
+      ) {
+        const assessmentOrgIds = assessment.assessmentOrganizations.map(
+          (ao) => ao.organizationId,
+        );
+        if (assessmentOrgIds.some((orgId) => validOrgIds.includes(orgId))) {
           return true;
         }
       }
@@ -1506,7 +1761,10 @@ export class RQResilienceService {
         where: {
           userId,
           courseId: assessment.courseId,
-          enrollmentStatus: In([EnrollmentStatus.ENROLLED, EnrollmentStatus.COMPLETED]),
+          enrollmentStatus: In([
+            EnrollmentStatus.ENROLLED,
+            EnrollmentStatus.COMPLETED,
+          ]),
         },
       });
       if (enrollment) {
@@ -1519,25 +1777,38 @@ export class RQResilienceService {
     const userEnrollments = await this.courseEnrollmentRepository.find({
       where: {
         userId,
-        enrollmentStatus: In([EnrollmentStatus.ENROLLED, EnrollmentStatus.COMPLETED]),
+        enrollmentStatus: In([
+          EnrollmentStatus.ENROLLED,
+          EnrollmentStatus.COMPLETED,
+        ]),
       },
       relations: ['course'],
     });
 
     const enrolledCourseOrgIds = userEnrollments
-      .map(e => e.course?.organizationId)
-      .filter(id => id != null);
+      .map((e) => e.course?.organizationId)
+      .filter((id) => id != null);
 
     if (enrolledCourseOrgIds.length > 0) {
       // Check if assessment is assigned to any of the organizations that the enrolled courses belong to
-      if (assessment.organizationId && enrolledCourseOrgIds.includes(assessment.organizationId)) {
+      if (
+        assessment.organizationId &&
+        enrolledCourseOrgIds.includes(assessment.organizationId)
+      ) {
         return true;
       }
 
       // Check many-to-many organization assignments
-      if (assessment.assessmentOrganizations && assessment.assessmentOrganizations.length > 0) {
-        const assessmentOrgIds = assessment.assessmentOrganizations.map(ao => ao.organizationId);
-        if (assessmentOrgIds.some(orgId => enrolledCourseOrgIds.includes(orgId))) {
+      if (
+        assessment.assessmentOrganizations &&
+        assessment.assessmentOrganizations.length > 0
+      ) {
+        const assessmentOrgIds = assessment.assessmentOrganizations.map(
+          (ao) => ao.organizationId,
+        );
+        if (
+          assessmentOrgIds.some((orgId) => enrolledCourseOrgIds.includes(orgId))
+        ) {
           return true;
         }
       }
@@ -1550,36 +1821,48 @@ export class RQResilienceService {
    * Get available assessments for learners (published assessments)
    * Filters by user's organization(s) or shows all if user is a superadmin
    */
-  async getAvailableAssessmentsForLearner(userId: string, user?: any): Promise<RQResilienceAssessment[]> {
+  async getAvailableAssessmentsForLearner(
+    userId: string,
+    user?: any,
+  ): Promise<RQResilienceAssessment[]> {
     try {
       const queryBuilder = this.assessmentRepository
         .createQueryBuilder('assessment')
         .leftJoinAndSelect('assessment.sections', 'sections')
-        .leftJoinAndSelect('assessment.assessmentOrganizations', 'assessmentOrganizations')
+        .leftJoinAndSelect(
+          'assessment.assessmentOrganizations',
+          'assessmentOrganizations',
+        )
         .leftJoinAndSelect('assessment.course', 'course')
-        .where('assessment.status = :status', { status: RQAssessmentStatus.PUBLISHED })
+        .where('assessment.status = :status', {
+          status: RQAssessmentStatus.PUBLISHED,
+        })
         .andWhere('assessment.isActive = :isActive', { isActive: true });
 
       // Apply organization-based tenant filtering (check both single orgId and many-to-many)
       // Learners see assessments from their organization(s) OR courses they're enrolled in, superadmins see all
       if (user) {
         if (!TenantFilterUtils.isSuperadmin(user)) {
-          const organizationIds = TenantFilterUtils.getUserOrganizationIds(user);
-          
+          const organizationIds =
+            TenantFilterUtils.getUserOrganizationIds(user);
+
           // Get courses the user is enrolled in (with their organization info)
           const userEnrollments = await this.courseEnrollmentRepository.find({
             where: {
               userId,
-              enrollmentStatus: In([EnrollmentStatus.ENROLLED, EnrollmentStatus.COMPLETED]),
+              enrollmentStatus: In([
+                EnrollmentStatus.ENROLLED,
+                EnrollmentStatus.COMPLETED,
+              ]),
             },
             relations: ['course'],
           });
-          const enrolledCourseIds = userEnrollments.map(e => e.courseId);
-          
+          const enrolledCourseIds = userEnrollments.map((e) => e.courseId);
+
           // Get organization IDs from enrolled courses (for cascading access)
           const enrolledCourseOrgIds = userEnrollments
-            .map(e => e.course?.organizationId)
-            .filter(id => id != null);
+            .map((e) => e.course?.organizationId)
+            .filter((id) => id != null);
 
           // Build conditions: organization match OR course enrollment match OR cascading organization match
           const conditions: string[] = [];
@@ -1587,10 +1870,10 @@ export class RQResilienceService {
 
           // Organization-based access (direct user organization membership)
           if (organizationIds.length > 0) {
-            const validOrgIds = organizationIds.filter(id => id != null);
+            const validOrgIds = organizationIds.filter((id) => id != null);
             if (validOrgIds.length > 0) {
               conditions.push(
-                '(assessment.organizationId IN (:...organizationIds) OR assessmentOrganizations.organizationId IN (:...organizationIds))'
+                '(assessment.organizationId IN (:...organizationIds) OR assessmentOrganizations.organizationId IN (:...organizationIds))',
               );
               params.organizationIds = validOrgIds;
             }
@@ -1607,7 +1890,7 @@ export class RQResilienceService {
           if (enrolledCourseOrgIds.length > 0) {
             const uniqueCourseOrgIds = [...new Set(enrolledCourseOrgIds)];
             conditions.push(
-              '(assessment.organizationId IN (:...courseOrgIds) OR assessmentOrganizations.organizationId IN (:...courseOrgIds))'
+              '(assessment.organizationId IN (:...courseOrgIds) OR assessmentOrganizations.organizationId IN (:...courseOrgIds))',
             );
             params.courseOrgIds = uniqueCourseOrgIds;
           }
@@ -1652,8 +1935,13 @@ export class RQResilienceService {
 
       return assessmentsWithStatus as any;
     } catch (error) {
-      this.logger.error(`Failed to get available assessments: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to get available assessments');
+      this.logger.error(
+        `Failed to get available assessments: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to get available assessments',
+      );
     }
   }
 
@@ -1661,7 +1949,11 @@ export class RQResilienceService {
    * Get assessment overview (for the "Begin" screen showing RQ model description)
    * Validates user has access to the assessment based on organization or course enrollment
    */
-  async getAssessmentOverview(assessmentId: string, userId: string, user?: any): Promise<{
+  async getAssessmentOverview(
+    assessmentId: string,
+    userId: string,
+    user?: any,
+  ): Promise<{
     assessmentId: string;
     title: string;
     overview: string;
@@ -1675,10 +1967,15 @@ export class RQResilienceService {
         .createQueryBuilder('assessment')
         .leftJoinAndSelect('assessment.sections', 'sections')
         .leftJoinAndSelect('sections.questions', 'questions')
-        .leftJoinAndSelect('assessment.assessmentOrganizations', 'assessmentOrganizations')
+        .leftJoinAndSelect(
+          'assessment.assessmentOrganizations',
+          'assessmentOrganizations',
+        )
         .leftJoinAndSelect('assessment.course', 'course')
         .where('assessment.assessmentId = :assessmentId', { assessmentId })
-        .andWhere('assessment.status = :status', { status: RQAssessmentStatus.PUBLISHED });
+        .andWhere('assessment.status = :status', {
+          status: RQAssessmentStatus.PUBLISHED,
+        });
 
       const assessment = await queryBuilder.getOne();
 
@@ -1687,7 +1984,11 @@ export class RQResilienceService {
       }
 
       // Check if user has access (organization or course enrollment)
-      const hasAccess = await this.hasAccessToAssessment(assessment, userId, user);
+      const hasAccess = await this.hasAccessToAssessment(
+        assessment,
+        userId,
+        user,
+      );
       if (!hasAccess) {
         throw new NotFoundException('Assessment not found');
       }
@@ -1710,8 +2011,13 @@ export class RQResilienceService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      this.logger.error(`Failed to get assessment overview: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to get assessment overview');
+      this.logger.error(
+        `Failed to get assessment overview: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to get assessment overview',
+      );
     }
   }
 
@@ -1766,23 +2072,31 @@ export class RQResilienceService {
       // Validate user has access to the assessment (organization or course enrollment)
       // Load assessment organizations if not already loaded
       if (!response.assessment.assessmentOrganizations) {
-        response.assessment.assessmentOrganizations = await this.assessmentOrganizationRepository.find({
-          where: { assessmentId: response.assessment.assessmentId },
-        });
+        response.assessment.assessmentOrganizations =
+          await this.assessmentOrganizationRepository.find({
+            where: { assessmentId: response.assessment.assessmentId },
+          });
       }
 
-      const hasAccess = await this.hasAccessToAssessment(response.assessment, userId, user);
+      const hasAccess = await this.hasAccessToAssessment(
+        response.assessment,
+        userId,
+        user,
+      );
       if (!hasAccess) {
         throw new NotFoundException('Response not found');
       }
 
       // Get all answers for this response and normalize answer values
-      const answersMap = new Map<string, { rawValue: any; normalizedValue: any }>();
-      
+      const answersMap = new Map<
+        string,
+        { rawValue: any; normalizedValue: any }
+      >();
+
       for (const answer of response.answers) {
         // Normalize answer value - extract numeric value if it's stored as an object
         let normalizedValue = answer.answerValue;
-        
+
         if (answer.answerValue !== null && answer.answerValue !== undefined) {
           if (typeof answer.answerValue === 'number') {
             normalizedValue = answer.answerValue;
@@ -1804,7 +2118,7 @@ export class RQResilienceService {
             normalizedValue = isNaN(parsed) ? answer.answerValue : parsed;
           }
         }
-        
+
         answersMap.set(answer.questionId, {
           rawValue: answer.answerValue,
           normalizedValue: normalizedValue,
@@ -1824,7 +2138,7 @@ export class RQResilienceService {
             .map((question) => {
               const answerData = answersMap.get(question.questionId);
               const hasAnswer = !!answerData;
-              
+
               return {
                 questionId: question.questionId,
                 questionText: question.questionText,
@@ -1857,8 +2171,13 @@ export class RQResilienceService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      this.logger.error(`Failed to get questions with progress: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to get questions with progress');
+      this.logger.error(
+        `Failed to get questions with progress: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to get questions with progress',
+      );
     }
   }
 
@@ -1875,7 +2194,7 @@ export class RQResilienceService {
       const response = await this.responseRepository.findOne({
         where: { responseId, userId },
         relations: [
-          'assessment', 
+          'assessment',
           'assessment.sections',
           'assessment.assessmentOrganizations',
         ],
@@ -1888,12 +2207,17 @@ export class RQResilienceService {
       // Validate user has access to the assessment (organization or course enrollment)
       // Load assessment organizations if not already loaded
       if (!response.assessment.assessmentOrganizations) {
-        response.assessment.assessmentOrganizations = await this.assessmentOrganizationRepository.find({
-          where: { assessmentId: response.assessment.assessmentId },
-        });
+        response.assessment.assessmentOrganizations =
+          await this.assessmentOrganizationRepository.find({
+            where: { assessmentId: response.assessment.assessmentId },
+          });
       }
 
-      const hasAccess = await this.hasAccessToAssessment(response.assessment, userId, user);
+      const hasAccess = await this.hasAccessToAssessment(
+        response.assessment,
+        userId,
+        user,
+      );
       if (!hasAccess) {
         throw new NotFoundException('Response not found');
       }
@@ -1925,11 +2249,12 @@ export class RQResilienceService {
             // For now, we'll provide placeholder values
             yourResult: `Your ${section.title} score of ${score.percentage}% indicates ${score.classification.toLowerCase()} resilience in this domain.`,
             howOthersMaySeeYou: `Others may perceive you as having ${score.classification.toLowerCase()} capabilities in ${section.title}.`,
-            quickTip: score.classification === 'Low'
-              ? `Focus on developing skills in ${section.title} to improve your resilience.`
-              : score.classification === 'Developing'
-              ? `Continue building on your strengths in ${section.title}.`
-              : `Maintain your strong performance in ${section.title}.`,
+            quickTip:
+              score.classification === 'Low'
+                ? `Focus on developing skills in ${section.title} to improve your resilience.`
+                : score.classification === 'Developing'
+                  ? `Continue building on your strengths in ${section.title}.`
+                  : `Maintain your strong performance in ${section.title}.`,
           });
           return acc;
         }, []);
@@ -1955,11 +2280,19 @@ export class RQResilienceService {
         submittedAt: response.submittedAt || response.createdAt,
       };
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      this.logger.error(`Failed to get assessment results: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to get assessment results');
+      this.logger.error(
+        `Failed to get assessment results: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to get assessment results',
+      );
     }
   }
 
@@ -1975,20 +2308,22 @@ export class RQResilienceService {
       await this.findAssessmentById(assessmentId, user);
 
       const { sections } = reorderSectionsDto;
-      
+
       // Update each section's order
       const updatedSections: RQAssessmentSection[] = [];
-      
+
       for (const sectionOrder of sections) {
         const section = await this.sectionRepository.findOne({
-          where: { 
+          where: {
             sectionId: sectionOrder.sectionId,
-            assessmentId 
+            assessmentId,
           },
         });
 
         if (!section) {
-          throw new NotFoundException(`Section with ID ${sectionOrder.sectionId} not found`);
+          throw new NotFoundException(
+            `Section with ID ${sectionOrder.sectionId} not found`,
+          );
         }
 
         section.order = sectionOrder.order;
@@ -2006,7 +2341,10 @@ export class RQResilienceService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      this.logger.error(`Failed to reorder sections: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to reorder sections: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to reorder sections');
     }
   }
@@ -2020,24 +2358,24 @@ export class RQResilienceService {
     userId: string,
     user?: any,
   ): Promise<{
-    domainScores: Record<string, {
-      rawScore: number;
-      percentage: number;
-      classification: 'Low' | 'Developing' | 'Strong';
-      definition: string;
-      your_result?: string;
-      how_others_may_see_you?: string;
-      quick_tip?: string;
-    }>;
+    domainScores: Record<
+      string,
+      {
+        rawScore: number;
+        percentage: number;
+        classification: 'Low' | 'Developing' | 'Strong';
+        definition: string;
+        your_result?: string;
+        how_others_may_see_you?: string;
+        quick_tip?: string;
+      }
+    >;
     overallResilienceIndex: number;
   }> {
     try {
       const response = await this.responseRepository.findOne({
         where: { responseId, userId },
-        relations: [
-          'assessment',
-          'assessment.assessmentOrganizations',
-        ],
+        relations: ['assessment', 'assessment.assessmentOrganizations'],
       });
 
       if (!response) {
@@ -2047,12 +2385,17 @@ export class RQResilienceService {
       // Validate user has access to the assessment (organization or course enrollment)
       // Load assessment organizations if not already loaded
       if (!response.assessment.assessmentOrganizations) {
-        response.assessment.assessmentOrganizations = await this.assessmentOrganizationRepository.find({
-          where: { assessmentId: response.assessment.assessmentId },
-        });
+        response.assessment.assessmentOrganizations =
+          await this.assessmentOrganizationRepository.find({
+            where: { assessmentId: response.assessment.assessmentId },
+          });
       }
 
-      const hasAccess = await this.hasAccessToAssessment(response.assessment, userId, user);
+      const hasAccess = await this.hasAccessToAssessment(
+        response.assessment,
+        userId,
+        user,
+      );
       if (!hasAccess) {
         throw new NotFoundException('Response not found');
       }
@@ -2067,19 +2410,24 @@ export class RQResilienceService {
 
       // Ensure definitions and classification details are included in domain scores
       // This handles cases where older submissions might not have all fields stored
-      const domainScoresWithDefinitions: Record<string, {
-        rawScore: number;
-        percentage: number;
-        classification: 'Low' | 'Developing' | 'Strong';
-        definition: string;
-        your_result?: string;
-        how_others_may_see_you?: string;
-        quick_tip?: string;
-      }> = {};
+      const domainScoresWithDefinitions: Record<
+        string,
+        {
+          rawScore: number;
+          percentage: number;
+          classification: 'Low' | 'Developing' | 'Strong';
+          definition: string;
+          your_result?: string;
+          how_others_may_see_you?: string;
+          quick_tip?: string;
+        }
+      > = {};
 
-      for (const [sectionTitle, score] of Object.entries(response.domainScores)) {
+      for (const [sectionTitle, score] of Object.entries(
+        response.domainScores,
+      )) {
         // Get classification details if not already stored
-        const classificationDetails = score.your_result 
+        const classificationDetails = score.your_result
           ? null // Already has details stored
           : this.getClassificationDetails(sectionTitle, score.classification);
 
@@ -2088,10 +2436,16 @@ export class RQResilienceService {
           percentage: score.percentage,
           classification: score.classification,
           // Use stored definition if available, otherwise get from classification details or mapping
-          definition: score.definition || classificationDetails?.definition || this.SECTION_DEFINITIONS[sectionTitle] || '',
+          definition:
+            score.definition ||
+            classificationDetails?.definition ||
+            this.SECTION_DEFINITIONS[sectionTitle] ||
+            '',
           // Use stored values if available, otherwise get from classification details
           your_result: score.your_result || classificationDetails?.your_result,
-          how_others_may_see_you: score.how_others_may_see_you || classificationDetails?.how_others_may_see_you,
+          how_others_may_see_you:
+            score.how_others_may_see_you ||
+            classificationDetails?.how_others_may_see_you,
           quick_tip: score.quick_tip || classificationDetails?.quick_tip,
         };
       }
@@ -2102,10 +2456,16 @@ export class RQResilienceService {
         overallResilienceIndex: Number(response.overallResilienceIndex),
       };
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
-      this.logger.error(`Failed to get assessment scores: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to get assessment scores: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to get assessment scores');
     }
   }
@@ -2158,12 +2518,17 @@ export class RQResilienceService {
 
       // Validate user has access to the assessment
       if (!response.assessment.assessmentOrganizations) {
-        response.assessment.assessmentOrganizations = await this.assessmentOrganizationRepository.find({
-          where: { assessmentId: response.assessment.assessmentId },
-        });
+        response.assessment.assessmentOrganizations =
+          await this.assessmentOrganizationRepository.find({
+            where: { assessmentId: response.assessment.assessmentId },
+          });
       }
 
-      const hasAccess = await this.hasAccessToAssessment(response.assessment, userId, user);
+      const hasAccess = await this.hasAccessToAssessment(
+        response.assessment,
+        userId,
+        user,
+      );
       if (!hasAccess) {
         throw new NotFoundException('Response not found');
       }
@@ -2172,7 +2537,7 @@ export class RQResilienceService {
       const answersMap = new Map<string, any>();
       for (const answer of response.answers) {
         let normalizedValue = answer.answerValue;
-        
+
         // Normalize answer value to extract the numeric/string value
         if (answer.answerValue !== null && answer.answerValue !== undefined) {
           if (typeof answer.answerValue === 'number') {
@@ -2190,7 +2555,7 @@ export class RQResilienceService {
             normalizedValue = isNaN(parsed) ? answer.answerValue : parsed;
           }
         }
-        
+
         answersMap.set(answer.questionId, normalizedValue);
       }
 
@@ -2203,7 +2568,9 @@ export class RQResilienceService {
           if (response.domainScores && response.domainScores[section.title]) {
             // Use the percentage as the score (0-100 scale)
             // Or you can use rawScore (0-5 scale). Based on the image, it looks like a decimal score
-            sectionScore = Math.round(response.domainScores[section.title].rawScore * 10) / 10;
+            sectionScore =
+              Math.round(response.domainScores[section.title].rawScore * 10) /
+              10;
           }
 
           const questions = section.questions
@@ -2232,16 +2599,22 @@ export class RQResilienceService {
         status: response.status,
         careerStage: response.careerStage,
         submittedAt: response.submittedAt,
-        overallResilienceIndex: response.overallResilienceIndex ? Number(response.overallResilienceIndex) : null,
+        overallResilienceIndex: response.overallResilienceIndex
+          ? Number(response.overallResilienceIndex)
+          : null,
         sections,
       };
     } catch (error) {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      this.logger.error(`Failed to get questions with answers: ${error.message}`, error.stack);
-      throw new InternalServerErrorException('Failed to get questions with answers');
+      this.logger.error(
+        `Failed to get questions with answers: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        'Failed to get questions with answers',
+      );
     }
   }
 }
-
