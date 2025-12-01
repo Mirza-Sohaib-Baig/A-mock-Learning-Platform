@@ -8,6 +8,7 @@ import { RQAssessmentAnswer } from './entities/rq-assessment-answer.entity';
 import { RQAssessmentOrganization } from './entities/rq-assessment-organization.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
+import { User } from '../users/entities/user.entity';
 import { RQResilienceService } from './services/rq-resilience.service';
 import { RQResilienceController } from './controllers/rq-resilience.controller';
 
@@ -22,6 +23,7 @@ import { RQResilienceController } from './controllers/rq-resilience.controller';
       RQAssessmentOrganization,
       Organization,
       CourseEnrollment,
+      User,
     ]),
   ],
   controllers: [RQResilienceController],

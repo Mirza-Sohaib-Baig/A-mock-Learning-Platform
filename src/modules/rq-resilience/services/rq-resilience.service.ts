@@ -20,6 +20,7 @@ import {
   CourseEnrollment,
   EnrollmentStatus,
 } from '../../courses/entities/course-enrollment.entity';
+import { User } from '../../users/entities/user.entity';
 import { CreateAssessmentDto } from '../dto/create-assessment.dto';
 import { UpdateAssessmentDto } from '../dto/update-assessment.dto';
 import { CreateSectionDto } from '../dto/create-section.dto';
@@ -60,6 +61,8 @@ export class RQResilienceService {
     private readonly organizationRepository: Repository<Organization>,
     @InjectRepository(CourseEnrollment)
     private readonly courseEnrollmentRepository: Repository<CourseEnrollment>,
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
   ) {}
 
   // ==================== Assessment CRUD ====================
@@ -2686,6 +2689,9 @@ export class RQResilienceService {
       );
       let htmlContent = await readFile(templatePath, 'utf-8');
 
+      // Replace student name/email in the header
+      htmlContent = await this.replaceStudentName(htmlContent, userId, user);
+
       // Generate dynamic HTML for all sections
       htmlContent = this.generateDynamicSections(htmlContent, questionsData);
 
@@ -3186,6 +3192,196 @@ export class RQResilienceService {
       "'": '&#039;',
     };
     return text.replace(/[&<>"']/g, (m) => map[m]);
+  }
+
+  /**
+   * Replace "Student Name" with actual student name or email
+   * Also fixes alignment to center
+   */
+  private async replaceStudentName(
+    htmlContent: string,
+    userId: string,
+    user?: any,
+  ): Promise<string> {
+    try {
+      // Get student name or email
+      let studentName = 'Student Name'; // Default fallback
+
+      // Try to get name from user object first
+      if (user && (user.firstName || user.lastName)) {
+        const firstName = user.firstName || '';
+        const lastName = user.lastName || '';
+        studentName = `${firstName} ${lastName}`.trim();
+      }
+
+      // If no name in user object, try to fetch from database
+      if ((!studentName || studentName === '') && userId) {
+        try {
+          const dbUser = await this.userRepository.findOne({
+            where: { userId },
+            select: ['firstName', 'lastName', 'email', 'username'],
+          });
+
+          if (dbUser) {
+            if (dbUser.firstName || dbUser.lastName) {
+              const firstName = dbUser.firstName || '';
+              const lastName = dbUser.lastName || '';
+              studentName = `${firstName} ${lastName}`.trim();
+            }
+
+            // If still no name, use email or username
+            if (!studentName || studentName === '') {
+              studentName = dbUser.email || dbUser.username || 'Student Name';
+            }
+          }
+        } catch (dbError) {
+          this.logger.warn(
+            `Could not fetch user from database: ${dbError.message}`,
+          );
+        }
+      }
+
+      // Final fallback: use email or username from user object
+      if ((!studentName || studentName === '') && user) {
+        studentName = user.email || user.username || 'Student Name';
+      }
+
+      this.logger.log(`Replacing student name with: ${studentName}`);
+
+      // Escape the name for HTML
+      const escapedName = this.escapeHtml(studentName);
+
+      // Replace the image9.png (blue button with "Student Name") with styled text
+      // Find the span containing image9.png and replace the entire structure
+      // The image is described as "A purple rectangle with white text"
+      // Try both the original path and base64 data URI format
+      let image9StartMarker = 'src="images/image9.png"';
+      let image9Index = htmlContent.indexOf(image9StartMarker);
+
+      // If not found, try base64 data URI format
+      if (image9Index === -1) {
+        image9StartMarker = 'src="data:image/png;base64';
+        image9Index = htmlContent.indexOf(image9StartMarker);
+        // Look for the alt text that identifies this image
+        if (image9Index !== -1) {
+          // Find the image with the specific alt text
+          const altTextIndex = htmlContent.indexOf(
+            'alt="A purple rectangle with white text',
+            image9Index - 500,
+          );
+          if (altTextIndex === -1 || altTextIndex > image9Index) {
+            // This might not be the right image, try finding by context
+            image9Index = -1;
+          }
+        }
+      }
+
+      if (image9Index !== -1) {
+        this.logger.log(
+          `Found image9.png at index: ${image9Index} with marker: ${image9StartMarker.substring(0, 30)}...`,
+        );
+
+        // Find the start of the span containing this image (look backwards from image position)
+        const spanStart = htmlContent.lastIndexOf('<span', image9Index);
+
+        // If we found a span, find its closing tag
+        if (spanStart !== -1) {
+          // Find the matching closing </span> tag
+          let spanEnd = htmlContent.indexOf('</span>', image9Index);
+          if (spanEnd !== -1) {
+            spanEnd += 7; // +7 for '</span>'
+
+            // Verify we have a valid span
+            if (spanEnd > spanStart) {
+              // Create styled button with blue background and white text, matching the original style
+              const styledButton = `<span style="display: inline-block; background-color: #4048c0; color: #ffffff; padding: 16px 32px; border-radius: 12px; font-weight: 700; font-size: 18pt; font-family: 'Aptos', sans-serif; text-align: center; white-space: nowrap; min-width: 200px; box-sizing: border-box;">${escapedName}</span>`;
+
+              // Replace the entire span
+              htmlContent =
+                htmlContent.substring(0, spanStart) +
+                styledButton +
+                htmlContent.substring(spanEnd);
+              this.logger.log(
+                `✅ Replaced image9.png button with styled text: "${studentName}". Span start: ${spanStart}, Span end: ${spanEnd}`,
+              );
+            } else {
+              this.logger.warn(
+                `Invalid span boundaries: start ${spanStart}, end ${spanEnd}`,
+              );
+            }
+          } else {
+            this.logger.warn(
+              `Could not find closing </span> tag for image9.png`,
+            );
+          }
+        } else {
+          this.logger.warn(`Could not find opening <span> tag for image9.png`);
+        }
+      } else {
+        this.logger.warn(
+          `Could not find image9.png in HTML template. Student name to use: "${studentName}"`,
+        );
+      }
+
+      // Also try to replace any remaining "Student Name" text that might be in button-like elements
+      // This is a fallback in case the image replacement didn't work or there's text-based "Student Name"
+      const studentNameTextPattern = /Student\s+Name/gi;
+      const matches = htmlContent.match(studentNameTextPattern);
+      if (matches && matches.length > 0) {
+        this.logger.log(
+          `Found ${matches.length} additional "Student Name" text occurrences to replace with: "${studentName}"`,
+        );
+        htmlContent = htmlContent.replace(studentNameTextPattern, escapedName);
+      }
+
+      // Also replace "Student Name" text in the header and remove the extra non-breaking spaces
+      // The template has: "Assessment Report for Student\n                    Name&nbsp;&nbsp;&nbsp;..."
+      // We want: "Assessment Report for [Name]"
+      const pattern1 = /(Assessment Report for )Student\s+Name(&nbsp;)+/gi;
+      htmlContent = htmlContent.replace(pattern1, `$1${escapedName} `);
+
+      // Also handle case where it's just "Student Name" with spaces (in case pattern1 doesn't match)
+      const pattern2 = /Student\s+Name(&nbsp;)+/gi;
+      htmlContent = htmlContent.replace(pattern2, `${escapedName} `);
+
+      // Fix alignment - ensure the paragraph with class c91 is centered
+      // Check if paragraph already has style attribute
+      if (htmlContent.includes('<p class="c91">')) {
+        // Add or update text-align: center
+        if (htmlContent.includes('<p class="c91" style=')) {
+          // Update existing style to include text-align: center
+          htmlContent = htmlContent.replace(
+            /<p class="c91" style="([^"]*)">/gi,
+            (match, existingStyle) => {
+              if (existingStyle.includes('text-align')) {
+                return match.replace(
+                  /text-align:\s*[^;]+;?/gi,
+                  'text-align: center;',
+                );
+              } else {
+                return `<p class="c91" style="${existingStyle} text-align: center;">`;
+              }
+            },
+          );
+        } else {
+          // Add style attribute with text-align: center
+          htmlContent = htmlContent.replace(
+            '<p class="c91">',
+            '<p class="c91" style="text-align: center;">',
+          );
+        }
+      }
+
+      this.logger.log(`Student name replaced successfully: ${studentName}`);
+      return htmlContent;
+    } catch (error: any) {
+      this.logger.error(
+        `Error replacing student name: ${error?.message || 'Unknown error'}`,
+      );
+      this.logger.error(`Error stack: ${error?.stack || 'No stack trace'}`);
+      // Return original HTML if replacement fails
+      return htmlContent;
+    }
   }
 
   /**
