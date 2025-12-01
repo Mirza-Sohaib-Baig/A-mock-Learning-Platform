@@ -2708,6 +2708,11 @@ export class RQResilienceService {
         );
       }
 
+      // Embed images as base64 data URIs
+      this.logger.log('Embedding images in HTML...');
+      htmlContent = await this.embedImagesAsBase64(htmlContent);
+      this.logger.log('Images embedded successfully');
+
       // Generate PDF using Puppeteer
       const puppeteer = require('puppeteer');
       const browser = await puppeteer.launch({
@@ -3181,6 +3186,94 @@ export class RQResilienceService {
       "'": '&#039;',
     };
     return text.replace(/[&<>"']/g, (m) => map[m]);
+  }
+
+  /**
+   * Embed images as base64 data URIs in HTML
+   * Replaces all src="images/imageX.png" with data URIs
+   */
+  private async embedImagesAsBase64(htmlContent: string): Promise<string> {
+    try {
+      const imagesDir = join(process.cwd(), 'src', 'assets', 'images');
+      this.logger.log(`Reading images from: ${imagesDir}`);
+
+      // Find all image references in the HTML
+      const imagePattern = /src="images\/(image\d+\.png)"/gi;
+      const imageMatches = [...htmlContent.matchAll(imagePattern)];
+
+      if (imageMatches.length === 0) {
+        this.logger.warn('No image references found in HTML');
+        return htmlContent;
+      }
+
+      this.logger.log(`Found ${imageMatches.length} image references`);
+
+      // Get unique image filenames
+      const uniqueImages = new Set<string>();
+      imageMatches.forEach((match) => {
+        if (match[1]) {
+          uniqueImages.add(match[1]);
+        }
+      });
+
+      this.logger.log(
+        `Unique images to load: ${Array.from(uniqueImages).join(', ')}`,
+      );
+
+      // Load all images as base64
+      const imageBase64Map: Record<string, string> = {};
+
+      for (const imageName of uniqueImages) {
+        try {
+          const imagePath = join(imagesDir, imageName);
+          this.logger.log(`Loading image: ${imagePath}`);
+
+          const imageBuffer = await readFile(imagePath);
+          const base64 = imageBuffer.toString('base64');
+          imageBase64Map[imageName] = `data:image/png;base64,${base64}`;
+
+          this.logger.log(
+            `Successfully loaded ${imageName} (${imageBuffer.length} bytes)`,
+          );
+        } catch (error) {
+          this.logger.error(
+            `Failed to load image ${imageName}: ${error.message}`,
+          );
+          this.logger.error(`Error stack: ${error.stack}`);
+          // Continue with other images even if one fails
+        }
+      }
+
+      // Replace all image src attributes with data URIs
+      let updatedHtml = htmlContent;
+      for (const [imageName, dataUri] of Object.entries(imageBase64Map)) {
+        const pattern = new RegExp(
+          `src="images/${imageName.replace('.', '\\.')}"`,
+          'gi',
+        );
+        updatedHtml = updatedHtml.replace(pattern, `src="${dataUri}"`);
+        this.logger.log(`Replaced ${imageName} with data URI`);
+      }
+
+      // Verify replacements
+      const remainingImages = updatedHtml.match(
+        /src="images\/image\d+\.png"/gi,
+      );
+      if (remainingImages && remainingImages.length > 0) {
+        this.logger.warn(
+          `Some images were not replaced: ${remainingImages.join(', ')}`,
+        );
+      } else {
+        this.logger.log('All images successfully replaced with data URIs');
+      }
+
+      return updatedHtml;
+    } catch (error) {
+      this.logger.error(`Error embedding images: ${error.message}`);
+      this.logger.error(`Error stack: ${error.stack}`);
+      // Return original HTML if image embedding fails
+      return htmlContent;
+    }
   }
 
   /**
