@@ -7,6 +7,8 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
+import { readFile } from 'fs/promises';
+import { join } from 'path';
 import { RQResilienceAssessment } from '../entities/rq-resilience-assessment.entity';
 import { RQAssessmentSection } from '../entities/rq-assessment-section.entity';
 import { RQAssessmentQuestion } from '../entities/rq-assessment-question.entity';
@@ -2242,6 +2244,335 @@ export class RQResilienceService {
       this.logger.error(`Failed to get questions with answers: ${error.message}`, error.stack);
       throw new InternalServerErrorException('Failed to get questions with answers');
     }
+  }
+
+  /**
+   * Generate PDF report for assessment response
+   */
+  async generatePDF(
+    responseId: string,
+    userId: string,
+    user?: any,
+  ): Promise<Buffer> {
+    try {
+      // Get questions with answers data
+      const questionsData = await this.getQuestionsWithProgress(responseId, userId, user);
+
+      // Read the HTML template
+      const templatePath = join(
+        process.cwd(),
+        'src',
+        'modules',
+        'rq-resilience',
+        'templates',
+        'ResilienceQuotient_RQ_ProfessionalReport_Exam.html',
+      );
+      let htmlContent = await readFile(templatePath, 'utf-8');
+
+      // Generate dynamic HTML for all sections
+      htmlContent = this.generateDynamicSections(htmlContent, questionsData);
+
+      // Generate PDF using Puppeteer
+      const puppeteer = require('puppeteer');
+      const browser = await puppeteer.launch({
+        headless: true,
+        args: ['--no-sandbox', '--disable-setuid-sandbox'],
+      });
+
+      try {
+        const page = await browser.newPage();
+        await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
+
+        const pdfBuffer = await page.pdf({
+          format: 'A4',
+          margin: { top: '20mm', right: '20mm', bottom: '20mm', left: '20mm' },
+          printBackground: true,
+          displayHeaderFooter: false,
+        });
+
+        return Buffer.from(pdfBuffer);
+      } finally {
+        await browser.close();
+      }
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      this.logger.error(`Failed to generate PDF: ${error.message}`, error.stack);
+      throw new InternalServerErrorException('Failed to generate PDF');
+    }
+  }
+
+  /**
+   * Generate dynamic HTML for all sections
+   * Replaces static table data with dynamic data from API for all sections
+   */
+  private generateDynamicSections(
+    htmlContent: string,
+    questionsData: {
+      sections: Array<{
+        sectionId: string;
+        title: string;
+        order: number;
+        questions: Array<{
+          questionText: string;
+          answerValue: any;
+        }>;
+      }>;
+    },
+  ): string {
+    // Process each section
+    questionsData.sections.forEach((section) => {
+      htmlContent = this.generateDynamicSectionTable(htmlContent, section);
+    });
+
+    return htmlContent;
+  }
+
+  /**
+   * Generate dynamic table for a single section
+   */
+  private generateDynamicSectionTable(
+    htmlContent: string,
+    section: {
+      sectionId: string;
+      title: string;
+      order: number;
+      questions: Array<{
+        questionText: string;
+        answerValue: any;
+      }>;
+    },
+  ): string {
+    // Calculate raw score (average of all answers)
+    const answeredQuestions = section.questions.filter((q) => q.answerValue !== null);
+    const rawScore =
+      answeredQuestions.length > 0
+        ? (
+            answeredQuestions.reduce((sum, q) => sum + Number(q.answerValue || 0), 0) /
+            answeredQuestions.length
+          ).toFixed(1)
+        : '0.0';
+
+    // Get CSS class mapping for this section
+    const sectionClasses = this.getSectionClasses(section.title);
+    if (!sectionClasses) {
+      this.logger.warn(`No CSS class mapping found for section: ${section.title}`);
+      return htmlContent;
+    }
+
+    // Generate table rows matching the exact HTML structure
+    let tableRows = '';
+    section.questions.forEach((question, index) => {
+      const answerValue = question.answerValue !== null ? question.answerValue : '';
+      
+      let rowClass: string;
+      let questionCellClass: string;
+      let answerCellClass: string;
+      
+      if (index === 0) {
+        // First row: special classes
+        rowClass = sectionClasses.firstRow.rowClass;
+        questionCellClass = sectionClasses.firstRow.questionCellClass;
+        answerCellClass = sectionClasses.firstRow.answerCellClass;
+      } else {
+        // Subsequent rows: alternating pattern
+        const rowPattern = sectionClasses.rowPattern || ['', 'c23', 'c10', 'c23', 'c10', 'c10', 'c23', 'c10', 'c23', 'c10'];
+        rowClass = rowPattern[index] || (index % 2 === 1 ? 'c23' : 'c10');
+        
+        // Cell classes: alternating with c19
+        // Pattern: even indices (2, 4, 6, 8) have c19 added
+        const hasC19 = (index % 2 === 0);
+        questionCellClass = hasC19 
+          ? `${sectionClasses.cellClasses.question} c19` 
+          : sectionClasses.cellClasses.question;
+        
+        // Answer cell: alternate between main and alternate class if available
+        // For Voice & Contribution: odd indices use c67, even indices use c16
+        let answerBase = sectionClasses.cellClasses.answer;
+        if (sectionClasses.cellClasses.answerAlternate) {
+          // Alternate: odd indices use main, even indices use alternate
+          answerBase = (index % 2 === 1) 
+            ? sectionClasses.cellClasses.answer 
+            : sectionClasses.cellClasses.answerAlternate;
+        }
+        answerCellClass = hasC19 
+          ? `${answerBase} c19` 
+          : answerBase;
+      }
+      
+      tableRows += `<tr class="${rowClass}"><td class="${questionCellClass}" colspan="1" rowspan="1"><p class="c6"><span class="c22">${index + 1}. ${this.escapeHtml(question.questionText)}</span></p></td><td class="${answerCellClass}" colspan="1" rowspan="1"><p class="c6"><span class="c15">${answerValue}</span></p></td></tr>`;
+    });
+
+    // Find and replace the table rows for this section
+    // Tables don't have tbody - rows are directly under table
+    // Match section title and replace table content (skip header row, replace data rows)
+    // Handle both "&" and "&amp;" in titles
+    const titleVariations = [
+      section.title,
+      section.title.replace(/&/g, '&amp;'),
+      section.title.replace(/&amp;/g, '&'),
+    ];
+    
+    let replaced = false;
+    for (const title of titleVariations) {
+      // Pattern: section title paragraph, then table, then header row, then data rows until </table>
+      // Tables don't have tbody - rows are directly under table
+      // We need to replace all data rows (skip the first <tr> which is the header with "Question" and "Response")
+      const titlePattern = new RegExp(
+        `(<p class="c6"><span class="[^"]*">${this.escapeRegex(title)}</span>[^<]*</p>.*?<table class="c42">.*?<tr[^>]*>.*?Question.*?<\/tr>\\s*)(.*?)(<\/table>)`,
+        'is'
+      );
+      
+      if (titlePattern.test(htmlContent)) {
+        htmlContent = htmlContent.replace(titlePattern, `$1${tableRows}$3`);
+        replaced = true;
+        break;
+      }
+    }
+    
+    // Fallback: try with placeholder if it exists
+    if (!replaced) {
+      const placeholderPattern = /<!--\s*SECTION_TABLE_PLACEHOLDER\s*-->/;
+      // Find placeholder near the section title
+      const sectionTitleEscaped = this.escapeRegex(section.title);
+      const placeholderWithTitlePattern = new RegExp(
+        `(${sectionTitleEscaped}.*?<!--\\s*SECTION_TABLE_PLACEHOLDER\\s*--><table[^>]*>.*?<tr[^>]*>.*?Question.*?<\\/tr>\\s*)(.*?)(<\\/table>)`,
+        'is'
+      );
+      
+      if (placeholderWithTitlePattern.test(htmlContent)) {
+        htmlContent = htmlContent.replace(placeholderWithTitlePattern, `$1${tableRows}$3`);
+        replaced = true;
+      }
+    }
+
+    // Replace raw score for this section
+    const rawScorePattern = new RegExp(
+      `(${this.escapeRegex(section.title)}[^<]*Raw\\s*Score:\\s*<span class="[^"]*">)[\\d.]+(</span>)`,
+      'i'
+    );
+    if (rawScorePattern.test(htmlContent)) {
+      htmlContent = htmlContent.replace(rawScorePattern, `$1${rawScore}$2`);
+    } else {
+      // Fallback: simpler pattern
+      const simpleRawScorePattern = new RegExp(
+        `(${this.escapeRegex(section.title)}[^<]*Raw\\s*Score:\\s*)[\\d.]+`,
+        'i'
+      );
+      if (simpleRawScorePattern.test(htmlContent)) {
+        htmlContent = htmlContent.replace(simpleRawScorePattern, `$1${rawScore}`);
+      }
+    }
+
+    return htmlContent;
+  }
+
+  /**
+   * Get CSS class mapping for a section based on its title
+   */
+  private getSectionClasses(sectionTitle: string): {
+    firstRow: { rowClass: string; questionCellClass: string; answerCellClass: string };
+    cellClasses: { question: string; answer: string; answerAlternate?: string };
+    rowPattern?: string[];
+  } | null {
+    const titleLower = sectionTitle.toLowerCase();
+    
+    // Voice & Contribution
+    // Answer cells alternate: c67, c16, c67, c16, etc.
+    if (titleLower.includes('voice') && titleLower.includes('contribution')) {
+      return {
+        firstRow: { rowClass: 'c23', questionCellClass: 'c19 c104', answerCellClass: 'c19 c93' },
+        cellClasses: { question: 'c51', answer: 'c67', answerAlternate: 'c16' },
+        rowPattern: ['', 'c23', 'c23', 'c10', 'c23', 'c10', 'c10', 'c84', 'c10', 'c23', 'c10'],
+      };
+    }
+    
+    // Clarity & Expectations
+    if (titleLower.includes('clarity') && titleLower.includes('expectation')) {
+      return {
+        firstRow: { rowClass: 'c23', questionCellClass: 'c19 c61', answerCellClass: 'c19 c71' },
+        cellClasses: { question: 'c37', answer: 'c72' },
+        rowPattern: ['', 'c23', 'c10', 'c23', 'c10', 'c10', 'c23', 'c10', 'c23', 'c10'],
+      };
+    }
+    
+    // Respect & Inclusion
+    if (titleLower.includes('respect') && titleLower.includes('inclusion')) {
+      return {
+        firstRow: { rowClass: 'c23', questionCellClass: 'c19 c85', answerCellClass: 'c19 c76' },
+        cellClasses: { question: 'c24', answer: 'c38' },
+        rowPattern: ['', 'c23', 'c23', 'c10', 'c23', 'c10', 'c23', 'c10', 'c23', 'c10', 'c23'],
+      };
+    }
+    
+    // Feedback & Growth
+    if (titleLower.includes('feedback') && titleLower.includes('growth')) {
+      return {
+        firstRow: { rowClass: 'c23', questionCellClass: 'c19 c74', answerCellClass: 'c19 c80' },
+        cellClasses: { question: 'c50', answer: 'c46' },
+        rowPattern: ['', 'c23', 'c23', 'c10', 'c23', 'c10', 'c10', 'c23', 'c10', 'c23', 'c10', 'c23'],
+      };
+    }
+    
+    // Trust & Accountability
+    if (titleLower.includes('trust') && titleLower.includes('accountability')) {
+      return {
+        firstRow: { rowClass: 'c23', questionCellClass: 'c19 c101', answerCellClass: 'c19 c70' },
+        cellClasses: { question: 'c59', answer: 'c49' },
+        rowPattern: ['', 'c23', 'c23', 'c10', 'c23', 'c10', 'c23', 'c10', 'c23', 'c10', 'c23', 'c10'],
+      };
+    }
+    
+    // Adaptability & Support
+    if (titleLower.includes('adaptability') && titleLower.includes('support')) {
+      return {
+        firstRow: { rowClass: 'c23', questionCellClass: 'c19 c52', answerCellClass: 'c19 c65' },
+        cellClasses: { question: 'c32', answer: 'c14' },
+        rowPattern: ['', 'c23', 'c23', 'c10', 'c23', 'c10', 'c23', 'c10', 'c23', 'c10', 'c23', 'c10'],
+      };
+    }
+    
+    // Meaning & Motivation
+    if (titleLower.includes('meaning') && titleLower.includes('motivation')) {
+      return {
+        firstRow: { rowClass: 'c23', questionCellClass: 'c19 c88', answerCellClass: 'c19 c79' },
+        cellClasses: { question: 'c26', answer: 'c36' },
+        rowPattern: ['', 'c23', 'c23', 'c10', 'c23', 'c10', 'c10', 'c23', 'c10', 'c23', 'c10', 'c23'],
+      };
+    }
+    
+    // Problem Solving & Confidence
+    if (titleLower.includes('problem') && titleLower.includes('confidence')) {
+      return {
+        firstRow: { rowClass: 'c23', questionCellClass: 'c19 c82', answerCellClass: 'c19 c58' },
+        cellClasses: { question: 'c9', answer: 'c39' },
+        rowPattern: ['', 'c23', 'c23', 'c10', 'c23', 'c10', 'c23', 'c10', 'c23', 'c10', 'c23', 'c10'],
+      };
+    }
+    
+    return null;
+  }
+
+  /**
+   * Escape special regex characters
+   */
+  private escapeRegex(text: string): string {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  /**
+   * Escape HTML special characters
+   */
+  private escapeHtml(text: string): string {
+    const map: { [key: string]: string } = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#039;',
+    };
+    return text.replace(/[&<>"']/g, (m) => map[m]);
   }
 }
 

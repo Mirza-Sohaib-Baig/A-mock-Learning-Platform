@@ -11,8 +11,11 @@ import {
   Request,
   HttpCode,
   HttpStatus,
+  Res,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { Logger } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { Roles } from '../../../common/decorators/roles.decorator';
@@ -35,6 +38,8 @@ import { AssessmentResultsDto } from '../dto/assessment-results.dto';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @ApiBearerAuth()
 export class RQResilienceController {
+  private readonly logger = new Logger(RQResilienceController.name);
+
   constructor(private readonly rqResilienceService: RQResilienceService) {}
 
   // ==================== Assessment Endpoints ====================
@@ -400,6 +405,39 @@ export class RQResilienceController {
   @ApiResponse({ status: 404, description: 'Response not found' })
   async getQuestionsWithAnswers(@Param('responseId') responseId: string, @Request() req: any) {
     return this.rqResilienceService.getQuestionsWithAnswers(responseId, req.user.userId, req.user);
+  }
+
+  @Get('learner/responses/:responseId/pdf')
+  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Generate PDF report for assessment response' })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'PDF generated successfully',
+    headers: {
+      'Content-Type': { description: 'application/pdf' },
+      'Content-Disposition': { description: 'attachment; filename="rq-assessment-report.pdf"' },
+    },
+  })
+  @ApiResponse({ status: 404, description: 'Response not found' })
+  async generatePDF(@Param('responseId') responseId: string, @Request() req: any, @Res() res: Response) {
+    try {
+      const pdfBuffer = await this.rqResilienceService.generatePDF(responseId, req.user.userId, req.user);
+
+      res.set({
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="rq-assessment-report-${responseId}.pdf"`,
+        'Content-Length': pdfBuffer.length.toString(),
+      });
+
+      res.send(pdfBuffer);
+    } catch (error) {
+      this.logger.error(`Failed to generate PDF: ${error.message}`, error.stack);
+      res.status(500).json({
+        error: 'Failed to generate PDF',
+        message: error.message,
+      });
+    }
   }
 }
 
