@@ -579,12 +579,80 @@ export class CoursesService {
         actualFilePath.split('/').pop()?.replace('.json', '.mp4') ||
         'video.mp4';
 
+      // Validate that the file exists before generating signed URL
+      const fileExists = await this.spacesService.fileExists(bucketName, key);
+      if (!fileExists) {
+        this.logger.error(`Video file not found at key: ${key}`);
+        throw new Error(`Video file not found. Please ensure the file was uploaded successfully.`);
+      }
+
       // Generate presigned GET URL for MUX to pull from Spaces
       const signedUrl = await this.spacesService.getDownloadUrl(
         bucketName,
         key,
         3600,
       );
+
+      // Validate signed URL is accessible before sending to Mux
+      // Note: Signed URLs generated with GetObjectCommand may not support HEAD,
+      // so we try HEAD first, then fall back to GET with Range header
+      this.logger.log(`Validating signed URL accessibility for ${fileName}...`);
+      try {
+        let testResponse: Response;
+        let contentType: string | null;
+        let contentLength: string | null;
+
+        // Try HEAD first (more efficient)
+        testResponse = await fetch(signedUrl, { method: 'HEAD' });
+        
+        // If HEAD returns 403/405 (Method Not Allowed), fall back to GET with Range header
+        if (!testResponse.ok && (testResponse.status === 403 || testResponse.status === 405)) {
+          this.logger.log(
+            `HEAD request not supported (${testResponse.status}), trying GET with Range header...`,
+          );
+          testResponse = await fetch(signedUrl, {
+            method: 'GET',
+            headers: { Range: 'bytes=0-1023' }, // Fetch first 1KB only
+          });
+          contentType = testResponse.headers.get('content-type');
+          contentLength = testResponse.headers.get('content-length') ||
+            testResponse.headers.get('content-range')?.split('/')[1] ||
+            null;
+        } else {
+          // HEAD succeeded, use its headers
+          contentType = testResponse.headers.get('content-type');
+          contentLength = testResponse.headers.get('content-length');
+        }
+
+        if (!testResponse.ok && testResponse.status !== 206) {
+          // 206 is Partial Content, which is OK for Range requests
+          this.logger.error(
+            `Signed URL validation failed: ${testResponse.status} ${testResponse.statusText}`,
+          );
+          throw new Error(
+            `Signed URL is not accessible: ${testResponse.status} ${testResponse.statusText}`,
+          );
+        }
+
+        this.logger.log(
+          `Signed URL validated - Content-Type: ${contentType}, Content-Length: ${contentLength}`,
+        );
+
+        if (contentLength === '0') {
+          throw new Error('Video file appears to be empty');
+        }
+
+        if (!contentType?.startsWith('video/')) {
+          this.logger.warn(
+            `Warning: Content-Type is not video: ${contentType}`,
+          );
+        }
+      } catch (urlError) {
+        this.logger.error(`Failed to validate signed URL: ${urlError.message}`);
+        throw new Error(
+          `Cannot access video file: ${urlError.message}. Please ensure the file was uploaded correctly.`,
+        );
+      }
 
       try {
         const muxData = await this.muxService.createAssetFromUrl(

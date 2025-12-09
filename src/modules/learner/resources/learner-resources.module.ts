@@ -10,6 +10,7 @@ import { Category } from '../../categories/entities/category.entity';
 import { Attachment } from '../../attachments/entities/attachment.entity';
 import { AttachmentsModule } from '../../attachments/attachments.module';
 import { CourseProgress } from './entities/course-progress.entity';
+import { CoursesModule } from '../../courses/courses.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { CourseProgress } from './entities/course-progress.entity';
       CourseProgress,
     ]),
     AttachmentsModule,
+    CoursesModule, // Import to use SpacesService
   ],
   controllers: [LearnerResourcesController],
   providers: [LearnerResourcesService],
