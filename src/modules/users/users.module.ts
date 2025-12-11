@@ -32,6 +32,7 @@ import { CourseProgress } from '../learner/resources/entities/course-progress.en
 import { UserCourseInteraction } from '../learner/courses/entities/user-course-interaction.entity';
 import { ExamInstance } from '../exams/entities/exam-instance.entity';
 import { UserOrganization } from '../organizations/entities/user-organization.entity';
+import { Organization } from '../organizations/entities/organization.entity';
 
 @Module({
   imports: [
@@ -52,6 +53,7 @@ import { UserOrganization } from '../organizations/entities/user-organization.en
       UserCourseInteraction,
       ExamInstance,
       UserOrganization,
+      Organization,
     ]),
     AttachmentsModule,
   ],

@@ -198,21 +198,19 @@ export class CoursesService {
   async getCoursesForDropdown(
     user?: User,
   ): Promise<Array<{ courseId: string; title: string }>> {
-    const isSuperadmin = user ? UserFilterUtils.isSuperadmin(user) : false;
-    const userId = user?.userId;
-
     let queryBuilder = this.courseRepository
       .createQueryBuilder('course')
       .select(['course.courseId', 'course.title'])
       .orderBy('course.title', 'ASC');
 
-    // Apply user-based filtering
-    if (!isSuperadmin && userId) {
-      queryBuilder = UserFilterUtils.addCourseFilterToQueryBuilder(
+    // Apply organization-based filtering (same as /courses endpoint)
+    // This filters by course.organizationId matching user's organization,
+    // not by who created the course
+    if (user) {
+      TenantFilterUtils.getOrganizationQueryBuilderConditions(
         queryBuilder,
-        userId,
-        isSuperadmin,
-        'course',
+        user,
+        'course.organizationId',
       );
     }
 
