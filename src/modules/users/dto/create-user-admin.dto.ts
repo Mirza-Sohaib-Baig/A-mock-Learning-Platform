@@ -72,4 +72,13 @@ export class CreateUserAdminDto {
   @IsString()
   @IsIn(['free', 'core', 'advance'])
   assignedTier: string;
+
+  @ApiProperty({
+    example: '550e8400-e29b-41d4-a716-446655440000',
+    description: 'Organization ID to associate the user with (optional, for super admin use)',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  organizationId?: string;
 }
