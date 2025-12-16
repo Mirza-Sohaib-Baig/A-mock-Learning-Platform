@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
   InternalServerErrorException,
   Logger,
 } from '@nestjs/common';
@@ -74,6 +75,7 @@ export class RQResilienceService {
   ): Promise<RQResilienceAssessment> {
     try {
       // Get organization ID from user if they're an organization admin
+      // Organization assignment should be done via updateAssessment (superadmin only)
       let organizationId: string | null = null;
       if (user && !TenantFilterUtils.isSuperadmin(user)) {
         const organizationIds = TenantFilterUtils.getUserOrganizationIds(user);
@@ -325,32 +327,23 @@ export class RQResilienceService {
       }
 
       // Handle multiple organizations (organizationIds array)
+      // Only superadmin can assign/update organization assignments
       if (updateAssessmentDto.organizationIds !== undefined) {
-        // Validate all organizations exist and user has permission
+        if (!TenantFilterUtils.isSuperadmin(user)) {
+          throw new ForbiddenException(
+            'Only superadmin can assign or update RRI organization assignments',
+          );
+        }
+
+        // Validate all organizations exist
         const organizationIdsToAssign = Array.isArray(
           updateAssessmentDto.organizationIds,
         )
           ? updateAssessmentDto.organizationIds
           : [updateAssessmentDto.organizationIds];
 
-        // Remove duplicates
-        const uniqueOrgIds = [...new Set(organizationIdsToAssign)];
-
-        // Validate permissions
-        if (!TenantFilterUtils.isSuperadmin(user)) {
-          const userOrganizationIds =
-            TenantFilterUtils.getUserOrganizationIds(user);
-
-          // Check if user has access to all organizations
-          const invalidOrgs = uniqueOrgIds.filter(
-            (orgId) => !userOrganizationIds.includes(orgId),
-          );
-          if (invalidOrgs.length > 0) {
-            throw new BadRequestException(
-              `You can only assign assessments to your own organizations. Invalid: ${invalidOrgs.join(', ')}`,
-            );
-          }
-        }
+        // Remove duplicates and ensure they're strings
+        const uniqueOrgIds = [...new Set(organizationIdsToAssign)] as string[];
 
         // Validate all organizations exist
         const organizations = await this.organizationRepository.find({
@@ -404,27 +397,12 @@ export class RQResilienceService {
       }
 
       // Handle single organization (organizationId) for backward compatibility
+      // Only superadmin can assign/update organization assignments
       if (updateAssessmentDto.organizationId !== undefined) {
-        // Superadmins can assign to any organization
         if (!TenantFilterUtils.isSuperadmin(user)) {
-          const userOrganizationIds =
-            TenantFilterUtils.getUserOrganizationIds(user);
-
-          // If setting to null, only superadmins can do this
-          if (!updateAssessmentDto.organizationId) {
-            throw new BadRequestException(
-              'Only superadmins can remove organization assignment',
-            );
-          }
-
-          // Regular users can only assign to their own organization(s)
-          if (
-            !userOrganizationIds.includes(updateAssessmentDto.organizationId)
-          ) {
-            throw new BadRequestException(
-              'You can only assign assessments to your own organization',
-            );
-          }
+          throw new ForbiddenException(
+            'Only superadmin can assign or update RRI organization assignments',
+          );
         }
 
         // Validate organization exists

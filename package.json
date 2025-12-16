@@ -36,6 +36,7 @@
     "reset:db": "ts-node src/scripts/reset-and-seed-database.ts",
     "seed:events": "ts-node src/scripts/seed-events.ts",
     "seed:rq-assessment": "ts-node src/scripts/seed-rq-resilience-assessment.ts",
+    "seed:personas": "ts-node src/scripts/seed-personas.ts",
     "link:rq-to-course": "ts-node src/scripts/link-rq-assessment-to-course.ts",
     "gen:module": "ts-node src/scripts/generate-module.ts",
     "typeorm": "ts-node -r tsconfig-paths/register node_modules/typeorm/cli.js",

@@ -118,10 +118,30 @@ export class RolesService {
       search?: string;
       status?: boolean;
       name?: string;
+      systemRoles?: boolean;
     },
     currentUser?: any,
   ): Promise<{ items: RoleResponseDto[]; total: number }> {
-    const { page = 1, limit = 10, search = '', status, name } = params;
+    const { page = 1, limit = 10, search = '', status, name, systemRoles } = params;
+
+    // If system_roles flag is true, return only the 4 base system roles
+    if (systemRoles) {
+      const basePersonas = ['admin', 'instructor', 'coach', 'learner'];
+      const queryBuilder = this.roleRepository
+        .createQueryBuilder('role')
+        .leftJoinAndSelect('role.permissions', 'permissions')
+        .where('role.organizationId IS NULL')
+        .andWhere('role.persona IN (:...personas)', { personas: basePersonas })
+        .andWhere('role.isSystemRole = :isSystemRole', { isSystemRole: true })
+        .orderBy('role.name', 'ASC');
+
+      const roles = await queryBuilder.getMany();
+      const formattedRoles = roles.map((role) => this.formatRoleResponse(role));
+
+      return { items: formattedRoles, total: formattedRoles.length };
+    }
+
+    // Normal pagination flow
     const skip = (page - 1) * limit;
 
     const queryBuilder = this.roleRepository
@@ -134,10 +154,15 @@ export class RolesService {
 
       if (!isSuperadmin) {
         // Non-superadmin users can only see:
-        // 1. Global roles (organizationId = null)
+        // 1. Global roles (organizationId = null) EXCEPT superadmin
         // 2. Roles from their organization(s)
         const organizationIds =
           TenantFilterUtils.getUserOrganizationIds(currentUser);
+
+        // Exclude superadmin role from results
+        queryBuilder.andWhere('role.name != :superadminName', {
+          superadminName: 'superadmin',
+        });
 
         if (organizationIds.length > 0) {
           queryBuilder.andWhere(
@@ -145,14 +170,17 @@ export class RolesService {
             { organizationIds },
           );
         } else {
-          // User has no organizations, can only see global roles
+          // User has no organizations, can only see global roles (except superadmin)
           queryBuilder.andWhere('role.organizationId IS NULL');
         }
       }
       // Superadmin sees all roles (no filter)
     } else {
-      // No user context, only show global roles
+      // No user context, only show global roles (except superadmin)
       queryBuilder.andWhere('role.organizationId IS NULL');
+      queryBuilder.andWhere('role.name != :superadminName', {
+        superadminName: 'superadmin',
+      });
     }
 
     // Apply filters
@@ -192,11 +220,16 @@ export class RolesService {
       throw new NotFoundException(`Role with ID ${id} not found`);
     }
 
-    // Check organization access
+    // Check organization access and prevent non-superadmin from accessing superadmin role
     if (currentUser) {
       const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
 
       if (!isSuperadmin) {
+        // Non-superadmin users cannot access superadmin role
+        if (role.name === 'superadmin') {
+          throw new ForbiddenException('You do not have access to this role');
+        }
+
         // Non-superadmin users can only access:
         // 1. Global roles (organizationId = null)
         // 2. Roles from their organization(s)
@@ -210,8 +243,8 @@ export class RolesService {
         }
       }
     } else {
-      // No user context, only allow global roles
-      if (role.organizationId !== null) {
+      // No user context, only allow global roles (except superadmin)
+      if (role.name === 'superadmin' || role.organizationId !== null) {
         throw new ForbiddenException('You do not have access to this role');
       }
     }
@@ -241,11 +274,18 @@ export class RolesService {
       throw new NotFoundException(`Role with ID ${id} not found`);
     }
 
-    // Check organization access
+    // Check organization access and prevent non-superadmin from updating superadmin role
     if (currentUser) {
       const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
 
       if (!isSuperadmin) {
+        // Non-superadmin users cannot update superadmin role
+        if (role.name === 'superadmin') {
+          throw new ForbiddenException(
+            'You do not have access to update this role',
+          );
+        }
+
         // Non-superadmin users can only update:
         // 1. Global roles (organizationId = null) - only if they're system roles
         // 2. Roles from their organization(s)
@@ -344,11 +384,18 @@ export class RolesService {
       throw new NotFoundException(`Role with ID ${id} not found`);
     }
 
-    // Check organization access
+    // Check organization access and prevent non-superadmin from updating superadmin role
     if (currentUser) {
       const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
 
       if (!isSuperadmin) {
+        // Non-superadmin users cannot update superadmin role
+        if (role.name === 'superadmin') {
+          throw new ForbiddenException(
+            'You do not have access to update this role',
+          );
+        }
+
         // Non-superadmin users can only update:
         // 1. Global roles (organizationId = null) - only if they're not system roles
         // 2. Roles from their organization(s)
@@ -390,11 +437,18 @@ export class RolesService {
       throw new NotFoundException(`Role with ID ${id} not found`);
     }
 
-    // Check organization access
+    // Check organization access and prevent non-superadmin from deleting superadmin role
     if (currentUser) {
       const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
 
       if (!isSuperadmin) {
+        // Non-superadmin users cannot delete superadmin role
+        if (role.name === 'superadmin') {
+          throw new ForbiddenException(
+            'You cannot delete the superadmin role',
+          );
+        }
+
         // Non-superadmin users can only delete:
         // 1. Roles from their organization(s)
         // 2. Cannot delete global/system roles

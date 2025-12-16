@@ -95,12 +95,19 @@ export class RolesController {
     type: String,
     description: 'Filter by role name',
   })
+  @ApiQuery({
+    name: 'system_roles',
+    required: false,
+    type: Boolean,
+    description: 'If true, returns only the 4 base system roles (admin, instructor, coach, learner) with their permissions',
+  })
   async findAll(
     @Query('page') page = 1,
     @Query('limit') limit = 10,
     @Query('search') search = '',
     @Query('status') status?: string,
     @Query('name') name?: string,
+    @Query('system_roles') systemRoles?: string,
     @Request() req?: any,
   ): Promise<{ items: RoleResponseDto[]; total: number }> {
     return this.rolesService.findAll(
@@ -110,6 +117,7 @@ export class RolesController {
         search,
         status: status !== undefined ? status === 'true' : undefined,
         name,
+        systemRoles: systemRoles !== undefined ? systemRoles === 'true' : undefined,
       },
       req?.user,
     );

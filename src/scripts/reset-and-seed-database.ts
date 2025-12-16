@@ -20,6 +20,8 @@ import {
   AI_PERMISSIONS,
   EXAM_PERMISSIONS,
   DASHBOARD_PERMISSIONS,
+  REPORT_PERMISSIONS,
+  RRI_PERMISSIONS,
 } from '../common/constants/permissions.constants';
 
 const AppDataSource = new DataSource({
@@ -201,6 +203,25 @@ function parsePermissionName(permissionName: string): {
       };
       functionName = dashboardMap[action] || 'Dashboard';
       actionName = 'View';
+    } else if (module === 'report') {
+      moduleName = 'Report';
+      functionName = 'Reports';
+      const actionMap: Record<string, string> = {
+        view: 'View',
+        create: 'Create',
+        delete: 'Delete',
+      };
+      actionName = actionMap[action] || actionName;
+    } else if (module === 'rri') {
+      moduleName = 'RRI';
+      functionName = 'RRI';
+      const actionMap: Record<string, string> = {
+        assign: 'Assign',
+        update: 'Update',
+        view: 'View',
+        take: 'Take',
+      };
+      actionName = actionMap[action] || actionName;
     }
 
     return { module: moduleName, function: functionName, action: actionName };
@@ -325,6 +346,8 @@ async function resetAndSeedDatabase() {
     Object.values(DASHBOARD_PERMISSIONS).forEach((p) =>
       allPermissionNames.add(p),
     );
+    Object.values(REPORT_PERMISSIONS).forEach((p) => allPermissionNames.add(p));
+    Object.values(RRI_PERMISSIONS).forEach((p) => allPermissionNames.add(p));
 
     const uniquePermissionNames = Array.from(allPermissionNames).sort();
     console.log(
@@ -475,6 +498,13 @@ async function resetAndSeedDatabase() {
       EXAM_PERMISSIONS.EXAM_EDIT,
       EXAM_PERMISSIONS.EXAM_DELETE,
       EXAM_PERMISSIONS.EXAM_LIST,
+      // Reports
+      REPORT_PERMISSIONS.REPORT_VIEW,
+      REPORT_PERMISSIONS.REPORT_CREATE,
+      REPORT_PERMISSIONS.REPORT_DELETE,
+      // RRI (view and take for assigned organizations)
+      RRI_PERMISSIONS.RRI_VIEW,
+      RRI_PERMISSIONS.RRI_TAKE,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_ADMIN_VIEW,
     ]
@@ -667,6 +697,9 @@ async function resetAndSeedDatabase() {
       // Profile (own profile only)
       USER_PERMISSIONS.PROFILE_VIEW,
       USER_PERMISSIONS.PROFILE_EDIT,
+      // RRI (view and take for assigned organizations)
+      RRI_PERMISSIONS.RRI_VIEW,
+      RRI_PERMISSIONS.RRI_TAKE,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_LEARNER_VIEW,
     ]

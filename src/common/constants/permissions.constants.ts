@@ -167,6 +167,21 @@ export const DASHBOARD_PERMISSIONS = {
   DASHBOARD_LEARNER_VIEW: 'dashboard.learner.view',
 } as const;
 
+// Reports Module Permissions
+export const REPORT_PERMISSIONS = {
+  REPORT_VIEW: 'report.view',
+  REPORT_CREATE: 'report.create',
+  REPORT_DELETE: 'report.delete',
+} as const;
+
+// RRI Module Permissions
+export const RRI_PERMISSIONS = {
+  RRI_ASSIGN: 'rri.assign',
+  RRI_UPDATE: 'rri.update',
+  RRI_VIEW: 'rri.view',
+  RRI_TAKE: 'rri.take',
+} as const;
+
 // All permission constants combined
 export const PERMISSIONS = {
   ...SYSTEM_PERMISSIONS,
@@ -181,6 +196,8 @@ export const PERMISSIONS = {
   ...AI_PERMISSIONS,
   ...EXAM_PERMISSIONS,
   ...DASHBOARD_PERMISSIONS,
+  ...REPORT_PERMISSIONS,
+  ...RRI_PERMISSIONS,
 } as const;
 
 // Type for all permission names

@@ -13,9 +13,10 @@ import {
   COACHING_PERMISSIONS,
   ORGANIZATION_PERMISSIONS,
   RESOURCE_PERMISSIONS,
-  QUESTION_PERMISSIONS,
   EXAM_PERMISSIONS,
   DASHBOARD_PERMISSIONS,
+  REPORT_PERMISSIONS,
+  RRI_PERMISSIONS,
 } from '../common/constants/permissions.constants';
 
 const AppDataSource = new DataSource({
@@ -25,7 +26,7 @@ const AppDataSource = new DataSource({
   username: process.env.DB_USER,
   password: String(process.env.DB_PASSWORD || ''),
   database: process.env.DB_NAME,
-  entities: [Role, Permission],
+  entities: ['src/modules/**/entities/*.entity.ts'],
   synchronize: false,
   logging: false,
 });
@@ -83,7 +84,9 @@ async function seedPersonas() {
     }
 
     // Assign system.superadmin permission to superadmin role
-    const superadminPermission = permissionMap.get(SYSTEM_PERMISSIONS.SUPERADMIN);
+    const superadminPermission = permissionMap.get(
+      SYSTEM_PERMISSIONS.SUPERADMIN,
+    );
     if (superadminPermission) {
       superadminRole.permissions = [superadminPermission];
       await roleRepository.save(superadminRole);
@@ -102,7 +105,8 @@ async function seedPersonas() {
     if (!adminRole) {
       adminRole = roleRepository.create({
         name: 'admin',
-        description: 'Organizational administrator with full access within organization',
+        description:
+          'Organizational administrator with full access within organization',
         status: true,
         organizationId: null, // Global base persona
         persona: 'admin',
@@ -174,13 +178,21 @@ async function seedPersonas() {
       EXAM_PERMISSIONS.EXAM_EDIT,
       EXAM_PERMISSIONS.EXAM_DELETE,
       EXAM_PERMISSIONS.EXAM_LIST,
+      // Reports
+      REPORT_PERMISSIONS.REPORT_VIEW,
+      REPORT_PERMISSIONS.REPORT_CREATE,
+      REPORT_PERMISSIONS.REPORT_DELETE,
+      // RRI (view and take for assigned organizations)
+      RRI_PERMISSIONS.RRI_VIEW,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_ADMIN_VIEW,
-    ]);
+    ] as string[]);
 
     adminRole.permissions = adminPermissions;
     await roleRepository.save(adminRole);
-    console.log(`  ✅ Admin permissions assigned (${adminPermissions.length} permissions)`);
+    console.log(
+      `  ✅ Admin permissions assigned (${adminPermissions.length} permissions)`,
+    );
 
     // 3. Create Instructor Persona (Global, System Role)
     console.log('📚 Creating Instructor persona...');
@@ -192,7 +204,8 @@ async function seedPersonas() {
     if (!instructorRole) {
       instructorRole = roleRepository.create({
         name: 'instructor',
-        description: 'Course instructor with content and assessment management permissions',
+        description:
+          'Course instructor with content and assessment management permissions',
         status: true,
         organizationId: null,
         persona: 'instructor',
@@ -259,11 +272,13 @@ async function seedPersonas() {
       USER_PERMISSIONS.PROFILE_EDIT,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_INSTRUCTOR_VIEW,
-    ]);
+    ] as string[]);
 
     instructorRole.permissions = instructorPermissions;
     await roleRepository.save(instructorRole);
-    console.log(`  ✅ Instructor permissions assigned (${instructorPermissions.length} permissions)`);
+    console.log(
+      `  ✅ Instructor permissions assigned (${instructorPermissions.length} permissions)`,
+    );
 
     // 4. Create Coach Persona (Global, System Role)
     console.log('🎯 Creating Coach persona...');
@@ -275,7 +290,8 @@ async function seedPersonas() {
     if (!coachRole) {
       coachRole = roleRepository.create({
         name: 'coach',
-        description: 'Coach with learner support and progress tracking permissions',
+        description:
+          'Coach with learner support and progress tracking permissions',
         status: true,
         organizationId: null,
         persona: 'coach',
@@ -325,11 +341,13 @@ async function seedPersonas() {
       USER_PERMISSIONS.PROFILE_EDIT,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_COACH_VIEW,
-    ]);
+    ] as string[]);
 
     coachRole.permissions = coachPermissions;
     await roleRepository.save(coachRole);
-    console.log(`  ✅ Coach permissions assigned (${coachPermissions.length} permissions)`);
+    console.log(
+      `  ✅ Coach permissions assigned (${coachPermissions.length} permissions)`,
+    );
 
     // 5. Create Learner Persona (Global, System Role)
     console.log('🎓 Creating Learner persona...');
@@ -385,13 +403,18 @@ async function seedPersonas() {
       // Profile (own profile only)
       USER_PERMISSIONS.PROFILE_VIEW,
       USER_PERMISSIONS.PROFILE_EDIT,
+      // RRI (view and take for assigned organizations)
+      RRI_PERMISSIONS.RRI_VIEW,
+      RRI_PERMISSIONS.RRI_TAKE,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_LEARNER_VIEW,
-    ]);
+    ] as string[]);
 
     learnerRole.permissions = learnerPermissions;
     await roleRepository.save(learnerRole);
-    console.log(`  ✅ Learner permissions assigned (${learnerPermissions.length} permissions)`);
+    console.log(
+      `  ✅ Learner permissions assigned (${learnerPermissions.length} permissions)`,
+    );
 
     console.log('🎉 Persona seeding completed successfully!');
     console.log('\n📊 Summary:');
@@ -416,4 +439,3 @@ seedPersonas().catch((error) => {
   console.error('💥 Seed error:', error);
   process.exit(1);
 });
-
