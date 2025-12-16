@@ -23,9 +23,9 @@ import {
 } from '@nestjs/swagger';
 import { Logger } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../../common/guards/roles.guard';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { Role } from '../../../common/enums/role.enum';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
+import { USER_PERMISSIONS, COURSE_PERMISSIONS, ASSESSMENT_PERMISSIONS } from '../../../common/constants/permissions.constants';
 import { RQResilienceService } from '../services/rq-resilience.service';
 import { CreateAssessmentDto } from '../dto/create-assessment.dto';
 import { UpdateAssessmentDto } from '../dto/update-assessment.dto';
@@ -41,7 +41,7 @@ import { AssessmentResultsDto } from '../dto/assessment-results.dto';
 
 @ApiTags('RQ Resilience')
 @Controller('rq-resilience')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @ApiBearerAuth()
 export class RQResilienceController {
   private readonly logger = new Logger(RQResilienceController.name);
@@ -51,7 +51,7 @@ export class RQResilienceController {
   // ==================== Assessment Endpoints ====================
 
   @Post('assessments')
-  @Roles(Role.Admin)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_CREATE, USER_PERMISSIONS.ACCOUNT_EDIT)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new RQ resilience assessment' })
   @ApiResponse({ status: 201, description: 'Assessment created successfully' })
@@ -68,7 +68,7 @@ export class RQResilienceController {
   }
 
   @Get('assessments')
-  @Roles(Role.Admin, Role.Editor, Role.Instructor)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, COURSE_PERMISSIONS.ASSESSMENT_VIEW)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get all RQ resilience assessments' })
   @ApiQuery({
@@ -113,7 +113,7 @@ export class RQResilienceController {
   }
 
   @Get('assessments/:id')
-  @Roles(Role.Admin)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_EDIT, USER_PERMISSIONS.ACCOUNT_EDIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get a specific RQ resilience assessment' })
   @ApiResponse({
@@ -126,7 +126,7 @@ export class RQResilienceController {
   }
 
   @Patch('assessments/:id')
-  @Roles(Role.Admin)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_EDIT, USER_PERMISSIONS.ACCOUNT_EDIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Update an RQ resilience assessment' })
   @ApiResponse({ status: 200, description: 'Assessment updated successfully' })
@@ -148,7 +148,7 @@ export class RQResilienceController {
   }
 
   @Delete('assessments/:id')
-  @Roles(Role.Admin)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_EDIT, USER_PERMISSIONS.ACCOUNT_EDIT)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete an RQ resilience assessment' })
   @ApiResponse({ status: 204, description: 'Assessment deleted successfully' })
@@ -162,7 +162,7 @@ export class RQResilienceController {
   }
 
   @Post('assessments/:id/publish')
-  @Roles(Role.Admin)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_EDIT, USER_PERMISSIONS.ACCOUNT_EDIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Publish an RQ resilience assessment' })
   @ApiResponse({
@@ -176,7 +176,7 @@ export class RQResilienceController {
   }
 
   @Get('assessments/:id/preview')
-  @Roles(Role.Admin)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_EDIT, USER_PERMISSIONS.ACCOUNT_EDIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Preview an RQ resilience assessment' })
   @ApiResponse({
@@ -191,7 +191,7 @@ export class RQResilienceController {
   // ==================== Section Endpoints ====================
 
   @Post('assessments/:assessmentId/sections')
-  @Roles(Role.Admin)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_EDIT, USER_PERMISSIONS.ACCOUNT_EDIT)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Add a section to an assessment' })
   @ApiResponse({ status: 201, description: 'Section created successfully' })
@@ -209,7 +209,7 @@ export class RQResilienceController {
   }
 
   @Patch('sections/:sectionId')
-  @Roles(Role.Admin)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_EDIT, USER_PERMISSIONS.ACCOUNT_EDIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Update a section' })
   @ApiResponse({ status: 200, description: 'Section updated successfully' })
@@ -227,7 +227,7 @@ export class RQResilienceController {
   }
 
   @Delete('sections/:sectionId')
-  @Roles(Role.Admin)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_EDIT, USER_PERMISSIONS.ACCOUNT_EDIT)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a section' })
   @ApiResponse({ status: 204, description: 'Section deleted successfully' })
@@ -240,7 +240,7 @@ export class RQResilienceController {
   }
 
   @Patch('assessments/:assessmentId/sections/reorder')
-  @Roles(Role.Admin)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_EDIT, USER_PERMISSIONS.ACCOUNT_EDIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Reorder sections within an assessment' })
   @ApiResponse({ status: 200, description: 'Sections reordered successfully' })
@@ -260,7 +260,7 @@ export class RQResilienceController {
   // ==================== Question Endpoints ====================
 
   @Post('sections/:sectionId/questions')
-  @Roles(Role.Admin)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_EDIT, USER_PERMISSIONS.ACCOUNT_EDIT)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Add a question to a section' })
   @ApiResponse({ status: 201, description: 'Question created successfully' })
@@ -278,7 +278,7 @@ export class RQResilienceController {
   }
 
   @Patch('questions/:questionId')
-  @Roles(Role.Admin)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_EDIT, USER_PERMISSIONS.ACCOUNT_EDIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Update a question' })
   @ApiResponse({ status: 200, description: 'Question updated successfully' })
@@ -296,7 +296,7 @@ export class RQResilienceController {
   }
 
   @Delete('questions/:questionId')
-  @Roles(Role.Admin)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_EDIT, USER_PERMISSIONS.ACCOUNT_EDIT)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a question' })
   @ApiResponse({ status: 204, description: 'Question deleted successfully' })
@@ -309,7 +309,7 @@ export class RQResilienceController {
   }
 
   @Patch('sections/:sectionId/questions/reorder')
-  @Roles(Role.Admin)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_EDIT, USER_PERMISSIONS.ACCOUNT_EDIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Reorder questions within a section' })
   @ApiResponse({ status: 200, description: 'Questions reordered successfully' })
@@ -329,7 +329,7 @@ export class RQResilienceController {
   // ==================== Learner Response Endpoints ====================
 
   @Post('assessments/:assessmentId/start')
-  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Start an assessment (for learners)' })
   @ApiResponse({ status: 201, description: 'Assessment started successfully' })
@@ -346,7 +346,7 @@ export class RQResilienceController {
   }
 
   @Post('responses/:responseId/career-stage')
-  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Set career stage for an assessment response' })
   @ApiResponse({ status: 200, description: 'Career stage set successfully' })
@@ -368,7 +368,7 @@ export class RQResilienceController {
   }
 
   @Post('responses/:responseId/answers')
-  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Save answers to an assessment' })
   @ApiResponse({ status: 200, description: 'Answers saved successfully' })
@@ -388,7 +388,7 @@ export class RQResilienceController {
   }
 
   @Post('responses/:responseId/submit')
-  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Submit an assessment' })
   @ApiResponse({
@@ -411,7 +411,7 @@ export class RQResilienceController {
   }
 
   @Get('responses/:responseId')
-  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get a response with answers' })
   @ApiResponse({ status: 200, description: 'Response retrieved successfully' })
@@ -426,7 +426,7 @@ export class RQResilienceController {
   // ==================== Learner-Specific Endpoints ====================
 
   @Get('learner/assessments')
-  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
@@ -444,7 +444,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/assessments/:assessmentId/overview')
-  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get assessment overview (RQ model description)' })
   @ApiResponse({
@@ -464,7 +464,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/assessments/:assessmentId/response')
-  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
@@ -501,7 +501,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/responses/:responseId/questions')
-  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get questions with progress for learner' })
   @ApiResponse({ status: 200, description: 'Questions retrieved successfully' })
@@ -518,7 +518,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/responses/:responseId/results')
-  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get assessment results with domain breakdown' })
   @ApiResponse({
@@ -540,7 +540,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/responses/:responseId/scores')
-  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
@@ -561,7 +561,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/responses/:responseId/questions-with-answers')
-  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
@@ -584,11 +584,11 @@ export class RQResilienceController {
   }
 
   @Get('learner/responses/:responseId/pdf')
-  @Roles(Role.User, Role.Admin, Role.Learner, Role.Student)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Generate PDF report for assessment response' })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'PDF generated successfully',
     headers: {
       'Content-Type': { description: 'application/pdf' },

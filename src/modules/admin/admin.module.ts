@@ -10,6 +10,7 @@ import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
 import { ExamInstance } from '../exams/entities/exam-instance.entity';
 import { CourseQuizAttempt } from '../course-quizzes/entities/course-quiz-attempt.entity';
 import { UnifiedCourseProgress } from '../scorm-progress/entities/unified-course-progress.entity';
+import { RbacModule } from '../rbac/rbac.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { UnifiedCourseProgress } from '../scorm-progress/entities/unified-course
       CourseQuizAttempt,
       UnifiedCourseProgress,
     ]),
+    RbacModule,
   ],
   controllers: [AdminController],
   providers: [AdminService],

@@ -33,6 +33,7 @@
     "seed:admin": "ts-node src/scripts/seed-admin.ts",
     "seed:system": "ts-node src/scripts/seed-system.ts",
     "seed:profile-questions": "ts-node src/scripts/seed-profile-questions.ts",
+    "reset:db": "ts-node src/scripts/reset-and-seed-database.ts",
     "seed:events": "ts-node src/scripts/seed-events.ts",
     "seed:rq-assessment": "ts-node src/scripts/seed-rq-resilience-assessment.ts",
     "link:rq-to-course": "ts-node src/scripts/link-rq-assessment-to-course.ts",

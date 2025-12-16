@@ -21,6 +21,7 @@ import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
 import { Course } from '../courses/entities/course.entity';
 import { User } from '../users/entities/user.entity';
 import { ExamsModule } from '../exams/exams.module';
+import { RbacModule } from '../rbac/rbac.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { ExamsModule } from '../exams/exams.module';
       User,
     ]),
     ExamsModule,
+    RbacModule,
   ],
   controllers: [
     ScormProgressController,

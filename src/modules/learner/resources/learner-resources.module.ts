@@ -10,6 +10,7 @@ import { Category } from '../../categories/entities/category.entity';
 import { Attachment } from '../../attachments/entities/attachment.entity';
 import { AttachmentsModule } from '../../attachments/attachments.module';
 import { CourseProgress } from './entities/course-progress.entity';
+import { RbacModule } from '../../rbac/rbac.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { CourseProgress } from './entities/course-progress.entity';
       CourseProgress,
     ]),
     AttachmentsModule,
+    RbacModule,
   ],
   controllers: [LearnerResourcesController],
   providers: [LearnerResourcesService],

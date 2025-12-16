@@ -25,6 +25,7 @@ import { ProfileController } from './controllers/profile.controller';
 
 // Attachments module for resume uploads
 import { AttachmentsModule } from '../attachments/attachments.module';
+import { RbacModule } from '../rbac/rbac.module';
 
 // Additional entities for account data export and quick stats
 import { Course } from '../courses/entities/course.entity';
@@ -54,6 +55,7 @@ import { UserOrganization } from '../organizations/entities/user-organization.en
       UserOrganization,
     ]),
     AttachmentsModule,
+    RbacModule,
   ],
   controllers: [UsersController, ProfileController],
   providers: [

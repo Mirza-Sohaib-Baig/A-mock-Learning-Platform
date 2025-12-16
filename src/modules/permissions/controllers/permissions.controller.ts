@@ -19,9 +19,9 @@ import { CreatePermissionDto } from '../dto/create-permission.dto';
 import { UpdatePermissionDto } from '../dto/update-permission.dto';
 import { AvailablePermissionsResponseDto } from '../dto/permission-structure.dto';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../../common/guards/roles.guard';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { Role } from '../../../common/enums/role.enum';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
+import { USER_PERMISSIONS } from '../../../common/constants/permissions.constants';
 
 @ApiTags('Permissions')
 @Controller('permissions')
@@ -29,8 +29,8 @@ export class PermissionsController {
   constructor(private readonly permissionsService: PermissionsService) {}
 
   @Post()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ROLE_CREATE)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create a new permission' })
   @ApiResponse({ status: 201, description: 'Permission created successfully' })
@@ -65,8 +65,8 @@ export class PermissionsController {
   }
 
   @Patch(':id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ROLE_EDIT)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update a permission' })
   @ApiResponse({ status: 200, description: 'Permission updated successfully' })
@@ -76,8 +76,8 @@ export class PermissionsController {
   }
 
   @Delete(':id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ROLE_DELETE)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete a permission' })
   @ApiResponse({ status: 200, description: 'Permission deleted successfully' })

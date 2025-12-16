@@ -101,35 +101,22 @@ export class CreateRoleDto {
   permissionIds?: string[];
 
   @ApiProperty({
-    description: 'Module-based permissions object',
+    description: 'Module-based permissions object. Accepts any module structure.',
     example: {
       User: {
         Account: { Create: true, View: true, Edit: false },
         Roles: { Create: false, View: true, Edit: false },
+      },
+      Dashboard: {
+        Admin: { Create: false, View: true, Edit: false },
       },
     },
     required: false,
   })
   @IsObject()
   @IsOptional()
-  permissions?: {
-    User?: {
-      Account?: { Create?: boolean; View?: boolean; Edit?: boolean };
-      Roles?: { Create?: boolean; View?: boolean; Edit?: boolean };
-      Profile?: { Create?: boolean; View?: boolean; Edit?: boolean };
-      Courses?: { Create?: boolean; View?: boolean; Edit?: boolean };
-    };
-    Course?: {
-      Content?: { Create?: boolean; View?: boolean; Edit?: boolean };
-      Resources?: { Create?: boolean; View?: boolean; Edit?: boolean };
-      Assessment?: { Create?: boolean; View?: boolean; Edit?: boolean };
-      Grading?: { Create?: boolean; View?: boolean; Edit?: boolean };
-      Pricing?: { Create?: boolean; View?: boolean; Edit?: boolean };
-    };
-    Assessment?: {
-      Quizzes?: { Create?: boolean; View?: boolean; Edit?: boolean };
-      Assignments?: { Create?: boolean; View?: boolean; Edit?: boolean };
-      Practicum?: { Create?: boolean; View?: boolean; Edit?: boolean };
-    };
-  };
+  permissions?: Record<
+    string,
+    Record<string, { Create?: boolean; View?: boolean; Edit?: boolean }>
+  >;
 }

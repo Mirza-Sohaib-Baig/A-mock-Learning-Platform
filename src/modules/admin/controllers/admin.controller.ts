@@ -15,11 +15,15 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../../common/guards/roles.guard';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { SuperadminGuard } from '../../../common/guards/superadmin.guard';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { Role } from '../../../common/enums/role.enum';
+import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
 import { Superadmin } from '../../../common/decorators/superadmin.decorator';
+import {
+  USER_PERMISSIONS,
+  SYSTEM_PERMISSIONS,
+  DASHBOARD_PERMISSIONS,
+} from '../../../common/constants/permissions.constants';
 import { AdminService } from '../services/admin.service';
 import {
   AdminAnalyticsQueryDto,
@@ -29,13 +33,13 @@ import {
 
 @ApiTags('Admin')
 @Controller('admin')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @ApiBearerAuth()
 export class AdminController {
   constructor(private readonly adminService: AdminService) {}
 
   @Get('dashboard')
-  @Roles(Role.Admin)
+  @RequirePermissions(DASHBOARD_PERMISSIONS.DASHBOARD_ADMIN_VIEW)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get admin dashboard data',
@@ -49,7 +53,8 @@ export class AdminController {
   })
   @ApiResponse({
     status: HttpStatus.FORBIDDEN,
-    description: 'Insufficient permissions - Admin or SuperAdmin role required',
+    description:
+      'Insufficient permissions - dashboard.admin.view permission required',
   })
   @ApiResponse({
     status: HttpStatus.UNAUTHORIZED,
@@ -61,7 +66,10 @@ export class AdminController {
   }
 
   @Get('analytics/users')
-  @Roles(Role.Admin)
+  @RequirePermissions(
+    USER_PERMISSIONS.ACCOUNT_VIEW,
+    USER_PERMISSIONS.ACCOUNT_LIST,
+  )
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get detailed user analytics',
@@ -110,7 +118,10 @@ export class AdminController {
   }
 
   @Get('analytics/courses')
-  @Roles(Role.Admin)
+  @RequirePermissions(
+    USER_PERMISSIONS.ACCOUNT_VIEW,
+    USER_PERMISSIONS.ACCOUNT_LIST,
+  )
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get detailed course analytics',
@@ -159,7 +170,10 @@ export class AdminController {
   }
 
   @Get('analytics/exams')
-  @Roles(Role.Admin)
+  @RequirePermissions(
+    USER_PERMISSIONS.ACCOUNT_VIEW,
+    USER_PERMISSIONS.ACCOUNT_LIST,
+  )
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get detailed exam analytics',
@@ -208,7 +222,10 @@ export class AdminController {
   }
 
   @Get('stats/users')
-  @Roles(Role.Admin)
+  @RequirePermissions(
+    USER_PERMISSIONS.ACCOUNT_VIEW,
+    USER_PERMISSIONS.ACCOUNT_LIST,
+  )
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get user statistics only',
@@ -224,7 +241,10 @@ export class AdminController {
   }
 
   @Get('stats/courses')
-  @Roles(Role.Admin)
+  @RequirePermissions(
+    USER_PERMISSIONS.ACCOUNT_VIEW,
+    USER_PERMISSIONS.ACCOUNT_LIST,
+  )
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get course statistics only',
@@ -240,7 +260,10 @@ export class AdminController {
   }
 
   @Get('stats/exams')
-  @Roles(Role.Admin)
+  @RequirePermissions(
+    USER_PERMISSIONS.ACCOUNT_VIEW,
+    USER_PERMISSIONS.ACCOUNT_LIST,
+  )
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get exam statistics only',
@@ -256,7 +279,10 @@ export class AdminController {
   }
 
   @Get('stats/resources')
-  @Roles(Role.Admin)
+  @RequirePermissions(
+    USER_PERMISSIONS.ACCOUNT_VIEW,
+    USER_PERMISSIONS.ACCOUNT_LIST,
+  )
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get resource statistics only',
@@ -272,7 +298,10 @@ export class AdminController {
   }
 
   @Get('activity/recent')
-  @Roles(Role.Admin)
+  @RequirePermissions(
+    USER_PERMISSIONS.ACCOUNT_VIEW,
+    USER_PERMISSIONS.ACCOUNT_LIST,
+  )
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get recent activity only',
@@ -288,7 +317,10 @@ export class AdminController {
   }
 
   @Get('dashboard/course-popularity')
-  @Roles(Role.Admin)
+  @RequirePermissions(
+    USER_PERMISSIONS.ACCOUNT_VIEW,
+    USER_PERMISSIONS.ACCOUNT_LIST,
+  )
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get course popularity data with filtering' })
   @ApiResponse({

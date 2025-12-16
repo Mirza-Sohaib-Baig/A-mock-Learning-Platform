@@ -13,6 +13,7 @@ import { ExamAttempt } from './entities/exam-attempt.entity';
 import { CourseProgress } from '../learner/resources/entities/course-progress.entity';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
 import { QuestionLibraryModule } from '../question-library/question-library.module';
+import { RbacModule } from '../rbac/rbac.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { QuestionLibraryModule } from '../question-library/question-library.modu
       CourseEnrollment,
     ]),
     QuestionLibraryModule,
+    RbacModule,
   ],
   controllers: [ExamsController, QuestionCategoriesController],
   providers: [ExamsService],

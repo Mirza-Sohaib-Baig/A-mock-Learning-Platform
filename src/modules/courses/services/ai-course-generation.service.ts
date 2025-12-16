@@ -525,24 +525,24 @@ export class AiCourseGenerationService {
       throw new BadRequestException('Authentication required');
     }
 
-    // Check if user is admin or superadmin (they have access to everything)
-    const isAdmin =
-      user?.roles?.includes('admin') ||
-      user?.roles?.includes('Admin') ||
-      user?.roles?.includes('editor') ||
-      user?.roles?.includes('Editor');
+    // Check permissions instead of role names
+    const userPermissions = user?.permissions || [];
+    const permissionsSet =
+      userPermissions instanceof Set
+        ? userPermissions
+        : new Set(userPermissions);
 
-    const isSuperadmin = user?.roles?.some((role: any) => {
-      if (typeof role === 'string') {
-        return role === 'superadmin' || role === 'Superadmin';
-      } else if (role && typeof role === 'object' && 'name' in role) {
-        return role.name === 'superadmin' || role.name === 'Superadmin';
-      }
-      return false;
-    });
+    // Check for superadmin permission
+    const isSuperadmin = permissionsSet.has('system.superadmin');
 
-    // Superadmin and admin always have access
-    if (isSuperadmin || isAdmin) {
+    // Check for course management permissions
+    const hasCourseEditPermission =
+      permissionsSet.has('course.edit') ||
+      permissionsSet.has('course.create') ||
+      permissionsSet.has('course.*');
+
+    // Superadmin and users with course edit permissions have access
+    if (isSuperadmin || hasCourseEditPermission) {
       return course;
     }
 

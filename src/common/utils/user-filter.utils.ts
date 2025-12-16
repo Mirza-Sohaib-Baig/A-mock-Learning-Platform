@@ -1,4 +1,5 @@
 import { User } from '../../modules/users/entities/user.entity';
+import { SYSTEM_PERMISSIONS } from '../constants/permissions.constants';
 
 /**
  * Utility functions for user-based data filtering
@@ -7,19 +8,22 @@ export class UserFilterUtils {
   /**
    * Check if a user is a superadmin (full system access)
    * Note: Regular 'admin' role is now organization-scoped, not system-wide
+   * Checks via permission, not role name
    */
-  static isSuperadmin(user: User): boolean {
-    if (!user.roles) return false;
+  static isSuperadmin(user: any): boolean {
+    if (!user) return false;
 
-    // Handle both cases: role objects with .name property and role strings
-    return user.roles.some((role) => {
-      if (typeof role === 'string') {
-        return role === 'superadmin';
-      } else if (role && typeof role === 'object' && 'name' in role) {
-        return role.name === 'superadmin';
-      }
-      return false;
-    });
+    // Check permissions array (loaded from JWT strategy)
+    if (user.permissions && Array.isArray(user.permissions)) {
+      return user.permissions.includes(SYSTEM_PERMISSIONS.SUPERADMIN);
+    }
+
+    // Fallback: check if permissions is a Set
+    if (user.permissions && user.permissions instanceof Set) {
+      return user.permissions.has(SYSTEM_PERMISSIONS.SUPERADMIN);
+    }
+
+    return false;
   }
 
   /**

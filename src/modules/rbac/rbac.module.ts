@@ -8,9 +8,11 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { SuperadminGuard } from '../../common/guards/superadmin.guard';
+import { OrganizationPermissionsGuard } from '../../common/guards/organization-permissions.guard';
 
 // Services
 import { PermissionCacheService } from '../../common/services/permission-cache.service';
+import { PermissionHelperService } from '../../common/services/permission-helper.service';
 import { UserRolesService } from './user-roles/services/user-roles.service';
 import { AuditLogService } from './audit-log/services/audit-log.service';
 
@@ -39,9 +41,11 @@ import { AuditLog } from './audit-log/entities/audit-log.entity';
     RolesGuard,
     JwtAuthGuard,
     SuperadminGuard,
+    OrganizationPermissionsGuard,
 
     // Services
     PermissionCacheService,
+    PermissionHelperService,
     UserRolesService,
     AuditLogService,
   ],
@@ -51,9 +55,11 @@ import { AuditLog } from './audit-log/entities/audit-log.entity';
     RolesGuard,
     JwtAuthGuard,
     SuperadminGuard,
+    OrganizationPermissionsGuard,
 
     // Export services for use in other modules
     PermissionCacheService,
+    PermissionHelperService,
     UserRolesService,
     AuditLogService,
   ],

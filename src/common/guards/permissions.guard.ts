@@ -7,6 +7,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 import { PermissionCacheService } from '../services/permission-cache.service';
+import { SYSTEM_PERMISSIONS } from '../constants/permissions.constants';
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
@@ -32,19 +33,14 @@ export class PermissionsGuard implements CanActivate {
       throw new ForbiddenException('User not authenticated');
     }
 
-    // SuperAdmin bypass - has all permissions
-    const isSuperAdmin = user.roles?.some((role: any) => {
-      const roleName = typeof role === 'string' ? role : role?.name;
-      return roleName === 'superadmin';
-    });
-
-    if (isSuperAdmin) {
-      return true;
-    }
-
     // Get user's effective permissions (cached)
     const userPermissions =
       await this.permissionCacheService.getUserPermissions(user.userId);
+
+    // SuperAdmin bypass - check via permission, not role name
+    if (userPermissions.has(SYSTEM_PERMISSIONS.SUPERADMIN)) {
+      return true; // Superadmin has all permissions
+    }
 
     // Check if user has ALL required permissions
     const hasAllPermissions = requiredPermissions.every((permission) =>

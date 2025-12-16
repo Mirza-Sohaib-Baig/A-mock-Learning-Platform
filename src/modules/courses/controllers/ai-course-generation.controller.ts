@@ -22,9 +22,12 @@ import {
 } from '../dto/generate-course-content.dto';
 import { AiCourseGenerationService } from '../services/ai-course-generation.service';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../../common/guards/roles.guard';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { Role } from '../../../common/enums/role.enum';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
+import {
+  AI_PERMISSIONS,
+  COURSE_PERMISSIONS,
+} from '../../../common/constants/permissions.constants';
 
 interface AuthenticatedRequest extends Request {
   user: {
@@ -35,14 +38,18 @@ interface AuthenticatedRequest extends Request {
 }
 
 @Controller('courses/ai')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class AiCourseGenerationController {
   constructor(
     private readonly aiCourseGenerationService: AiCourseGenerationService,
   ) {}
 
   @Post('generate-content')
-  @Roles(Role.Admin, Role.Editor, Role.Instructor)
+  @RequirePermissions(
+    AI_PERMISSIONS.AI_GENERATE,
+    COURSE_PERMISSIONS.COURSE_EDIT,
+    COURSE_PERMISSIONS.CONTENT_CREATE,
+  )
   @HttpCode(HttpStatus.OK)
   async generateCourseContent(
     @Body(ValidationPipe) dto: GenerateCourseContentDto,
@@ -61,7 +68,11 @@ export class AiCourseGenerationController {
   }
 
   @Post('modify-content')
-  @Roles(Role.Admin, Role.Editor, Role.Instructor)
+  @RequirePermissions(
+    AI_PERMISSIONS.AI_GENERATE,
+    COURSE_PERMISSIONS.COURSE_EDIT,
+    COURSE_PERMISSIONS.CONTENT_CREATE,
+  )
   @HttpCode(HttpStatus.OK)
   async modifyCourseContent(
     @Body(ValidationPipe) dto: ModifyCourseContentDto,
@@ -79,7 +90,11 @@ export class AiCourseGenerationController {
   }
 
   @Get(':courseId/conversations')
-  @Roles(Role.Admin, Role.Editor, Role.Instructor)
+  @RequirePermissions(
+    AI_PERMISSIONS.AI_GENERATE,
+    COURSE_PERMISSIONS.COURSE_EDIT,
+    COURSE_PERMISSIONS.CONTENT_CREATE,
+  )
   @HttpCode(HttpStatus.OK)
   async getUserCourseConversations(
     @Param('courseId') courseId: string,
@@ -99,7 +114,11 @@ export class AiCourseGenerationController {
   }
 
   @Get('conversation/:conversationId')
-  @Roles(Role.Admin, Role.Editor, Role.Instructor)
+  @RequirePermissions(
+    AI_PERMISSIONS.AI_GENERATE,
+    COURSE_PERMISSIONS.COURSE_EDIT,
+    COURSE_PERMISSIONS.CONTENT_CREATE,
+  )
   @HttpCode(HttpStatus.OK)
   async getConversation(
     @Param('conversationId') conversationId: string,
@@ -117,7 +136,11 @@ export class AiCourseGenerationController {
   }
 
   @Post(':courseId/save-content')
-  @Roles(Role.Admin, Role.Editor, Role.Instructor)
+  @RequirePermissions(
+    AI_PERMISSIONS.AI_GENERATE,
+    COURSE_PERMISSIONS.COURSE_EDIT,
+    COURSE_PERMISSIONS.CONTENT_CREATE,
+  )
   @HttpCode(HttpStatus.OK)
   async saveCourseContent(
     @Param('courseId') courseId: string,

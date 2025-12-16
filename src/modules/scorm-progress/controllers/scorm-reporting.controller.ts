@@ -19,6 +19,9 @@ import {
 } from '@nestjs/swagger';
 import { ScormReportingService } from '../services/scorm-reporting.service';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
+import { DASHBOARD_PERMISSIONS } from '../../../common/constants/permissions.constants';
 import { Request as ExpressRequest } from 'express';
 import { Req } from '@nestjs/common';
 
@@ -203,6 +206,8 @@ export class ScormReportingController {
   }
 
   @Get('dashboard/instructor')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions(DASHBOARD_PERMISSIONS.DASHBOARD_INSTRUCTOR_VIEW)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get instructor dashboard data',
@@ -218,6 +223,10 @@ export class ScormReportingController {
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Instructor dashboard data retrieved successfully',
+  })
+  @ApiResponse({
+    status: HttpStatus.FORBIDDEN,
+    description: 'Insufficient permissions - dashboard.instructor.view permission required',
   })
   async getInstructorDashboard(
     @Req() req: AuthenticatedRequest,

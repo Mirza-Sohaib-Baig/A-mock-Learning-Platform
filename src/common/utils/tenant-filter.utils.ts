@@ -1,21 +1,25 @@
 import { User } from '../../modules/users/entities/user.entity';
 import { UserOrganization } from '../../modules/organizations/entities/user-organization.entity';
+import { SYSTEM_PERMISSIONS } from '../constants/permissions.constants';
 
 export class TenantFilterUtils {
   /**
-   * Check if user is a superadmin
+   * Check if user is a superadmin (via permission, not role name)
    */
   static isSuperadmin(user: any): boolean {
-    if (!user || !user.roles) return false;
+    if (!user) return false;
 
-    return user.roles.some((role: any) => {
-      if (typeof role === 'string') {
-        return role === 'superadmin';
-      } else if (role && typeof role === 'object' && 'name' in role) {
-        return role.name === 'superadmin';
-      }
-      return false;
-    });
+    // Check permissions array (loaded from JWT strategy)
+    if (user.permissions && Array.isArray(user.permissions)) {
+      return user.permissions.includes(SYSTEM_PERMISSIONS.SUPERADMIN);
+    }
+
+    // Fallback: check if permissions is a Set
+    if (user.permissions && user.permissions instanceof Set) {
+      return user.permissions.has(SYSTEM_PERMISSIONS.SUPERADMIN);
+    }
+
+    return false;
   }
 
   /**
@@ -71,19 +75,32 @@ export class TenantFilterUtils {
   }
 
   /**
-   * Check if user is a learner (student)
+   * Check if user is a learner (student) - via permissions
    */
   static isLearner(user: any): boolean {
-    if (!user || !user.roles) return false;
+    if (!user) return false;
 
-    return user.roles.some((role: any) => {
-      if (typeof role === 'string') {
-        return role === 'learner' || role === 'student';
-      } else if (role && typeof role === 'object' && 'name' in role) {
-        return role.name === 'learner' || role.name === 'student';
-      }
-      return false;
-    });
+    // Check permissions array (loaded from JWT strategy)
+    if (user.permissions && Array.isArray(user.permissions)) {
+      return (
+        user.permissions.includes('course.view') ||
+        user.permissions.includes('course.enroll') ||
+        user.permissions.some((p: string) => p.startsWith('learner.'))
+      );
+    }
+
+    // Fallback: check if permissions is a Set
+    if (user.permissions && user.permissions instanceof Set) {
+      return (
+        user.permissions.has('course.view') ||
+        user.permissions.has('course.enroll') ||
+        Array.from(user.permissions).some((p: string) =>
+          p.startsWith('learner.'),
+        )
+      );
+    }
+
+    return false;
   }
 
   /**

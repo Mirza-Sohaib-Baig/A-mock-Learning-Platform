@@ -18,9 +18,9 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
-import { Role } from '../../common/enums/role.enum';
+import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { RequirePermissions } from '../../common/decorators/permissions.decorator';
+import { QUESTION_PERMISSIONS, EXAM_PERMISSIONS, COURSE_PERMISSIONS } from '../../common/constants/permissions.constants';
 import { QuestionLibraryService } from './question-library.service';
 import { CreateQuestionLibraryDto } from './dto/create-question-library.dto';
 import { UpdateQuestionLibraryDto } from './dto/update-question-library.dto';
@@ -35,7 +35,7 @@ import { ExamQuestion } from '../exams/entities/exam-question.entity';
 
 @ApiTags('Question Library')
 @Controller('question-library')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @ApiBearerAuth()
 export class QuestionLibraryController {
   constructor(
@@ -43,8 +43,7 @@ export class QuestionLibraryController {
   ) {}
 
   @Post()
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @RequirePermissions(QUESTION_PERMISSIONS.QUESTION_CREATE, QUESTION_PERMISSIONS.QUESTION_EDIT)
   @ApiOperation({
     summary: 'Create a new question in the library',
     description: 'Add a new question to the question library',
@@ -158,8 +157,7 @@ export class QuestionLibraryController {
   }
 
   @Patch(':id')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @RequirePermissions(QUESTION_PERMISSIONS.QUESTION_CREATE, QUESTION_PERMISSIONS.QUESTION_EDIT)
   @ApiOperation({
     summary: 'Update a question in the library',
     description: 'Update an existing question in the library',
@@ -178,8 +176,7 @@ export class QuestionLibraryController {
   }
 
   @Delete(':id')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @RequirePermissions(QUESTION_PERMISSIONS.QUESTION_CREATE, QUESTION_PERMISSIONS.QUESTION_EDIT)
   @ApiOperation({
     summary: 'Delete a question from the library',
     description:
@@ -196,8 +193,7 @@ export class QuestionLibraryController {
   }
 
   @Post('duplicate/:id')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @RequirePermissions(QUESTION_PERMISSIONS.QUESTION_CREATE, QUESTION_PERMISSIONS.QUESTION_EDIT)
   @ApiOperation({
     summary: 'Duplicate a question in the library',
     description: 'Create a copy of an existing question in the library',
@@ -216,8 +212,7 @@ export class QuestionLibraryController {
   }
 
   @Post('exams/:examId/add-questions')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor, Role.Instructor)
+  @RequirePermissions(QUESTION_PERMISSIONS.QUESTION_VIEW, EXAM_PERMISSIONS.EXAM_CREATE, COURSE_PERMISSIONS.ASSESSMENT_CREATE)
   @ApiOperation({
     summary: 'Add questions from library to an exam',
     description: 'Add multiple questions from the library to a specific exam',

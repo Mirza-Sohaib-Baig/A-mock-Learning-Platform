@@ -30,6 +30,7 @@ import { CourseRepository } from './repositories/course.repository';
 import { UploadChunkDto } from './dto/upload-chunk.dto';
 import { UnifiedCourseProgress } from '../scorm-progress/entities/unified-course-progress.entity';
 import { ExamsModule } from '../exams/exams.module';
+import { RbacModule } from '../rbac/rbac.module';
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { ExamsModule } from '../exams/exams.module';
     ]),
     ConfigModule,
     ExamsModule,
+    RbacModule,
   ],
   controllers: [
     CoursesController,

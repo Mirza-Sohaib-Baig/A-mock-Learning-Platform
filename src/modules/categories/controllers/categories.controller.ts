@@ -20,19 +20,25 @@ import {
 import { CategoriesService } from '../services/categories.service';
 import { Category, CategoryType } from '../entities/category.entity';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../../common/guards/roles.guard';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { Role } from '../../../common/enums/role.enum';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
+import {
+  COURSE_PERMISSIONS,
+  USER_PERMISSIONS,
+} from '../../../common/constants/permissions.constants';
 
 @ApiTags('Categories')
 @Controller('categories')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @ApiBearerAuth()
 export class CategoriesController {
   constructor(private readonly categoriesService: CategoriesService) {}
 
   @Post()
-  @Roles(Role.Admin)
+  @RequirePermissions(
+    COURSE_PERMISSIONS.COURSE_EDIT,
+    USER_PERMISSIONS.ACCOUNT_EDIT,
+  )
   @ApiOperation({ summary: 'Create a new category' })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -145,7 +151,10 @@ export class CategoriesController {
   }
 
   @Patch(':id')
-  @Roles(Role.Admin)
+  @RequirePermissions(
+    COURSE_PERMISSIONS.COURSE_EDIT,
+    USER_PERMISSIONS.ACCOUNT_EDIT,
+  )
   @ApiOperation({ summary: 'Update a category' })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -177,7 +186,10 @@ export class CategoriesController {
   }
 
   @Delete(':id')
-  @Roles(Role.Admin)
+  @RequirePermissions(
+    COURSE_PERMISSIONS.COURSE_EDIT,
+    USER_PERMISSIONS.ACCOUNT_EDIT,
+  )
   @ApiOperation({ summary: 'Delete a category (soft delete)' })
   @ApiResponse({
     status: HttpStatus.OK,

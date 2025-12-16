@@ -7,6 +7,7 @@ import { User } from '../users/entities/user.entity';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
 import { CourseProgress } from './resources/entities/course-progress.entity';
 import { LearnerActivity } from './entities/learner-activity.entity';
+import { RbacModule } from '../rbac/rbac.module';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { LearnerActivity } from './entities/learner-activity.entity';
       CourseProgress,
       LearnerActivity,
     ]),
+    RbacModule,
   ],
   controllers: [LearnerDashboardController],
   providers: [LearnerDashboardService],

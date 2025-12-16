@@ -9,9 +9,9 @@ import {
   Request,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../../common/guards/roles.guard';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { Role } from '../../../common/enums/role.enum';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
+import { USER_PERMISSIONS, SYSTEM_PERMISSIONS } from '../../../common/constants/permissions.constants';
 import { ReportsService } from '../services/reports.service';
 import { GenerateReportDto } from '../dto/report-filters.dto';
 import {
@@ -21,12 +21,12 @@ import {
 } from '../dto/report-response.dto';
 
 @Controller('reports')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 
   @Post('generate')
-  @Roles(Role.Admin, Role.SuperAdmin)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
   async generateReport(
     @Body() dto: GenerateReportDto,
     @Request() req,
@@ -35,13 +35,13 @@ export class ReportsController {
   }
 
   @Get()
-  @Roles(Role.Admin, Role.SuperAdmin)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
   async listReports(@Request() req): Promise<ReportListDto> {
     return this.reportsService.listReports(req.user.userId, req.user);
   }
 
   @Get(':reportId')
-  @Roles(Role.Admin, Role.SuperAdmin)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
   async getReport(
     @Param('reportId') reportId: string,
     @Request() req,
@@ -54,7 +54,7 @@ export class ReportsController {
   }
 
   @Get(':reportId/data')
-  @Roles(Role.Admin, Role.SuperAdmin)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
   async getReportData(
     @Param('reportId') reportId: string,
     @Request() req,
@@ -68,7 +68,7 @@ export class ReportsController {
   }
 
   @Delete(':reportId')
-  @Roles(Role.Admin, Role.SuperAdmin)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_DELETE, SYSTEM_PERMISSIONS.SUPERADMIN)
   async deleteReport(
     @Param('reportId') reportId: string,
     @Request() req,

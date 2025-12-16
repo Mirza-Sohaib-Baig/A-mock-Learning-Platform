@@ -23,9 +23,9 @@ import {
   ApiBody,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../../common/guards/roles.guard';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { Role } from '../../../common/enums/role.enum';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
+import { USER_PERMISSIONS, COURSE_PERMISSIONS } from '../../../common/constants/permissions.constants';
 import { ProfileService } from '../services/profile.service';
 import {
   CreateCareerObjectiveDto,
@@ -62,15 +62,12 @@ import { Response } from 'express';
 
 @ApiTags('Learner Profile')
 @Controller('profile')
-@UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(
-  Role.Learner,
-  Role.Student,
-  Role.StudentUpper,
-  Role.Admin,
-  Role.Editor,
-  Role.Instructor,
-  Role.Viewer,
+@UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequirePermissions(
+  USER_PERMISSIONS.PROFILE_VIEW,
+  USER_PERMISSIONS.PROFILE_EDIT,
+  USER_PERMISSIONS.ACCOUNT_VIEW,
+  COURSE_PERMISSIONS.COURSE_VIEW,
 )
 @ApiBearerAuth()
 export class ProfileController {

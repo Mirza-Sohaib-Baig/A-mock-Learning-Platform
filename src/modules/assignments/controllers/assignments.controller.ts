@@ -29,9 +29,9 @@ import {
   AssignmentDetailsResponseDto,
 } from '../dto/submit-assignment.dto';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../../common/guards/roles.guard';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { Role } from '../../../common/enums/role.enum';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
+import { ASSESSMENT_PERMISSIONS } from '../../../common/constants/permissions.constants';
 
 interface AuthenticatedRequest extends Request {
   user?: {
@@ -42,7 +42,7 @@ interface AuthenticatedRequest extends Request {
 
 @ApiTags('Assignments')
 @Controller('assignments')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @ApiBearerAuth()
 export class AssignmentsController {
   constructor(private readonly assignmentsService: AssignmentsService) {}
@@ -88,7 +88,7 @@ export class AssignmentsController {
     status: HttpStatus.UNAUTHORIZED,
     description: 'User not authenticated',
   })
-  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT)
   async submitAssignment(
     @Param('courseId') courseId: string,
     @Param('assignmentPath') assignmentPath: string,
@@ -140,7 +140,7 @@ export class AssignmentsController {
     status: HttpStatus.NOT_FOUND,
     description: 'Assignment not found',
   })
-  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT)
   async getAssignment(
     @Param('courseId') courseId: string,
     @Param('assignmentPath') assignmentPath: string,
@@ -184,7 +184,7 @@ export class AssignmentsController {
     status: HttpStatus.UNAUTHORIZED,
     description: 'User not authenticated',
   })
-  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT)
   async getUserSubmissions(
     @Param('courseId') courseId: string,
     @Param('assignmentPath') assignmentPath: string,

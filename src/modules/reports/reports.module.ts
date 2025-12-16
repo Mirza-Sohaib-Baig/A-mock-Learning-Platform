@@ -6,9 +6,13 @@ import { Report } from './entities/report.entity';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
 import { User } from '../users/entities/user.entity';
 import { Course } from '../courses/entities/course.entity';
+import { RbacModule } from '../rbac/rbac.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Report, CourseEnrollment, User, Course])],
+  imports: [
+    TypeOrmModule.forFeature([Report, CourseEnrollment, User, Course]),
+    RbacModule,
+  ],
   controllers: [ReportsController],
   providers: [ReportsService],
   exports: [ReportsService],

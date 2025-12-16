@@ -27,9 +27,9 @@ import { EventsService } from '../services/events.service';
 import { CreateEventDto } from '../dto/create-event.dto';
 import { UpdateEventDto } from '../dto/update-event.dto';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../../common/guards/roles.guard';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { Role } from '../../../common/enums/role.enum';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
+import { COURSE_PERMISSIONS, USER_PERMISSIONS } from '../../../common/constants/permissions.constants';
 
 @ApiTags('Events')
 @Controller('events')
@@ -37,8 +37,8 @@ export class EventsController {
   constructor(private readonly eventsService: EventsService) {}
 
   @Post()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.Admin, Role.SuperAdmin, Role.Instructor, Role.Editor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(COURSE_PERMISSIONS.COURSE_CREATE, COURSE_PERMISSIONS.COURSE_EDIT, USER_PERMISSIONS.ACCOUNT_EDIT)
   @ApiBearerAuth()
   @UseInterceptors(
     FileInterceptor('image', {
@@ -192,10 +192,15 @@ export class EventsController {
     @Request() req?: any,
   ) {
     const userId = req?.user?.userId as string | undefined;
-    const userRoles = req?.user?.roles || [];
-    const isSuperadmin = userRoles.includes('superadmin') || false;
-    const isAdmin = userRoles.includes('admin') || false;
-    const isInstructor = userRoles.includes('instructor') || false;
+    const userPermissions = req?.user?.permissions || [];
+    const permissionsSet =
+      userPermissions instanceof Set
+        ? userPermissions
+        : new Set(userPermissions);
+
+    const isSuperadmin = permissionsSet.has('system.superadmin');
+    const isAdmin = permissionsSet.has('user.account.edit') || permissionsSet.has('organization.settings.edit');
+    const isInstructor = permissionsSet.has('course.edit') || permissionsSet.has('course.create');
 
     // Determine ordering: admin/superadmin/instructor -> by creation date, learner -> by start time
     const orderByCreationDate = isSuperadmin || isAdmin || isInstructor;
@@ -207,7 +212,7 @@ export class EventsController {
     const upcomingFlag = upcoming === 'true';
     const logger = new Logger('EventsController');
     logger.log(
-      `User roles: ${userRoles} ${isSuperadmin} ${isAdmin} ${orderByCreationDate}`,
+      `User roles: ${req?.user?.roles || []} ${isSuperadmin} ${isAdmin} ${orderByCreationDate}`,
     );
     return this.eventsService.list({
       type,
@@ -226,8 +231,8 @@ export class EventsController {
   }
 
   @Patch(':id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.Admin, Role.SuperAdmin, Role.Instructor, Role.Editor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(COURSE_PERMISSIONS.COURSE_EDIT, USER_PERMISSIONS.ACCOUNT_EDIT)
   @ApiBearerAuth()
   @UseInterceptors(
     FileInterceptor('image', {

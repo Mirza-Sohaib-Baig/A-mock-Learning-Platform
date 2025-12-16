@@ -21,9 +21,9 @@ import {
   ApiParam,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../../common/guards/roles.guard';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { Role } from '../../../common/enums/role.enum';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
+import { EXAM_PERMISSIONS, COURSE_PERMISSIONS, USER_PERMISSIONS } from '../../../common/constants/permissions.constants';
 import { ExamsService } from '../services/exams.service';
 import { CreateExamDto } from '../dto/create-exam.dto';
 import { UpdateExamDto } from '../dto/update-exam.dto';
@@ -142,8 +142,8 @@ export class ExamsController {
 
   // Exam Details Tab - CRUD Operations (Same for all exam types)
   @Post()
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE)
   @ApiOperation({
     summary: 'Create a new exam',
     description:
@@ -184,8 +184,8 @@ export class ExamsController {
 
   // Proctored or Practice Assignment - specific endpoints
   @Post('proctored')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor, Role.Instructor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT)
   @ApiOperation({
     summary: 'Create a new proctored exam',
     description: 'Create a proctored exam with basic details (Tab 1)',
@@ -221,8 +221,8 @@ export class ExamsController {
   }
 
   @Patch('proctored/:examId/details')
-  @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
+  @UseGuards(JwtAuthGuard, PermissionsGuard) // Temporarily removed for testing
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Update proctored exam details (Tab 1)',
     description: 'Update basic exam configuration for proctored exams',
@@ -241,8 +241,8 @@ export class ExamsController {
   }
 
   @Get('proctored/:examId/preview')
-  @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
+  @UseGuards(JwtAuthGuard, PermissionsGuard) // Temporarily removed for testing
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Get proctored exam preview (Tab 3)',
     description: 'Get exam summary for preview and validation',
@@ -254,8 +254,8 @@ export class ExamsController {
   }
 
   @Post('proctored/:examId/publish')
-  @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
+  @UseGuards(JwtAuthGuard, PermissionsGuard) // Temporarily removed for testing
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Publish proctored exam (Tab 3)',
     description: 'Publish the proctored exam',
@@ -342,8 +342,8 @@ export class ExamsController {
 
   // Practicum-specific endpoints
   @Post('practicum')
-  @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
+  @UseGuards(JwtAuthGuard, PermissionsGuard) // Temporarily removed for testing
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Create a new practicum exam',
     description: 'Create a practicum exam with basic details (Tab 1)',
@@ -398,8 +398,8 @@ export class ExamsController {
   }
 
   @Patch('practicum/:examId/details')
-  @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor) // Temporarily removed for testing
+  @UseGuards(JwtAuthGuard, PermissionsGuard) // Temporarily removed for testing
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_EDIT, EXAM_PERMISSIONS.EXAM_DELETE) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Update practicum exam details (Tab 1)',
     description: 'Update basic exam configuration for practicum exams',
@@ -418,8 +418,8 @@ export class ExamsController {
   }
 
   @Patch('practicum/:examId/problem')
-  @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
+  @UseGuards(JwtAuthGuard, PermissionsGuard) // Temporarily removed for testing
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Update practicum problem definition (Tab 2)',
     description:
@@ -435,8 +435,8 @@ export class ExamsController {
   }
 
   @Patch('practicum/:examId/rubric')
-  @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
+  @UseGuards(JwtAuthGuard, PermissionsGuard) // Temporarily removed for testing
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Update practicum rubric (Tab 3)',
     description: 'Update the grading rubric for practicum exams',
@@ -451,8 +451,8 @@ export class ExamsController {
   }
 
   @Get('practicum/:examId/preview')
-  @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
+  @UseGuards(JwtAuthGuard, PermissionsGuard) // Temporarily removed for testing
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Get practicum exam preview (Tab 4)',
     description: 'Get exam summary for preview and validation',
@@ -464,8 +464,8 @@ export class ExamsController {
   }
 
   @Post('practicum/:examId/publish')
-  @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
+  @UseGuards(JwtAuthGuard, PermissionsGuard) // Temporarily removed for testing
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Publish practicum exam (Tab 4)',
     description: 'Publish the practicum exam',
@@ -562,8 +562,8 @@ export class ExamsController {
 
   // Grading and analytics endpoints
   @Post('practicum/instances/:instanceId/grade')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_EDIT, EXAM_PERMISSIONS.EXAM_DELETE)
   @ApiOperation({
     summary: 'Grade practicum instance',
     description: 'Grade a submitted practicum instance',
@@ -583,8 +583,8 @@ export class ExamsController {
   }
 
   @Get('practicum/:examId/analytics')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_EDIT, EXAM_PERMISSIONS.EXAM_DELETE)
   @ApiOperation({
     summary: 'Get practicum exam analytics',
     description: 'Get comprehensive analytics for a practicum exam',
@@ -661,7 +661,9 @@ export class ExamsController {
         examSubtype: examSubtype as any,
         courseId,
         hasValidTimeslots,
-        instructorId: req.user.role === 'editor' ? req.user.userId : undefined,
+        instructorId: req.user.permissions?.includes('course.edit') || req.user.permissions?.includes('course.create')
+          ? req.user.userId
+          : undefined,
       },
       req.user,
     );
@@ -676,8 +678,8 @@ export class ExamsController {
   }
 
   @Get(':examId/summary')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE)
   @ApiOperation({
     summary: 'Get exam summary for learners',
     description:
@@ -698,8 +700,8 @@ export class ExamsController {
   }
 
   @Patch(':id')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_EDIT, EXAM_PERMISSIONS.EXAM_DELETE)
   @ApiOperation({
     summary: 'Update exam details',
     description: 'Update exam details (Exam Details Tab)',
@@ -719,8 +721,8 @@ export class ExamsController {
   }
 
   @Delete(':id')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor, Role.Instructor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT)
   @ApiOperation({
     summary: 'Delete exam with all related data',
     description:
@@ -753,8 +755,8 @@ export class ExamsController {
   }
 
   @Post(':id/duplicate')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_EDIT, EXAM_PERMISSIONS.EXAM_DELETE)
   @ApiOperation({
     summary: 'Duplicate exam with all related data',
     description:
@@ -779,8 +781,8 @@ export class ExamsController {
   }
 
   @Post(':id/duplicate-as-post-assessment')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_EDIT, EXAM_PERMISSIONS.EXAM_DELETE)
   @ApiOperation({
     summary: 'Duplicate Pre-Assessment as Post-Assessment',
     description:
@@ -840,8 +842,8 @@ export class ExamsController {
   }
 
   @Post(':id/questions')
-  @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
+  @UseGuards(JwtAuthGuard, PermissionsGuard) // Temporarily removed for testing
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Add question to exam',
     description:
@@ -866,8 +868,8 @@ export class ExamsController {
   }
 
   @Patch('questions/:questionId')
-  @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
+  @UseGuards(JwtAuthGuard, PermissionsGuard) // Temporarily removed for testing
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Update question',
     description:
@@ -888,8 +890,8 @@ export class ExamsController {
   }
 
   @Delete('questions/:questionId')
-  @UseGuards(RolesGuard) // Temporarily removed for testing
-  @Roles(Role.Admin, Role.Editor, Role.Instructor) // Temporarily removed for testing
+  @UseGuards(JwtAuthGuard, PermissionsGuard) // Temporarily removed for testing
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT) // Temporarily removed for testing
   @ApiOperation({
     summary: 'Remove question from exam',
     description:
@@ -904,8 +906,8 @@ export class ExamsController {
 
   // Rubrics Tab - Rubric Management (Only for Practicum exams)
   @Post(':id/rubrics')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_EDIT, EXAM_PERMISSIONS.EXAM_DELETE)
   @ApiOperation({
     summary: 'Add rubric to exam',
     description: 'Add grading rubrics (Rubrics Tab - Practicum exams only)',
@@ -928,8 +930,8 @@ export class ExamsController {
   }
 
   @Patch('rubrics/:rubricId')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_EDIT, EXAM_PERMISSIONS.EXAM_DELETE)
   @ApiOperation({
     summary: 'Update rubric',
     description: 'Update grading rubric (Rubrics Tab - Practicum exams only)',
@@ -952,8 +954,8 @@ export class ExamsController {
   }
 
   @Delete('rubrics/:rubricId')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_EDIT, EXAM_PERMISSIONS.EXAM_DELETE)
   @ApiOperation({
     summary: 'Remove rubric from exam',
     description: 'Remove grading rubric (Rubrics Tab - Practicum exams only)',
@@ -970,8 +972,8 @@ export class ExamsController {
 
   // Preview & Publish Tab - Publishing and Scheduling (Same for all exam types)
   @Post(':id/publish')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_EDIT, EXAM_PERMISSIONS.EXAM_DELETE)
   @ApiOperation({
     summary: 'Publish or schedule exam',
     description:
@@ -1087,8 +1089,8 @@ export class ExamsController {
   }
 
   @Post(':examId/timeslots')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor, Role.Instructor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT)
   @ApiOperation({
     summary: 'Create a single timeslot for an exam',
     description:
@@ -1125,8 +1127,8 @@ export class ExamsController {
   }
 
   @Post(':examId/timeslots/bulk')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor, Role.Instructor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT)
   @ApiOperation({
     summary: 'Create multiple timeslots for an exam',
     description:
@@ -1177,8 +1179,8 @@ export class ExamsController {
   }
 
   @Post(':examId/timeslots/generate')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor, Role.Instructor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT)
   @ApiOperation({
     summary: 'Generate timeslots automatically',
     description:
@@ -1229,8 +1231,8 @@ export class ExamsController {
   }
 
   @Patch('timeslots/:timeslotId')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor, Role.Instructor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT)
   @ApiOperation({
     summary: 'Update an exam timeslot',
     description:
@@ -1266,8 +1268,8 @@ export class ExamsController {
   }
 
   @Delete('timeslots/:timeslotId')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor, Role.Instructor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT)
   @ApiOperation({
     summary: 'Delete an exam timeslot',
     description:
@@ -1288,8 +1290,8 @@ export class ExamsController {
 
   // Get Available Exams for Course
   @Get('available/:courseId')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE)
   @ApiOperation({
     summary: 'Get available exams for a course',
     description:
@@ -1345,8 +1347,8 @@ export class ExamsController {
 
   // Exam Booking Endpoints
   @Post('bookings')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE)
   @ApiOperation({
     summary: 'Book an exam timeslot',
     description:
@@ -1416,8 +1418,8 @@ export class ExamsController {
   }
 
   @Get('bookings/my')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE)
   @ApiOperation({
     summary: "Get user's exam bookings",
     description:
@@ -1442,8 +1444,8 @@ export class ExamsController {
   }
 
   @Get('bookings/upcoming')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE)
   @ApiOperation({
     summary: 'Get upcoming booked exams for the authenticated user',
     description:
@@ -1482,8 +1484,8 @@ export class ExamsController {
   }
 
   @Get('bookings/past')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE)
   @ApiOperation({
     summary: 'Get past/completed booked exams for the authenticated user',
     description:
@@ -1535,8 +1537,8 @@ export class ExamsController {
   }
 
   @Get('bookings/:bookingId/available-timeslots')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE)
   @ApiOperation({
     summary: 'Get available timeslots for rescheduling',
     description:
@@ -1564,8 +1566,8 @@ export class ExamsController {
   }
 
   @Patch('bookings/:bookingId/reschedule')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE)
   @ApiOperation({
     summary: 'Reschedule an exam booking',
     description:
@@ -1613,8 +1615,8 @@ export class ExamsController {
   }
 
   @Delete('bookings/:bookingId')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE)
   @ApiOperation({
     summary: 'Cancel an exam booking',
     description:
@@ -1637,8 +1639,8 @@ export class ExamsController {
   // EXAM ATTEMPT FLOW ENDPOINTS
 
   @Post('attempt/start')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE)
   @ApiOperation({
     summary: 'Start an exam attempt',
     description:
@@ -1663,8 +1665,8 @@ export class ExamsController {
   }
 
   @Get('attempt/:instanceId/session')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE)
   @ApiOperation({
     summary: 'Get current exam session state',
     description:
@@ -1688,8 +1690,8 @@ export class ExamsController {
   }
 
   @Post('attempt/:instanceId/answer')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE)
   @ApiOperation({
     summary: 'Submit answer for current question',
     description:
@@ -1718,8 +1720,8 @@ export class ExamsController {
   }
 
   @Post('attempt/:instanceId/navigate')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE)
   @ApiOperation({
     summary: 'Navigate between exam questions',
     description:
@@ -1748,8 +1750,8 @@ export class ExamsController {
   }
 
   @Post('attempt/:instanceId/submit')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE)
   @ApiOperation({
     summary: 'Submit final exam',
     description:
@@ -1778,8 +1780,8 @@ export class ExamsController {
   }
 
   @Get('attempt/:instanceId/results')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE)
   @ApiOperation({
     summary: 'Get exam results',
     description: 'Get results for a completed and graded exam attempt.',
@@ -1802,8 +1804,8 @@ export class ExamsController {
   }
 
   @Get('attempt/:instanceId/review')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.Student, Role.StudentUpper)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE)
   @ApiOperation({
     summary: 'Get detailed exam review',
     description:
@@ -1831,8 +1833,8 @@ export class ExamsController {
   }
 
   @Post('attempt/:instanceId/regrade')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_EDIT, EXAM_PERMISSIONS.EXAM_DELETE)
   @ApiOperation({
     summary: 'Regrade exam instance',
     description:
@@ -1855,8 +1857,8 @@ export class ExamsController {
   }
 
   @Post('regrade-affected')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_GRADE, EXAM_PERMISSIONS.EXAM_EDIT)
   @ApiOperation({
     summary: 'Regrade affected exam instances',
     description:
@@ -1894,8 +1896,8 @@ export class ExamsController {
 
   // Bulk Exam Assignment Endpoints
   @Post('bulk-assign')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_EDIT, EXAM_PERMISSIONS.EXAM_DELETE)
   @ApiOperation({
     summary: 'Assign multiple exams to multiple students',
     description:
@@ -1921,8 +1923,8 @@ export class ExamsController {
   }
 
   @Post('assign-students')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_EDIT, EXAM_PERMISSIONS.EXAM_DELETE)
   @ApiOperation({
     summary: 'Assign multiple students to a single exam',
     description:
@@ -1948,8 +1950,8 @@ export class ExamsController {
   }
 
   @Post('assign-exams-to-student')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_EDIT, EXAM_PERMISSIONS.EXAM_DELETE)
   @ApiOperation({
     summary: 'Assign multiple exams to a single student',
     description:
@@ -1975,8 +1977,8 @@ export class ExamsController {
   }
 
   @Post('eligible-students')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.Editor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_EDIT, EXAM_PERMISSIONS.EXAM_DELETE)
   @ApiOperation({
     summary: 'Get eligible students for selected exams',
     description:
@@ -2125,8 +2127,8 @@ export class ExamsController {
   // ===== Exam Attempt Management Endpoints =====
 
   @Post(':examId/attempts')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.User)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE)
   @ApiOperation({
     summary: 'Start a new exam attempt',
     description:
@@ -2175,8 +2177,8 @@ export class ExamsController {
   }
 
   @Get(':examId/attempts/me')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.User)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE)
   @ApiOperation({
     summary: 'Get exam attempts summary',
     description:
@@ -2207,8 +2209,8 @@ export class ExamsController {
   }
 
   @Get(':examId/attempts/me/list')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Learner, Role.User, Role.Admin, Role.Instructor)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE, EXAM_PERMISSIONS.EXAM_GRADE)
   @ApiOperation({
     summary: 'Get all user attempts for an exam',
     description:

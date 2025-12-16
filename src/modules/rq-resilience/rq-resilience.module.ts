@@ -11,6 +11,7 @@ import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
 import { User } from '../users/entities/user.entity';
 import { RQResilienceService } from './services/rq-resilience.service';
 import { RQResilienceController } from './controllers/rq-resilience.controller';
+import { RbacModule } from '../rbac/rbac.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { RQResilienceController } from './controllers/rq-resilience.controller';
       CourseEnrollment,
       User,
     ]),
+    RbacModule,
   ],
   controllers: [RQResilienceController],
   providers: [RQResilienceService],

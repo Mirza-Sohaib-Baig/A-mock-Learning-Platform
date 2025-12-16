@@ -33,9 +33,9 @@ import {
   TrackCourseTimeDto,
 } from '../dto/learner-dashboard-filter.dto';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../../common/guards/roles.guard';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { Role } from '../../../common/enums/role.enum';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
+import { DASHBOARD_PERMISSIONS } from '../../../common/constants/permissions.constants';
 import { Request as ExpressRequest } from 'express';
 
 interface AuthenticatedRequest extends ExpressRequest {
@@ -47,8 +47,8 @@ interface AuthenticatedRequest extends ExpressRequest {
 
 @ApiTags('Learner Dashboard')
 @Controller('learner/dashboard')
-@UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(Role.Learner, Role.Student, Role.StudentUpper, Role.Admin)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequirePermissions(DASHBOARD_PERMISSIONS.DASHBOARD_LEARNER_VIEW)
 @ApiBearerAuth()
 export class LearnerDashboardController {
   constructor(

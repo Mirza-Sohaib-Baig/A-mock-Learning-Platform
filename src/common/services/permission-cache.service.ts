@@ -4,6 +4,10 @@ import { Repository } from 'typeorm';
 import { User } from '../../modules/users/entities/user.entity';
 import { Role } from '../../modules/roles/entities/role.entity';
 import { Permission } from '../../modules/permissions/entities/permission.entity';
+import {
+  SYSTEM_PERMISSIONS,
+  isSuperadminPermission,
+} from '../constants/permissions.constants';
 
 @Injectable()
 export class PermissionCacheService {
@@ -128,10 +132,34 @@ export class PermissionCacheService {
       });
     }
 
+    // Check for superadmin permission - if present, grant all permissions
+    if (permissions.has(SYSTEM_PERMISSIONS.SUPERADMIN)) {
+      this.logger.debug(
+        `User ${userId} has superadmin permission - granting all permissions`,
+      );
+      return this.getAllSystemPermissions();
+    }
+
     this.logger.debug(
       `User ${userId} has ${permissions.size} effective permissions`,
     );
     return permissions;
+  }
+
+  /**
+   * Get all system permissions (for superadmin)
+   */
+  private async getAllSystemPermissions(): Promise<Set<string>> {
+    const allPermissions = await this.permissionRepository.find({
+      where: { isActive: true },
+    });
+
+    const permissionSet = new Set<string>();
+    allPermissions.forEach((permission) => {
+      permissionSet.add(permission.name);
+    });
+
+    return permissionSet;
   }
 
   private isCacheValid(cacheKey: string): boolean {

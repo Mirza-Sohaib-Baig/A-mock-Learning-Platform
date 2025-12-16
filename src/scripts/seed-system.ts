@@ -261,6 +261,32 @@ async function seedSystem() {
       { name: 'ai.view', module: 'AI', function: 'AI', action: 'View' },
       { name: 'ai.list', module: 'AI', function: 'AI', action: 'List' },
 
+      // Dashboard Module
+      {
+        name: 'dashboard.admin.view',
+        module: 'Dashboard',
+        function: 'Admin',
+        action: 'View',
+      },
+      {
+        name: 'dashboard.instructor.view',
+        module: 'Dashboard',
+        function: 'Instructor',
+        action: 'View',
+      },
+      {
+        name: 'dashboard.coach.view',
+        module: 'Dashboard',
+        function: 'Coach',
+        action: 'View',
+      },
+      {
+        name: 'dashboard.learner.view',
+        module: 'Dashboard',
+        function: 'Learner',
+        action: 'View',
+      },
+
       // System Administration
       {
         name: 'system.settings',

@@ -12,13 +12,15 @@ import { Permission } from '../../permissions/entities/permission.entity';
 import { User } from '../../users/entities/user.entity';
 
 @Entity('role')
-@Index(['name'], { unique: true })
+@Index(['name', 'organizationId'], { unique: true })
 @Index(['status'])
+@Index(['organizationId'])
+@Index(['persona'])
 export class Role {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ type: 'varchar', length: 255, unique: true })
+  @Column({ type: 'varchar', length: 255 })
   name: string;
 
   @Column({ type: 'text', nullable: true })
@@ -26,6 +28,15 @@ export class Role {
 
   @Column({ type: 'boolean', default: true })
   status: boolean; // true = active, false = inactive
+
+  @Column({ type: 'uuid', nullable: true, name: 'organization_id' })
+  organizationId: string | null; // null = global role, non-null = org-scoped
+
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  persona: string | null; // 'admin', 'instructor', 'coach', 'learner' - base persona this extends
+
+  @Column({ type: 'boolean', default: false, name: 'is_system_role' })
+  isSystemRole: boolean; // true for superadmin, base personas
 
   @CreateDateColumn()
   createdAt: Date;

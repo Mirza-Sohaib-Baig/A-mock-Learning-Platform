@@ -2,9 +2,10 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
+import { Repository, In, IsNull } from 'typeorm';
 import { Role } from '../entities/role.entity';
 import { Permission } from '../../permissions/entities/permission.entity';
 import { CreateRoleDto } from '../dto/create-role.dto';
@@ -12,6 +13,8 @@ import { UpdateRoleDto } from '../dto/update-role.dto';
 import { UpdateRoleStatusDto } from '../dto/update-role-status.dto';
 import { RoleResponseDto } from '../dto/role-response.dto';
 import { ExportRolesCsvDto } from '../dto/export-roles-csv.dto';
+import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
+import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 
 @Injectable()
 export class RolesService {
@@ -22,46 +25,102 @@ export class RolesService {
     private readonly permissionRepository: Repository<Permission>,
   ) {}
 
-  async create(createRoleDto: CreateRoleDto): Promise<RoleResponseDto> {
-    // Check if role with same name already exists
+  async create(
+    createRoleDto: CreateRoleDto,
+    currentUser?: any,
+  ): Promise<RoleResponseDto> {
+    // Determine organizationId from user context
+    let organizationId: string | null = null;
+
+    if (currentUser) {
+      const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
+
+      if (!isSuperadmin) {
+        // Non-superadmin users must belong to an organization
+        const organizationIds =
+          TenantFilterUtils.getUserOrganizationIds(currentUser);
+
+        if (organizationIds.length === 0) {
+          throw new ForbiddenException(
+            'You must belong to an organization to create roles',
+          );
+        }
+
+        // Use the first organization (or could allow specifying which one)
+        organizationId = organizationIds[0];
+      }
+      // Superadmin can create global roles (organizationId = null)
+    }
+
+    // Check if role with same name already exists in the same organization
+    const whereCondition: any = { name: createRoleDto.name };
+    if (organizationId === null) {
+      whereCondition.organizationId = IsNull();
+    } else {
+      whereCondition.organizationId = organizationId;
+    }
     const existingRole = await this.roleRepository.findOne({
-      where: { name: createRoleDto.name },
+      where: whereCondition,
     });
 
     if (existingRole) {
-      throw new ConflictException('Role with this name already exists');
+      throw new ConflictException(
+        `Role with this name already exists${organizationId ? ' in your organization' : ''}`,
+      );
     }
 
     const role = this.roleRepository.create({
       name: createRoleDto.name,
       description: createRoleDto.description,
       status: true, // Default to active
+      organizationId: organizationId,
     });
 
     // Handle permissions
     if (createRoleDto.permissionIds && createRoleDto.permissionIds.length > 0) {
-      const permissions = await this.permissionRepository.findByIds(
-        createRoleDto.permissionIds,
-      );
+      const permissions = await this.permissionRepository.find({
+        where: { id: In(createRoleDto.permissionIds) },
+      });
       role.permissions = permissions;
-    } else if (createRoleDto.permissions) {
-      const permissions = await this.processModulePermissions(
+    } else if (
+      createRoleDto.permissions !== undefined &&
+      createRoleDto.permissions !== null
+    ) {
+      // Check if permissions object is empty or has any true values
+      const isPermissionsObjectEmpty =
+        Object.keys(createRoleDto.permissions).length === 0;
+      const hasAnyTruePermissions = this.hasAnyTruePermission(
         createRoleDto.permissions,
       );
-      role.permissions = permissions;
+
+      if (isPermissionsObjectEmpty) {
+        // Empty object means no permissions
+        role.permissions = [];
+      } else if (hasAnyTruePermissions) {
+        const permissions = await this.processModulePermissions(
+          createRoleDto.permissions,
+        );
+        role.permissions = permissions;
+      } else {
+        // All permissions are false, no permissions to assign
+        role.permissions = [];
+      }
     }
 
     const savedRole = await this.roleRepository.save(role);
     return this.formatRoleResponse(savedRole);
   }
 
-  async findAll(params: {
-    page?: number;
-    limit?: number;
-    search?: string;
-    status?: boolean;
-    name?: string;
-  }): Promise<{ items: RoleResponseDto[]; total: number }> {
+  async findAll(
+    params: {
+      page?: number;
+      limit?: number;
+      search?: string;
+      status?: boolean;
+      name?: string;
+    },
+    currentUser?: any,
+  ): Promise<{ items: RoleResponseDto[]; total: number }> {
     const { page = 1, limit = 10, search = '', status, name } = params;
     const skip = (page - 1) * limit;
 
@@ -69,10 +128,37 @@ export class RolesService {
       .createQueryBuilder('role')
       .leftJoinAndSelect('role.permissions', 'permissions');
 
+    // Apply organization filtering
+    if (currentUser) {
+      const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
+
+      if (!isSuperadmin) {
+        // Non-superadmin users can only see:
+        // 1. Global roles (organizationId = null)
+        // 2. Roles from their organization(s)
+        const organizationIds =
+          TenantFilterUtils.getUserOrganizationIds(currentUser);
+
+        if (organizationIds.length > 0) {
+          queryBuilder.andWhere(
+            '(role.organizationId IS NULL OR role.organizationId IN (:...organizationIds))',
+            { organizationIds },
+          );
+        } else {
+          // User has no organizations, can only see global roles
+          queryBuilder.andWhere('role.organizationId IS NULL');
+        }
+      }
+      // Superadmin sees all roles (no filter)
+    } else {
+      // No user context, only show global roles
+      queryBuilder.andWhere('role.organizationId IS NULL');
+    }
+
     // Apply filters
     if (search) {
-      queryBuilder.where(
-        'role.name ILIKE :search OR role.description ILIKE :search',
+      queryBuilder.andWhere(
+        '(role.name ILIKE :search OR role.description ILIKE :search)',
         { search: `%${search}%` },
       );
     }
@@ -96,7 +182,7 @@ export class RolesService {
     return { items: formattedRoles, total };
   }
 
-  async findOne(id: string): Promise<RoleResponseDto> {
+  async findOne(id: string, currentUser?: any): Promise<RoleResponseDto> {
     const role = await this.roleRepository.findOne({
       where: { id },
       relations: ['permissions'],
@@ -104,6 +190,30 @@ export class RolesService {
 
     if (!role) {
       throw new NotFoundException(`Role with ID ${id} not found`);
+    }
+
+    // Check organization access
+    if (currentUser) {
+      const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
+
+      if (!isSuperadmin) {
+        // Non-superadmin users can only access:
+        // 1. Global roles (organizationId = null)
+        // 2. Roles from their organization(s)
+        if (role.organizationId !== null) {
+          const organizationIds =
+            TenantFilterUtils.getUserOrganizationIds(currentUser);
+
+          if (!organizationIds.includes(role.organizationId)) {
+            throw new ForbiddenException('You do not have access to this role');
+          }
+        }
+      }
+    } else {
+      // No user context, only allow global roles
+      if (role.organizationId !== null) {
+        throw new ForbiddenException('You do not have access to this role');
+      }
     }
 
     return this.formatRoleResponse(role);
@@ -120,6 +230,7 @@ export class RolesService {
   async update(
     id: string,
     updateRoleDto: UpdateRoleDto,
+    currentUser?: any,
   ): Promise<RoleResponseDto> {
     const role = await this.roleRepository.findOne({
       where: { id },
@@ -130,14 +241,51 @@ export class RolesService {
       throw new NotFoundException(`Role with ID ${id} not found`);
     }
 
-    // Check if name is being updated and if it conflicts with existing role
+    // Check organization access
+    if (currentUser) {
+      const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
+
+      if (!isSuperadmin) {
+        // Non-superadmin users can only update:
+        // 1. Global roles (organizationId = null) - only if they're system roles
+        // 2. Roles from their organization(s)
+        if (role.organizationId !== null) {
+          const organizationIds =
+            TenantFilterUtils.getUserOrganizationIds(currentUser);
+
+          if (!organizationIds.includes(role.organizationId)) {
+            throw new ForbiddenException(
+              'You do not have access to update this role',
+            );
+          }
+        } else if (role.isSystemRole) {
+          // Cannot update system roles
+          throw new ForbiddenException('You cannot update system roles');
+        }
+      }
+    } else {
+      // No user context, cannot update
+      throw new ForbiddenException(
+        'You do not have access to update this role',
+      );
+    }
+
+    // Check if name is being updated and if it conflicts with existing role in the same organization
     if (updateRoleDto.name && updateRoleDto.name !== role.name) {
+      const whereCondition: any = { name: updateRoleDto.name };
+      if (role.organizationId === null) {
+        whereCondition.organizationId = IsNull();
+      } else {
+        whereCondition.organizationId = role.organizationId;
+      }
       const existingRole = await this.roleRepository.findOne({
-        where: { name: updateRoleDto.name },
+        where: whereCondition,
       });
 
       if (existingRole) {
-        throw new ConflictException('Role with this name already exists');
+        throw new ConflictException(
+          `Role with this name already exists${role.organizationId ? ' in your organization' : ''}`,
+        );
       }
     }
 
@@ -149,15 +297,33 @@ export class RolesService {
 
     // Handle permissions
     if (updateRoleDto.permissionIds && updateRoleDto.permissionIds.length > 0) {
-      const permissions = await this.permissionRepository.findByIds(
-        updateRoleDto.permissionIds,
-      );
+      const permissions = await this.permissionRepository.find({
+        where: { id: In(updateRoleDto.permissionIds) },
+      });
       role.permissions = permissions;
-    } else if (updateRoleDto.permissions) {
-      const permissions = await this.processModulePermissions(
+    } else if (
+      updateRoleDto.permissions !== undefined &&
+      updateRoleDto.permissions !== null
+    ) {
+      // Check if permissions object is empty or has any true values
+      const isPermissionsObjectEmpty =
+        Object.keys(updateRoleDto.permissions).length === 0;
+      const hasAnyTruePermissions = this.hasAnyTruePermission(
         updateRoleDto.permissions,
       );
-      role.permissions = permissions;
+
+      if (isPermissionsObjectEmpty) {
+        // Empty object means clear all permissions
+        role.permissions = [];
+      } else if (hasAnyTruePermissions) {
+        const permissions = await this.processModulePermissions(
+          updateRoleDto.permissions,
+        );
+        role.permissions = permissions;
+      } else {
+        // All permissions are false, explicitly clear
+        role.permissions = [];
+      }
     }
 
     const updatedRole = await this.roleRepository.save(role);
@@ -167,6 +333,7 @@ export class RolesService {
   async updateStatus(
     id: string,
     updateStatusDto: UpdateRoleStatusDto,
+    currentUser?: any,
   ): Promise<RoleResponseDto> {
     const role = await this.roleRepository.findOne({
       where: { id },
@@ -177,13 +344,42 @@ export class RolesService {
       throw new NotFoundException(`Role with ID ${id} not found`);
     }
 
+    // Check organization access
+    if (currentUser) {
+      const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
+
+      if (!isSuperadmin) {
+        // Non-superadmin users can only update:
+        // 1. Global roles (organizationId = null) - only if they're not system roles
+        // 2. Roles from their organization(s)
+        if (role.organizationId !== null) {
+          const organizationIds =
+            TenantFilterUtils.getUserOrganizationIds(currentUser);
+
+          if (!organizationIds.includes(role.organizationId)) {
+            throw new ForbiddenException(
+              'You do not have access to update this role',
+            );
+          }
+        } else if (role.isSystemRole) {
+          // Cannot update system roles
+          throw new ForbiddenException('You cannot update system roles');
+        }
+      }
+    } else {
+      // No user context, cannot update
+      throw new ForbiddenException(
+        'You do not have access to update this role',
+      );
+    }
+
     role.status = updateStatusDto.status;
     const updatedRole = await this.roleRepository.save(role);
 
     return this.formatRoleResponse(updatedRole);
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string, currentUser?: any): Promise<void> {
     // First, check if the role exists
     const role = await this.roleRepository.findOne({
       where: { id },
@@ -192,6 +388,36 @@ export class RolesService {
 
     if (!role) {
       throw new NotFoundException(`Role with ID ${id} not found`);
+    }
+
+    // Check organization access
+    if (currentUser) {
+      const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
+
+      if (!isSuperadmin) {
+        // Non-superadmin users can only delete:
+        // 1. Roles from their organization(s)
+        // 2. Cannot delete global/system roles
+        if (role.organizationId === null || role.isSystemRole) {
+          throw new ForbiddenException(
+            'You cannot delete system roles or global roles',
+          );
+        }
+
+        const organizationIds =
+          TenantFilterUtils.getUserOrganizationIds(currentUser);
+
+        if (!organizationIds.includes(role.organizationId)) {
+          throw new ForbiddenException(
+            'You do not have access to delete this role',
+          );
+        }
+      }
+    } else {
+      // No user context, cannot delete
+      throw new ForbiddenException(
+        'You do not have access to delete this role',
+      );
     }
 
     // Check if role is assigned to any users
@@ -216,22 +442,45 @@ export class RolesService {
 
   async exportRolesCsv(
     exportDto: ExportRolesCsvDto,
+    currentUser?: any,
   ): Promise<{ csvContent: string; filename: string }> {
     let roles: Role[];
 
+    // Build query with organization filtering
+    const queryBuilder = this.roleRepository
+      .createQueryBuilder('role')
+      .leftJoinAndSelect('role.permissions', 'permissions');
+
+    // Apply organization filtering
+    if (currentUser) {
+      const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
+
+      if (!isSuperadmin) {
+        const organizationIds =
+          TenantFilterUtils.getUserOrganizationIds(currentUser);
+
+        if (organizationIds.length > 0) {
+          queryBuilder.andWhere(
+            '(role.organizationId IS NULL OR role.organizationId IN (:...organizationIds))',
+            { organizationIds },
+          );
+        } else {
+          queryBuilder.andWhere('role.organizationId IS NULL');
+        }
+      }
+    } else {
+      queryBuilder.andWhere('role.organizationId IS NULL');
+    }
+
     if (exportDto.exportAll === 'all') {
-      // Export all roles
-      roles = await this.roleRepository.find({
-        relations: ['permissions'],
-        order: { createdAt: 'DESC' },
-      });
+      // Export all accessible roles
+      roles = await queryBuilder.orderBy('role.createdAt', 'DESC').getMany();
     } else if (exportDto.roleIds && exportDto.roleIds.length > 0) {
-      // Export specific roles
-      roles = await this.roleRepository.find({
-        where: { id: In(exportDto.roleIds) },
-        relations: ['permissions'],
-        order: { createdAt: 'DESC' },
+      // Export specific roles (with organization filtering)
+      queryBuilder.andWhere('role.id IN (:...roleIds)', {
+        roleIds: exportDto.roleIds,
       });
+      roles = await queryBuilder.orderBy('role.createdAt', 'DESC').getMany();
     } else {
       throw new Error(
         'Either exportAll must be "all" or roleIds must be provided',
@@ -320,21 +569,124 @@ export class RolesService {
       .trim();
   }
 
+  /**
+   * Check if permissions object has any true values
+   */
+  private hasAnyTruePermission(permissions: any): boolean {
+    if (!permissions || typeof permissions !== 'object') {
+      return false;
+    }
+
+    for (const module of Object.values(permissions)) {
+      if (typeof module !== 'object' || module === null) continue;
+
+      for (const functionObj of Object.values(module)) {
+        if (typeof functionObj !== 'object' || functionObj === null) continue;
+
+        for (const value of Object.values(functionObj)) {
+          if (value === true) {
+            return true;
+          }
+        }
+      }
+    }
+
+    return false;
+  }
+
   private async processModulePermissions(
     modulePermissions: any,
   ): Promise<Permission[]> {
     const permissionNames: string[] = [];
 
+    // Reverse mapping from frontend format (e.g., "Roles") to database format (e.g., "role")
+    const functionToDbName: Record<string, string> = {
+      Roles: 'role',
+      Quizzes: 'quiz',
+      Assignments: 'assignment',
+      Resources: 'resource',
+      Courses: 'course',
+      Exams: 'exam',
+      QuestionLibrary: 'question',
+      Information: 'learner',
+      Progress: 'progress',
+      Coaching: 'coaching',
+      Organization: 'organization',
+      Settings: 'settings',
+      AI: 'ai',
+      Admin: 'admin',
+      Instructor: 'instructor',
+      Coach: 'coach',
+      Learner: 'learner',
+      Superadmin: 'superadmin',
+      Account: 'account',
+      Profile: 'profile',
+      Content: 'content',
+      Assessment: 'assessment',
+      Grading: 'grading',
+      Pricing: 'pricing',
+      Practicum: 'practicum',
+    };
+
     Object.entries(modulePermissions).forEach(
       ([module, functions]: [string, any]) => {
+        const moduleLower = module.toLowerCase();
+
         Object.entries(functions).forEach(
           ([functionName, actions]: [string, any]) => {
+            // Map function name from frontend format to database format
+            const functionDbName =
+              functionToDbName[functionName] || functionName.toLowerCase();
+
             Object.entries(actions).forEach(
               ([action, hasPermission]: [string, boolean]) => {
                 if (hasPermission) {
-                  permissionNames.push(
-                    `${action.toLowerCase()}_${functionName.toLowerCase()}`,
-                  );
+                  const actionLower = action.toLowerCase();
+
+                  // Handle special cases
+                  if (moduleLower === 'dashboard') {
+                    // Dashboard permissions: dashboard.{function}.view
+                    permissionNames.push(
+                      `dashboard.${functionDbName}.${actionLower}`,
+                    );
+                  } else if (moduleLower === 'system') {
+                    // System permissions
+                    if (functionDbName === 'superadmin') {
+                      permissionNames.push('system.superadmin');
+                    } else {
+                      permissionNames.push(
+                        `system.${functionDbName}.${actionLower}`,
+                      );
+                    }
+                  } else if (
+                    moduleLower === 'learner' &&
+                    functionName === 'Progress'
+                  ) {
+                    // Special case: Learner.Progress -> learner.progress.{action}
+                    permissionNames.push(`learner.progress.${actionLower}`);
+                  } else if (
+                    // 2-part format: module.action (when function matches module concept)
+                    (moduleLower === 'course' && functionDbName === 'course') ||
+                    (moduleLower === 'learner' &&
+                      functionDbName === 'learner') ||
+                    (moduleLower === 'coaching' &&
+                      functionDbName === 'coaching') ||
+                    (moduleLower === 'organization' &&
+                      functionDbName === 'organization') ||
+                    (moduleLower === 'resource' &&
+                      functionDbName === 'resource') ||
+                    (moduleLower === 'question' &&
+                      functionDbName === 'question') ||
+                    (moduleLower === 'ai' && functionDbName === 'ai') ||
+                    (moduleLower === 'exam' && functionDbName === 'exam')
+                  ) {
+                    permissionNames.push(`${moduleLower}.${actionLower}`);
+                  } else {
+                    // Standard 3-part format: module.function.action
+                    permissionNames.push(
+                      `${moduleLower}.${functionDbName}.${actionLower}`,
+                    );
+                  }
                 }
               },
             );
@@ -347,9 +699,22 @@ export class RolesService {
       return [];
     }
 
-    return await this.permissionRepository.find({
+    const foundPermissions = await this.permissionRepository.find({
       where: { name: In(permissionNames) },
     });
+
+    // Log warning if some permissions were not found
+    if (foundPermissions.length < permissionNames.length) {
+      const foundNames = foundPermissions.map((p) => p.name);
+      const missingNames = permissionNames.filter(
+        (name) => !foundNames.includes(name),
+      );
+      console.warn(
+        `Some permissions were not found in database: ${missingNames.join(', ')}`,
+      );
+    }
+
+    return foundPermissions;
   }
 
   private formatRoleResponse(role: Role): RoleResponseDto {

@@ -32,9 +32,9 @@ import { QuickStatsResponseDto } from '../dto/quick-stats.dto';
 import { UpdateUserStatusDto } from '../dto/update-user-status.dto';
 import { User } from '../entities/user.entity';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../../common/guards/roles.guard';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { Role } from '../../../common/enums/role.enum';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
+import { USER_PERMISSIONS } from '../../../common/constants/permissions.constants';
 import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { DeleteAccountDto } from '../dto/delete-account.dto';
 import { ToggleThemeDto, ThemeResponseDto } from '../dto/toggle-theme.dto';
@@ -46,8 +46,8 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Post()
-  @UseGuards(JwtAuthGuard)
-  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_CREATE)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create a new user with optional roles' })
   @ApiResponse({
@@ -65,8 +65,8 @@ export class UsersController {
   }
 
   @Post('admin')
-  @UseGuards(JwtAuthGuard)
-  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_CREATE)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create a new admin user' })
   @ApiResponse({
@@ -87,8 +87,8 @@ export class UsersController {
   }
 
   @Get()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_LIST)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get all users with pagination and filtering' })
   @ApiResponse({ status: 200, description: 'Users retrieved successfully' })
@@ -157,8 +157,8 @@ export class UsersController {
   }
 
   @Get('test-email')
-  @UseGuards(JwtAuthGuard)
-  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_EDIT)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Test email functionality' })
   @ApiResponse({ status: 200, description: 'Email test result' })
@@ -382,8 +382,8 @@ export class UsersController {
 
   // Role assignment endpoints
   @Post(':id/roles')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ROLE_EDIT)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Assign roles to a user' })
   @ApiResponse({
@@ -400,8 +400,8 @@ export class UsersController {
   }
 
   @Delete(':id/roles')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ROLE_EDIT)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Remove roles from a user' })
   @ApiResponse({
@@ -418,8 +418,8 @@ export class UsersController {
   }
 
   @Get(':id/roles')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get user roles' })
   @ApiResponse({
@@ -432,8 +432,8 @@ export class UsersController {
   }
 
   @Get(':id/permissions')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Get user permissions (from roles and direct assignments)',
@@ -514,8 +514,8 @@ export class UsersController {
   }
 
   @Post('export-csv')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_LIST)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Export users to CSV file',

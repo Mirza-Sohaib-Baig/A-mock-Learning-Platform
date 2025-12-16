@@ -20,9 +20,9 @@ import {
 } from '@nestjs/swagger';
 import { Response } from 'express';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../../common/guards/roles.guard';
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { Role } from '../../../common/enums/role.enum';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
+import { USER_PERMISSIONS } from '../../../common/constants/permissions.constants';
 import { RolesService } from '../services/roles.service';
 import { CreateRoleDto } from '../dto/create-role.dto';
 import { UpdateRoleDto } from '../dto/update-role.dto';
@@ -37,8 +37,8 @@ export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 
   @Post()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ROLE_CREATE)
   @ApiOperation({ summary: 'Create a new role' })
   @ApiResponse({
     status: 201,
@@ -47,14 +47,18 @@ export class RolesController {
   })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 409, description: 'Role name already exists' })
-  async create(@Body() createRoleDto: CreateRoleDto): Promise<RoleResponseDto> {
-    return this.rolesService.create(createRoleDto);
+  async create(
+    @Body() createRoleDto: CreateRoleDto,
+    @Request() req: any,
+  ): Promise<RoleResponseDto> {
+    return this.rolesService.create(createRoleDto, req.user);
   }
 
   @Get()
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({
     summary: 'Get all roles with filtering and pagination',
-    description: 'Supports filtering by status, name, and search terms',
+    description: 'Supports filtering by status, name, and search terms. Returns only roles accessible to the current user.',
   })
   @ApiResponse({
     status: 200,
@@ -97,17 +101,22 @@ export class RolesController {
     @Query('search') search = '',
     @Query('status') status?: string,
     @Query('name') name?: string,
+    @Request() req?: any,
   ): Promise<{ items: RoleResponseDto[]; total: number }> {
-    return this.rolesService.findAll({
-      page: Number(page),
-      limit: Number(limit),
-      search,
-      status: status !== undefined ? status === 'true' : undefined,
-      name,
-    });
+    return this.rolesService.findAll(
+      {
+        page: Number(page),
+        limit: Number(limit),
+        search,
+        status: status !== undefined ? status === 'true' : undefined,
+        name,
+      },
+      req?.user,
+    );
   }
 
   @Get(':id')
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Get role by ID' })
   @ApiResponse({
     status: 200,
@@ -115,13 +124,17 @@ export class RolesController {
     type: RoleResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Role not found' })
-  async findOne(@Param('id') id: string): Promise<RoleResponseDto> {
-    return this.rolesService.findOne(id);
+  @ApiResponse({ status: 403, description: 'Access denied to this role' })
+  async findOne(
+    @Param('id') id: string,
+    @Request() req: any,
+  ): Promise<RoleResponseDto> {
+    return this.rolesService.findOne(id, req.user);
   }
 
   @Patch(':id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ROLE_EDIT)
   @ApiOperation({ summary: 'Update role details' })
   @ApiResponse({
     status: 200,
@@ -130,17 +143,19 @@ export class RolesController {
   })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 404, description: 'Role not found' })
+  @ApiResponse({ status: 403, description: 'Access denied to update this role' })
   @ApiResponse({ status: 409, description: 'Role name already exists' })
   async update(
     @Param('id') id: string,
     @Body() updateRoleDto: UpdateRoleDto,
+    @Request() req: any,
   ): Promise<RoleResponseDto> {
-    return this.rolesService.update(id, updateRoleDto);
+    return this.rolesService.update(id, updateRoleDto, req.user);
   }
 
   @Patch(':id/status')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ROLE_EDIT)
   @ApiOperation({
     summary: 'Toggle role status',
     description: 'Activate or deactivate a role',
@@ -151,11 +166,13 @@ export class RolesController {
     type: RoleResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Role not found' })
+  @ApiResponse({ status: 403, description: 'Access denied to update this role' })
   async updateStatus(
     @Param('id') id: string,
     @Body() updateStatusDto: UpdateRoleStatusDto,
+    @Request() req: any,
   ): Promise<RoleResponseDto> {
-    return this.rolesService.updateStatus(id, updateStatusDto);
+    return this.rolesService.updateStatus(id, updateStatusDto, req.user);
   }
 
   @Post('export-csv')
@@ -169,9 +186,10 @@ export class RolesController {
   async exportCsv(
     @Body() exportDto: ExportRolesCsvDto,
     @Res() res: Response,
+    @Request() req: any,
   ): Promise<void> {
     const { csvContent, filename } =
-      await this.rolesService.exportRolesCsv(exportDto);
+      await this.rolesService.exportRolesCsv(exportDto, req.user);
 
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
@@ -179,13 +197,17 @@ export class RolesController {
   }
 
   @Delete(':id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ROLE_DELETE)
   @ApiOperation({ summary: 'Delete role' })
   @ApiResponse({ status: 200, description: 'Role deleted successfully' })
   @ApiResponse({ status: 404, description: 'Role not found' })
-  async remove(@Param('id') id: string): Promise<void> {
-    return this.rolesService.remove(id);
+  @ApiResponse({ status: 403, description: 'Access denied to delete this role' })
+  async remove(
+    @Param('id') id: string,
+    @Request() req: any,
+  ): Promise<void> {
+    return this.rolesService.remove(id, req.user);
   }
 
   @Get('me/roles')
