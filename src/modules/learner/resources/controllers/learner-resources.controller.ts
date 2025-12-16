@@ -10,12 +10,14 @@ import {
   HttpStatus,
   ParseIntPipe,
   DefaultValuePipe,
+  Request,
 } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
   ApiResponse,
   ApiQuery,
+  ApiParam,
   ApiBearerAuth,
 } from '@nestjs/swagger';
 import { Response } from 'express';
@@ -303,6 +305,91 @@ export class LearnerResourcesController {
       true, // showFavoritesOnly = true
       sortBy,
       sortOrder,
+    );
+  }
+
+  @Get(':id/files/*filePath')
+  @ApiOperation({
+    summary: 'Get a file from a resource bucket',
+    description:
+      'Retrieve a file from a resource bucket server-side to avoid CORS issues. Supports both file paths and full DigitalOcean Spaces URLs.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'The resource ID',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @ApiParam({
+    name: 'filePath',
+    description:
+      'The file path or full DigitalOcean Spaces URL. Can be a relative path (e.g., "file.json") or full URL.',
+    example: 'resources/resourceId/file.json',
+  })
+  @ApiQuery({
+    name: 'url',
+    required: false,
+    description:
+      'Optional: Full DigitalOcean Spaces URL. If provided, this takes precedence over filePath.',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'File content retrieved successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        content: { type: 'string' },
+        contentType: { type: 'string' },
+        size: { type: 'number' },
+      },
+    },
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Resource or file not found',
+  })
+  async getResourceFile(
+    @Param('id') resourceId: string,
+    @Param('filePath') filePath: string,
+    @Query('url') url?: string,
+    @Request() req?: any,
+  ): Promise<{ content: string; contentType: string; size: number }> {
+    // Extract the actual file path from the URL if needed
+    // URL format: /learner/resources/{resourceId}/files/{filePath}
+    let actualFilePath = filePath;
+
+    if (req?.url) {
+      const urlParts = req.url.split('/');
+      const filesIndex = urlParts.indexOf('files');
+      if (filesIndex !== -1 && filesIndex < urlParts.length - 1) {
+        // Join all parts after 'files' to reconstruct the file path
+        actualFilePath = urlParts.slice(filesIndex + 1).join('/');
+        // Remove query parameters if any
+        actualFilePath = actualFilePath.split('?')[0];
+      }
+    }
+
+    // Decode the path, handling double-encoding by decoding until no more % encoding remains
+    let decodedPath = actualFilePath;
+    let previousDecoded = '';
+    let decodeCount = 0;
+    while (decodedPath !== previousDecoded && decodeCount < 10) {
+      previousDecoded = decodedPath;
+      try {
+        decodedPath = decodeURIComponent(decodedPath);
+        decodeCount++;
+      } catch (e) {
+        // If decoding fails, use the last successfully decoded value
+        decodedPath = previousDecoded;
+        break;
+      }
+    }
+
+    // If url query parameter is provided, use it instead
+    const filePathToUse = url || decodedPath;
+
+    return this.learnerResourcesService.getResourceFile(
+      resourceId,
+      filePathToUse,
     );
   }
 

@@ -196,4 +196,32 @@ export class LearnerResourceResponseDto {
     directUrl: string;
     staticUrl: string;
   }>;
+
+  @ApiProperty({
+    description: 'Video metadata (playbackId and muxUri) for video resources',
+    example: {
+      playbackId: 'vD12345',
+      muxUri: 'https://stream.mux.com/vD12345.m3u8',
+      assetId: 'abc123',
+      status: 'ready',
+      duration: 360,
+      aspectRatio: '16:9',
+      mp4Url: 'https://...',
+      fileName: 'video.mp4',
+      uploadedAt: '2024-01-01T00:00:00.000Z',
+    },
+    nullable: true,
+    required: false,
+  })
+  videoMetadata?: {
+    playbackId: string;
+    muxUri: string;
+    assetId?: string;
+    status?: string;
+    duration?: number;
+    aspectRatio?: string;
+    mp4Url?: string;
+    fileName?: string;
+    uploadedAt?: string;
+  } | null;
 }

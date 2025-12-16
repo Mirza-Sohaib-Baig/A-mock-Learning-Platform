@@ -11,6 +11,7 @@ import { Attachment } from '../../attachments/entities/attachment.entity';
 import { AttachmentsModule } from '../../attachments/attachments.module';
 import { CourseProgress } from './entities/course-progress.entity';
 import { RbacModule } from '../../rbac/rbac.module';
+import { CoursesModule } from '../../courses/courses.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { RbacModule } from '../../rbac/rbac.module';
     ]),
     AttachmentsModule,
     RbacModule,
+    CoursesModule, // Import to use SpacesService
   ],
   controllers: [LearnerResourcesController],
   providers: [LearnerResourcesService],

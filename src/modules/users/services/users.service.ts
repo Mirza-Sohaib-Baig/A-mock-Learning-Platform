@@ -28,6 +28,7 @@ import { DeleteAccountDto } from '../dto/delete-account.dto';
 import { ToggleThemeDto, ThemeResponseDto } from '../dto/toggle-theme.dto';
 import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
 import { UserOrganization } from '../../organizations/entities/user-organization.entity';
+import { Organization } from '../../organizations/entities/organization.entity';
 
 @Injectable()
 export class UsersService {
@@ -44,6 +45,8 @@ export class UsersService {
     private readonly userCourseInteractionRepository: Repository<UserCourseInteraction>,
     @InjectRepository(UserOrganization)
     private readonly userOrganizationRepository: Repository<UserOrganization>,
+    @InjectRepository(Organization)
+    private readonly organizationRepository: Repository<Organization>,
     private readonly emailService: EmailService,
     private readonly userUtilsService: UserUtilsService,
   ) {}
@@ -160,6 +163,40 @@ export class UsersService {
       // Automatically create a user profile for the new admin user
       await this.createDefaultUserProfile(savedUser.userId);
 
+      // Create user-organization association if organizationId is provided (for super admin)
+      if (createUserAdminDto.organizationId) {
+        // Verify organization exists
+        const organization = await this.organizationRepository.findOne({
+          where: { organizationId: createUserAdminDto.organizationId },
+        });
+
+        if (!organization) {
+          throw new NotFoundException(
+            `Organization with ID ${createUserAdminDto.organizationId} not found`,
+          );
+        }
+
+        // Determine isAdmin based on role name (if role contains "admin")
+        const roleNameLower = role.name.toLowerCase();
+        const isAdmin =
+          roleNameLower.includes('admin') ||
+          roleNameLower === 'organization_admin';
+
+        // Create user-organization relationship
+        const userOrg = this.userOrganizationRepository.create({
+          userId: savedUser.userId,
+          organizationId: createUserAdminDto.organizationId,
+          isAdmin,
+          role: role.name,
+          status: 'active',
+        });
+
+        await this.userOrganizationRepository.save(userOrg);
+        this.logger.log(
+          `✅ Assigned user ${savedUser.email} to organization ${organization.name} (isAdmin: ${isAdmin})`,
+        );
+      }
+
       // Auto-assign user to organization(s) if current user is an organization admin
       if (currentUser && !isSuperadmin) {
         const organizationIds = currentUser.userOrganizations.map(
@@ -167,6 +204,11 @@ export class UsersService {
         );
 
         for (const organizationId of organizationIds) {
+          // Skip if already assigned via organizationId parameter
+          if (createUserAdminDto.organizationId === organizationId) {
+            continue;
+          }
+
           const userOrg = this.userOrganizationRepository.create({
             userId: savedUser.userId,
             organizationId,
@@ -216,7 +258,16 @@ export class UsersService {
         });
       }
 
-      return { user: savedUser, password };
+      // Load user with userOrganizations for response
+      const userWithOrganizations = await this.userRepository.findOne({
+        where: { userId: savedUser.userId },
+        relations: ['userOrganizations', 'userOrganizations.organization'],
+      });
+
+      return {
+        user: userWithOrganizations || savedUser,
+        password,
+      };
     } catch (error) {
       if (
         error instanceof ConflictException ||

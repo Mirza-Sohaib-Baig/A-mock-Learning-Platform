@@ -22,7 +22,9 @@ import { Attachment } from '../../../attachments/entities/attachment.entity';
 import { LearnerResourceResponseDto } from '../dto/learner-resource-response.dto';
 import { CreateResourceInteractionDto } from '../dto/resource-interaction.dto';
 import { AttachmentsService } from '../../../attachments/services/attachments.service';
+import { SpacesService } from '../../../courses/services/spaces.service';
 import { Response } from 'express';
+import { ResourceFormat } from '../../../resources/entities/resource.entity';
 
 @Injectable()
 export class LearnerResourcesService {
@@ -43,6 +45,7 @@ export class LearnerResourcesService {
     @InjectRepository(CourseProgress)
     private readonly courseProgressRepository: Repository<CourseProgress>,
     private readonly attachmentsService: AttachmentsService,
+    private readonly spacesService: SpacesService,
   ) {}
 
   async findAll(
@@ -233,6 +236,90 @@ export class LearnerResourcesService {
       userInteractions[resourceId] || {},
       userEnrolledCourses,
     );
+  }
+
+  /**
+   * Get a file from a resource's DigitalOcean Spaces bucket
+   * This allows server-side fetching to avoid CORS issues
+   */
+  async getResourceFile(
+    resourceId: string,
+    filePath: string,
+  ): Promise<{ content: string; contentType: string; size: number }> {
+    // First, verify the resource exists
+    const resource = await this.resourceRepository.findOne({
+      where: { resourceId, isActive: true },
+      select: ['resourceId', 'bucketUrl', 'fileKey'],
+    });
+
+    if (!resource) {
+      throw new NotFoundException('Resource not found');
+    }
+
+    // Determine bucket name
+    const bucketName =
+      (resource.bucketUrl &&
+        this.spacesService.extractBucketNameFromUrl(resource.bucketUrl)) ||
+      process.env.RESOURCES_BUCKET_NAME ||
+      'stellar-resources';
+
+    // Extract file key from filePath
+    // filePath can be:
+    // 1. A full DigitalOcean Spaces URL: https://bucket.nyc3.digitaloceanspaces.com/path/to/file.json
+    // 2. A relative path: resources/resourceId/file.json
+    // 3. Just the filename: file.json (we'll use resource.fileKey as base)
+    let fileKey = filePath;
+
+    // If filePath is a full URL, extract the path
+    if (filePath.startsWith('http://') || filePath.startsWith('https://')) {
+      try {
+        const url = new URL(filePath);
+        fileKey = url.pathname.substring(1); // Remove leading slash
+        this.logger.log(
+          `Extracted file key from URL: ${filePath} -> ${fileKey}`,
+        );
+      } catch (urlError) {
+        // If URL parsing fails, use the original filePath
+        this.logger.warn(
+          `Failed to parse URL ${filePath}, using as-is: ${urlError.message}`,
+        );
+      }
+    } else if (!fileKey.startsWith('resources/')) {
+      // If it's a relative path that doesn't start with 'resources/', 
+      // try to construct it from resource.fileKey or use the resourceId
+      if (resource.fileKey) {
+        // Extract directory from resource.fileKey and append the filename
+        const resourceDir = resource.fileKey.substring(
+          0,
+          resource.fileKey.lastIndexOf('/') + 1,
+        );
+        fileKey = resourceDir + filePath;
+      } else {
+        // Fallback: construct path from resourceId
+        fileKey = `resources/${resourceId}/${filePath}`;
+      }
+    }
+
+    this.logger.log(
+      `Fetching file for resource ${resourceId}: bucket=${bucketName}, key=${fileKey}`,
+    );
+
+    try {
+      const fileContent = await this.spacesService.getFile(bucketName, fileKey);
+      return fileContent;
+    } catch (error) {
+      // Handle specific error types
+      if (error.name === 'FileNotFound') {
+        throw new NotFoundException(`File not found: ${fileKey}`);
+      }
+      if (error.name === 'BucketNotFound') {
+        throw new NotFoundException(`Bucket not found: ${bucketName}`);
+      }
+      this.logger.error(
+        `Failed to get file for resource ${resourceId}: ${error.message}`,
+      );
+      throw error;
+    }
   }
 
   async toggleInteraction(
@@ -574,6 +661,96 @@ export class LearnerResourcesService {
         this.getResourceAttachments(resource.resourceId),
       ]);
 
+      // Parse video metadata if this is a video resource with a JSON file
+      let videoMetadata: {
+        playbackId: string;
+        muxUri: string;
+        assetId?: string;
+        status?: string;
+        duration?: number;
+        aspectRatio?: string;
+        mp4Url?: string;
+        fileName?: string;
+        uploadedAt?: string;
+      } | null = null;
+      if (
+        resource.format === ResourceFormat.VIDEO &&
+        (resource.bucketUrl || resource.fileKey)
+      ) {
+        try {
+          const jsonUrl = resource.bucketUrl || resource.fileKey;
+          const isJsonFile =
+            jsonUrl?.endsWith('.json') || resource.fileKey?.endsWith('.json');
+
+          if (isJsonFile && jsonUrl) {
+            // Extract bucket name and file key
+            const bucketName =
+              this.spacesService.extractBucketNameFromUrl(jsonUrl) ||
+              process.env.RESOURCES_BUCKET_NAME ||
+              'stellar-resources';
+
+            // Extract file key from URL or use the stored fileKey
+            let fileKey = resource.fileKey;
+            if (!fileKey && jsonUrl) {
+              // Extract file key from bucketUrl
+              // URL format: https://bucket-name.nyc3.digitaloceanspaces.com/path/to/file.json
+              try {
+                const url = new URL(jsonUrl);
+                fileKey = url.pathname.substring(1); // Remove leading slash
+              } catch (urlError) {
+                // If it's not a full URL, assume it's already a file key
+                fileKey = jsonUrl;
+              }
+            }
+
+            if (fileKey) {
+              this.logger.log(
+                `Fetching video metadata for resource ${resource.resourceId} from bucket: ${bucketName}, key: ${fileKey}`,
+              );
+
+              // Fetch and parse the JSON metadata file
+              const fileContent = await this.spacesService.getFile(
+                bucketName,
+                fileKey,
+              );
+
+              if (fileContent.contentType === 'application/json') {
+                const metadata = JSON.parse(fileContent.content) as {
+                  playbackId: string;
+                  muxUri: string;
+                  assetId?: string;
+                  status?: string;
+                  duration?: number;
+                  aspectRatio?: string;
+                  mp4Url?: string;
+                  fileName?: string;
+                  uploadedAt?: string;
+                };
+                videoMetadata = {
+                  playbackId: metadata.playbackId,
+                  muxUri: metadata.muxUri,
+                  assetId: metadata.assetId,
+                  status: metadata.status,
+                  duration: metadata.duration,
+                  aspectRatio: metadata.aspectRatio,
+                  mp4Url: metadata.mp4Url,
+                  fileName: metadata.fileName,
+                  uploadedAt: metadata.uploadedAt,
+                };
+                this.logger.log(
+                  `Successfully parsed video metadata for resource ${resource.resourceId}: playbackId=${metadata.playbackId}`,
+                );
+              }
+            }
+          }
+        } catch (videoError) {
+          // Log error but don't fail the entire request
+          this.logger.warn(
+            `Failed to parse video metadata for resource ${resource.resourceId}: ${videoError.message}`,
+          );
+        }
+      }
+
       return {
         resourceId: resource.resourceId,
         title: resource.title || 'Untitled Resource',
@@ -627,6 +804,7 @@ export class LearnerResourcesService {
           : null,
         statistics,
         attachments,
+        videoMetadata,
       };
     } catch (error) {
       console.error('Error transforming resource:', error);
