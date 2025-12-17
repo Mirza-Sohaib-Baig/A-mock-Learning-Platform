@@ -22,6 +22,7 @@ import {
   DASHBOARD_PERMISSIONS,
   REPORT_PERMISSIONS,
   RRI_PERMISSIONS,
+  EVENT_PERMISSIONS,
 } from '../common/constants/permissions.constants';
 
 const AppDataSource = new DataSource({
@@ -189,9 +190,19 @@ function parsePermissionName(permissionName: string): {
     } else if (module === 'ai') {
       moduleName = 'AI';
       functionName = 'AI';
-    } else if (module === 'exam') {
-      moduleName = 'Exam';
-      functionName = 'Exams';
+    } else if (module === 'assessment') {
+      moduleName = 'Assessment';
+      functionName = 'Assessments';
+      const actionMap: Record<string, string> = {
+        create: 'Create',
+        view: 'View',
+        edit: 'Edit',
+        delete: 'Delete',
+        list: 'List',
+        take: 'Take',
+        grade: 'Grade',
+      };
+      actionName = actionMap[action] || actionName;
     } else if (module === 'dashboard') {
       moduleName = 'Dashboard';
       const dashboardMap: Record<string, string> = {
@@ -220,6 +231,18 @@ function parsePermissionName(permissionName: string): {
         update: 'Update',
         view: 'View',
         take: 'Take',
+      };
+      actionName = actionMap[action] || actionName;
+    } else if (module === 'event') {
+      moduleName = 'Event';
+      functionName = 'Events';
+      const actionMap: Record<string, string> = {
+        create: 'Create',
+        view: 'View',
+        edit: 'Edit',
+        delete: 'Delete',
+        list: 'List',
+        register: 'Register',
       };
       actionName = actionMap[action] || actionName;
     }
@@ -348,6 +371,7 @@ async function resetAndSeedDatabase() {
     );
     Object.values(REPORT_PERMISSIONS).forEach((p) => allPermissionNames.add(p));
     Object.values(RRI_PERMISSIONS).forEach((p) => allPermissionNames.add(p));
+    Object.values(EVENT_PERMISSIONS).forEach((p) => allPermissionNames.add(p));
 
     const uniquePermissionNames = Array.from(allPermissionNames).sort();
     console.log(
@@ -505,6 +529,12 @@ async function resetAndSeedDatabase() {
       // RRI (view and take for assigned organizations)
       RRI_PERMISSIONS.RRI_VIEW,
       RRI_PERMISSIONS.RRI_TAKE,
+      // Events (also used for Sessions/Scheduled Courses)
+      EVENT_PERMISSIONS.EVENT_CREATE,
+      EVENT_PERMISSIONS.EVENT_VIEW,
+      EVENT_PERMISSIONS.EVENT_EDIT,
+      EVENT_PERMISSIONS.EVENT_DELETE,
+      EVENT_PERMISSIONS.EVENT_LIST,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_ADMIN_VIEW,
     ]
@@ -582,6 +612,11 @@ async function resetAndSeedDatabase() {
       // Profile
       USER_PERMISSIONS.PROFILE_VIEW,
       USER_PERMISSIONS.PROFILE_EDIT,
+      // Events (view, list, create, edit for instructors - also used for Sessions)
+      EVENT_PERMISSIONS.EVENT_CREATE,
+      EVENT_PERMISSIONS.EVENT_VIEW,
+      EVENT_PERMISSIONS.EVENT_EDIT,
+      EVENT_PERMISSIONS.EVENT_LIST,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_INSTRUCTOR_VIEW,
     ]
@@ -642,6 +677,11 @@ async function resetAndSeedDatabase() {
       // Profile
       USER_PERMISSIONS.PROFILE_VIEW,
       USER_PERMISSIONS.PROFILE_EDIT,
+      // Events (create, view, edit, list for coaches - also used for Sessions)
+      EVENT_PERMISSIONS.EVENT_CREATE,
+      EVENT_PERMISSIONS.EVENT_VIEW,
+      EVENT_PERMISSIONS.EVENT_EDIT,
+      EVENT_PERMISSIONS.EVENT_LIST,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_COACH_VIEW,
     ]
@@ -700,6 +740,10 @@ async function resetAndSeedDatabase() {
       // RRI (view and take for assigned organizations)
       RRI_PERMISSIONS.RRI_VIEW,
       RRI_PERMISSIONS.RRI_TAKE,
+      // Events (view, list, and register for learners - also used for Sessions)
+      EVENT_PERMISSIONS.EVENT_VIEW,
+      EVENT_PERMISSIONS.EVENT_LIST,
+      EVENT_PERMISSIONS.EVENT_REGISTER,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_LEARNER_VIEW,
     ]
@@ -803,7 +847,33 @@ async function resetAndSeedDatabase() {
     await userOrganizationRepository.save(instructorUserOrg);
     console.log('  ✅ Instructor user created');
 
-    // 9.4 Learner User
+    // 9.4 Coach User
+    console.log('  🎯 Creating Coach user...');
+    const coachUser = userRepository.create({
+      firstName: 'Sarah',
+      lastName: 'Coach',
+      username: 'coach',
+      email: 'coach@nebula.com',
+      password: 'coach123', // Will be hashed by @BeforeInsert
+      status: 1,
+      subscriptionIds: [],
+    });
+    await userRepository.save(coachUser);
+    coachUser.roles = [coachRole];
+    await userRepository.save(coachUser);
+
+    // Link coach to organization
+    const coachUserOrg = userOrganizationRepository.create({
+      userId: coachUser.userId,
+      organizationId: savedOrganization.organizationId,
+      isAdmin: false,
+      role: 'coach',
+      status: 'active',
+    });
+    await userOrganizationRepository.save(coachUserOrg);
+    console.log('  ✅ Coach user created');
+
+    // 9.5 Learner User
     console.log('  🎓 Creating Learner user...');
     const learnerUser = userRepository.create({
       firstName: 'Jane',
@@ -839,10 +909,11 @@ async function resetAndSeedDatabase() {
       '  - Global Roles: 5 (superadmin, admin, instructor, coach, learner)',
     );
     console.log('  - Organization: 1 (Nebula Learning)');
-    console.log('  - Users: 4');
+    console.log('  - Users: 5');
     console.log('    • superadmin@nebula.com (password: superadmin123)');
     console.log('    • orgadmin@nebula.com (password: orgadmin123)');
     console.log('    • instructor@nebula.com (password: instructor123)');
+    console.log('    • coach@nebula.com (password: coach123)');
     console.log('    • learner@nebula.com (password: learner123)');
     console.log('\n✨ You can now use these credentials to log in!');
   } catch (err) {

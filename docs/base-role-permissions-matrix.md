@@ -111,13 +111,13 @@ The system has **5 base roles** (personas):
 - `resource.delete` - Delete resources
 - `resource.list` - List resources
 
-### Exams
+### Assessments (formerly Exams)
 
-- `exam.create` - Create exams
-- `exam.view` - View exams
-- `exam.edit` - Edit exams
-- `exam.delete` - Delete exams
-- `exam.list` - List exams
+- `assessment.create` - Create assessments
+- `assessment.view` - View assessments
+- `assessment.edit` - Edit assessments
+- `assessment.delete` - Delete assessments
+- `assessment.list` - List assessments
 
 ### Reports
 
@@ -192,13 +192,13 @@ The system has **5 base roles** (personas):
 - `assessment.practicum.edit` - Edit practicums
 - `assessment.practicum.delete` - Delete practicums
 
-### Exams
+### Assessments (formerly Exams)
 
-- `exam.create` - Create exams
-- `exam.view` - View exams
-- `exam.edit` - Edit exams
-- `exam.list` - List exams
-- `exam.grade` - Grade exams
+- `assessment.create` - Create assessments
+- `assessment.view` - View assessments
+- `assessment.edit` - Edit assessments
+- `assessment.list` - List assessments
+- `assessment.grade` - Grade assessments
 
 ### Profile
 
@@ -250,11 +250,11 @@ The system has **5 base roles** (personas):
 - `assessment.assignment.grade` - Grade assignments
 - `assessment.practicum.view` - View practicums
 
-### Exams
+### Assessments (formerly Exams)
 
-- `exam.view` - View exams
-- `exam.list` - List exams
-- `exam.grade` - Grade exams
+- `assessment.view` - View assessments
+- `assessment.list` - List assessments
+- `assessment.grade` - Grade assessments
 
 ### Profile
 
@@ -302,11 +302,11 @@ The system has **5 base roles** (personas):
 - `assessment.assignment.submit` - Submit assignments
 - `assessment.practicum.view` - View practicums
 
-### Exams
+### Assessments (formerly Exams)
 
-- `exam.view` - View exams
-- `exam.list` - List exams
-- `exam.take` - Take exams
+- `assessment.view` - View assessments
+- `assessment.list` - List assessments
+- `assessment.take` - Take assessments
 
 ### Profile (Own Profile Only)
 
@@ -337,7 +337,7 @@ The system has **5 base roles** (personas):
 | **Organization**       | ✅ All     | ✅ View/Settings | ❌                   | ❌               | ❌             |
 | **Resources (Global)** | ✅ All     | ✅ Full          | ❌                   | ❌               | ✅ View        |
 | **Assessment Module**  | ✅ All     | ❌               | ✅ Full              | ✅ View/Grade    | ✅ View/Take   |
-| **Exams**              | ✅ All     | ✅ Full          | ✅ Create/Edit/Grade | ✅ View/Grade    | ✅ View/Take   |
+| **Assessments**        | ✅ All     | ✅ Full          | ✅ Create/Edit/Grade | ✅ View/Grade    | ✅ View/Take   |
 | **Reports**            | ✅ All     | ✅ Own Org       | ❌                   | ❌               | ❌             |
 | **RRI**                | ✅ All     | ✅ View/Take     | ❌                   | ❌               | ✅ View/Take   |
 | **Learner Management** | ✅ All     | ❌               | ❌                   | ✅ View/Progress | ❌             |
@@ -351,8 +351,8 @@ The system has **5 base roles** (personas):
 | **View**        | ✅ All     | ✅ All     | ✅ All Assigned              | ✅ All Assigned      | ✅ Own/Courses           |
 | **Edit**        | ✅ All     | ✅ Most    | ✅ Course/Content/Assessment | ✅ Progress/Grading  | ✅ Own Profile           |
 | **Delete**      | ✅ All     | ✅ Most    | ✅ Content/Assessment        | ✅ Coaching          | ❌                       |
-| **Grade**       | ✅ All     | ✅ Grading | ✅ Assessments/Exams         | ✅ Assessments/Exams | ❌                       |
-| **Take/Submit** | ✅ All     | ✅ RRI     | ❌                           | ❌                   | ✅ Assessments/Exams/RRI |
+| **Grade**       | ✅ All     | ✅ Grading | ✅ Assessments         | ✅ Assessments | ❌                       |
+| **Take/Submit** | ✅ All     | ✅ RRI     | ❌                           | ❌                   | ✅ Assessments/RRI |
 | **Assign**      | ✅ All     | ❌         | ❌                           | ❌                   | ❌                       |
 
 ---

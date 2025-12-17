@@ -175,22 +175,22 @@ async function seedSystem() {
         action: 'List',
       },
 
-      // Exam Management
+      // Assessment Management (formerly Exam)
       {
-        name: 'exam.create',
-        module: 'Exam',
-        function: 'Exams',
+        name: 'assessment.create',
+        module: 'Assessment',
+        function: 'Assessments',
         action: 'Create',
       },
-      { name: 'exam.view', module: 'Exam', function: 'Exams', action: 'View' },
-      { name: 'exam.edit', module: 'Exam', function: 'Exams', action: 'Edit' },
+      { name: 'assessment.view', module: 'Assessment', function: 'Assessments', action: 'View' },
+      { name: 'assessment.edit', module: 'Assessment', function: 'Assessments', action: 'Edit' },
       {
-        name: 'exam.delete',
-        module: 'Exam',
-        function: 'Exams',
+        name: 'assessment.delete',
+        module: 'Assessment',
+        function: 'Assessments',
         action: 'Delete',
       },
-      { name: 'exam.list', module: 'Exam', function: 'Exams', action: 'List' },
+      { name: 'assessment.list', module: 'Assessment', function: 'Assessments', action: 'List' },
 
       // Resource Management
       {

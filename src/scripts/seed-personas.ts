@@ -17,6 +17,7 @@ import {
   DASHBOARD_PERMISSIONS,
   REPORT_PERMISSIONS,
   RRI_PERMISSIONS,
+  EVENT_PERMISSIONS,
 } from '../common/constants/permissions.constants';
 
 const AppDataSource = new DataSource({
@@ -184,6 +185,12 @@ async function seedPersonas() {
       REPORT_PERMISSIONS.REPORT_DELETE,
       // RRI (view and take for assigned organizations)
       RRI_PERMISSIONS.RRI_VIEW,
+      // Events (also used for Sessions/Scheduled Courses)
+      EVENT_PERMISSIONS.EVENT_CREATE,
+      EVENT_PERMISSIONS.EVENT_VIEW,
+      EVENT_PERMISSIONS.EVENT_EDIT,
+      EVENT_PERMISSIONS.EVENT_DELETE,
+      EVENT_PERMISSIONS.EVENT_LIST,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_ADMIN_VIEW,
     ] as string[]);
@@ -270,6 +277,11 @@ async function seedPersonas() {
       // Profile
       USER_PERMISSIONS.PROFILE_VIEW,
       USER_PERMISSIONS.PROFILE_EDIT,
+      // Events (view, list, create, edit for instructors - also used for Sessions)
+      EVENT_PERMISSIONS.EVENT_CREATE,
+      EVENT_PERMISSIONS.EVENT_VIEW,
+      EVENT_PERMISSIONS.EVENT_EDIT,
+      EVENT_PERMISSIONS.EVENT_LIST,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_INSTRUCTOR_VIEW,
     ] as string[]);
@@ -339,6 +351,11 @@ async function seedPersonas() {
       // Profile
       USER_PERMISSIONS.PROFILE_VIEW,
       USER_PERMISSIONS.PROFILE_EDIT,
+      // Events (create, view, edit, list for coaches - also used for Sessions)
+      EVENT_PERMISSIONS.EVENT_CREATE,
+      EVENT_PERMISSIONS.EVENT_VIEW,
+      EVENT_PERMISSIONS.EVENT_EDIT,
+      EVENT_PERMISSIONS.EVENT_LIST,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_COACH_VIEW,
     ] as string[]);
@@ -406,6 +423,10 @@ async function seedPersonas() {
       // RRI (view and take for assigned organizations)
       RRI_PERMISSIONS.RRI_VIEW,
       RRI_PERMISSIONS.RRI_TAKE,
+      // Events (view, list, and register for learners - also used for Sessions)
+      EVENT_PERMISSIONS.EVENT_VIEW,
+      EVENT_PERMISSIONS.EVENT_LIST,
+      EVENT_PERMISSIONS.EVENT_REGISTER,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_LEARNER_VIEW,
     ] as string[]);

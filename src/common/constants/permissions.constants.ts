@@ -147,15 +147,15 @@ export const AI_PERMISSIONS = {
   AI_LIST: 'ai.list',
 } as const;
 
-// Exam Module Permissions
+// Assessment Module Permissions (formerly Exam)
 export const EXAM_PERMISSIONS = {
-  EXAM_CREATE: 'exam.create',
-  EXAM_VIEW: 'exam.view',
-  EXAM_EDIT: 'exam.edit',
-  EXAM_DELETE: 'exam.delete',
-  EXAM_LIST: 'exam.list',
-  EXAM_TAKE: 'exam.take',
-  EXAM_GRADE: 'exam.grade',
+  EXAM_CREATE: 'assessment.create',
+  EXAM_VIEW: 'assessment.view',
+  EXAM_EDIT: 'assessment.edit',
+  EXAM_DELETE: 'assessment.delete',
+  EXAM_LIST: 'assessment.list',
+  EXAM_TAKE: 'assessment.take',
+  EXAM_GRADE: 'assessment.grade',
 } as const;
 
 // Dashboard Module Permissions
@@ -182,6 +182,16 @@ export const RRI_PERMISSIONS = {
   RRI_TAKE: 'rri.take',
 } as const;
 
+// Events Module Permissions (also used for Sessions/Scheduled Courses)
+export const EVENT_PERMISSIONS = {
+  EVENT_CREATE: 'event.create',
+  EVENT_VIEW: 'event.view',
+  EVENT_EDIT: 'event.edit',
+  EVENT_DELETE: 'event.delete',
+  EVENT_LIST: 'event.list',
+  EVENT_REGISTER: 'event.register',
+} as const;
+
 // All permission constants combined
 export const PERMISSIONS = {
   ...SYSTEM_PERMISSIONS,
@@ -198,6 +208,7 @@ export const PERMISSIONS = {
   ...DASHBOARD_PERMISSIONS,
   ...REPORT_PERMISSIONS,
   ...RRI_PERMISSIONS,
+  ...EVENT_PERMISSIONS,
 } as const;
 
 // Type for all permission names

@@ -29,7 +29,7 @@ import { UpdateEventDto } from '../dto/update-event.dto';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
-import { COURSE_PERMISSIONS, USER_PERMISSIONS } from '../../../common/constants/permissions.constants';
+import { EVENT_PERMISSIONS, SYSTEM_PERMISSIONS } from '../../../common/constants/permissions.constants';
 
 @ApiTags('Events')
 @Controller('events')
@@ -38,7 +38,7 @@ export class EventsController {
 
   @Post()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(COURSE_PERMISSIONS.COURSE_CREATE, COURSE_PERMISSIONS.COURSE_EDIT, USER_PERMISSIONS.ACCOUNT_EDIT)
+  @RequirePermissions(EVENT_PERMISSIONS.EVENT_CREATE, SYSTEM_PERMISSIONS.SUPERADMIN)
   @ApiBearerAuth()
   @UseInterceptors(
     FileInterceptor('image', {
@@ -145,6 +145,9 @@ export class EventsController {
   }
 
   @Post(':id/registrations')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EVENT_PERMISSIONS.EVENT_REGISTER, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @ApiBearerAuth()
   register(@Param('id') id: string, @Request() req: any) {
     const userId = req?.user?.userId as string | undefined;
     if (!userId) {
@@ -164,6 +167,9 @@ export class EventsController {
   }
 
   @Get(':id')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EVENT_PERMISSIONS.EVENT_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @ApiBearerAuth()
   findOne(@Param('id') id: string, @Request() req?: any) {
     const userId = req?.user?.userId as string | undefined;
     const isSuperadmin = req?.user?.roles?.includes('superadmin') || false;
@@ -180,6 +186,9 @@ export class EventsController {
   }
 
   @Get()
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EVENT_PERMISSIONS.EVENT_LIST, EVENT_PERMISSIONS.EVENT_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @ApiBearerAuth()
   list(
     @Query('type') type?: string,
     @Query('hostRole') hostRole?: string,
@@ -232,7 +241,7 @@ export class EventsController {
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(COURSE_PERMISSIONS.COURSE_EDIT, USER_PERMISSIONS.ACCOUNT_EDIT)
+  @RequirePermissions(EVENT_PERMISSIONS.EVENT_EDIT, SYSTEM_PERMISSIONS.SUPERADMIN)
   @ApiBearerAuth()
   @UseInterceptors(
     FileInterceptor('image', {
@@ -298,6 +307,9 @@ export class EventsController {
   }
 
   @Delete(':id')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(EVENT_PERMISSIONS.EVENT_DELETE, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @ApiBearerAuth()
   remove(@Param('id') id: string) {
     return this.eventsService.remove(id);
   }
