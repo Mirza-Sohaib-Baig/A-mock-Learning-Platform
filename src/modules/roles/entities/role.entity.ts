@@ -35,6 +35,9 @@ export class Role {
   @Column({ type: 'varchar', length: 50, nullable: true })
   persona: string | null; // 'admin', 'instructor', 'coach', 'learner' - base persona this extends
 
+  @Column({ type: 'uuid', nullable: true, name: 'base_role_id' })
+  baseRoleId: string | null; // ID of the base role this role extends
+
   @Column({ type: 'boolean', default: false, name: 'is_system_role' })
   isSystemRole: boolean; // true for superadmin, base personas
 

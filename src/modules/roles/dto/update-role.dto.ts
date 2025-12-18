@@ -81,4 +81,22 @@ export class UpdateRoleDto {
     string,
     Record<string, { Create?: boolean; View?: boolean; Edit?: boolean }>
   >;
+
+  @ApiProperty({
+    description: 'ID of the base role this role extends',
+    example: 'uuid',
+    required: false,
+  })
+  @IsUUID('4')
+  @IsOptional()
+  baseRoleId?: string;
+
+  @ApiProperty({
+    description: 'Organization ID (null for global roles, only superadmin can set global roles)',
+    example: 'uuid',
+    required: false,
+  })
+  @IsUUID('4')
+  @IsOptional()
+  organizationId?: string;
 }

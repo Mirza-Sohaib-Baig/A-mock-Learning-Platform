@@ -334,19 +334,25 @@ export class UsersService {
               'userOrg.organizationId IN (:...organizationIds)',
               { organizationIds },
             )
-            .leftJoinAndSelect('user.userOrganizations', 'userOrgAll'); // Load all organizations for display
+            .leftJoinAndSelect('user.userOrganizations', 'userOrgAll') // Load all organizations for display
+            .leftJoinAndSelect('userOrgAll.organization', 'organization'); // Load organization details
         } else {
           // If admin has no organization, they can only see themselves
           queryBuilder
             .leftJoinAndSelect('user.userOrganizations', 'userOrg')
+            .leftJoinAndSelect('userOrg.organization', 'organization')
             .andWhere('user.user_id = :userId', { userId: currentUser.userId });
         }
       } else {
         // Superadmins see all users (no filter applied)
-        queryBuilder.leftJoinAndSelect('user.userOrganizations', 'userOrg');
+        queryBuilder
+          .leftJoinAndSelect('user.userOrganizations', 'userOrg')
+          .leftJoinAndSelect('userOrg.organization', 'organization');
       }
     } else {
-      queryBuilder.leftJoinAndSelect('user.userOrganizations', 'userOrg');
+      queryBuilder
+        .leftJoinAndSelect('user.userOrganizations', 'userOrg')
+        .leftJoinAndSelect('userOrg.organization', 'organization');
     }
 
     if (search) {
@@ -414,7 +420,18 @@ export class UsersService {
       }
     }
 
-    return { items, total };
+    // Transform userOrganizations to include organizationName
+    const transformedItems = items.map((user) => {
+      if (user.userOrganizations) {
+        user.userOrganizations = user.userOrganizations.map((userOrg) => {
+          (userOrg as any).organizationName = userOrg.organization?.name || null;
+          return userOrg;
+        });
+      }
+      return user;
+    });
+
+    return { items: transformedItems, total };
   }
 
   /**
@@ -464,7 +481,7 @@ export class UsersService {
   async findOne(userId: string, currentUser?: User): Promise<User> {
     const user = await this.userRepository.findOne({
       where: { userId },
-      relations: ['roles'],
+      relations: ['roles', 'userOrganizations', 'userOrganizations.organization'],
     });
     if (!user) throw new NotFoundException('User not found');
 
@@ -476,6 +493,14 @@ export class UsersService {
       if (!isSuperadmin && user.userId !== currentUserId) {
         throw new NotFoundException('User not found');
       }
+    }
+
+    // Transform userOrganizations to include organizationName
+    if (user.userOrganizations) {
+      user.userOrganizations = user.userOrganizations.map((userOrg) => {
+        (userOrg as any).organizationName = userOrg.organization?.name || null;
+        return userOrg;
+      });
     }
 
     return user;

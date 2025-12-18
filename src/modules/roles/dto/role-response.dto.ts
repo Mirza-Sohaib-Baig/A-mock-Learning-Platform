@@ -54,4 +54,31 @@ export class RoleResponseDto {
     example: '2024-01-15T10:30:00Z',
   })
   updatedAt: Date;
+
+  @ApiProperty({
+    description: 'ID of the base role this role extends',
+    example: 'uuid',
+    required: false,
+  })
+  baseRoleId?: string | null;
+
+  @ApiProperty({
+    description: 'Organization ID (null for global roles)',
+    example: 'uuid',
+    required: false,
+  })
+  organizationId?: string | null;
+
+  @ApiProperty({
+    description: 'Organization name (null for global roles)',
+    example: 'Acme Corporation',
+    required: false,
+  })
+  organizationName?: string | null;
+
+  @ApiProperty({
+    description: 'Whether this is a system role (true for superadmin, base personas)',
+    example: false,
+  })
+  isSystemRole: boolean;
 }

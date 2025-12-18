@@ -29,27 +29,57 @@ export class RolesService {
     createRoleDto: CreateRoleDto,
     currentUser?: any,
   ): Promise<RoleResponseDto> {
-    // Determine organizationId from user context
+    // Determine organizationId from DTO or user context
     let organizationId: string | null = null;
 
     if (currentUser) {
       const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
 
-      if (!isSuperadmin) {
-        // Non-superadmin users must belong to an organization
-        const organizationIds =
-          TenantFilterUtils.getUserOrganizationIds(currentUser);
-
-        if (organizationIds.length === 0) {
-          throw new ForbiddenException(
-            'You must belong to an organization to create roles',
-          );
+      if (createRoleDto.organizationId !== undefined) {
+        // Organization ID provided in DTO
+        if (createRoleDto.organizationId === null) {
+          // null means global role
+          if (!isSuperadmin) {
+            throw new ForbiddenException(
+              'Only superadmin can create global roles',
+            );
+          }
+          organizationId = null;
+        } else {
+          // Specific organization ID provided
+          if (!isSuperadmin) {
+            // Validate that user belongs to this organization
+            const organizationIds =
+              TenantFilterUtils.getUserOrganizationIds(currentUser);
+            if (!organizationIds.includes(createRoleDto.organizationId)) {
+              throw new ForbiddenException(
+                'You do not have permission to create roles for this organization',
+              );
+            }
+          }
+          organizationId = createRoleDto.organizationId;
         }
+      } else {
+        // No organizationId in DTO, determine from user context
+        if (!isSuperadmin) {
+          // Non-superadmin users must belong to an organization
+          const organizationIds =
+            TenantFilterUtils.getUserOrganizationIds(currentUser);
 
-        // Use the first organization (or could allow specifying which one)
-        organizationId = organizationIds[0];
+          if (organizationIds.length === 0) {
+            throw new ForbiddenException(
+              'You must belong to an organization to create roles',
+            );
+          }
+
+          // Use the first organization
+          organizationId = organizationIds[0];
+        }
+        // Superadmin can create global roles (organizationId = null)
       }
-      // Superadmin can create global roles (organizationId = null)
+    } else {
+      // No user context, use organizationId from DTO if provided
+      organizationId = createRoleDto.organizationId || null;
     }
 
     // Check if role with same name already exists in the same organization
@@ -74,6 +104,7 @@ export class RolesService {
       description: createRoleDto.description,
       status: true, // Default to active
       organizationId: organizationId,
+      baseRoleId: createRoleDto.baseRoleId || null,
     });
 
     // Handle permissions
@@ -108,7 +139,20 @@ export class RolesService {
     }
 
     const savedRole = await this.roleRepository.save(role);
-    return this.formatRoleResponse(savedRole);
+    
+    // Get organization name if organizationId exists
+    let organizationName: string | null = null;
+    if (savedRole.organizationId) {
+      const orgResult = await this.roleRepository.manager
+        .createQueryBuilder()
+        .select('org.name', 'name')
+        .from('organization', 'org')
+        .where('org.organization_id = :orgId', { orgId: savedRole.organizationId })
+        .getRawOne();
+      organizationName = orgResult?.name || null;
+    }
+    
+    return this.formatRoleResponse(savedRole, organizationName);
   }
 
   async findAll(
@@ -130,13 +174,21 @@ export class RolesService {
       const queryBuilder = this.roleRepository
         .createQueryBuilder('role')
         .leftJoinAndSelect('role.permissions', 'permissions')
+        .leftJoin('organization', 'org', 'org.organization_id = role.organization_id')
+        .addSelect(['org.organization_id', 'org.name'])
         .where('role.organizationId IS NULL')
         .andWhere('role.persona IN (:...personas)', { personas: basePersonas })
         .andWhere('role.isSystemRole = :isSystemRole', { isSystemRole: true })
         .orderBy('role.name', 'ASC');
 
-      const roles = await queryBuilder.getMany();
-      const formattedRoles = roles.map((role) => this.formatRoleResponse(role));
+      const { entities: roles, raw } = await queryBuilder.getRawAndEntities();
+      const formattedRoles = roles.map((role, index) => {
+        // Only use organizationName if organizationId is not null
+        const organizationName = role.organizationId && raw[index]?.org_name 
+          ? raw[index].org_name 
+          : null;
+        return this.formatRoleResponse(role, organizationName);
+      });
 
       return { items: formattedRoles, total: formattedRoles.length };
     }
@@ -146,7 +198,9 @@ export class RolesService {
 
     const queryBuilder = this.roleRepository
       .createQueryBuilder('role')
-      .leftJoinAndSelect('role.permissions', 'permissions');
+      .leftJoinAndSelect('role.permissions', 'permissions')
+      .leftJoin('organization', 'org', 'org.organization_id = role.organization_id')
+      .addSelect(['org.organization_id', 'org.name']);
 
     // Apply organization filtering
     if (currentUser) {
@@ -199,23 +253,37 @@ export class RolesService {
       queryBuilder.andWhere('role.name ILIKE :name', { name: `%${name}%` });
     }
 
-    const [roles, total] = await queryBuilder
+    const { entities: roles, raw } = await queryBuilder
       .skip(skip)
       .take(limit)
       .orderBy('role.createdAt', 'DESC')
-      .getManyAndCount();
+      .getRawAndEntities();
 
-    const formattedRoles = roles.map((role) => this.formatRoleResponse(role));
+    // Get total count
+    const total = await queryBuilder.getCount();
+
+    // Extract organization names from raw results
+    // Only use organizationName if organizationId is not null
+    const formattedRoles = roles.map((role, index) => {
+      const organizationName = role.organizationId && raw[index]?.org_name 
+        ? raw[index].org_name 
+        : null;
+      return this.formatRoleResponse(role, organizationName);
+    });
 
     return { items: formattedRoles, total };
   }
 
   async findOne(id: string, currentUser?: any): Promise<RoleResponseDto> {
-    const role = await this.roleRepository.findOne({
-      where: { id },
-      relations: ['permissions'],
-    });
+    const result = await this.roleRepository
+      .createQueryBuilder('role')
+      .leftJoinAndSelect('role.permissions', 'permissions')
+      .leftJoin('organization', 'org', 'org.organization_id = role.organization_id')
+      .addSelect(['org.organization_id', 'org.name'])
+      .where('role.id = :id', { id })
+      .getRawAndEntities();
 
+    const role = result.entities[0];
     if (!role) {
       throw new NotFoundException(`Role with ID ${id} not found`);
     }
@@ -249,7 +317,11 @@ export class RolesService {
       }
     }
 
-    return this.formatRoleResponse(role);
+    // Only use organizationName if organizationId is not null
+    const organizationName = role.organizationId && result.raw[0]?.org_name 
+      ? result.raw[0].org_name 
+      : null;
+    return this.formatRoleResponse(role, organizationName);
   }
 
   async findByName(name: string): Promise<Role | null> {
@@ -310,13 +382,51 @@ export class RolesService {
       );
     }
 
+    // Handle organizationId update if provided (do this first so name conflict check uses updated org)
+    if (updateRoleDto.organizationId !== undefined) {
+      if (currentUser) {
+        const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
+
+        if (updateRoleDto.organizationId === null) {
+          // null means global role
+          if (!isSuperadmin) {
+            throw new ForbiddenException(
+              'Only superadmin can set roles to global (organizationId = null)',
+            );
+          }
+          role.organizationId = null;
+        } else {
+          // Specific organization ID provided
+          if (!isSuperadmin) {
+            // Validate that user belongs to this organization
+            const organizationIds =
+              TenantFilterUtils.getUserOrganizationIds(currentUser);
+            if (!organizationIds.includes(updateRoleDto.organizationId)) {
+              throw new ForbiddenException(
+                'You do not have permission to assign roles to this organization',
+              );
+            }
+          }
+          role.organizationId = updateRoleDto.organizationId;
+        }
+      } else {
+        // No user context, allow the update
+        role.organizationId = updateRoleDto.organizationId;
+      }
+    }
+
     // Check if name is being updated and if it conflicts with existing role in the same organization
+    // Use the updated organizationId if it was changed
+    const targetOrganizationId = updateRoleDto.organizationId !== undefined 
+      ? updateRoleDto.organizationId 
+      : role.organizationId;
+    
     if (updateRoleDto.name && updateRoleDto.name !== role.name) {
       const whereCondition: any = { name: updateRoleDto.name };
-      if (role.organizationId === null) {
+      if (targetOrganizationId === null) {
         whereCondition.organizationId = IsNull();
       } else {
-        whereCondition.organizationId = role.organizationId;
+        whereCondition.organizationId = targetOrganizationId;
       }
       const existingRole = await this.roleRepository.findOne({
         where: whereCondition,
@@ -324,7 +434,7 @@ export class RolesService {
 
       if (existingRole) {
         throw new ConflictException(
-          `Role with this name already exists${role.organizationId ? ' in your organization' : ''}`,
+          `Role with this name already exists${targetOrganizationId ? ' in your organization' : ''}`,
         );
       }
     }
@@ -334,6 +444,8 @@ export class RolesService {
     if (updateRoleDto.description !== undefined)
       role.description = updateRoleDto.description;
     if (updateRoleDto.status !== undefined) role.status = updateRoleDto.status;
+    if (updateRoleDto.baseRoleId !== undefined)
+      role.baseRoleId = updateRoleDto.baseRoleId || null;
 
     // Handle permissions
     if (updateRoleDto.permissionIds && updateRoleDto.permissionIds.length > 0) {
@@ -367,7 +479,20 @@ export class RolesService {
     }
 
     const updatedRole = await this.roleRepository.save(role);
-    return this.formatRoleResponse(updatedRole);
+    
+    // Get organization name if organizationId exists
+    let organizationName: string | null = null;
+    if (updatedRole.organizationId) {
+      const orgResult = await this.roleRepository.manager
+        .createQueryBuilder()
+        .select('org.name', 'name')
+        .from('organization', 'org')
+        .where('org.organization_id = :orgId', { orgId: updatedRole.organizationId })
+        .getRawOne();
+      organizationName = orgResult?.name || null;
+    }
+    
+    return this.formatRoleResponse(updatedRole, organizationName);
   }
 
   async updateStatus(
@@ -423,7 +548,19 @@ export class RolesService {
     role.status = updateStatusDto.status;
     const updatedRole = await this.roleRepository.save(role);
 
-    return this.formatRoleResponse(updatedRole);
+    // Get organization name if organizationId exists
+    let organizationName: string | null = null;
+    if (updatedRole.organizationId) {
+      const orgResult = await this.roleRepository.manager
+        .createQueryBuilder()
+        .select('org.name', 'name')
+        .from('organization', 'org')
+        .where('org.organization_id = :orgId', { orgId: updatedRole.organizationId })
+        .getRawOne();
+      organizationName = orgResult?.name || null;
+    }
+
+    return this.formatRoleResponse(updatedRole, organizationName);
   }
 
   async remove(id: string, currentUser?: any): Promise<void> {
@@ -771,7 +908,7 @@ export class RolesService {
     return foundPermissions;
   }
 
-  private formatRoleResponse(role: Role): RoleResponseDto {
+  private formatRoleResponse(role: Role, organizationName?: string | null): RoleResponseDto {
     return {
       id: role.id,
       name: role.name,
@@ -780,6 +917,10 @@ export class RolesService {
       permissions: this.groupPermissionsByModule(role.permissions || []),
       createdAt: role.createdAt,
       updatedAt: role.updatedAt,
+      baseRoleId: role.baseRoleId,
+      organizationId: role.organizationId,
+      organizationName: organizationName !== undefined ? organizationName : null,
+      isSystemRole: role.isSystemRole,
     };
   }
 
