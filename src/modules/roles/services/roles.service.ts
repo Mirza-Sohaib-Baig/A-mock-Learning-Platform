@@ -771,7 +771,7 @@ export class RolesService {
     return foundPermissions;
   }
 
-  private formatRoleResponse(role: Role): RoleResponseDto {
+  formatRoleResponse(role: Role): RoleResponseDto {
     return {
       id: role.id,
       name: role.name,

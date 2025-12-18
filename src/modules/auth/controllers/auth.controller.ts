@@ -15,10 +15,19 @@ import { Public } from '../../../common/decorators/public.decorator';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/common/guards/roles.guard';
 import { CreateUserDto } from 'src/modules/users/dto/create-user.dto';
+import { RolesService } from 'src/modules/roles/services/roles.service';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { User } from 'src/modules/users/entities/user.entity';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly rolesService: RolesService,
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+  ) {}
   @Public()
   @Post('login')
   async login(@Body() loginDto: LoginDto) {
@@ -71,9 +80,28 @@ export class AuthController {
         throw new UnauthorizedException('No user data found in request');
       }
 
-      // User already has organization info from JWT strategy
+      // Fetch user with roles and permissions
+      const user = await this.userRepository.findOne({
+        where: { userId: req.user.userId },
+        relations: ['roles', 'roles.permissions'],
+      });
+
+      if (!user) {
+        throw new UnauthorizedException('User not found');
+      }
+
+      // Format roles with permissions using the same structure as roles API
+      const formattedRoles = (user.roles || []).map((role) =>
+        this.rolesService.formatRoleResponse(role),
+      );
+
+      // Return response with structured roles
       return {
-        ...req.user,
+        userId: req.user.userId,
+        email: req.user.email,
+        username: req.user.username,
+        roles: formattedRoles,
+        userOrganizations: req.user.userOrganizations || [],
         timestamp: new Date().toISOString(),
       };
     } catch (error) {
