@@ -123,6 +123,40 @@ export class RolesController {
     );
   }
 
+  @Get('permission-restrictions')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({
+    summary: 'Get permission restrictions for a persona or base role',
+    description:
+      'Returns which permissions are disallowed/allowed for a given persona. Use this to disable permission checkboxes in the frontend.',
+  })
+  @ApiQuery({
+    name: 'persona',
+    required: false,
+    type: String,
+    description: 'Persona name (admin, instructor, coach, learner)',
+    example: 'learner',
+  })
+  @ApiQuery({
+    name: 'baseRoleId',
+    required: false,
+    type: String,
+    description: 'Base role ID to get persona from',
+    example: 'uuid',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Permission restrictions retrieved successfully',
+  })
+  @ApiResponse({ status: 400, description: 'Invalid persona or baseRoleId' })
+  @ApiResponse({ status: 404, description: 'Base role not found' })
+  async getPermissionRestrictions(
+    @Query('persona') persona?: string,
+    @Query('baseRoleId') baseRoleId?: string,
+  ) {
+    return this.rolesService.getPermissionRestrictions(persona, baseRoleId);
+  }
+
   @Get(':id')
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Get role by ID' })

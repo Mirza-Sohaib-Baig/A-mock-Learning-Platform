@@ -526,9 +526,8 @@ async function resetAndSeedDatabase() {
       REPORT_PERMISSIONS.REPORT_VIEW,
       REPORT_PERMISSIONS.REPORT_CREATE,
       REPORT_PERMISSIONS.REPORT_DELETE,
-      // RRI (view and take for assigned organizations)
+      // RRI (view only - admin can view RRI assessments)
       RRI_PERMISSIONS.RRI_VIEW,
-      RRI_PERMISSIONS.RRI_TAKE,
       // Events (also used for Sessions/Scheduled Courses)
       EVENT_PERMISSIONS.EVENT_CREATE,
       EVENT_PERMISSIONS.EVENT_VIEW,
@@ -737,8 +736,7 @@ async function resetAndSeedDatabase() {
       // Profile (own profile only)
       USER_PERMISSIONS.PROFILE_VIEW,
       USER_PERMISSIONS.PROFILE_EDIT,
-      // RRI (view and take for assigned organizations)
-      RRI_PERMISSIONS.RRI_VIEW,
+      // RRI (take only - learners can only take RRI, not view it)
       RRI_PERMISSIONS.RRI_TAKE,
       // Events (view, list, and register for learners - also used for Sessions)
       EVENT_PERMISSIONS.EVENT_VIEW,

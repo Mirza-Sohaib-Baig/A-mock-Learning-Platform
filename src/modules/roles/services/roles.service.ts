@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ConflictException,
   ForbiddenException,
+  BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, IsNull } from 'typeorm';
@@ -15,6 +16,13 @@ import { RoleResponseDto } from '../dto/role-response.dto';
 import { ExportRolesCsvDto } from '../dto/export-roles-csv.dto';
 import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
 import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
+import {
+  validatePermissionsForPersona,
+  validatePermissionsForBaseRole,
+  getPermissionRestrictionsForPersona,
+} from '../../../common/utils/permission-conflicts.util';
+import { convertPermissionsToNestedStructure } from '../../../common/utils/permission-name-parser.util';
+import { PermissionRestrictionsDto } from '../dto/permission-restrictions.dto';
 
 @Injectable()
 export class RolesService {
@@ -99,20 +107,37 @@ export class RolesService {
       );
     }
 
+    // Fetch base role if baseRoleId is provided
+    let baseRole: Role | null = null;
+    let persona: string | null = null;
+    if (createRoleDto.baseRoleId) {
+      baseRole = await this.roleRepository.findOne({
+        where: { id: createRoleDto.baseRoleId },
+      });
+      if (!baseRole) {
+        throw new NotFoundException(
+          `Base role with ID ${createRoleDto.baseRoleId} not found`,
+        );
+      }
+      // Set persona from base role
+      persona = baseRole.persona;
+    }
+
     const role = this.roleRepository.create({
       name: createRoleDto.name,
       description: createRoleDto.description,
       status: true, // Default to active
       organizationId: organizationId,
       baseRoleId: createRoleDto.baseRoleId || null,
+      persona: persona, // Inherit persona from base role
     });
 
     // Handle permissions
+    let permissions: Permission[] = [];
     if (createRoleDto.permissionIds && createRoleDto.permissionIds.length > 0) {
-      const permissions = await this.permissionRepository.find({
+      permissions = await this.permissionRepository.find({
         where: { id: In(createRoleDto.permissionIds) },
       });
-      role.permissions = permissions;
     } else if (
       createRoleDto.permissions !== undefined &&
       createRoleDto.permissions !== null
@@ -126,17 +151,33 @@ export class RolesService {
 
       if (isPermissionsObjectEmpty) {
         // Empty object means no permissions
-        role.permissions = [];
+        permissions = [];
       } else if (hasAnyTruePermissions) {
-        const permissions = await this.processModulePermissions(
+        permissions = await this.processModulePermissions(
           createRoleDto.permissions,
         );
-        role.permissions = permissions;
       } else {
         // All permissions are false, no permissions to assign
-        role.permissions = [];
+        permissions = [];
       }
     }
+
+    // Validate permissions against persona/base role
+    if (permissions.length > 0) {
+      const permissionNames = permissions.map((p) => p.name);
+      const validation = validatePermissionsForPersona(
+        permissionNames,
+        persona,
+      );
+
+      if (!validation.isValid) {
+        throw new BadRequestException(
+          `Permission conflicts detected: ${validation.errors.join('; ')}`,
+        );
+      }
+    }
+
+    role.permissions = permissions;
 
     const savedRole = await this.roleRepository.save(role);
     return await this.formatRoleResponse(savedRole);
@@ -402,20 +443,40 @@ export class RolesService {
       }
     }
 
+    // Handle baseRoleId update
+    let persona: string | null = role.persona;
+    if (updateRoleDto.baseRoleId !== undefined) {
+      if (updateRoleDto.baseRoleId) {
+        // Fetch new base role
+        const baseRole = await this.roleRepository.findOne({
+          where: { id: updateRoleDto.baseRoleId },
+        });
+        if (!baseRole) {
+          throw new NotFoundException(
+            `Base role with ID ${updateRoleDto.baseRoleId} not found`,
+          );
+        }
+        role.baseRoleId = updateRoleDto.baseRoleId;
+        persona = baseRole.persona;
+        role.persona = persona; // Update persona from base role
+      } else {
+        role.baseRoleId = null;
+        // Keep existing persona if baseRoleId is cleared
+      }
+    }
+
     // Update basic fields
     if (updateRoleDto.name) role.name = updateRoleDto.name;
     if (updateRoleDto.description !== undefined)
       role.description = updateRoleDto.description;
     if (updateRoleDto.status !== undefined) role.status = updateRoleDto.status;
-    if (updateRoleDto.baseRoleId !== undefined)
-      role.baseRoleId = updateRoleDto.baseRoleId || null;
 
     // Handle permissions
+    let permissions: Permission[] = role.permissions || [];
     if (updateRoleDto.permissionIds && updateRoleDto.permissionIds.length > 0) {
-      const permissions = await this.permissionRepository.find({
+      permissions = await this.permissionRepository.find({
         where: { id: In(updateRoleDto.permissionIds) },
       });
-      role.permissions = permissions;
     } else if (
       updateRoleDto.permissions !== undefined &&
       updateRoleDto.permissions !== null
@@ -429,17 +490,33 @@ export class RolesService {
 
       if (isPermissionsObjectEmpty) {
         // Empty object means clear all permissions
-        role.permissions = [];
+        permissions = [];
       } else if (hasAnyTruePermissions) {
-        const permissions = await this.processModulePermissions(
+        permissions = await this.processModulePermissions(
           updateRoleDto.permissions,
         );
-        role.permissions = permissions;
       } else {
         // All permissions are false, explicitly clear
-        role.permissions = [];
+        permissions = [];
       }
     }
+
+    // Validate permissions against persona/base role
+    if (permissions.length > 0) {
+      const permissionNames = permissions.map((p) => p.name);
+      const validation = validatePermissionsForPersona(
+        permissionNames,
+        persona,
+      );
+
+      if (!validation.isValid) {
+        throw new BadRequestException(
+          `Permission conflicts detected: ${validation.errors.join('; ')}`,
+        );
+      }
+    }
+
+    role.permissions = permissions;
 
     const updatedRole = await this.roleRepository.save(role);
     return await this.formatRoleResponse(updatedRole);
@@ -893,5 +970,55 @@ export class RolesService {
     });
 
     return grouped;
+  }
+
+  /**
+   * Get permission restrictions for a persona or base role
+   * Returns which permissions should be disallowed in the frontend
+   */
+  async getPermissionRestrictions(
+    persona?: string,
+    baseRoleId?: string,
+  ): Promise<PermissionRestrictionsDto> {
+    let targetPersona: string | null = null;
+
+    if (baseRoleId) {
+      // Fetch base role to get persona
+      const baseRole = await this.roleRepository.findOne({
+        where: { id: baseRoleId },
+      });
+      if (!baseRole) {
+        throw new NotFoundException(
+          `Base role with ID ${baseRoleId} not found`,
+        );
+      }
+      targetPersona = baseRole.persona;
+    } else if (persona) {
+      targetPersona = persona;
+    } else {
+      throw new BadRequestException(
+        'Either persona or baseRoleId must be provided',
+      );
+    }
+
+    // Validate persona
+    const validPersonas = ['admin', 'instructor', 'coach', 'learner', 'superadmin'];
+    if (targetPersona && !validPersonas.includes(targetPersona)) {
+      throw new BadRequestException(
+        `Invalid persona: ${targetPersona}. Valid personas are: ${validPersonas.join(', ')}`,
+      );
+    }
+
+    const restrictions = getPermissionRestrictionsForPersona(targetPersona);
+
+    // Convert flat permission arrays to nested structure
+    const allowedPermissionsNested = convertPermissionsToNestedStructure(
+      restrictions.allowedPermissions,
+    );
+
+    return {
+      persona: restrictions.persona,
+      allowedPermissions: allowedPermissionsNested,
+    };
   }
 }
