@@ -33,7 +33,7 @@ import { RESOURCE_PERMISSIONS, COURSE_PERMISSIONS, USER_PERMISSIONS } from '../.
 @ApiBearerAuth()
 @Controller('learner/resources')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
-@RequirePermissions(RESOURCE_PERMISSIONS.RESOURCE_VIEW, COURSE_PERMISSIONS.RESOURCE_VIEW, USER_PERMISSIONS.ACCOUNT_VIEW)
+@RequirePermissions(RESOURCE_PERMISSIONS.RESOURCE_VIEW, COURSE_PERMISSIONS.RESOURCE_VIEW)
 export class LearnerResourcesController {
   constructor(
     private readonly learnerResourcesService: LearnerResourcesService,
