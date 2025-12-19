@@ -139,20 +139,7 @@ export class RolesService {
     }
 
     const savedRole = await this.roleRepository.save(role);
-    
-    // Get organization name if organizationId exists
-    let organizationName: string | null = null;
-    if (savedRole.organizationId) {
-      const orgResult = await this.roleRepository.manager
-        .createQueryBuilder()
-        .select('org.name', 'name')
-        .from('organization', 'org')
-        .where('org.organization_id = :orgId', { orgId: savedRole.organizationId })
-        .getRawOne();
-      organizationName = orgResult?.name || null;
-    }
-    
-    return this.formatRoleResponse(savedRole, organizationName);
+    return await this.formatRoleResponse(savedRole);
   }
 
   async findAll(
@@ -174,21 +161,15 @@ export class RolesService {
       const queryBuilder = this.roleRepository
         .createQueryBuilder('role')
         .leftJoinAndSelect('role.permissions', 'permissions')
-        .leftJoin('organization', 'org', 'org.organization_id = role.organization_id')
-        .addSelect(['org.organization_id', 'org.name'])
         .where('role.organizationId IS NULL')
         .andWhere('role.persona IN (:...personas)', { personas: basePersonas })
         .andWhere('role.isSystemRole = :isSystemRole', { isSystemRole: true })
         .orderBy('role.name', 'ASC');
 
-      const { entities: roles, raw } = await queryBuilder.getRawAndEntities();
-      const formattedRoles = roles.map((role, index) => {
-        // Only use organizationName if organizationId is not null
-        const organizationName = role.organizationId && raw[index]?.org_name 
-          ? raw[index].org_name 
-          : null;
-        return this.formatRoleResponse(role, organizationName);
-      });
+      const roles = await queryBuilder.getMany();
+      const formattedRoles = await Promise.all(
+        roles.map((role) => this.formatRoleResponse(role))
+      );
 
       return { items: formattedRoles, total: formattedRoles.length };
     }
@@ -198,9 +179,7 @@ export class RolesService {
 
     const queryBuilder = this.roleRepository
       .createQueryBuilder('role')
-      .leftJoinAndSelect('role.permissions', 'permissions')
-      .leftJoin('organization', 'org', 'org.organization_id = role.organization_id')
-      .addSelect(['org.organization_id', 'org.name']);
+      .leftJoinAndSelect('role.permissions', 'permissions');
 
     // Apply organization filtering
     if (currentUser) {
@@ -253,37 +232,25 @@ export class RolesService {
       queryBuilder.andWhere('role.name ILIKE :name', { name: `%${name}%` });
     }
 
-    const { entities: roles, raw } = await queryBuilder
+    const [roles, total] = await queryBuilder
       .skip(skip)
       .take(limit)
       .orderBy('role.createdAt', 'DESC')
-      .getRawAndEntities();
+      .getManyAndCount();
 
-    // Get total count
-    const total = await queryBuilder.getCount();
-
-    // Extract organization names from raw results
-    // Only use organizationName if organizationId is not null
-    const formattedRoles = roles.map((role, index) => {
-      const organizationName = role.organizationId && raw[index]?.org_name 
-        ? raw[index].org_name 
-        : null;
-      return this.formatRoleResponse(role, organizationName);
-    });
+    const formattedRoles = await Promise.all(
+      roles.map((role) => this.formatRoleResponse(role))
+    );
 
     return { items: formattedRoles, total };
   }
 
   async findOne(id: string, currentUser?: any): Promise<RoleResponseDto> {
-    const result = await this.roleRepository
-      .createQueryBuilder('role')
-      .leftJoinAndSelect('role.permissions', 'permissions')
-      .leftJoin('organization', 'org', 'org.organization_id = role.organization_id')
-      .addSelect(['org.organization_id', 'org.name'])
-      .where('role.id = :id', { id })
-      .getRawAndEntities();
+    const role = await this.roleRepository.findOne({
+      where: { id },
+      relations: ['permissions'],
+    });
 
-    const role = result.entities[0];
     if (!role) {
       throw new NotFoundException(`Role with ID ${id} not found`);
     }
@@ -317,11 +284,7 @@ export class RolesService {
       }
     }
 
-    // Only use organizationName if organizationId is not null
-    const organizationName = role.organizationId && result.raw[0]?.org_name 
-      ? result.raw[0].org_name 
-      : null;
-    return this.formatRoleResponse(role, organizationName);
+    return await this.formatRoleResponse(role);
   }
 
   async findByName(name: string): Promise<Role | null> {
@@ -479,20 +442,7 @@ export class RolesService {
     }
 
     const updatedRole = await this.roleRepository.save(role);
-    
-    // Get organization name if organizationId exists
-    let organizationName: string | null = null;
-    if (updatedRole.organizationId) {
-      const orgResult = await this.roleRepository.manager
-        .createQueryBuilder()
-        .select('org.name', 'name')
-        .from('organization', 'org')
-        .where('org.organization_id = :orgId', { orgId: updatedRole.organizationId })
-        .getRawOne();
-      organizationName = orgResult?.name || null;
-    }
-    
-    return this.formatRoleResponse(updatedRole, organizationName);
+    return await this.formatRoleResponse(updatedRole);
   }
 
   async updateStatus(
@@ -547,20 +497,7 @@ export class RolesService {
 
     role.status = updateStatusDto.status;
     const updatedRole = await this.roleRepository.save(role);
-
-    // Get organization name if organizationId exists
-    let organizationName: string | null = null;
-    if (updatedRole.organizationId) {
-      const orgResult = await this.roleRepository.manager
-        .createQueryBuilder()
-        .select('org.name', 'name')
-        .from('organization', 'org')
-        .where('org.organization_id = :orgId', { orgId: updatedRole.organizationId })
-        .getRawOne();
-      organizationName = orgResult?.name || null;
-    }
-
-    return this.formatRoleResponse(updatedRole, organizationName);
+    return await this.formatRoleResponse(updatedRole);
   }
 
   async remove(id: string, currentUser?: any): Promise<void> {
@@ -908,7 +845,19 @@ export class RolesService {
     return foundPermissions;
   }
 
-  private formatRoleResponse(role: Role, organizationName?: string | null): RoleResponseDto {
+  async formatRoleResponse(role: Role): Promise<RoleResponseDto> {
+    // Get organization name if organizationId exists
+    let organizationName: string | null = null;
+    if (role.organizationId) {
+      const orgResult = await this.roleRepository.manager
+        .createQueryBuilder()
+        .select('org.name', 'name')
+        .from('organization', 'org')
+        .where('org.organization_id = :orgId', { orgId: role.organizationId })
+        .getRawOne();
+      organizationName = orgResult?.name || null;
+    }
+
     return {
       id: role.id,
       name: role.name,
@@ -919,7 +868,7 @@ export class RolesService {
       updatedAt: role.updatedAt,
       baseRoleId: role.baseRoleId,
       organizationId: role.organizationId,
-      organizationName: organizationName !== undefined ? organizationName : null,
+      organizationName: organizationName,
       isSystemRole: role.isSystemRole,
     };
   }
