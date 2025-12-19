@@ -66,7 +66,6 @@ import { Response } from 'express';
 @RequirePermissions(
   USER_PERMISSIONS.PROFILE_VIEW,
   USER_PERMISSIONS.PROFILE_EDIT,
-  USER_PERMISSIONS.ACCOUNT_VIEW,
   COURSE_PERMISSIONS.COURSE_VIEW,
 )
 @ApiBearerAuth()
