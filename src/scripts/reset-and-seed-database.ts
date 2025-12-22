@@ -430,27 +430,140 @@ async function resetAndSeedDatabase() {
     console.log('👥 Creating global system roles...');
 
     // 7.1 Superadmin Role
-    // NOTE: Each role should have exactly ONE dashboard permission for frontend routing
+    // NOTE: Superadmin has ALL permissions (god mode - no restrictions)
     console.log('  👑 Creating Superadmin role...');
     const superadminRole = roleRepository.create({
       name: 'superadmin',
-      description: 'System superadmin with full access to all resources',
+      description: 'System superadmin with full access to all resources across all organizations',
       status: true,
       organizationId: null,
       persona: null,
       isSystemRole: true,
     });
     await roleRepository.save(superadminRole);
-    superadminRole.permissions = [
-      permissionMap.get(SYSTEM_PERMISSIONS.SUPERADMIN)!,
-      permissionMap.get(DASHBOARD_PERMISSIONS.DASHBOARD_SUPERADMIN_VIEW)!,
-    ];
+
+    const superadminPermissions = [
+      // System permissions
+      SYSTEM_PERMISSIONS.SUPERADMIN,
+      SYSTEM_PERMISSIONS.ORGANIZATIONS_ALL,
+      SYSTEM_PERMISSIONS.USERS_ALL,
+      SYSTEM_PERMISSIONS.ROLES_ALL,
+      SYSTEM_PERMISSIONS.SETTINGS_ALL,
+      // User management (all admin permissions)
+      USER_PERMISSIONS.ACCOUNT_CREATE,
+      USER_PERMISSIONS.ACCOUNT_VIEW,
+      USER_PERMISSIONS.ACCOUNT_EDIT,
+      USER_PERMISSIONS.ACCOUNT_DELETE,
+      USER_PERMISSIONS.ACCOUNT_LIST,
+      USER_PERMISSIONS.PROFILE_VIEW,
+      USER_PERMISSIONS.PROFILE_EDIT,
+      USER_PERMISSIONS.PROFILE_VIEW_OTHERS,
+      USER_PERMISSIONS.PROFILE_EDIT_OTHERS,
+      // Role management
+      USER_PERMISSIONS.ROLE_CREATE,
+      USER_PERMISSIONS.ROLE_VIEW,
+      USER_PERMISSIONS.ROLE_EDIT,
+      USER_PERMISSIONS.ROLE_DELETE,
+      USER_PERMISSIONS.ROLE_LIST,
+      // Course management (all)
+      COURSE_PERMISSIONS.COURSE_CREATE,
+      COURSE_PERMISSIONS.COURSE_VIEW,
+      COURSE_PERMISSIONS.COURSE_EDIT,
+      COURSE_PERMISSIONS.COURSE_DELETE,
+      COURSE_PERMISSIONS.COURSE_LIST,
+      COURSE_PERMISSIONS.COURSE_PUBLISH,
+      // COURSE_PERMISSIONS.COURSE_ENROLL, // Learner-specific
+      COURSE_PERMISSIONS.CONTENT_CREATE,
+      COURSE_PERMISSIONS.CONTENT_VIEW,
+      COURSE_PERMISSIONS.CONTENT_EDIT,
+      COURSE_PERMISSIONS.CONTENT_DELETE,
+      COURSE_PERMISSIONS.RESOURCE_CREATE,
+      COURSE_PERMISSIONS.RESOURCE_VIEW,
+      COURSE_PERMISSIONS.RESOURCE_EDIT,
+      COURSE_PERMISSIONS.RESOURCE_DELETE,
+      COURSE_PERMISSIONS.ASSESSMENT_CREATE,
+      COURSE_PERMISSIONS.ASSESSMENT_VIEW,
+      COURSE_PERMISSIONS.ASSESSMENT_EDIT,
+      COURSE_PERMISSIONS.ASSESSMENT_DELETE,
+      // COURSE_PERMISSIONS.ASSESSMENT_TAKE, // Learner-specific
+      COURSE_PERMISSIONS.ASSESSMENT_GRADE,
+      COURSE_PERMISSIONS.GRADING_VIEW,
+      COURSE_PERMISSIONS.GRADING_EDIT,
+      COURSE_PERMISSIONS.PRICING_VIEW,
+      COURSE_PERMISSIONS.PRICING_EDIT,
+      // Organization permissions (all)
+      ORGANIZATION_PERMISSIONS.ORGANIZATION_VIEW,
+      ORGANIZATION_PERMISSIONS.ORGANIZATION_CREATE,
+      ORGANIZATION_PERMISSIONS.ORGANIZATION_EDIT,
+      ORGANIZATION_PERMISSIONS.ORGANIZATION_DELETE,
+      ORGANIZATION_PERMISSIONS.ORGANIZATION_SETTINGS_VIEW,
+      ORGANIZATION_PERMISSIONS.ORGANIZATION_SETTINGS_EDIT,
+      // Resources (all)
+      RESOURCE_PERMISSIONS.RESOURCE_CREATE,
+      RESOURCE_PERMISSIONS.RESOURCE_VIEW,
+      RESOURCE_PERMISSIONS.RESOURCE_EDIT,
+      RESOURCE_PERMISSIONS.RESOURCE_DELETE,
+      RESOURCE_PERMISSIONS.RESOURCE_LIST,
+      // Exams (all)
+      EXAM_PERMISSIONS.EXAM_CREATE,
+      EXAM_PERMISSIONS.EXAM_VIEW,
+      EXAM_PERMISSIONS.EXAM_EDIT,
+      EXAM_PERMISSIONS.EXAM_DELETE,
+      EXAM_PERMISSIONS.EXAM_LIST,
+      // EXAM_PERMISSIONS.EXAM_TAKE, // Learner-specific
+      EXAM_PERMISSIONS.EXAM_GRADE,
+      // Reports (all)
+      REPORT_PERMISSIONS.REPORT_VIEW,
+      REPORT_PERMISSIONS.REPORT_CREATE,
+      REPORT_PERMISSIONS.REPORT_DELETE,
+      // Assessments (all)
+      ASSESSMENT_PERMISSIONS.QUIZ_CREATE,
+      ASSESSMENT_PERMISSIONS.QUIZ_VIEW,
+      ASSESSMENT_PERMISSIONS.QUIZ_EDIT,
+      ASSESSMENT_PERMISSIONS.QUIZ_DELETE,
+      // ASSESSMENT_PERMISSIONS.QUIZ_TAKE, // Learner-specific
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_CREATE,
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_EDIT,
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_DELETE,
+      // ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT, // Learner-specific
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_GRADE,
+      ASSESSMENT_PERMISSIONS.PRACTICUM_CREATE,
+      ASSESSMENT_PERMISSIONS.PRACTICUM_VIEW,
+      ASSESSMENT_PERMISSIONS.PRACTICUM_EDIT,
+      ASSESSMENT_PERMISSIONS.PRACTICUM_DELETE,
+      // RRI (all permissions except take - create, view, list, assign, update)
+      RRI_PERMISSIONS.RRI_ASSIGN,
+      RRI_PERMISSIONS.RRI_UPDATE,
+      RRI_PERMISSIONS.RRI_VIEW,
+      // RRI_PERMISSIONS.RRI_TAKE, // Learner-specific
+      RRI_PERMISSIONS.RRI_LIST,
+      // Events (all)
+      EVENT_PERMISSIONS.EVENT_CREATE,
+      EVENT_PERMISSIONS.EVENT_VIEW,
+      EVENT_PERMISSIONS.EVENT_EDIT,
+      EVENT_PERMISSIONS.EVENT_DELETE,
+      EVENT_PERMISSIONS.EVENT_LIST,
+      // EVENT_PERMISSIONS.EVENT_REGISTER, // Learner-specific
+      // Learner management (all)
+      LEARNER_PERMISSIONS.LEARNER_VIEW,
+      LEARNER_PERMISSIONS.LEARNER_PROGRESS_VIEW,
+      LEARNER_PERMISSIONS.LEARNER_PROGRESS_EDIT,
+      // Coaching (all)
+      COACHING_PERMISSIONS.COACHING_VIEW,
+      COACHING_PERMISSIONS.COACHING_CREATE,
+      COACHING_PERMISSIONS.COACHING_EDIT,
+      COACHING_PERMISSIONS.COACHING_DELETE,
+      // Dashboard
+      DASHBOARD_PERMISSIONS.DASHBOARD_SUPERADMIN_VIEW,
+    ]
+      .map((name) => permissionMap.get(name))
+      .filter((p): p is Permission => p !== undefined);
+
+    superadminRole.permissions = superadminPermissions;
     await roleRepository.save(superadminRole);
-    const superadminDashboardPerm = superadminRole.permissions.find((p) =>
-      p.name.startsWith('dashboard.'),
-    );
     console.log(
-      `  ✅ Superadmin role created with dashboard permission: ${superadminDashboardPerm?.name || 'NONE'}`,
+      `  ✅ Superadmin role created with ${superadminPermissions.length} permissions (god mode - all permissions)`,
     );
 
     // 7.2 Admin Role
@@ -506,10 +619,7 @@ async function resetAndSeedDatabase() {
       COURSE_PERMISSIONS.GRADING_EDIT,
       COURSE_PERMISSIONS.PRICING_VIEW,
       COURSE_PERMISSIONS.PRICING_EDIT,
-      // Organization settings
-      ORGANIZATION_PERMISSIONS.ORGANIZATION_VIEW,
-      ORGANIZATION_PERMISSIONS.ORGANIZATION_SETTINGS_VIEW,
-      ORGANIZATION_PERMISSIONS.ORGANIZATION_SETTINGS_EDIT,
+      // Organization permissions removed - only superadmin can manage organizations
       // Resources
       RESOURCE_PERMISSIONS.RESOURCE_CREATE,
       RESOURCE_PERMISSIONS.RESOURCE_VIEW,
@@ -526,8 +636,9 @@ async function resetAndSeedDatabase() {
       REPORT_PERMISSIONS.REPORT_VIEW,
       REPORT_PERMISSIONS.REPORT_CREATE,
       REPORT_PERMISSIONS.REPORT_DELETE,
-      // RRI (view only - admin can view RRI assessments)
+      // RRI (view and list - admin can view and list RRI assessments)
       RRI_PERMISSIONS.RRI_VIEW,
+      RRI_PERMISSIONS.RRI_LIST,
       // Events (also used for Sessions/Scheduled Courses)
       EVENT_PERMISSIONS.EVENT_CREATE,
       EVENT_PERMISSIONS.EVENT_VIEW,

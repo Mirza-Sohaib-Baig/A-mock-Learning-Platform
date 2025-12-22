@@ -20,6 +20,7 @@ import {
   validatePermissionsForPersona,
   validatePermissionsForBaseRole,
   getPermissionRestrictionsForPersona,
+  PERSONA_PERMISSION_SETS,
 } from '../../../common/utils/permission-conflicts.util';
 import { convertPermissionsToNestedStructure } from '../../../common/utils/permission-name-parser.util';
 import { PermissionRestrictionsDto } from '../dto/permission-restrictions.dto';
@@ -193,26 +194,26 @@ export class RolesService {
       systemRoles?: boolean;
     },
     currentUser?: any,
-  ): Promise<{ items: RoleResponseDto[]; total: number }> {
+  ): Promise<{ items: RoleResponseDto[] | Array<{ persona: string; allowedPermissions: any }>; total: number }> {
     const { page = 1, limit = 10, search = '', status, name, systemRoles } = params;
 
-    // If system_roles flag is true, return only the 4 base system roles
+    // If system_roles flag is true, return only allowed permissions for each persona (matching permission-restrictions format)
     if (systemRoles) {
       const basePersonas = ['admin', 'instructor', 'coach', 'learner'];
-      const queryBuilder = this.roleRepository
-        .createQueryBuilder('role')
-        .leftJoinAndSelect('role.permissions', 'permissions')
-        .where('role.organizationId IS NULL')
-        .andWhere('role.persona IN (:...personas)', { personas: basePersonas })
-        .andWhere('role.isSystemRole = :isSystemRole', { isSystemRole: true })
-        .orderBy('role.name', 'ASC');
-
-      const roles = await queryBuilder.getMany();
-      const formattedRoles = await Promise.all(
-        roles.map((role) => this.formatRoleResponse(role))
+      const items = await Promise.all(
+        basePersonas.map(async (persona) => {
+          const restrictions = getPermissionRestrictionsForPersona(persona);
+          const allowedPermissionsNested = convertPermissionsToNestedStructure(
+            restrictions.allowedPermissions,
+          );
+          return {
+            persona,
+            allowedPermissions: allowedPermissionsNested,
+          };
+        }),
       );
 
-      return { items: formattedRoles, total: formattedRoles.length };
+      return { items, total: items.length };
     }
 
     // Normal pagination flow
@@ -325,7 +326,15 @@ export class RolesService {
       }
     }
 
-    return await this.formatRoleResponse(role);
+    // If role has baseRoleId, fetch base role to get its persona and allowed permissions
+    let baseRole: Role | null = null;
+    if (role.baseRoleId) {
+      baseRole = await this.roleRepository.findOne({
+        where: { id: role.baseRoleId },
+      });
+    }
+
+    return await this.formatRoleResponse(role, false, baseRole);
   }
 
   async findByName(name: string): Promise<Role | null> {
@@ -519,7 +528,16 @@ export class RolesService {
     role.permissions = permissions;
 
     const updatedRole = await this.roleRepository.save(role);
-    return await this.formatRoleResponse(updatedRole);
+    
+    // Fetch base role if it exists for merging permissions
+    let baseRole: Role | null = null;
+    if (updatedRole.baseRoleId) {
+      baseRole = await this.roleRepository.findOne({
+        where: { id: updatedRole.baseRoleId },
+      });
+    }
+    
+    return await this.formatRoleResponse(updatedRole, false, baseRole);
   }
 
   async updateStatus(
@@ -574,7 +592,16 @@ export class RolesService {
 
     role.status = updateStatusDto.status;
     const updatedRole = await this.roleRepository.save(role);
-    return await this.formatRoleResponse(updatedRole);
+    
+    // Fetch base role if it exists for merging permissions
+    let baseRole: Role | null = null;
+    if (updatedRole.baseRoleId) {
+      baseRole = await this.roleRepository.findOne({
+        where: { id: updatedRole.baseRoleId },
+      });
+    }
+    
+    return await this.formatRoleResponse(updatedRole, false, baseRole);
   }
 
   async remove(id: string, currentUser?: any): Promise<void> {
@@ -922,7 +949,11 @@ export class RolesService {
     return foundPermissions;
   }
 
-  async formatRoleResponse(role: Role): Promise<RoleResponseDto> {
+  async formatRoleResponse(
+    role: Role,
+    filterByPersona: boolean = false,
+    baseRole: Role | null = null,
+  ): Promise<RoleResponseDto> {
     // Get organization name if organizationId exists
     let organizationName: string | null = null;
     if (role.organizationId) {
@@ -935,12 +966,53 @@ export class RolesService {
       organizationName = orgResult?.name || null;
     }
 
+    // Filter permissions to only include allowed ones for the persona
+    let permissions = role.permissions || [];
+    if (filterByPersona && role.persona) {
+      const personaConfig = PERSONA_PERMISSION_SETS[role.persona as keyof typeof PERSONA_PERMISSION_SETS];
+      if (personaConfig) {
+        // Create a mutable copy of the readonly array
+        const allowedPermissionNames = [...personaConfig.allowed] as string[];
+        permissions = permissions.filter((permission) => {
+          // Check if permission name is in the allowed list
+          return allowedPermissionNames.includes(permission.name);
+        });
+      }
+    }
+
+    // Get current role's permissions in nested structure
+    const currentRolePermissions = this.groupPermissionsByModule(permissions);
+
+    // Determine which allowed permissions to use:
+    // 1. If baseRole exists, use base role's persona allowed permissions
+    // 2. If role has persona but no baseRole, use role's persona allowed permissions
+    // 3. Otherwise, just show assigned permissions
+    let mergedPermissions = currentRolePermissions;
+    let targetPersona: string | null = null;
+    
+    if (baseRole && baseRole.persona) {
+      targetPersona = baseRole.persona;
+    } else if (role.persona) {
+      targetPersona = role.persona;
+    }
+
+    if (targetPersona) {
+      const restrictions = getPermissionRestrictionsForPersona(targetPersona);
+      const allowedPermissionsNested = convertPermissionsToNestedStructure(
+        restrictions.allowedPermissions,
+      );
+      mergedPermissions = this.mergePermissionsWithBaseRole(
+        currentRolePermissions,
+        allowedPermissionsNested,
+      );
+    }
+
     return {
       id: role.id,
       name: role.name,
       description: role.description,
       status: role.status,
-      permissions: this.groupPermissionsByModule(role.permissions || []),
+      permissions: mergedPermissions,
       createdAt: role.createdAt,
       updatedAt: role.updatedAt,
       baseRoleId: role.baseRoleId,
@@ -948,6 +1020,74 @@ export class RolesService {
       organizationName: organizationName,
       isSystemRole: role.isSystemRole,
     };
+  }
+
+  /**
+   * Merge current role's permissions with base role's allowed permissions
+   * Shows true for permissions assigned to current role, false for permissions allowed in base role but not assigned
+   */
+  private mergePermissionsWithBaseRole(
+    currentPermissions: {
+      [moduleName: string]: {
+        [functionName: string]: {
+          [action: string]: boolean;
+        };
+      };
+    },
+    baseRoleAllowedPermissions: {
+      [moduleName: string]: {
+        [functionName: string]: {
+          [action: string]: boolean;
+        };
+      };
+    },
+  ): {
+    [moduleName: string]: {
+      [functionName: string]: {
+        [action: string]: boolean;
+      };
+    };
+  } {
+    const merged: {
+      [moduleName: string]: {
+        [functionName: string]: {
+          [action: string]: boolean;
+        };
+      };
+    } = {};
+
+    // Start with base role's allowed permissions structure (all set to false)
+    Object.keys(baseRoleAllowedPermissions).forEach((module) => {
+      merged[module] = {};
+      Object.keys(baseRoleAllowedPermissions[module]).forEach((func) => {
+        merged[module][func] = {};
+        Object.keys(baseRoleAllowedPermissions[module][func]).forEach((action) => {
+          merged[module][func][action] = false;
+        });
+      });
+    });
+
+    // Override with current role's permissions (set to true where assigned)
+    Object.keys(currentPermissions).forEach((module) => {
+      if (!merged[module]) {
+        merged[module] = {};
+      }
+      Object.keys(currentPermissions[module]).forEach((func) => {
+        if (!merged[module][func]) {
+          merged[module][func] = {};
+        }
+        Object.keys(currentPermissions[module][func]).forEach((action) => {
+          // Only set to true if it's in the base role's allowed permissions
+          if (
+            baseRoleAllowedPermissions[module]?.[func]?.[action] === true
+          ) {
+            merged[module][func][action] = true;
+          }
+        });
+      });
+    });
+
+    return merged;
   }
 
   private groupPermissionsByModule(permissions: Permission[]): any {

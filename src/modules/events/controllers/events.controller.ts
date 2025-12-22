@@ -187,7 +187,7 @@ export class EventsController {
 
   @Get()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(EVENT_PERMISSIONS.EVENT_LIST, EVENT_PERMISSIONS.EVENT_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(EVENT_PERMISSIONS.EVENT_LIST, EVENT_PERMISSIONS.EVENT_VIEW)
   @ApiBearerAuth()
   list(
     @Query('type') type?: string,
@@ -208,7 +208,8 @@ export class EventsController {
         : new Set(userPermissions);
 
     const isSuperadmin = permissionsSet.has('system.superadmin');
-    const isAdmin = permissionsSet.has('user.account.edit') || permissionsSet.has('organization.settings.edit');
+    // Admin check: user.account.edit (organization.settings.edit removed - only superadmin has org permissions)
+    const isAdmin = permissionsSet.has('user.account.edit');
     const isInstructor = permissionsSet.has('course.edit') || permissionsSet.has('course.create');
 
     // Determine ordering: admin/superadmin/instructor -> by creation date, learner -> by start time

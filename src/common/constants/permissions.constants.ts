@@ -180,6 +180,7 @@ export const RRI_PERMISSIONS = {
   RRI_UPDATE: 'rri.update',
   RRI_VIEW: 'rri.view',
   RRI_TAKE: 'rri.take',
+  RRI_LIST: 'rri.list',
 } as const;
 
 // Events Module Permissions (also used for Sessions/Scheduled Courses)

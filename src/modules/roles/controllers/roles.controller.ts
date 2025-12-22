@@ -99,7 +99,7 @@ export class RolesController {
     name: 'system_roles',
     required: false,
     type: Boolean,
-    description: 'If true, returns only the 4 base system roles (admin, instructor, coach, learner) with their permissions',
+    description: 'If true, returns only the 4 base system roles (admin, instructor, coach, learner) with their allowed permissions only',
   })
   async findAll(
     @Query('page') page = 1,
@@ -109,7 +109,7 @@ export class RolesController {
     @Query('name') name?: string,
     @Query('system_roles') systemRoles?: string,
     @Request() req?: any,
-  ): Promise<{ items: RoleResponseDto[]; total: number }> {
+  ): Promise<{ items: RoleResponseDto[] | Array<{ persona: string; allowedPermissions: any }>; total: number }> {
     return this.rolesService.findAll(
       {
         page: Number(page),

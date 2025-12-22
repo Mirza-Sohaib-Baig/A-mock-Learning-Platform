@@ -99,9 +99,7 @@ The system has **5 base roles** (personas):
 
 ### Organization Management
 
-- `organization.view` - View organization
-- `organization.settings.view` - View organization settings
-- `organization.settings.edit` - Edit organization settings
+**Note**: Organization permissions are only available to superadmin. Admin role does not have organization management permissions.
 
 ### Resources (Global)
 
@@ -361,7 +359,7 @@ The system has **5 base roles** (personas):
 
 ### Admin vs Instructor
 
-- **Admin** can manage users, roles, and organization settings
+- **Admin** can manage users and roles (organization settings are superadmin-only)
 - **Instructor** focuses on course content and assessments only
 - **Admin** can delete courses; **Instructor** cannot
 - **Admin** can manage pricing; **Instructor** cannot

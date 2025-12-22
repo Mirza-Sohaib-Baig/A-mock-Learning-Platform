@@ -42,18 +42,15 @@ export class PermissionsGuard implements CanActivate {
       return true; // Superadmin has all permissions
     }
 
-    // Check if user has ALL required permissions
-    const hasAllPermissions = requiredPermissions.every((permission) =>
+    // Check if user has ANY of the required permissions (OR logic)
+    // This allows endpoints to specify multiple permissions where user needs at least one
+    const hasAnyPermission = requiredPermissions.some((permission) =>
       userPermissions.has(permission),
     );
 
-    if (!hasAllPermissions) {
-      const missingPermissions = requiredPermissions.filter(
-        (permission) => !userPermissions.has(permission),
-      );
-
+    if (!hasAnyPermission) {
       throw new ForbiddenException(
-        `Missing required permissions: ${missingPermissions.join(', ')}`,
+        `Missing required permissions: ${requiredPermissions.join(' or ')}`,
       );
     }
 

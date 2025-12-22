@@ -54,6 +54,21 @@ export function parsePermissionName(permissionName: string): {
       };
     }
 
+    // Special handling for organization.settings.* permissions (e.g., "organization.settings.view" -> Organization.Settings.View)
+    if (module === 'organization' && functionPart === 'settings') {
+      const actionMap: Record<string, string> = {
+        create: 'Create',
+        view: 'View',
+        edit: 'Edit',
+        delete: 'Delete',
+      };
+      return {
+        module: 'Organization',
+        function: 'Settings',
+        action: actionMap[action] || action.charAt(0).toUpperCase() + action.slice(1),
+      };
+    }
+
     // Map module names
     const moduleName = module.charAt(0).toUpperCase() + module.slice(1);
 
@@ -198,6 +213,7 @@ export function parsePermissionName(permissionName: string): {
         update: 'Update',
         view: 'View',
         take: 'Take',
+        list: 'List',
       };
       actionName = actionMap[action] || actionName;
     } else if (module === 'event') {

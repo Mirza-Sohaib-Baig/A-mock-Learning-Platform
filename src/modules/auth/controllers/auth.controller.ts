@@ -91,10 +91,43 @@ export class AuthController {
       }
 
       // Format roles with permissions using the same structure as roles API
+      // For whoami, we only want to show assigned permissions (no false values, no empty sections)
+      // We skip merging with base role permissions to show only what's actually assigned
       const formattedRoles = await Promise.all(
-        (user.roles || []).map((role) =>
-          this.rolesService.formatRoleResponse(role),
-        ),
+        (user.roles || []).map(async (role) => {
+          // Get only assigned permissions (no merging with base role)
+          const assignedPermissions = role.permissions || [];
+          const permissionsStructure = this.groupPermissionsByModule(assignedPermissions);
+          
+          // Clean up permissions to only show assigned ones (remove false values and empty sections)
+          const cleanedPermissions = this.cleanPermissionsStructure(permissionsStructure);
+          
+          // Get organization name if organizationId exists
+          let organizationName: string | null = null;
+          if (role.organizationId) {
+            const orgResult = await this.userRepository.manager
+              .createQueryBuilder()
+              .select('org.name', 'name')
+              .from('organization', 'org')
+              .where('org.organization_id = :orgId', { orgId: role.organizationId })
+              .getRawOne();
+            organizationName = orgResult?.name || null;
+          }
+          
+          return {
+            id: role.id,
+            name: role.name,
+            description: role.description,
+            status: role.status,
+            permissions: cleanedPermissions,
+            createdAt: role.createdAt,
+            updatedAt: role.updatedAt,
+            baseRoleId: role.baseRoleId,
+            organizationId: role.organizationId,
+            organizationName: organizationName,
+            isSystemRole: role.isSystemRole,
+          };
+        }),
       );
 
       // Return response with structured roles
@@ -114,6 +147,65 @@ export class AuthController {
       });
       throw error;
     }
+  }
+
+  /**
+   * Group permissions by module, function, and action
+   * Similar to RolesService.groupPermissionsByModule but accessible here
+   */
+  private groupPermissionsByModule(permissions: any[]): any {
+    const grouped: any = {};
+
+    permissions.forEach((permission) => {
+      if (!grouped[permission.module]) {
+        grouped[permission.module] = {};
+      }
+
+      if (!grouped[permission.module][permission.function]) {
+        grouped[permission.module][permission.function] = {};
+      }
+
+      grouped[permission.module][permission.function][permission.action] = true;
+    });
+
+    return grouped;
+  }
+
+  /**
+   * Clean permissions structure to only show assigned permissions
+   * Removes false values and empty sections
+   */
+  private cleanPermissionsStructure(permissions: any): any {
+    const cleaned: any = {};
+
+    Object.keys(permissions).forEach((module) => {
+      const moduleObj = permissions[module];
+      const cleanedModule: any = {};
+
+      Object.keys(moduleObj).forEach((func) => {
+        const funcObj = moduleObj[func];
+        const cleanedFunc: any = {};
+
+        // Only include actions that are true
+        Object.keys(funcObj).forEach((action) => {
+          if (funcObj[action] === true) {
+            cleanedFunc[action] = true;
+          }
+        });
+
+        // Only include function if it has at least one action
+        if (Object.keys(cleanedFunc).length > 0) {
+          cleanedModule[func] = cleanedFunc;
+        }
+      });
+
+      // Only include module if it has at least one function
+      if (Object.keys(cleanedModule).length > 0) {
+        cleaned[module] = cleanedModule;
+      }
+    });
+
+    return cleaned;
   }
 
   @UseGuards(JwtAuthGuard)
