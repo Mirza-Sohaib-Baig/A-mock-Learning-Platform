@@ -12,6 +12,7 @@ import { ExamInstance } from './entities/exam-instance.entity';
 import { ExamAttempt } from './entities/exam-attempt.entity';
 import { CourseProgress } from '../learner/resources/entities/course-progress.entity';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
+import { Course } from '../courses/entities/course.entity';
 import { QuestionLibraryModule } from '../question-library/question-library.module';
 import { RbacModule } from '../rbac/rbac.module';
 
@@ -27,6 +28,7 @@ import { RbacModule } from '../rbac/rbac.module';
       ExamAttempt,
       CourseProgress,
       CourseEnrollment,
+      Course,
     ]),
     QuestionLibraryModule,
     RbacModule,

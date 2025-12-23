@@ -86,6 +86,8 @@ export class ExamsService {
     private readonly courseProgressRepository: Repository<CourseProgress>,
     @InjectRepository(CourseEnrollment)
     private readonly courseEnrollmentRepository: Repository<CourseEnrollment>,
+    @InjectRepository(Course)
+    private readonly courseRepository: Repository<Course>,
     @InjectRepository(ExamAttempt)
     private readonly examAttemptRepository: Repository<ExamAttempt>,
     private readonly dataSource: DataSource,
@@ -151,6 +153,37 @@ export class ExamsService {
       // Validate pre/post assessment constraints
       await this.validateAssessmentConstraints(processedDto);
 
+      // Handle organizationId assignment
+      let organizationId: string | null = null;
+
+      // Exams are always linked to a course, so get organizationId from course
+      const course = await this.courseRepository.findOne({
+        where: { courseId: processedDto.courseId },
+        select: ['courseId', 'organizationId'],
+      });
+
+      if (!course) {
+        throw new NotFoundException(
+          `Course with ID ${processedDto.courseId} not found`,
+        );
+      }
+
+      // If organizationId is provided in DTO (super admin), validate it matches course's organizationId
+      if (processedDto.organizationId) {
+        if (
+          course.organizationId &&
+          processedDto.organizationId !== course.organizationId
+        ) {
+          throw new BadRequestException(
+            'Organization ID must match the course\'s organization ID',
+          );
+        }
+        organizationId = processedDto.organizationId;
+      } else {
+        // Use course's organizationId
+        organizationId = course.organizationId;
+      }
+
       const exam = this.examRepository.create({
         ...processedDto,
         createdBy: createdByUserId,
@@ -158,6 +191,7 @@ export class ExamsService {
         examDate: processedDto.examDate
           ? new Date(processedDto.examDate)
           : new Date(),
+        organizationId,
       });
 
       return await this.examRepository.save(exam);

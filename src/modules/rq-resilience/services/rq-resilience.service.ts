@@ -74,13 +74,23 @@ export class RQResilienceService {
     user?: any,
   ): Promise<RQResilienceAssessment> {
     try {
-      // Get organization ID from user if they're an organization admin
-      // Organization assignment should be done via updateAssessment (superadmin only)
+      // Handle organizationId assignment
       let organizationId: string | null = null;
-      if (user && !TenantFilterUtils.isSuperadmin(user)) {
-        const organizationIds = TenantFilterUtils.getUserOrganizationIds(user);
-        if (organizationIds.length > 0) {
-          organizationId = organizationIds[0];
+      const isSuperAdmin = user ? TenantFilterUtils.isSuperadmin(user) : false;
+
+      if (isSuperAdmin) {
+        // Super admin: Accept organizationId from DTO (from dropdown selection)
+        if (createAssessmentDto.organizationId) {
+          organizationId = createAssessmentDto.organizationId;
+        }
+        // If not provided, leave it null (optional for super admin)
+      } else {
+        // Regular users: Extract from user's organizations
+        if (user) {
+          const organizationIds = TenantFilterUtils.getUserOrganizationIds(user);
+          if (organizationIds.length > 0) {
+            organizationId = organizationIds[0];
+          }
         }
       }
 

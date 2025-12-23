@@ -39,6 +39,7 @@ import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
 import { RESOURCE_PERMISSIONS, COURSE_PERMISSIONS } from '../../../common/constants/permissions.constants';
+import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
 import { Resource } from '../entities/resource.entity';
@@ -332,6 +333,9 @@ export class ResourcesController {
     @UploadedFile() file: Express.Multer.File,
     @Req() req: any,
   ): Promise<ResourceResponseDto> {
+    // Check if user is super admin using permission-based detection
+    const isSuperAdmin = TenantFilterUtils.isSuperadmin(req.user);
+
     // Extract form fields from request body
     const dtoData: any = {};
     if (req.body.title) dtoData.title = req.body.title;
@@ -340,6 +344,21 @@ export class ResourcesController {
     if (req.body.courseId) dtoData.courseId = req.body.courseId;
     if (req.body.content) dtoData.content = req.body.content;
     if (req.body.fileKey) dtoData.fileKey = req.body.fileKey;
+
+    // Handle organizationId based on user type
+    if (isSuperAdmin) {
+      // Super admin: Accept organizationId from request body (from dropdown selection)
+      // Organization ID is required for super admins when creating resources
+      if (createResourceDto.organizationId) {
+        dtoData.organizationId = createResourceDto.organizationId;
+      }
+      // Note: organizationId is optional for super admin if resource is course-linked
+      // (will be derived from course in service)
+    } else {
+      // Regular users: Ignore any organizationId in DTO (security: prevent org spoofing)
+      // Organization will be auto-assigned from user's context or course in service
+      dtoData.organizationId = undefined;
+    }
 
     // CRITICAL: Block videos from this endpoint entirely
     if (dtoData.format === 'video') {
@@ -355,6 +374,7 @@ export class ResourcesController {
     const resource = await this.resourcesService.create(
       dtoData,
       req.user.userId,
+      req.user,
     );
 
     // Handle file upload for single-file formats (PDF, Document, Audio)
