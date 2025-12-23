@@ -24,6 +24,7 @@ import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
 import { EXAM_PERMISSIONS, COURSE_PERMISSIONS, USER_PERMISSIONS } from '../../../common/constants/permissions.constants';
+import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 import { ExamsService } from '../services/exams.service';
 import { CreateExamDto } from '../dto/create-exam.dto';
 import { UpdateExamDto } from '../dto/update-exam.dto';
@@ -204,6 +205,17 @@ export class ExamsController {
     @Body() createExamDto: CreateExamDto,
     @Request() req,
   ): Promise<Exam> {
+    // Check if user is super admin using permission-based detection
+    const isSuperAdmin = TenantFilterUtils.isSuperadmin(req.user);
+
+    // Handle organizationId based on user type
+    if (!isSuperAdmin) {
+      // Regular users: Ignore any organizationId in DTO (security: prevent org spoofing)
+      // Organization will be auto-assigned from course in service
+      createExamDto.organizationId = undefined;
+    }
+    // Super admin: Accept organizationId from request body (from dropdown selection)
+
     // Ensure exam category is proctored
     // createExamDto.examCategory = ExamCategory.PROCTORED;
     return this.examsService.create(createExamDto, req.user.userId);
@@ -362,6 +374,17 @@ export class ExamsController {
     @Body() createExamDto: CreateExamDto,
     @Request() req,
   ): Promise<Exam> {
+    // Check if user is super admin using permission-based detection
+    const isSuperAdmin = TenantFilterUtils.isSuperadmin(req.user);
+
+    // Handle organizationId based on user type
+    if (!isSuperAdmin) {
+      // Regular users: Ignore any organizationId in DTO (security: prevent org spoofing)
+      // Organization will be auto-assigned from course in service
+      createExamDto.organizationId = undefined;
+    }
+    // Super admin: Accept organizationId from request body (from dropdown selection)
+
     // Ensure exam category is practicum
     createExamDto.examCategory = ExamCategory.PRACTICUM;
     return this.examsService.create(

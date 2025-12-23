@@ -19,6 +19,9 @@ import {
 import { AttachmentsService } from '../../attachments/services/attachments.service';
 import { User } from '../../users/entities/user.entity';
 import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
+import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
+import { Course } from '../../courses/entities/course.entity';
+import { BadRequestException } from '@nestjs/common';
 
 @Injectable()
 export class ResourcesService {
@@ -29,6 +32,8 @@ export class ResourcesService {
     private readonly resourceRepository: Repository<Resource>,
     @InjectRepository(Category)
     private readonly categoryRepository: Repository<Category>,
+    @InjectRepository(Course)
+    private readonly courseRepository: Repository<Course>,
     private readonly attachmentsService: AttachmentsService,
     private readonly dataSource: DataSource,
   ) {}
@@ -36,6 +41,7 @@ export class ResourcesService {
   async create(
     createResourceDto: CreateResourceDto,
     uploadedById: string,
+    user?: any,
   ): Promise<ResourceResponseDto> {
     try {
       let categoryId = createResourceDto.categoryId;
@@ -78,18 +84,66 @@ export class ResourcesService {
 
       // Note: Removed title uniqueness constraint to allow multiple resources with same title
 
+      // Handle organizationId assignment
+      let organizationId: string | null = null;
+      const courseId =
+        createResourceDto.courseId === 'undefined'
+          ? null
+          : createResourceDto.courseId;
+
+      // If courseId is provided, get organizationId from course
+      if (courseId) {
+        const course = await this.courseRepository.findOne({
+          where: { courseId },
+          select: ['courseId', 'organizationId'],
+        });
+
+        if (!course) {
+          throw new NotFoundException(
+            `Course with ID ${courseId} not found`,
+          );
+        }
+
+        // If organizationId is provided in DTO (super admin), validate it matches course's organizationId
+        if (createResourceDto.organizationId) {
+          if (
+            course.organizationId &&
+            createResourceDto.organizationId !== course.organizationId
+          ) {
+            throw new BadRequestException(
+              'Organization ID must match the course\'s organization ID',
+            );
+          }
+          organizationId = createResourceDto.organizationId;
+        } else {
+          // Use course's organizationId
+          organizationId = course.organizationId;
+        }
+      } else {
+        // Resource is not course-linked
+        if (createResourceDto.organizationId) {
+          // Super admin provided organizationId
+          organizationId = createResourceDto.organizationId;
+        } else if (user && !TenantFilterUtils.isSuperadmin(user)) {
+          // Regular user: extract from user's organizations
+          const organizationIds = TenantFilterUtils.getUserOrganizationIds(user);
+          if (organizationIds.length > 0) {
+            organizationId = organizationIds[0];
+          }
+        }
+        // If super admin and no organizationId provided, leave it null (optional)
+      }
+
       const resource = this.resourceRepository.create({
         title: createResourceDto.title,
         categoryId,
         format: createResourceDto.format,
-        courseId:
-          createResourceDto.courseId === 'undefined'
-            ? null
-            : createResourceDto.courseId,
+        courseId,
         content: createResourceDto.content,
         uploadedById,
         bucketUrl: (createResourceDto as any).bucketUrl || null,
         fileKey: (createResourceDto as any).fileKey || null,
+        organizationId,
       });
 
       const savedResource = await this.resourceRepository.save(resource);

@@ -590,6 +590,25 @@ export class RolesService {
       );
     }
 
+    // Check if role is being deactivated and has active users
+    if (updateStatusDto.status === false) {
+      const activeUsersCount = await this.roleRepository.manager
+        .createQueryBuilder()
+        .select('COUNT(DISTINCT user.user_id)', 'count')
+        .from('lms_user', 'user')
+        .innerJoin('user_roles', 'ur', 'ur.user_id = user.user_id')
+        .where('ur.role_id = :roleId', { roleId: id })
+        .andWhere('user.status = :activeStatus', { activeStatus: 1 })
+        .getRawOne();
+
+      const count = parseInt(activeUsersCount?.count || '0', 10);
+      if (count > 0) {
+        throw new ConflictException(
+          `Cannot deactivate role "${role.name}" because it is assigned to ${count} active user(s). Please unassign the role from all active users first.`,
+        );
+      }
+    }
+
     role.status = updateStatusDto.status;
     const updatedRole = await this.roleRepository.save(role);
     
@@ -615,41 +634,43 @@ export class RolesService {
       throw new NotFoundException(`Role with ID ${id} not found`);
     }
 
-    // Check organization access and prevent non-superadmin from deleting superadmin role
-    if (currentUser) {
-      const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
+    // System roles CANNOT be deleted by anyone, at any cost
+    // This includes both global system roles (organizationId = null) and organization-scoped system roles
+    if (role.isSystemRole) {
+      throw new ForbiddenException(
+        'System roles cannot be deleted. This role is protected and required for system functionality.',
+      );
+    }
 
-      if (!isSuperadmin) {
-        // Non-superadmin users cannot delete superadmin role
-        if (role.name === 'superadmin') {
-          throw new ForbiddenException(
-            'You cannot delete the superadmin role',
-          );
-        }
-
-        // Non-superadmin users can only delete:
-        // 1. Roles from their organization(s)
-        // 2. Cannot delete global/system roles
-        if (role.organizationId === null || role.isSystemRole) {
-          throw new ForbiddenException(
-            'You cannot delete system roles or global roles',
-          );
-        }
-
-        const organizationIds =
-          TenantFilterUtils.getUserOrganizationIds(currentUser);
-
-        if (!organizationIds.includes(role.organizationId)) {
-          throw new ForbiddenException(
-            'You do not have access to delete this role',
-          );
-        }
-      }
-    } else {
+    // Check organization access for non-system roles
+    if (!currentUser) {
       // No user context, cannot delete
       throw new ForbiddenException(
         'You do not have access to delete this role',
       );
+    }
+
+    const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
+
+    if (isSuperadmin) {
+      // Superadmin can delete any non-system role
+      // (System roles are already blocked above)
+    } else {
+      // Non-superadmin users can only delete roles from their organization(s)
+      if (role.organizationId === null) {
+        throw new ForbiddenException(
+          'You cannot delete global roles. Only organization-scoped roles from your organization can be deleted.',
+        );
+      }
+
+      const organizationIds =
+        TenantFilterUtils.getUserOrganizationIds(currentUser);
+
+      if (!organizationIds.includes(role.organizationId)) {
+        throw new ForbiddenException(
+          'You do not have access to delete this role. You can only delete roles from your organization.',
+        );
+      }
     }
 
     // Check if role is assigned to any users

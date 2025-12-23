@@ -14,6 +14,7 @@ import { ExamRubric } from './exam-rubric.entity';
 import { ExamTimeslot } from './exam-timeslot.entity';
 import { Course } from '../../courses/entities/course.entity';
 import { User } from '../../users/entities/user.entity';
+import { Organization } from '../../organizations/entities/organization.entity';
 
 // Exam Categories: Practicum, Proctored, Practice Assessment, Pre-Assessment, Post-Assessment
 export enum ExamCategory {
@@ -49,6 +50,7 @@ export enum ExamStatus {
 @Index(['examCategory'])
 @Index(['examSubtype'])
 @Index(['instructorId'])
+@Index(['organizationId'])
 export class Exam {
   @PrimaryGeneratedColumn('uuid')
   examId: string;
@@ -114,6 +116,9 @@ export class Exam {
   @Column({ type: 'uuid' })
   instructorId: string;
 
+  @Column({ type: 'uuid', nullable: true, name: 'organization_id' })
+  organizationId: string | null;
+
   // Practicum-specific fields
   @Column({ type: 'jsonb', nullable: true, name: 'problem' })
   problem: any; // For practicum exams - stores problem definition
@@ -144,6 +149,10 @@ export class Exam {
   @ManyToOne(() => User)
   @JoinColumn({ name: 'created_by', referencedColumnName: 'userId' })
   creator: User;
+
+  @ManyToOne(() => Organization, { nullable: true })
+  @JoinColumn({ name: 'organization_id' })
+  organization: Organization;
 
   @OneToMany(() => ExamQuestion, (question) => question.exam, {
     cascade: true,

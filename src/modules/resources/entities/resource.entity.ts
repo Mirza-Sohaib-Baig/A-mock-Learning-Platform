@@ -11,6 +11,7 @@ import {
 import { User } from '../../users/entities/user.entity';
 import { Course } from '../../courses/entities/course.entity';
 import { Category } from '../../categories/entities/category.entity';
+import { Organization } from '../../organizations/entities/organization.entity';
 
 export enum ResourceFormat {
   ARTICLE = 'article',
@@ -29,6 +30,7 @@ export enum ResourceFormat {
 @Index(['courseId'])
 @Index(['uploadedById'])
 @Index(['categoryId'])
+@Index(['organizationId'])
 export class Resource {
   @PrimaryGeneratedColumn('uuid', { name: 'resource_id' })
   resourceId: string;
@@ -76,10 +78,17 @@ export class Resource {
   @Column({ type: 'varchar', length: 500, nullable: true, name: 'file_key' })
   fileKey?: string | null;
 
+  @Column({ type: 'uuid', nullable: true, name: 'organization_id' })
+  organizationId: string | null;
+
   // Relations
   @ManyToOne(() => Course, { nullable: true })
   @JoinColumn({ name: 'course_id' })
   course: Course;
+
+  @ManyToOne(() => Organization, { nullable: true })
+  @JoinColumn({ name: 'organization_id' })
+  organization: Organization;
 
   @ManyToOne(() => User)
   @JoinColumn({ name: 'uploaded_by_id' })

@@ -30,6 +30,7 @@ import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
 import { EVENT_PERMISSIONS, SYSTEM_PERMISSIONS } from '../../../common/constants/permissions.constants';
+import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 
 @ApiTags('Events')
 @Controller('events')
@@ -97,8 +98,8 @@ export class EventsController {
     const userId = req?.user?.userId;
     const userOrganizations = req?.user?.userOrganizations || [];
 
-    // Check if user is superadmin
-    const isSuperadmin = req?.user?.roles?.includes('superadmin') || false;
+    // Check if user is superadmin using permission-based detection
+    const isSuperadmin = TenantFilterUtils.isSuperadmin(req?.user);
 
     // Extract organization IDs from user's organizations
     const userOrganizationIds = userOrganizations.map(
