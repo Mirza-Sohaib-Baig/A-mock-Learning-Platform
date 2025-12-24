@@ -436,7 +436,7 @@ export const PERSONA_PERMISSION_SETS = {
       // Profile (own profile only)
       USER_PERMISSIONS.PROFILE_VIEW,
       USER_PERMISSIONS.PROFILE_EDIT,
-      // RRI (take only - learners can only take RRI, not view it)
+      // RRI (take only - learners can take RRI assessments)
       RRI_PERMISSIONS.RRI_TAKE,
       // Events (view, list, and register for learners)
       EVENT_PERMISSIONS.EVENT_VIEW,
