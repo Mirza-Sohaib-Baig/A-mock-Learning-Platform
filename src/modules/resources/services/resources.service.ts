@@ -84,6 +84,54 @@ export class ResourcesService {
 
       // Note: Removed title uniqueness constraint to allow multiple resources with same title
 
+      // Handle organizationId assignment
+      let organizationId: string | null = null;
+      const courseId =
+        createResourceDto.courseId === 'undefined'
+          ? null
+          : createResourceDto.courseId;
+
+      // If courseId is provided, get organizationId from course
+      if (courseId) {
+        const course = await this.courseRepository.findOne({
+          where: { courseId },
+          select: ['courseId', 'organizationId'],
+        });
+
+        if (!course) {
+          throw new NotFoundException(`Course with ID ${courseId} not found`);
+        }
+
+        // If organizationId is provided in DTO (super admin), validate it matches course's organizationId
+        if (createResourceDto.organizationId) {
+          if (
+            course.organizationId &&
+            createResourceDto.organizationId !== course.organizationId
+          ) {
+            throw new BadRequestException(
+              "Organization ID must match the course's organization ID",
+            );
+          }
+          organizationId = createResourceDto.organizationId;
+        } else {
+          // Use course's organizationId if not provided
+          organizationId = course.organizationId;
+        }
+      } else {
+        // Resource is not course-linked
+        if (createResourceDto.organizationId) {
+          // Super admin provided organizationId
+          organizationId = createResourceDto.organizationId;
+        } else if (user && !TenantFilterUtils.isSuperadmin(user)) {
+          // Regular user: extract from user's organizations
+          const organizationIds =
+            TenantFilterUtils.getUserOrganizationIds(user);
+          if (organizationIds.length > 0) {
+            organizationId = organizationIds[0];
+          }
+        }
+        // If super admin and no organizationId provided, leave it null (optional)
+      }
       const resource = this.resourceRepository.create({
         title: createResourceDto.title,
         categoryId,
