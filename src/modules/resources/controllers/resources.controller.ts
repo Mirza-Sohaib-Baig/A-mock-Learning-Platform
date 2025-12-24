@@ -38,10 +38,7 @@ import { ResourceFormat } from '../entities/resource.entity';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
-import {
-  RESOURCE_PERMISSIONS,
-  COURSE_PERMISSIONS,
-} from '../../../common/constants/permissions.constants';
+import { RESOURCE_PERMISSIONS, COURSE_PERMISSIONS } from '../../../common/constants/permissions.constants';
 import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 import { diskStorage } from 'multer';
 import { extname } from 'path';

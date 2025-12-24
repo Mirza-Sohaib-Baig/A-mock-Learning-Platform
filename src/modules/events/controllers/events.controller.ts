@@ -29,10 +29,7 @@ import { UpdateEventDto } from '../dto/update-event.dto';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
-import {
-  EVENT_PERMISSIONS,
-  SYSTEM_PERMISSIONS,
-} from '../../../common/constants/permissions.constants';
+import { EVENT_PERMISSIONS, SYSTEM_PERMISSIONS } from '../../../common/constants/permissions.constants';
 import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 
 @ApiTags('Events')
