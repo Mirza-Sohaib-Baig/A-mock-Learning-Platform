@@ -65,7 +65,8 @@ export function parsePermissionName(permissionName: string): {
       return {
         module: 'Organization',
         function: 'Settings',
-        action: actionMap[action] || action.charAt(0).toUpperCase() + action.slice(1),
+        action:
+          actionMap[action] || action.charAt(0).toUpperCase() + action.slice(1),
       };
     }
 
@@ -292,8 +293,11 @@ export function convertPermissionsToNestedStructure(
   } = {};
 
   permissionNames.forEach((permissionName) => {
-    const { module, function: functionName, action } =
-      parsePermissionName(permissionName);
+    const {
+      module,
+      function: functionName,
+      action,
+    } = parsePermissionName(permissionName);
 
     if (!grouped[module]) {
       grouped[module] = {};
@@ -308,4 +312,3 @@ export function convertPermissionsToNestedStructure(
 
   return grouped;
 }
-

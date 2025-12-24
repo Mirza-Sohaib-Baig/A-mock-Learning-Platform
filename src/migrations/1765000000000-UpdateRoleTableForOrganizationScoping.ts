@@ -100,6 +100,3 @@ export class UpdateRoleTableForOrganizationScoping1765000000000
     `);
   }
 }
-
-
-

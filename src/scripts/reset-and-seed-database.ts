@@ -434,7 +434,8 @@ async function resetAndSeedDatabase() {
     console.log('  👑 Creating Superadmin role...');
     const superadminRole = roleRepository.create({
       name: 'superadmin',
-      description: 'System superadmin with full access to all resources across all organizations',
+      description:
+        'System superadmin with full access to all resources across all organizations',
       status: true,
       organizationId: null,
       persona: null,

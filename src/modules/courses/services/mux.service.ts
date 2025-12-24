@@ -232,13 +232,13 @@ export class MuxService {
           this.logger.error(
             `Asset error details: ${JSON.stringify(fetched, null, 2)}`,
           );
-          
+
           // Extract error messages from the correct location
-          const errorMessages = 
+          const errorMessages =
             (fetched.errors as any)?.messages?.join(', ') ||
             (fetched.errors as any)?.type ||
             'Unknown error';
-          
+
           throw new Error(`Video processing failed: ${errorMessages}`);
         }
         await new Promise((r) => setTimeout(r, 5000));

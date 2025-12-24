@@ -1,6 +1,6 @@
 /**
  * Permission Conflicts Utility
- * 
+ *
  * Defines which permissions cannot coexist based on personas and system rules.
  * This ensures that conflicting permissions are never assigned together.
  */
@@ -61,12 +61,8 @@ export const PERMISSION_CONFLICT_GROUPS = {
   ],
 
   // RRI permissions - learner-only for taking, admin-only for viewing
-  RRI_TAKE_ONLY: [
-    RRI_PERMISSIONS.RRI_TAKE,
-  ],
-  RRI_VIEW_ONLY: [
-    RRI_PERMISSIONS.RRI_VIEW,
-  ],
+  RRI_TAKE_ONLY: [RRI_PERMISSIONS.RRI_TAKE],
+  RRI_VIEW_ONLY: [RRI_PERMISSIONS.RRI_VIEW],
 } as const;
 
 /**
@@ -528,7 +524,8 @@ export function validatePermissionsForPersona(
     };
   }
 
-  const personaConfig = PERSONA_PERMISSION_SETS[persona as keyof typeof PERSONA_PERMISSION_SETS];
+  const personaConfig =
+    PERSONA_PERMISSION_SETS[persona as keyof typeof PERSONA_PERMISSION_SETS];
   if (!personaConfig) {
     errors.push(`Unknown persona: ${persona}`);
     return { isValid: false, errors };
@@ -536,7 +533,9 @@ export function validatePermissionsForPersona(
 
   // Check for conflicts with persona
   for (const permissionName of permissionNames) {
-    if ((personaConfig.conflicts as readonly string[]).includes(permissionName)) {
+    if (
+      (personaConfig.conflicts as readonly string[]).includes(permissionName)
+    ) {
       errors.push(
         `Permission '${permissionName}' conflicts with persona '${persona}'`,
       );
@@ -566,7 +565,9 @@ export function validatePermissionsForPersona(
   // Check for admin-only permissions with non-admin personas
   if (persona !== 'admin') {
     const adminPermissions = permissionNames.filter((p) =>
-      PERMISSION_CONFLICT_GROUPS.ADMIN_ONLY_ACCOUNT_MANAGEMENT.includes(p as any),
+      PERMISSION_CONFLICT_GROUPS.ADMIN_ONLY_ACCOUNT_MANAGEMENT.includes(
+        p as any,
+      ),
     );
     if (adminPermissions.length > 0) {
       errors.push(
@@ -620,13 +621,22 @@ export function getPermissionRestrictionsForPersona(persona: string | null): {
   persona: string | null;
   disallowedPermissions: string[];
   allowedPermissions: string[];
-  restrictionsByCategory: Record<string, { disallowed: string[]; reason: string }>;
+  restrictionsByCategory: Record<
+    string,
+    { disallowed: string[]; reason: string }
+  >;
   globalRestrictions: Record<string, { disallowed: string[]; reason: string }>;
 } {
   const disallowedPermissions: string[] = [];
   const allowedPermissions: string[] = [];
-  const restrictionsByCategory: Record<string, { disallowed: string[]; reason: string }> = {};
-  const globalRestrictions: Record<string, { disallowed: string[]; reason: string }> = {};
+  const restrictionsByCategory: Record<
+    string,
+    { disallowed: string[]; reason: string }
+  > = {};
+  const globalRestrictions: Record<
+    string,
+    { disallowed: string[]; reason: string }
+  > = {};
 
   // Global restrictions (apply to all)
   globalRestrictions.multipleDashboards = {
@@ -650,7 +660,8 @@ export function getPermissionRestrictionsForPersona(persona: string | null): {
     };
   }
 
-  const personaConfig = PERSONA_PERMISSION_SETS[persona as keyof typeof PERSONA_PERMISSION_SETS];
+  const personaConfig =
+    PERSONA_PERMISSION_SETS[persona as keyof typeof PERSONA_PERMISSION_SETS];
   if (!personaConfig) {
     return {
       persona,
@@ -719,4 +730,3 @@ export function getPermissionRestrictionsForPersona(persona: string | null): {
     globalRestrictions,
   };
 }
-

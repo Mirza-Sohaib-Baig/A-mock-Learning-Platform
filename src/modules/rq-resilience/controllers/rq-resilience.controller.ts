@@ -25,7 +25,10 @@ import { Logger } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
-import { RRI_PERMISSIONS, SYSTEM_PERMISSIONS } from '../../../common/constants/permissions.constants';
+import {
+  RRI_PERMISSIONS,
+  SYSTEM_PERMISSIONS,
+} from '../../../common/constants/permissions.constants';
 import { RQResilienceService } from '../services/rq-resilience.service';
 import { CreateAssessmentDto } from '../dto/create-assessment.dto';
 import { UpdateAssessmentDto } from '../dto/update-assessment.dto';
@@ -592,13 +595,23 @@ export class RQResilienceController {
     description: 'PDF generated successfully',
     headers: {
       'Content-Type': { description: 'application/pdf' },
-      'Content-Disposition': { description: 'attachment; filename="rq-assessment-report.pdf"' },
+      'Content-Disposition': {
+        description: 'attachment; filename="rq-assessment-report.pdf"',
+      },
     },
   })
   @ApiResponse({ status: 404, description: 'Response not found' })
-  async generatePDF(@Param('responseId') responseId: string, @Request() req: any, @Res() res: Response) {
+  async generatePDF(
+    @Param('responseId') responseId: string,
+    @Request() req: any,
+    @Res() res: Response,
+  ) {
     try {
-      const pdfBuffer = await this.rqResilienceService.generatePDF(responseId, req.user.userId, req.user);
+      const pdfBuffer = await this.rqResilienceService.generatePDF(
+        responseId,
+        req.user.userId,
+        req.user,
+      );
 
       res.set({
         'Content-Type': 'application/pdf',
@@ -608,7 +621,10 @@ export class RQResilienceController {
 
       res.send(pdfBuffer);
     } catch (error) {
-      this.logger.error(`Failed to generate PDF: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to generate PDF: ${error.message}`,
+        error.stack,
+      );
       res.status(500).json({
         error: 'Failed to generate PDF',
         message: error.message,

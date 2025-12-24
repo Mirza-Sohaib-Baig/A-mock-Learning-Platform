@@ -7,10 +7,7 @@ import { Category } from './entities/category.entity';
 import { RbacModule } from '../rbac/rbac.module';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Category]),
-    RbacModule,
-  ],
+  imports: [TypeOrmModule.forFeature([Category]), RbacModule],
   controllers: [CategoriesController, PublicCategoriesController],
   providers: [CategoriesService],
   exports: [CategoriesService],

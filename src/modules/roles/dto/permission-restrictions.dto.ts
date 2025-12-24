@@ -20,7 +20,8 @@ export class PermissionRestrictionsDto {
   persona: string | null;
 
   @ApiProperty({
-    description: 'Allowed permissions in nested module/function/action structure',
+    description:
+      'Allowed permissions in nested module/function/action structure',
     example: {
       User: {
         Profile: { View: true, Edit: true },
@@ -35,4 +36,3 @@ export class PermissionRestrictionsDto {
   })
   allowedPermissions: NestedPermissions;
 }
-

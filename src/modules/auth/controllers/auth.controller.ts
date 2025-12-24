@@ -97,11 +97,13 @@ export class AuthController {
         (user.roles || []).map(async (role) => {
           // Get only assigned permissions (no merging with base role)
           const assignedPermissions = role.permissions || [];
-          const permissionsStructure = this.groupPermissionsByModule(assignedPermissions);
-          
+          const permissionsStructure =
+            this.groupPermissionsByModule(assignedPermissions);
+
           // Clean up permissions to only show assigned ones (remove false values and empty sections)
-          const cleanedPermissions = this.cleanPermissionsStructure(permissionsStructure);
-          
+          const cleanedPermissions =
+            this.cleanPermissionsStructure(permissionsStructure);
+
           // Get organization name if organizationId exists
           let organizationName: string | null = null;
           if (role.organizationId) {
@@ -109,11 +111,13 @@ export class AuthController {
               .createQueryBuilder()
               .select('org.name', 'name')
               .from('organization', 'org')
-              .where('org.organization_id = :orgId', { orgId: role.organizationId })
+              .where('org.organization_id = :orgId', {
+                orgId: role.organizationId,
+              })
               .getRawOne();
             organizationName = orgResult?.name || null;
           }
-          
+
           return {
             id: role.id,
             name: role.name,

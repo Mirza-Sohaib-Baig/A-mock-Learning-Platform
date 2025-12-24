@@ -424,7 +424,8 @@ export class UsersService {
     const transformedItems = items.map((user) => {
       if (user.userOrganizations) {
         user.userOrganizations = user.userOrganizations.map((userOrg) => {
-          (userOrg as any).organizationName = userOrg.organization?.name || null;
+          (userOrg as any).organizationName =
+            userOrg.organization?.name || null;
           return userOrg;
         });
       }
@@ -481,7 +482,11 @@ export class UsersService {
   async findOne(userId: string, currentUser?: User): Promise<User> {
     const user = await this.userRepository.findOne({
       where: { userId },
-      relations: ['roles', 'userOrganizations', 'userOrganizations.organization'],
+      relations: [
+        'roles',
+        'userOrganizations',
+        'userOrganizations.organization',
+      ],
     });
     if (!user) throw new NotFoundException('User not found');
 

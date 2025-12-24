@@ -46,9 +46,7 @@ export class AddOrganizationIdToResources1766500000000
             ON DELETE SET NULL
         `);
 
-    console.log(
-      'Successfully added organization_id column to resources table',
-    );
+    console.log('Successfully added organization_id column to resources table');
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
@@ -93,4 +91,3 @@ export class AddOrganizationIdToResources1766500000000
     );
   }
 }
-

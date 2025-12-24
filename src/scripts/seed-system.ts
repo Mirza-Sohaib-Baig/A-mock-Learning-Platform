@@ -182,15 +182,30 @@ async function seedSystem() {
         function: 'Assessments',
         action: 'Create',
       },
-      { name: 'assessment.view', module: 'Assessment', function: 'Assessments', action: 'View' },
-      { name: 'assessment.edit', module: 'Assessment', function: 'Assessments', action: 'Edit' },
+      {
+        name: 'assessment.view',
+        module: 'Assessment',
+        function: 'Assessments',
+        action: 'View',
+      },
+      {
+        name: 'assessment.edit',
+        module: 'Assessment',
+        function: 'Assessments',
+        action: 'Edit',
+      },
       {
         name: 'assessment.delete',
         module: 'Assessment',
         function: 'Assessments',
         action: 'Delete',
       },
-      { name: 'assessment.list', module: 'Assessment', function: 'Assessments', action: 'List' },
+      {
+        name: 'assessment.list',
+        module: 'Assessment',
+        function: 'Assessments',
+        action: 'List',
+      },
 
       // Resource Management
       {

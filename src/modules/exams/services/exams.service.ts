@@ -175,7 +175,7 @@ export class ExamsService {
           processedDto.organizationId !== course.organizationId
         ) {
           throw new BadRequestException(
-            'Organization ID must match the course\'s organization ID',
+            "Organization ID must match the course's organization ID",
           );
         }
         organizationId = processedDto.organizationId;

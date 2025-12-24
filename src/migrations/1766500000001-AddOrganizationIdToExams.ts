@@ -89,4 +89,3 @@ export class AddOrganizationIdToExams1766500000001
     console.log('Successfully removed organization_id column from exams table');
   }
 }
-

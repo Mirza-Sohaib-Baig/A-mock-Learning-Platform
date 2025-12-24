@@ -29,7 +29,10 @@ import { UpdateEventDto } from '../dto/update-event.dto';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
-import { EVENT_PERMISSIONS, SYSTEM_PERMISSIONS } from '../../../common/constants/permissions.constants';
+import {
+  EVENT_PERMISSIONS,
+  SYSTEM_PERMISSIONS,
+} from '../../../common/constants/permissions.constants';
 import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 
 @ApiTags('Events')
@@ -39,7 +42,10 @@ export class EventsController {
 
   @Post()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(EVENT_PERMISSIONS.EVENT_CREATE, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(
+    EVENT_PERMISSIONS.EVENT_CREATE,
+    SYSTEM_PERMISSIONS.SUPERADMIN,
+  )
   @ApiBearerAuth()
   @UseInterceptors(
     FileInterceptor('image', {
@@ -147,7 +153,10 @@ export class EventsController {
 
   @Post(':id/registrations')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(EVENT_PERMISSIONS.EVENT_REGISTER, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(
+    EVENT_PERMISSIONS.EVENT_REGISTER,
+    SYSTEM_PERMISSIONS.SUPERADMIN,
+  )
   @ApiBearerAuth()
   register(@Param('id') id: string, @Request() req: any) {
     const userId = req?.user?.userId as string | undefined;
@@ -169,7 +178,10 @@ export class EventsController {
 
   @Get(':id')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(EVENT_PERMISSIONS.EVENT_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(
+    EVENT_PERMISSIONS.EVENT_VIEW,
+    SYSTEM_PERMISSIONS.SUPERADMIN,
+  )
   @ApiBearerAuth()
   findOne(@Param('id') id: string, @Request() req?: any) {
     const userId = req?.user?.userId as string | undefined;
@@ -188,7 +200,10 @@ export class EventsController {
 
   @Get()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(EVENT_PERMISSIONS.EVENT_LIST, EVENT_PERMISSIONS.EVENT_VIEW)
+  @RequirePermissions(
+    EVENT_PERMISSIONS.EVENT_LIST,
+    EVENT_PERMISSIONS.EVENT_VIEW,
+  )
   @ApiBearerAuth()
   list(
     @Query('type') type?: string,
@@ -211,7 +226,8 @@ export class EventsController {
     const isSuperadmin = permissionsSet.has('system.superadmin');
     // Admin check: user.account.edit (organization.settings.edit removed - only superadmin has org permissions)
     const isAdmin = permissionsSet.has('user.account.edit');
-    const isInstructor = permissionsSet.has('course.edit') || permissionsSet.has('course.create');
+    const isInstructor =
+      permissionsSet.has('course.edit') || permissionsSet.has('course.create');
 
     // Determine ordering: admin/superadmin/instructor -> by creation date, learner -> by start time
     const orderByCreationDate = isSuperadmin || isAdmin || isInstructor;
@@ -243,7 +259,10 @@ export class EventsController {
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(EVENT_PERMISSIONS.EVENT_EDIT, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(
+    EVENT_PERMISSIONS.EVENT_EDIT,
+    SYSTEM_PERMISSIONS.SUPERADMIN,
+  )
   @ApiBearerAuth()
   @UseInterceptors(
     FileInterceptor('image', {
@@ -310,7 +329,10 @@ export class EventsController {
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(EVENT_PERMISSIONS.EVENT_DELETE, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(
+    EVENT_PERMISSIONS.EVENT_DELETE,
+    SYSTEM_PERMISSIONS.SUPERADMIN,
+  )
   @ApiBearerAuth()
   remove(@Param('id') id: string) {
     return this.eventsService.remove(id);

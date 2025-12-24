@@ -9,6 +9,3 @@ import { PERMISSIONS_KEY } from './permissions.decorator';
  */
 export const OrganizationPermissions = (...permissions: string[]) =>
   SetMetadata(PERMISSIONS_KEY, permissions);
-
-
-

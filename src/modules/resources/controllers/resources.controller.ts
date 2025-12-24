@@ -38,7 +38,10 @@ import { ResourceFormat } from '../entities/resource.entity';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
-import { RESOURCE_PERMISSIONS, COURSE_PERMISSIONS } from '../../../common/constants/permissions.constants';
+import {
+  RESOURCE_PERMISSIONS,
+  COURSE_PERMISSIONS,
+} from '../../../common/constants/permissions.constants';
 import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
@@ -312,7 +315,10 @@ export class ResourcesController {
   }
 
   @Post()
-  @RequirePermissions(RESOURCE_PERMISSIONS.RESOURCE_CREATE, COURSE_PERMISSIONS.RESOURCE_CREATE)
+  @RequirePermissions(
+    RESOURCE_PERMISSIONS.RESOURCE_CREATE,
+    COURSE_PERMISSIONS.RESOURCE_CREATE,
+  )
   @UseInterceptors(FileInterceptor('images'))
   @ApiOperation({ summary: 'Create a new resource' })
   @ApiResponse({
@@ -466,7 +472,10 @@ export class ResourcesController {
   }
 
   @Post('video')
-  @RequirePermissions(RESOURCE_PERMISSIONS.RESOURCE_CREATE, COURSE_PERMISSIONS.RESOURCE_CREATE)
+  @RequirePermissions(
+    RESOURCE_PERMISSIONS.RESOURCE_CREATE,
+    COURSE_PERMISSIONS.RESOURCE_CREATE,
+  )
   @ApiOperation({ summary: 'Create a new video resource (processed via MUX)' })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -693,7 +702,10 @@ export class ResourcesController {
   }
 
   @Patch(':id')
-  @RequirePermissions(RESOURCE_PERMISSIONS.RESOURCE_EDIT, COURSE_PERMISSIONS.RESOURCE_EDIT)
+  @RequirePermissions(
+    RESOURCE_PERMISSIONS.RESOURCE_EDIT,
+    COURSE_PERMISSIONS.RESOURCE_EDIT,
+  )
   @UseInterceptors(FileInterceptor('images'))
   @ApiOperation({ summary: 'Update a resource' })
   @ApiResponse({
@@ -888,7 +900,10 @@ export class ResourcesController {
   }
 
   @Put(':id')
-  @RequirePermissions(RESOURCE_PERMISSIONS.RESOURCE_EDIT, COURSE_PERMISSIONS.RESOURCE_EDIT)
+  @RequirePermissions(
+    RESOURCE_PERMISSIONS.RESOURCE_EDIT,
+    COURSE_PERMISSIONS.RESOURCE_EDIT,
+  )
   @UseInterceptors(FileInterceptor('images'))
   @ApiOperation({ summary: 'Update a resource (complete replacement)' })
   @ApiResponse({
@@ -997,7 +1012,10 @@ export class ResourcesController {
   }
 
   @Delete(':id')
-  @RequirePermissions(RESOURCE_PERMISSIONS.RESOURCE_DELETE, COURSE_PERMISSIONS.RESOURCE_DELETE)
+  @RequirePermissions(
+    RESOURCE_PERMISSIONS.RESOURCE_DELETE,
+    COURSE_PERMISSIONS.RESOURCE_DELETE,
+  )
   @ApiOperation({ summary: 'Delete a resource (soft delete)' })
   @ApiResponse({
     status: HttpStatus.OK,

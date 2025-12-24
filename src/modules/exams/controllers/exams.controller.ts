@@ -23,7 +23,11 @@ import {
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
-import { EXAM_PERMISSIONS, COURSE_PERMISSIONS, USER_PERMISSIONS } from '../../../common/constants/permissions.constants';
+import {
+  EXAM_PERMISSIONS,
+  COURSE_PERMISSIONS,
+  USER_PERMISSIONS,
+} from '../../../common/constants/permissions.constants';
 import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 import { ExamsService } from '../services/exams.service';
 import { CreateExamDto } from '../dto/create-exam.dto';
@@ -684,9 +688,11 @@ export class ExamsController {
         examSubtype: examSubtype as any,
         courseId,
         hasValidTimeslots,
-        instructorId: req.user.permissions?.includes('course.edit') || req.user.permissions?.includes('course.create')
-          ? req.user.userId
-          : undefined,
+        instructorId:
+          req.user.permissions?.includes('course.edit') ||
+          req.user.permissions?.includes('course.create')
+            ? req.user.userId
+            : undefined,
       },
       req.user,
     );
@@ -2233,7 +2239,11 @@ export class ExamsController {
 
   @Get(':examId/attempts/me/list')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE, EXAM_PERMISSIONS.EXAM_GRADE)
+  @RequirePermissions(
+    EXAM_PERMISSIONS.EXAM_VIEW,
+    EXAM_PERMISSIONS.EXAM_TAKE,
+    EXAM_PERMISSIONS.EXAM_GRADE,
+  )
   @ApiOperation({
     summary: 'Get all user attempts for an exam',
     description:

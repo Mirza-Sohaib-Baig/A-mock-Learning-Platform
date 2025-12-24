@@ -101,7 +101,8 @@ export class CreateRoleDto {
   permissionIds?: string[];
 
   @ApiProperty({
-    description: 'Module-based permissions object. Accepts any module structure.',
+    description:
+      'Module-based permissions object. Accepts any module structure.',
     example: {
       User: {
         Account: { Create: true, View: true, Edit: false },
@@ -130,7 +131,8 @@ export class CreateRoleDto {
   baseRoleId?: string;
 
   @ApiProperty({
-    description: 'Organization ID (null for global roles, only superadmin can create global roles)',
+    description:
+      'Organization ID (null for global roles, only superadmin can create global roles)',
     example: 'uuid',
     required: false,
   })
