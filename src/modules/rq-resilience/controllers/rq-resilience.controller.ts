@@ -429,7 +429,7 @@ export class RQResilienceController {
   // ==================== Learner-Specific Endpoints ====================
 
   @Get('learner/assessments')
-  @RequirePermissions(RRI_PERMISSIONS.RRI_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(RRI_PERMISSIONS.RRI_TAKE, SYSTEM_PERMISSIONS.SUPERADMIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
@@ -447,7 +447,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/assessments/:assessmentId/overview')
-  @RequirePermissions(RRI_PERMISSIONS.RRI_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(RRI_PERMISSIONS.RRI_TAKE, SYSTEM_PERMISSIONS.SUPERADMIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get assessment overview (RQ model description)' })
   @ApiResponse({
@@ -467,7 +467,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/assessments/:assessmentId/response')
-  @RequirePermissions(RRI_PERMISSIONS.RRI_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(RRI_PERMISSIONS.RRI_TAKE, SYSTEM_PERMISSIONS.SUPERADMIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
@@ -504,7 +504,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/responses/:responseId/questions')
-  @RequirePermissions(RRI_PERMISSIONS.RRI_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(RRI_PERMISSIONS.RRI_TAKE, SYSTEM_PERMISSIONS.SUPERADMIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get questions with progress for learner' })
   @ApiResponse({ status: 200, description: 'Questions retrieved successfully' })
@@ -521,7 +521,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/responses/:responseId/results')
-  @RequirePermissions(RRI_PERMISSIONS.RRI_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(RRI_PERMISSIONS.RRI_TAKE, SYSTEM_PERMISSIONS.SUPERADMIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get assessment results with domain breakdown' })
   @ApiResponse({
@@ -543,7 +543,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/responses/:responseId/scores')
-  @RequirePermissions(RRI_PERMISSIONS.RRI_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(RRI_PERMISSIONS.RRI_TAKE, SYSTEM_PERMISSIONS.SUPERADMIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
@@ -564,7 +564,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/responses/:responseId/questions-with-answers')
-  @RequirePermissions(RRI_PERMISSIONS.RRI_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(RRI_PERMISSIONS.RRI_TAKE, SYSTEM_PERMISSIONS.SUPERADMIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
@@ -587,7 +587,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/responses/:responseId/pdf')
-  @RequirePermissions(RRI_PERMISSIONS.RRI_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(RRI_PERMISSIONS.RRI_TAKE, SYSTEM_PERMISSIONS.SUPERADMIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Generate PDF report for assessment response' })
   @ApiResponse({

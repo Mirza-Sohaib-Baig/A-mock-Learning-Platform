@@ -87,8 +87,7 @@ export class RQResilienceService {
       } else {
         // Regular users: Extract from user's organizations
         if (user) {
-          const organizationIds =
-            TenantFilterUtils.getUserOrganizationIds(user);
+          const organizationIds = TenantFilterUtils.getUserOrganizationIds(user);
           if (organizationIds.length > 0) {
             organizationId = organizationIds[0];
           }
