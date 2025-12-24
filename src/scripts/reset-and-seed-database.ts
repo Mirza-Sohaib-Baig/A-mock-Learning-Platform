@@ -847,8 +847,9 @@ async function resetAndSeedDatabase() {
       // Profile (own profile only)
       USER_PERMISSIONS.PROFILE_VIEW,
       USER_PERMISSIONS.PROFILE_EDIT,
-      // RRI (take only - learners can only take RRI, not view it)
+      // RRI (take and view - learners can take and view their RRI assessments and results)
       RRI_PERMISSIONS.RRI_TAKE,
+      RRI_PERMISSIONS.RRI_VIEW,
       // Events (view, list, and register for learners - also used for Sessions)
       EVENT_PERMISSIONS.EVENT_VIEW,
       EVENT_PERMISSIONS.EVENT_LIST,
