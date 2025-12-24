@@ -111,11 +111,7 @@ export class ResourcesService {
             throw new BadRequestException(
               "Organization ID must match the course's organization ID",
             );
-          }
           organizationId = createResourceDto.organizationId;
-        } else {
-          // Use course's organizationId
-          organizationId = course.organizationId;
         }
       } else {
         // Resource is not course-linked
@@ -127,9 +123,6 @@ export class ResourcesService {
           const organizationIds =
             TenantFilterUtils.getUserOrganizationIds(user);
           if (organizationIds.length > 0) {
-            organizationId = organizationIds[0];
-          }
-        }
         // If super admin and no organizationId provided, leave it null (optional)
       }
 
