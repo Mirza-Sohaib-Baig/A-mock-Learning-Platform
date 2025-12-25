@@ -234,42 +234,27 @@ export class CoursesService {
       const userId = user.userId;
 
       if (!isSuperadmin) {
-        // Check if user is a learner - learners can view all courses
-        const isLearner = TenantFilterUtils.isLearner(user);
-        if (isLearner) {
-          // Learners can access any course
-          // Continue to return the course with enrolled students
-        } else {
-          // For non-learners (admins, instructors, etc.), check organization access
-          let hasAccess = false;
+        // All non-superadmin users (including learners) should check organization access
+        let hasAccess = false;
 
-          // Check if user is the creator or instructor of the course
-          if (
+        // Check organization-based access if course has an organization
+        if (course.organizationId) {
+          hasAccess = TenantFilterUtils.canAccessOrganizationData(
+            user,
+            course.organizationId,
+          );
+        }
+
+        // If user has no organization access, check if user is the creator or instructor of the course
+        // This allows creators/instructors to access their own courses even if org doesn't match
+        if (!hasAccess) {
+          hasAccess =
             course.createdBy === userId ||
-            course.instructor?.userId === userId
-          ) {
-            hasAccess = true;
-          }
+            course.instructor?.userId === userId;
+        }
 
-          // Check organization-based access if course has an organization
-          if (!hasAccess && course.organizationId) {
-            hasAccess = TenantFilterUtils.canAccessOrganizationData(
-              user,
-              course.organizationId,
-            );
-          }
-
-          // If user has no organization access and course has no organization,
-          // check if user is creator/instructor
-          if (!hasAccess && !course.organizationId) {
-            hasAccess =
-              course.createdBy === userId ||
-              course.instructor?.userId === userId;
-          }
-
-          if (!hasAccess) {
-            throw new NotFoundException('Course not found');
-          }
+        if (!hasAccess) {
+          throw new NotFoundException('Course not found');
         }
       }
     }
