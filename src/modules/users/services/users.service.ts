@@ -29,6 +29,7 @@ import { ToggleThemeDto, ThemeResponseDto } from '../dto/toggle-theme.dto';
 import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
 import { UserOrganization } from '../../organizations/entities/user-organization.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
+import { EmploymentHistory } from '../entities/employment-history.entity';
 
 @Injectable()
 export class UsersService {
@@ -47,6 +48,8 @@ export class UsersService {
     private readonly userOrganizationRepository: Repository<UserOrganization>,
     @InjectRepository(Organization)
     private readonly organizationRepository: Repository<Organization>,
+    @InjectRepository(EmploymentHistory)
+    private readonly employmentHistoryRepository: Repository<EmploymentHistory>,
     private readonly emailService: EmailService,
     private readonly userUtilsService: UserUtilsService,
   ) {}
@@ -285,21 +288,59 @@ export class UsersService {
       page: number;
       limit: number;
       search?: string;
+      name?: string;
+      phoneNumber?: string;
       role?: string;
+      department?: string;
+      status?: string;
+      employmentStatus?: string;
+      organizationId?: string;
+      joinDateFrom?: string;
+      joinDateTo?: string;
       domain?: string;
     },
     currentUser?: User,
   ): Promise<{
     items: User[];
     total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
   }> {
-    const { page, limit, search, role, domain } = params;
+    const {
+      page,
+      limit,
+      search,
+      name,
+      phoneNumber,
+      role,
+      department,
+      status,
+      employmentStatus,
+      organizationId,
+      joinDateFrom,
+      joinDateTo,
+      domain,
+    } = params;
+
+    // Helper function to check if a parameter has a value (not empty string)
+    const hasValue = (value: string | undefined): boolean => {
+      return value !== undefined && value !== null && value.trim() !== '';
+    };
 
     this.logger.log(`Finding users with params:`, {
       page,
       limit,
       search,
+      name,
+      phoneNumber,
       role,
+      department,
+      status,
+      employmentStatus,
+      organizationId,
+      joinDateFrom,
+      joinDateTo,
       domain,
     });
     this.logger.log(`Current user:`, {
@@ -317,9 +358,11 @@ export class UsersService {
       .leftJoinAndSelect('user.roles', 'roles');
 
     // Apply organization-based filtering for non-superadmin users
-    if (currentUser) {
-      const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
+    const isSuperadmin = currentUser
+      ? UserFilterUtils.isSuperadmin(currentUser)
+      : false;
 
+    if (currentUser) {
       if (!isSuperadmin) {
         // Organization admins can only see users in their organization(s)
         const organizationIds =
@@ -355,43 +398,175 @@ export class UsersService {
         .leftJoinAndSelect('userOrg.organization', 'organization');
     }
 
-    if (search) {
+    // Organization filter (only for superadmins)
+    if (hasValue(organizationId)) {
+      if (!isSuperadmin) {
+        throw new ForbiddenException(
+          'Only superadmins can filter by organizationId',
+        );
+      }
+      queryBuilder.andWhere('userOrg.organizationId = :filterOrganizationId', {
+        filterOrganizationId: organizationId,
+      });
+    }
+
+    // General search across multiple fields
+    if (hasValue(search)) {
       queryBuilder.andWhere(
-        '(user.firstName ILIKE :search OR user.lastName ILIKE :search OR user.email ILIKE :search)',
+        '(user.firstName ILIKE :search OR user.lastName ILIKE :search OR user.email ILIKE :search OR user.username ILIKE :search)',
         { search: `%${search}%` },
       );
     }
 
-    if (role && role !== 'all') {
-      this.logger.log(`Filtering by role: ${role}`);
+    // Name filter (partial match, case-insensitive)
+    if (hasValue(name)) {
+      queryBuilder.andWhere(
+        '(user.firstName ILIKE :name OR user.lastName ILIKE :name OR CONCAT(user.firstName, \' \', user.lastName) ILIKE :name)',
+        { name: `%${name}%` },
+      );
+    }
 
-      // Support multiple roles separated by comma
-      if (role.includes(',')) {
-        const roles = role.split(',').map((r) => r.trim().toLowerCase());
-        queryBuilder.andWhere('LOWER(roles.name) IN (:...roles)', { roles });
-      } else {
-        queryBuilder.andWhere('LOWER(roles.name) = LOWER(:role)', { role });
+    // Phone number filter (partial match)
+    if (hasValue(phoneNumber)) {
+      queryBuilder.andWhere('user.phoneNumber ILIKE :phoneNumber', {
+        phoneNumber: `%${phoneNumber}%`,
+      });
+    }
+
+    // Role filter (exact match, case-sensitive as per docs)
+    if (hasValue(role) && role !== 'all') {
+      this.logger.log(`Filtering by role: ${role}`);
+      queryBuilder.andWhere('roles.name = :role', { role });
+    }
+
+    // Department filter (exact match)
+    if (hasValue(department)) {
+      queryBuilder.andWhere('user.department = :department', { department });
+    }
+
+    // Status filter (case-sensitive: "Active" or "Inactive")
+    if (hasValue(status)) {
+      if (status === 'Active') {
+        queryBuilder.andWhere('user.status = :status', { status: 1 });
+      } else if (status === 'Inactive') {
+        queryBuilder.andWhere('user.status = :status', { status: 0 });
       }
     }
 
-    if (domain && domain !== 'all') {
+    // Date range filters for joinDate
+    if (hasValue(joinDateFrom)) {
+      const fromDate = new Date(joinDateFrom!);
+      fromDate.setHours(0, 0, 0, 0);
+      queryBuilder.andWhere('user.joinDate >= :joinDateFrom', {
+        joinDateFrom: fromDate,
+      });
+    }
+
+    if (hasValue(joinDateTo)) {
+      const toDate = new Date(joinDateTo!);
+      toDate.setHours(23, 59, 59, 999);
+      queryBuilder.andWhere('user.joinDate <= :joinDateTo', {
+        joinDateTo: toDate,
+      });
+    }
+
+    // Domain filter (legacy support)
+    if (hasValue(domain) && domain !== 'all') {
       queryBuilder.andWhere("user.customFields ->> 'domain' = :domain", {
         domain,
       });
     }
 
+    // Employment status filter - needs to be handled separately due to relationship
+    if (hasValue(employmentStatus)) {
+      this.logger.log(`Filtering by employment status: ${employmentStatus}`);
+      
+      if (employmentStatus === 'employed-full-time') {
+        const employmentQuery = this.employmentHistoryRepository
+          .createQueryBuilder('eh')
+          .select('DISTINCT eh.user_id', 'userId')
+          .where('eh.isCurrent = :isCurrent', { isCurrent: true })
+          .andWhere('eh.employment_type = :type', { type: 'Full Time' });
+        
+        const employedUsers = await employmentQuery.getRawMany();
+        const userIdsToFilter = employedUsers.map((r) => r.userId);
+        
+        if (userIdsToFilter.length === 0) {
+          // No users match the employment status, return empty result
+          return {
+            items: [],
+            total: 0,
+            page,
+            limit,
+            totalPages: 0,
+          };
+        }
+        
+        queryBuilder.andWhere('user.user_id IN (:...userIdsToFilter)', {
+          userIdsToFilter,
+        });
+      } else if (employmentStatus === 'employed-part-time') {
+        const employmentQuery = this.employmentHistoryRepository
+          .createQueryBuilder('eh')
+          .select('DISTINCT eh.user_id', 'userId')
+          .where('eh.isCurrent = :isCurrent', { isCurrent: true })
+          .andWhere('eh.employment_type = :type', { type: 'Part Time' });
+        
+        const employedUsers = await employmentQuery.getRawMany();
+        const userIdsToFilter = employedUsers.map((r) => r.userId);
+        
+        if (userIdsToFilter.length === 0) {
+          // No users match the employment status, return empty result
+          return {
+            items: [],
+            total: 0,
+            page,
+            limit,
+            totalPages: 0,
+          };
+        }
+        
+        queryBuilder.andWhere('user.user_id IN (:...userIdsToFilter)', {
+          userIdsToFilter,
+        });
+      } else if (employmentStatus === 'unemployed') {
+        // Users without any current employment
+        const employedUserIds = await this.employmentHistoryRepository
+          .createQueryBuilder('eh')
+          .select('DISTINCT eh.user_id', 'userId')
+          .where('eh.isCurrent = :isCurrent', { isCurrent: true })
+          .getRawMany();
+        
+        const employedIds = employedUserIds.map((r) => r.userId);
+        
+        if (employedIds.length > 0) {
+          queryBuilder.andWhere('user.user_id NOT IN (:...employedIds)', {
+            employedIds,
+          });
+        }
+        // If no employed users exist, all users are unemployed (no filter needed)
+      }
+    }
+
     // Order by dateCreated in descending order (newest first)
     queryBuilder.orderBy('user.dateCreated', 'DESC');
 
+    // Get total count before pagination
+    const total = await queryBuilder.getCount();
+
+    // Apply pagination
     queryBuilder.skip((page - 1) * limit).take(limit);
 
     // Log the generated SQL query for debugging
     const sql = queryBuilder.getSql();
     this.logger.log(`Generated SQL query:`, sql);
 
-    const [items, total] = await queryBuilder.getManyAndCount();
+    const items = await queryBuilder.getMany();
 
     this.logger.log(`Found ${items.length} users out of ${total} total`);
+
+    // Calculate total pages
+    const totalPages = Math.ceil(total / limit);
 
     // Additional debugging: Check if users have roles
     if (items.length > 0) {
@@ -432,7 +607,13 @@ export class UsersService {
       return user;
     });
 
-    return { items: transformedItems, total };
+    return {
+      items: transformedItems,
+      total,
+      page,
+      limit,
+      totalPages,
+    };
   }
 
   /**

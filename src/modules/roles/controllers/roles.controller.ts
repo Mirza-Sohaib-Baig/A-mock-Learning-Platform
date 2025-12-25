@@ -55,11 +55,12 @@ export class RolesController {
   }
 
   @Get()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ROLE_LIST)
   @ApiOperation({
     summary: 'Get all roles with filtering and pagination',
     description:
-      'Supports filtering by status, name, and search terms. Returns only roles accessible to the current user.',
+      'Supports filtering by status, name, and search terms. Returns only roles accessible to the current user. Superadmins see all roles. Organizational admins see roles from their organization(s) plus all system base/global roles (admin, instructor, coach, learner).',
   })
   @ApiResponse({
     status: 200,

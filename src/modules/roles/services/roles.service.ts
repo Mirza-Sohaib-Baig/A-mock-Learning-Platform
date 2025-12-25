@@ -235,33 +235,39 @@ export class RolesService {
       .createQueryBuilder('role')
       .leftJoinAndSelect('role.permissions', 'permissions');
 
-    // Apply organization filtering
+    // Apply organization filtering based on user type
     if (currentUser) {
-      const isSuperadmin = UserFilterUtils.isSuperadmin(currentUser);
+      const isSuperadmin = TenantFilterUtils.isSuperadmin(currentUser);
 
-      if (!isSuperadmin) {
-        // Non-superadmin users can only see:
-        // 1. Global roles (organizationId = null) EXCEPT superadmin
-        // 2. Roles from their organization(s)
+      if (isSuperadmin) {
+        // Superadmin sees all roles in the system (no filter)
+        // No additional filtering needed
+      } else {
+        // Organizational admin: see roles from their organization(s) PLUS all system base/global roles
         const organizationIds =
           TenantFilterUtils.getUserOrganizationIds(currentUser);
 
-        // Exclude superadmin role from results
-        queryBuilder.andWhere('role.name != :superadminName', {
-          superadminName: 'superadmin',
-        });
-
         if (organizationIds.length > 0) {
+          // Show roles that belong to the user's organization(s) OR global system roles
+          // Global system roles are: organizationId IS NULL AND isSystemRole = true (excluding superadmin)
           queryBuilder.andWhere(
-            '(role.organizationId IS NULL OR role.organizationId IN (:...organizationIds))',
+            '(role.organizationId IN (:...organizationIds) OR (role.organizationId IS NULL AND role.isSystemRole = true))',
             { organizationIds },
           );
+          // Always exclude superadmin role
+          queryBuilder.andWhere('role.name != :superadminName', {
+            superadminName: 'superadmin',
+          });
         } else {
-          // User has no organizations, can only see global roles (except superadmin)
-          queryBuilder.andWhere('role.organizationId IS NULL');
+          // User has no organizations, only show global system roles (excluding superadmin)
+          queryBuilder.andWhere(
+            'role.organizationId IS NULL AND role.isSystemRole = true',
+          );
+          queryBuilder.andWhere('role.name != :superadminName', {
+            superadminName: 'superadmin',
+          });
         }
       }
-      // Superadmin sees all roles (no filter)
     } else {
       // No user context, only show global roles (except superadmin)
       queryBuilder.andWhere('role.organizationId IS NULL');

@@ -9,8 +9,6 @@ import {
   Query,
   UseGuards,
   Res,
-  HttpCode,
-  HttpStatus,
   Put,
   Request,
 } from '@nestjs/common';
@@ -95,22 +93,78 @@ export class UsersController {
   @ApiQuery({
     name: 'page',
     required: false,
-    description: 'Page number',
+    description: 'Page number for pagination (1-indexed)',
     example: 1,
+    type: Number,
   })
   @ApiQuery({
     name: 'limit',
     required: false,
-    description: 'Items per page',
+    description: 'Number of items per page',
     example: 10,
+    type: Number,
   })
-  @ApiQuery({ name: 'search', required: false, description: 'Search term' })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'General search across multiple user fields (name, email, etc.)',
+    example: 'john',
+  })
+  @ApiQuery({
+    name: 'name',
+    required: false,
+    description: "Filter by user's full name (partial match supported)",
+    example: 'John Doe',
+  })
+  @ApiQuery({
+    name: 'phoneNumber',
+    required: false,
+    description: 'Filter by phone number (partial match supported)',
+    example: '+1234567890',
+  })
   @ApiQuery({
     name: 'role',
     required: false,
-    description:
-      'Filter by role(s). Use comma-separated values for multiple roles',
-    example: 'admin',
+    description: 'Filter by role name (exact match)',
+    example: 'Student',
+  })
+  @ApiQuery({
+    name: 'department',
+    required: false,
+    description: 'Filter by department (exact match)',
+    example: 'Engineering',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    description: 'Filter by user account status',
+    example: 'Active',
+    enum: ['Active', 'Inactive'],
+  })
+  @ApiQuery({
+    name: 'employmentStatus',
+    required: false,
+    description: 'Filter by employment status',
+    example: 'employed-full-time',
+    enum: ['employed-full-time', 'employed-part-time', 'unemployed'],
+  })
+  @ApiQuery({
+    name: 'organizationId',
+    required: false,
+    description: 'Filter by organization ID (UUID). Only superadmins can use this parameter.',
+    example: 'def311e3-c619-4876-b547-b2e376a6aaba',
+  })
+  @ApiQuery({
+    name: 'joinDateFrom',
+    required: false,
+    description: 'Filter users who joined on or after this date (YYYY-MM-DD)',
+    example: '2024-01-01',
+  })
+  @ApiQuery({
+    name: 'joinDateTo',
+    required: false,
+    description: 'Filter users who joined on or before this date (YYYY-MM-DD)',
+    example: '2024-12-31',
   })
   @ApiQuery({
     name: 'domain',
@@ -121,12 +175,34 @@ export class UsersController {
     @Query('page') page: number = 1,
     @Query('limit') limit: number = 10,
     @Query('search') search?: string,
+    @Query('name') name?: string,
+    @Query('phoneNumber') phoneNumber?: string,
     @Query('role') role?: string,
+    @Query('department') department?: string,
+    @Query('status') status?: string,
+    @Query('employmentStatus') employmentStatus?: string,
+    @Query('organizationId') organizationId?: string,
+    @Query('joinDateFrom') joinDateFrom?: string,
+    @Query('joinDateTo') joinDateTo?: string,
     @Query('domain') domain?: string,
     @Request() req?: any,
   ) {
     return this.usersService.findAll(
-      { page, limit, search, role, domain },
+      {
+        page,
+        limit,
+        search,
+        name,
+        phoneNumber,
+        role,
+        department,
+        status,
+        employmentStatus,
+        organizationId,
+        joinDateFrom,
+        joinDateTo,
+        domain,
+      },
       req?.user,
     );
   }
