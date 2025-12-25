@@ -6,10 +6,7 @@ import { Permission } from './entities/permission.entity';
 import { RbacModule } from '../rbac/rbac.module';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Permission]),
-    RbacModule,
-  ],
+  imports: [TypeOrmModule.forFeature([Permission]), RbacModule],
   controllers: [PermissionsController],
   providers: [PermissionsService],
   exports: [PermissionsService],

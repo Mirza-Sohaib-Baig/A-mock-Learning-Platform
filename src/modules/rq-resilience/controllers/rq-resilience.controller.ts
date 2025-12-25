@@ -25,7 +25,10 @@ import { Logger } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
-import { RRI_PERMISSIONS, SYSTEM_PERMISSIONS } from '../../../common/constants/permissions.constants';
+import {
+  RRI_PERMISSIONS,
+  SYSTEM_PERMISSIONS,
+} from '../../../common/constants/permissions.constants';
 import { RQResilienceService } from '../services/rq-resilience.service';
 import { CreateAssessmentDto } from '../dto/create-assessment.dto';
 import { UpdateAssessmentDto } from '../dto/update-assessment.dto';
@@ -426,7 +429,7 @@ export class RQResilienceController {
   // ==================== Learner-Specific Endpoints ====================
 
   @Get('learner/assessments')
-  @RequirePermissions(RRI_PERMISSIONS.RRI_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(RRI_PERMISSIONS.RRI_TAKE, SYSTEM_PERMISSIONS.SUPERADMIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
@@ -444,7 +447,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/assessments/:assessmentId/overview')
-  @RequirePermissions(RRI_PERMISSIONS.RRI_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(RRI_PERMISSIONS.RRI_TAKE, SYSTEM_PERMISSIONS.SUPERADMIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get assessment overview (RQ model description)' })
   @ApiResponse({
@@ -464,7 +467,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/assessments/:assessmentId/response')
-  @RequirePermissions(RRI_PERMISSIONS.RRI_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(RRI_PERMISSIONS.RRI_TAKE, SYSTEM_PERMISSIONS.SUPERADMIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
@@ -501,7 +504,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/responses/:responseId/questions')
-  @RequirePermissions(RRI_PERMISSIONS.RRI_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(RRI_PERMISSIONS.RRI_TAKE, SYSTEM_PERMISSIONS.SUPERADMIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get questions with progress for learner' })
   @ApiResponse({ status: 200, description: 'Questions retrieved successfully' })
@@ -518,7 +521,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/responses/:responseId/results')
-  @RequirePermissions(RRI_PERMISSIONS.RRI_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(RRI_PERMISSIONS.RRI_TAKE, SYSTEM_PERMISSIONS.SUPERADMIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get assessment results with domain breakdown' })
   @ApiResponse({
@@ -540,7 +543,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/responses/:responseId/scores')
-  @RequirePermissions(RRI_PERMISSIONS.RRI_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(RRI_PERMISSIONS.RRI_TAKE, SYSTEM_PERMISSIONS.SUPERADMIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
@@ -561,7 +564,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/responses/:responseId/questions-with-answers')
-  @RequirePermissions(RRI_PERMISSIONS.RRI_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(RRI_PERMISSIONS.RRI_TAKE, SYSTEM_PERMISSIONS.SUPERADMIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
@@ -584,7 +587,7 @@ export class RQResilienceController {
   }
 
   @Get('learner/responses/:responseId/pdf')
-  @RequirePermissions(RRI_PERMISSIONS.RRI_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(RRI_PERMISSIONS.RRI_TAKE, SYSTEM_PERMISSIONS.SUPERADMIN)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Generate PDF report for assessment response' })
   @ApiResponse({
@@ -592,13 +595,23 @@ export class RQResilienceController {
     description: 'PDF generated successfully',
     headers: {
       'Content-Type': { description: 'application/pdf' },
-      'Content-Disposition': { description: 'attachment; filename="rq-assessment-report.pdf"' },
+      'Content-Disposition': {
+        description: 'attachment; filename="rq-assessment-report.pdf"',
+      },
     },
   })
   @ApiResponse({ status: 404, description: 'Response not found' })
-  async generatePDF(@Param('responseId') responseId: string, @Request() req: any, @Res() res: Response) {
+  async generatePDF(
+    @Param('responseId') responseId: string,
+    @Request() req: any,
+    @Res() res: Response,
+  ) {
     try {
-      const pdfBuffer = await this.rqResilienceService.generatePDF(responseId, req.user.userId, req.user);
+      const pdfBuffer = await this.rqResilienceService.generatePDF(
+        responseId,
+        req.user.userId,
+        req.user,
+      );
 
       res.set({
         'Content-Type': 'application/pdf',
@@ -608,7 +621,10 @@ export class RQResilienceController {
 
       res.send(pdfBuffer);
     } catch (error) {
-      this.logger.error(`Failed to generate PDF: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to generate PDF: ${error.message}`,
+        error.stack,
+      );
       res.status(500).json({
         error: 'Failed to generate PDF',
         message: error.message,

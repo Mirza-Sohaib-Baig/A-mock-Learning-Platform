@@ -434,7 +434,8 @@ async function resetAndSeedDatabase() {
     console.log('  👑 Creating Superadmin role...');
     const superadminRole = roleRepository.create({
       name: 'superadmin',
-      description: 'System superadmin with full access to all resources across all organizations',
+      description:
+        'System superadmin with full access to all resources across all organizations',
       status: true,
       organizationId: null,
       persona: null,
@@ -847,7 +848,7 @@ async function resetAndSeedDatabase() {
       // Profile (own profile only)
       USER_PERMISSIONS.PROFILE_VIEW,
       USER_PERMISSIONS.PROFILE_EDIT,
-      // RRI (take and view - learners can take and view their RRI assessments and results)
+      // RRI (take only - learners can take RRI assessments)
       RRI_PERMISSIONS.RRI_TAKE,
       RRI_PERMISSIONS.RRI_VIEW,
       // Events (view, list, and register for learners - also used for Sessions)

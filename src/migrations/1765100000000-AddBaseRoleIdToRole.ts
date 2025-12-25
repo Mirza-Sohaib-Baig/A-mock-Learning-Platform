@@ -46,4 +46,3 @@ export class AddBaseRoleIdToRole1765100000000 implements MigrationInterface {
     `);
   }
 }
-

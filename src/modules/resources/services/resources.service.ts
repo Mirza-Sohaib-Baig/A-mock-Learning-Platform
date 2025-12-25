@@ -99,9 +99,7 @@ export class ResourcesService {
         });
 
         if (!course) {
-          throw new NotFoundException(
-            `Course with ID ${courseId} not found`,
-          );
+          throw new NotFoundException(`Course with ID ${courseId} not found`);
         }
 
         // If organizationId is provided in DTO (super admin), validate it matches course's organizationId
@@ -111,12 +109,12 @@ export class ResourcesService {
             createResourceDto.organizationId !== course.organizationId
           ) {
             throw new BadRequestException(
-              'Organization ID must match the course\'s organization ID',
+              "Organization ID must match the course's organization ID",
             );
           }
           organizationId = createResourceDto.organizationId;
         } else {
-          // Use course's organizationId
+          // Use course's organizationId if not provided
           organizationId = course.organizationId;
         }
       } else {
@@ -126,14 +124,14 @@ export class ResourcesService {
           organizationId = createResourceDto.organizationId;
         } else if (user && !TenantFilterUtils.isSuperadmin(user)) {
           // Regular user: extract from user's organizations
-          const organizationIds = TenantFilterUtils.getUserOrganizationIds(user);
+          const organizationIds =
+            TenantFilterUtils.getUserOrganizationIds(user);
           if (organizationIds.length > 0) {
             organizationId = organizationIds[0];
           }
         }
         // If super admin and no organizationId provided, leave it null (optional)
       }
-
       const resource = this.resourceRepository.create({
         title: createResourceDto.title,
         categoryId,

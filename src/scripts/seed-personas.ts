@@ -1,3 +1,21 @@
+/**
+ * Persona Seeding Script
+ * 
+ * This script creates or updates the base system personas (roles):
+ * - superadmin: System-wide unrestricted access
+ * - admin: Organization administrator
+ * - instructor: Course instructor
+ * - coach: Learner support and progress tracking
+ * - learner: Basic learner access
+ * 
+ * IMPORTANT: This script is SAFE to run on existing databases.
+ * - If roles exist, it will UPDATE their permissions (not destroy them)
+ * - Existing user-role assignments are preserved
+ * - Only the permissions on system roles are updated to match the latest definitions
+ * 
+ * Run with: npm run seed:personas
+ */
+
 import * as dotenv from 'dotenv';
 dotenv.config();
 
@@ -78,7 +96,7 @@ async function seedPersonas() {
       await roleRepository.save(superadminRole);
       console.log('  ✅ Superadmin role created');
     } else {
-      console.log('  ℹ️  Superadmin role already exists');
+      console.log('  🔄 Superadmin role already exists - updating permissions...');
       superadminRole.isSystemRole = true;
       superadminRole.organizationId = null;
       await roleRepository.save(superadminRole);
@@ -204,7 +222,7 @@ async function seedPersonas() {
     superadminRole.permissions = superadminPermissions;
     await roleRepository.save(superadminRole);
     console.log(
-      `  ✅ Superadmin permissions assigned (${superadminPermissions.length} permissions)`,
+      `  ✅ Superadmin permissions updated (${superadminPermissions.length} permissions)`,
     );
 
     // 2. Create Admin Persona (Global, System Role)
@@ -227,7 +245,7 @@ async function seedPersonas() {
       await roleRepository.save(adminRole);
       console.log('  ✅ Admin role created');
     } else {
-      console.log('  ℹ️  Admin role already exists');
+      console.log('  🔄 Admin role already exists - updating permissions...');
       adminRole.persona = 'admin';
       adminRole.isSystemRole = true;
       adminRole.organizationId = null;
@@ -307,7 +325,7 @@ async function seedPersonas() {
     adminRole.permissions = adminPermissions;
     await roleRepository.save(adminRole);
     console.log(
-      `  ✅ Admin permissions assigned (${adminPermissions.length} permissions)`,
+      `  ✅ Admin permissions updated (${adminPermissions.length} permissions)`,
     );
 
     // 3. Create Instructor Persona (Global, System Role)
@@ -330,7 +348,7 @@ async function seedPersonas() {
       await roleRepository.save(instructorRole);
       console.log('  ✅ Instructor role created');
     } else {
-      console.log('  ℹ️  Instructor role already exists');
+      console.log('  🔄 Instructor role already exists - updating permissions...');
       instructorRole.persona = 'instructor';
       instructorRole.isSystemRole = true;
       instructorRole.organizationId = null;
@@ -398,7 +416,7 @@ async function seedPersonas() {
     instructorRole.permissions = instructorPermissions;
     await roleRepository.save(instructorRole);
     console.log(
-      `  ✅ Instructor permissions assigned (${instructorPermissions.length} permissions)`,
+      `  ✅ Instructor permissions updated (${instructorPermissions.length} permissions)`,
     );
 
     // 4. Create Coach Persona (Global, System Role)
@@ -421,7 +439,7 @@ async function seedPersonas() {
       await roleRepository.save(coachRole);
       console.log('  ✅ Coach role created');
     } else {
-      console.log('  ℹ️  Coach role already exists');
+      console.log('  🔄 Coach role already exists - updating permissions...');
       coachRole.persona = 'coach';
       coachRole.isSystemRole = true;
       coachRole.organizationId = null;
@@ -472,7 +490,7 @@ async function seedPersonas() {
     coachRole.permissions = coachPermissions;
     await roleRepository.save(coachRole);
     console.log(
-      `  ✅ Coach permissions assigned (${coachPermissions.length} permissions)`,
+      `  ✅ Coach permissions updated (${coachPermissions.length} permissions)`,
     );
 
     // 5. Create Learner Persona (Global, System Role)
@@ -494,7 +512,7 @@ async function seedPersonas() {
       await roleRepository.save(learnerRole);
       console.log('  ✅ Learner role created');
     } else {
-      console.log('  ℹ️  Learner role already exists');
+      console.log('  🔄 Learner role already exists - updating permissions...');
       learnerRole.persona = 'learner';
       learnerRole.isSystemRole = true;
       learnerRole.organizationId = null;
@@ -529,7 +547,7 @@ async function seedPersonas() {
       // Profile (own profile only)
       USER_PERMISSIONS.PROFILE_VIEW,
       USER_PERMISSIONS.PROFILE_EDIT,
-      // RRI (take and view - learners can take and view their RRI assessments and results)
+      // RRI (take only - learners can take RRI assessments)
       RRI_PERMISSIONS.RRI_TAKE,
       RRI_PERMISSIONS.RRI_VIEW,
       // Events (view, list, and register for learners - also used for Sessions)
@@ -543,7 +561,7 @@ async function seedPersonas() {
     learnerRole.permissions = learnerPermissions;
     await roleRepository.save(learnerRole);
     console.log(
-      `  ✅ Learner permissions assigned (${learnerPermissions.length} permissions)`,
+      `  ✅ Learner permissions updated (${learnerPermissions.length} permissions)`,
     );
 
     console.log('🎉 Persona seeding completed successfully!');

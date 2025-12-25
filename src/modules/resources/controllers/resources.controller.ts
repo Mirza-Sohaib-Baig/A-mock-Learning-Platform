@@ -312,7 +312,10 @@ export class ResourcesController {
   }
 
   @Post()
-  @RequirePermissions(RESOURCE_PERMISSIONS.RESOURCE_CREATE, COURSE_PERMISSIONS.RESOURCE_CREATE)
+  @RequirePermissions(
+    RESOURCE_PERMISSIONS.RESOURCE_CREATE,
+    COURSE_PERMISSIONS.RESOURCE_CREATE,
+  )
   @UseInterceptors(FileInterceptor('images'))
   @ApiOperation({ summary: 'Create a new resource' })
   @ApiResponse({
@@ -466,7 +469,10 @@ export class ResourcesController {
   }
 
   @Post('video')
-  @RequirePermissions(RESOURCE_PERMISSIONS.RESOURCE_CREATE, COURSE_PERMISSIONS.RESOURCE_CREATE)
+  @RequirePermissions(
+    RESOURCE_PERMISSIONS.RESOURCE_CREATE,
+    COURSE_PERMISSIONS.RESOURCE_CREATE,
+  )
   @ApiOperation({ summary: 'Create a new video resource (processed via MUX)' })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -693,7 +699,10 @@ export class ResourcesController {
   }
 
   @Patch(':id')
-  @RequirePermissions(RESOURCE_PERMISSIONS.RESOURCE_EDIT, COURSE_PERMISSIONS.RESOURCE_EDIT)
+  @RequirePermissions(
+    RESOURCE_PERMISSIONS.RESOURCE_EDIT,
+    COURSE_PERMISSIONS.RESOURCE_EDIT,
+  )
   @UseInterceptors(FileInterceptor('images'))
   @ApiOperation({ summary: 'Update a resource' })
   @ApiResponse({
@@ -888,7 +897,10 @@ export class ResourcesController {
   }
 
   @Put(':id')
-  @RequirePermissions(RESOURCE_PERMISSIONS.RESOURCE_EDIT, COURSE_PERMISSIONS.RESOURCE_EDIT)
+  @RequirePermissions(
+    RESOURCE_PERMISSIONS.RESOURCE_EDIT,
+    COURSE_PERMISSIONS.RESOURCE_EDIT,
+  )
   @UseInterceptors(FileInterceptor('images'))
   @ApiOperation({ summary: 'Update a resource (complete replacement)' })
   @ApiResponse({
@@ -997,7 +1009,10 @@ export class ResourcesController {
   }
 
   @Delete(':id')
-  @RequirePermissions(RESOURCE_PERMISSIONS.RESOURCE_DELETE, COURSE_PERMISSIONS.RESOURCE_DELETE)
+  @RequirePermissions(
+    RESOURCE_PERMISSIONS.RESOURCE_DELETE,
+    COURSE_PERMISSIONS.RESOURCE_DELETE,
+  )
   @ApiOperation({ summary: 'Delete a resource (soft delete)' })
   @ApiResponse({
     status: HttpStatus.OK,

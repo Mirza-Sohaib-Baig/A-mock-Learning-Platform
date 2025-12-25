@@ -77,7 +77,8 @@ export class RoleResponseDto {
   organizationName?: string | null;
 
   @ApiProperty({
-    description: 'Whether this is a system role (true for superadmin, base personas)',
+    description:
+      'Whether this is a system role (true for superadmin, base personas)',
     example: false,
   })
   isSystemRole: boolean;

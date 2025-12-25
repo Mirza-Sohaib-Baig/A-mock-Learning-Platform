@@ -194,8 +194,20 @@ export class RolesService {
       systemRoles?: boolean;
     },
     currentUser?: any,
-  ): Promise<{ items: RoleResponseDto[] | Array<{ persona: string; allowedPermissions: any }>; total: number }> {
-    const { page = 1, limit = 10, search = '', status, name, systemRoles } = params;
+  ): Promise<{
+    items:
+      | RoleResponseDto[]
+      | Array<{ persona: string; allowedPermissions: any }>;
+    total: number;
+  }> {
+    const {
+      page = 1,
+      limit = 10,
+      search = '',
+      status,
+      name,
+      systemRoles,
+    } = params;
 
     // If system_roles flag is true, return only allowed permissions for each persona (matching permission-restrictions format)
     if (systemRoles) {
@@ -281,7 +293,7 @@ export class RolesService {
       .getManyAndCount();
 
     const formattedRoles = await Promise.all(
-      roles.map((role) => this.formatRoleResponse(role))
+      roles.map((role) => this.formatRoleResponse(role)),
     );
 
     return { items: formattedRoles, total };
@@ -430,10 +442,11 @@ export class RolesService {
 
     // Check if name is being updated and if it conflicts with existing role in the same organization
     // Use the updated organizationId if it was changed
-    const targetOrganizationId = updateRoleDto.organizationId !== undefined 
-      ? updateRoleDto.organizationId 
-      : role.organizationId;
-    
+    const targetOrganizationId =
+      updateRoleDto.organizationId !== undefined
+        ? updateRoleDto.organizationId
+        : role.organizationId;
+
     if (updateRoleDto.name && updateRoleDto.name !== role.name) {
       const whereCondition: any = { name: updateRoleDto.name };
       if (targetOrganizationId === null) {
@@ -528,7 +541,7 @@ export class RolesService {
     role.permissions = permissions;
 
     const updatedRole = await this.roleRepository.save(role);
-    
+
     // Fetch base role if it exists for merging permissions
     let baseRole: Role | null = null;
     if (updatedRole.baseRoleId) {
@@ -536,7 +549,7 @@ export class RolesService {
         where: { id: updatedRole.baseRoleId },
       });
     }
-    
+
     return await this.formatRoleResponse(updatedRole, false, baseRole);
   }
 
@@ -611,7 +624,7 @@ export class RolesService {
 
     role.status = updateStatusDto.status;
     const updatedRole = await this.roleRepository.save(role);
-    
+
     // Fetch base role if it exists for merging permissions
     let baseRole: Role | null = null;
     if (updatedRole.baseRoleId) {
@@ -619,7 +632,7 @@ export class RolesService {
         where: { id: updatedRole.baseRoleId },
       });
     }
-    
+
     return await this.formatRoleResponse(updatedRole, false, baseRole);
   }
 
@@ -990,7 +1003,10 @@ export class RolesService {
     // Filter permissions to only include allowed ones for the persona
     let permissions = role.permissions || [];
     if (filterByPersona && role.persona) {
-      const personaConfig = PERSONA_PERMISSION_SETS[role.persona as keyof typeof PERSONA_PERMISSION_SETS];
+      const personaConfig =
+        PERSONA_PERMISSION_SETS[
+          role.persona as keyof typeof PERSONA_PERMISSION_SETS
+        ];
       if (personaConfig) {
         // Create a mutable copy of the readonly array
         const allowedPermissionNames = [...personaConfig.allowed] as string[];
@@ -1010,7 +1026,7 @@ export class RolesService {
     // 3. Otherwise, just show assigned permissions
     let mergedPermissions = currentRolePermissions;
     let targetPersona: string | null = null;
-    
+
     if (baseRole && baseRole.persona) {
       targetPersona = baseRole.persona;
     } else if (role.persona) {
@@ -1082,9 +1098,11 @@ export class RolesService {
       merged[module] = {};
       Object.keys(baseRoleAllowedPermissions[module]).forEach((func) => {
         merged[module][func] = {};
-        Object.keys(baseRoleAllowedPermissions[module][func]).forEach((action) => {
-          merged[module][func][action] = false;
-        });
+        Object.keys(baseRoleAllowedPermissions[module][func]).forEach(
+          (action) => {
+            merged[module][func][action] = false;
+          },
+        );
       });
     });
 
@@ -1099,9 +1117,7 @@ export class RolesService {
         }
         Object.keys(currentPermissions[module][func]).forEach((action) => {
           // Only set to true if it's in the base role's allowed permissions
-          if (
-            baseRoleAllowedPermissions[module]?.[func]?.[action] === true
-          ) {
+          if (baseRoleAllowedPermissions[module]?.[func]?.[action] === true) {
             merged[module][func][action] = true;
           }
         });
@@ -1163,7 +1179,13 @@ export class RolesService {
     }
 
     // Validate persona
-    const validPersonas = ['admin', 'instructor', 'coach', 'learner', 'superadmin'];
+    const validPersonas = [
+      'admin',
+      'instructor',
+      'coach',
+      'learner',
+      'superadmin',
+    ];
     if (targetPersona && !validPersonas.includes(targetPersona)) {
       throw new BadRequestException(
         `Invalid persona: ${targetPersona}. Valid personas are: ${validPersonas.join(', ')}`,

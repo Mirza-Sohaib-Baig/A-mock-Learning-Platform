@@ -684,9 +684,11 @@ export class ExamsController {
         examSubtype: examSubtype as any,
         courseId,
         hasValidTimeslots,
-        instructorId: req.user.permissions?.includes('course.edit') || req.user.permissions?.includes('course.create')
-          ? req.user.userId
-          : undefined,
+        instructorId:
+          req.user.permissions?.includes('course.edit') ||
+          req.user.permissions?.includes('course.create')
+            ? req.user.userId
+            : undefined,
       },
       req.user,
     );
@@ -2233,7 +2235,11 @@ export class ExamsController {
 
   @Get(':examId/attempts/me/list')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE, EXAM_PERMISSIONS.EXAM_GRADE)
+  @RequirePermissions(
+    EXAM_PERMISSIONS.EXAM_VIEW,
+    EXAM_PERMISSIONS.EXAM_TAKE,
+    EXAM_PERMISSIONS.EXAM_GRADE,
+  )
   @ApiOperation({
     summary: 'Get all user attempts for an exam',
     description:

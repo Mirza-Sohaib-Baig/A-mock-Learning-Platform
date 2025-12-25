@@ -25,7 +25,10 @@ import {
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
-import { USER_PERMISSIONS, COURSE_PERMISSIONS } from '../../../common/constants/permissions.constants';
+import {
+  USER_PERMISSIONS,
+  COURSE_PERMISSIONS,
+} from '../../../common/constants/permissions.constants';
 import { ProfileService } from '../services/profile.service';
 import {
   CreateCareerObjectiveDto,

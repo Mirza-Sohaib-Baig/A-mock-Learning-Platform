@@ -581,7 +581,9 @@ export class CoursesService {
       const fileExists = await this.spacesService.fileExists(bucketName, key);
       if (!fileExists) {
         this.logger.error(`Video file not found at key: ${key}`);
-        throw new Error(`Video file not found. Please ensure the file was uploaded successfully.`);
+        throw new Error(
+          `Video file not found. Please ensure the file was uploaded successfully.`,
+        );
       }
 
       // Generate presigned GET URL for MUX to pull from Spaces
@@ -602,9 +604,12 @@ export class CoursesService {
 
         // Try HEAD first (more efficient)
         testResponse = await fetch(signedUrl, { method: 'HEAD' });
-        
+
         // If HEAD returns 403/405 (Method Not Allowed), fall back to GET with Range header
-        if (!testResponse.ok && (testResponse.status === 403 || testResponse.status === 405)) {
+        if (
+          !testResponse.ok &&
+          (testResponse.status === 403 || testResponse.status === 405)
+        ) {
           this.logger.log(
             `HEAD request not supported (${testResponse.status}), trying GET with Range header...`,
           );
@@ -613,7 +618,8 @@ export class CoursesService {
             headers: { Range: 'bytes=0-1023' }, // Fetch first 1KB only
           });
           contentType = testResponse.headers.get('content-type');
-          contentLength = testResponse.headers.get('content-length') ||
+          contentLength =
+            testResponse.headers.get('content-length') ||
             testResponse.headers.get('content-range')?.split('/')[1] ||
             null;
         } else {

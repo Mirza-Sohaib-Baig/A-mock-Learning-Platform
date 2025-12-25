@@ -63,7 +63,8 @@ export class UpdateRoleDto {
   permissionIds?: string[];
 
   @ApiProperty({
-    description: 'Module-based permissions object. Accepts any module structure.',
+    description:
+      'Module-based permissions object. Accepts any module structure.',
     example: {
       User: {
         Account: { Create: true, View: true, Edit: false },
@@ -92,7 +93,8 @@ export class UpdateRoleDto {
   baseRoleId?: string;
 
   @ApiProperty({
-    description: 'Organization ID (null for global roles, only superadmin can set global roles)',
+    description:
+      'Organization ID (null for global roles, only superadmin can set global roles)',
     example: 'uuid',
     required: false,
   })
