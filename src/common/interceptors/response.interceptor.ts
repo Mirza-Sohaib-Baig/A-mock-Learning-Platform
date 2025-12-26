@@ -34,6 +34,16 @@ export class ResponseInterceptor<T> implements NestInterceptor<T, any> {
             code = 200;
             message = 'Success';
             break;
+          case 'GET':
+            code = 200;
+            // Try to infer a more specific message from the route
+            const url = request.url || '';
+            if (url.includes('/users') && !url.includes('/users/')) {
+              message = 'Users retrieved successfully';
+            } else {
+              message = 'Success';
+            }
+            break;
           default:
             code = 200;
             message = 'Success';
