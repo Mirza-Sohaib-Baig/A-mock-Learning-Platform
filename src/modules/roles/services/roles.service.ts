@@ -218,7 +218,17 @@ export class RolesService {
           const allowedPermissionsNested = convertPermissionsToNestedStructure(
             restrictions.allowedPermissions,
           );
+          
+          // Find the actual role entity for this persona to get the UUID
+          const roleEntity = await this.roleRepository.findOne({
+            where: { 
+              persona: persona,
+              organizationId: IsNull(), // Global system roles
+            },
+          });
+
           return {
+            id: roleEntity?.id || null, // Role UUID
             persona,
             allowedPermissions: allowedPermissionsNested,
           };
