@@ -201,6 +201,35 @@ export class RolesController {
     };
   }
 
+  @Get(':id/permissions')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({
+    summary: 'Get all permissions for a role by ID',
+    description: 'Returns all permissions assigned to the specified role',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Role permissions retrieved successfully',
+  })
+  @ApiResponse({ status: 404, description: 'Role not found' })
+  @ApiResponse({ status: 403, description: 'Access denied to this role' })
+  async getRolePermissions(
+    @Param('id') id: string,
+    @Request() req: any,
+  ): Promise<{
+    roleId: string;
+    roleName: string;
+    permissions: Array<{
+      id: string;
+      name: string;
+      module: string;
+      function: string;
+      action: string;
+    }>;
+  }> {
+    return this.rolesService.getRolePermissions(id, req.user);
+  }
+
   @Get(':id')
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Get role by ID' })
