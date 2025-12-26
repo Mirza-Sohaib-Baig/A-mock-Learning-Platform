@@ -6,7 +6,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, IsNull } from 'typeorm';
+import { Repository, In, IsNull, Not } from 'typeorm';
 import { Role } from '../entities/role.entity';
 import { Permission } from '../../permissions/entities/permission.entity';
 import { CreateRoleDto } from '../dto/create-role.dto';
@@ -1052,7 +1052,7 @@ export class RolesService {
       permissions: mergedPermissions,
       createdAt: role.createdAt,
       updatedAt: role.updatedAt,
-      baseRoleId: role.baseRoleId,
+      baseRoleId: role.baseRoleId ?? null, // Explicitly ensure baseRoleId is included, even if null
       organizationId: role.organizationId,
       organizationName: organizationName,
       isSystemRole: role.isSystemRole,
@@ -1203,5 +1203,63 @@ export class RolesService {
       persona: restrictions.persona,
       allowedPermissions: allowedPermissionsNested,
     };
+  }
+
+  /**
+   * Get system roles (excluding superadmin) and organization-specific roles
+   * @param organizationId - Organization ID to get roles for
+   * @returns Array of system roles and organization-specific roles
+   */
+  async getSystemRolesWithOrganization(
+    organizationId: string,
+  ): Promise<RoleResponseDto[]> {
+    // Base personas that are considered system roles
+    const systemPersonas = ['admin', 'instructor', 'coach', 'learner'];
+
+    // Get system roles using query builder for better control
+    const systemRolesQuery = this.roleRepository
+      .createQueryBuilder('role')
+      .leftJoinAndSelect('role.permissions', 'permissions')
+      .where('role.organizationId IS NULL') // Global system roles
+      .andWhere('role.name != :superadminName', { superadminName: 'superadmin' }) // Exclude superadmin
+      .andWhere(
+        '(role.isSystemRole = :isSystemRole OR role.persona IN (:...personas))',
+        {
+          isSystemRole: true,
+          personas: systemPersonas,
+        },
+      );
+
+    const systemRoles = await systemRolesQuery.getMany();
+
+    // Get organization-specific roles
+    const orgRoles = await this.roleRepository.find({
+      where: {
+        organizationId: organizationId,
+      },
+      relations: ['permissions'],
+    });
+
+    // Combine system roles and organization roles, removing duplicates
+    const allRoles = [...systemRoles, ...orgRoles];
+    const uniqueRoles = Array.from(
+      new Map(allRoles.map((role) => [role.id, role])).values(),
+    );
+
+    // Format all roles
+    const formattedRoles = await Promise.all(
+      uniqueRoles.map(async (role) => {
+        // Fetch base role if baseRoleId exists
+        let baseRole: Role | null = null;
+        if (role.baseRoleId) {
+          baseRole = await this.roleRepository.findOne({
+            where: { id: role.baseRoleId },
+          });
+        }
+        return this.formatRoleResponse(role, false, baseRole);
+      }),
+    );
+
+    return formattedRoles;
   }
 }

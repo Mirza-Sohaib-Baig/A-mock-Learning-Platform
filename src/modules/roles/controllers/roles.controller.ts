@@ -165,6 +165,42 @@ export class RolesController {
     return this.rolesService.getPermissionRestrictions(persona, baseRoleId);
   }
 
+  @Get('system-roles')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({
+    summary: 'Get system roles and organization-specific roles',
+    description:
+      'Returns all system roles (excluding superadmin) and roles specific to the provided organizationId',
+  })
+  @ApiQuery({
+    name: 'organizationId',
+    required: true,
+    type: String,
+    description: 'Organization ID to get roles for',
+    example: 'uuid',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'System roles and organization roles retrieved successfully',
+    type: [RoleResponseDto],
+  })
+  async getSystemRolesWithOrganization(
+    @Query('organizationId') organizationId: string,
+  ): Promise<RoleResponseDto[]> {
+    return this.rolesService.getSystemRolesWithOrganization(organizationId);
+  }
+
+  @Get('me/roles')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Debug endpoint to get current user roles' })
+  async getMyRoles(@Request() req: any): Promise<any> {
+    return {
+      message: 'Current user roles from JWT token',
+      roles: req.user?.roles || [],
+      user: req.user,
+    };
+  }
+
   @Get(':id')
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Get role by ID' })
@@ -268,14 +304,4 @@ export class RolesController {
     return this.rolesService.remove(id, req.user);
   }
 
-  @Get('me/roles')
-  @UseGuards(JwtAuthGuard)
-  @ApiOperation({ summary: 'Debug endpoint to get current user roles' })
-  async getMyRoles(@Request() req: any): Promise<any> {
-    return {
-      message: 'Current user roles from JWT token',
-      roles: req.user?.roles || [],
-      user: req.user,
-    };
-  }
 }
