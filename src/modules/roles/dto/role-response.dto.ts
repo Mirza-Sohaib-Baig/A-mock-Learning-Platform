@@ -82,4 +82,10 @@ export class RoleResponseDto {
     example: false,
   })
   isSystemRole: boolean;
+
+  @ApiProperty({
+    description: 'Total count of permissions assigned to this role',
+    example: 15,
+  })
+  permissionCount: number;
 }

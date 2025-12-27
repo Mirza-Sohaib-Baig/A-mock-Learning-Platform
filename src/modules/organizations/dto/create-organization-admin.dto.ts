@@ -5,7 +5,6 @@ import {
   IsOptional,
   IsUUID,
   IsBoolean,
-  IsIn,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
@@ -48,11 +47,10 @@ export class CreateOrganizationAdminDto {
 
   @ApiProperty({
     example: 'admin',
-    description: 'Role within organization',
-    enum: ['admin', 'editor', 'viewer'],
+    description: 'Role within organization (must exist in system)',
   })
   @IsOptional()
-  @IsIn(['admin', 'editor', 'viewer'])
+  @IsString()
   role?: string;
 
   @ApiProperty({

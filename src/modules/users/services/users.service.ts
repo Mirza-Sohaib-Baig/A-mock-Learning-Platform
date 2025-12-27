@@ -725,7 +725,7 @@ export class UsersService {
         await this.checkUniqueConstraints(updateUserDto, userId);
       }
 
-      const { roleIds, roleId, fullName, status, ...updateData } =
+      const { roleIds, roleId, fullName, status, organizationId, ...updateData } =
         updateUserDto;
 
       // Handle fullName by splitting into firstName and lastName
@@ -820,12 +820,92 @@ export class UsersService {
         roles: user.roles?.map((r) => r.name),
       });
 
+      // Save user first to ensure userId is persisted
       const savedUser = await this.userRepository.save(user);
       this.logger.log(`User updated successfully:`, {
         userId: savedUser.userId,
       });
 
-      return savedUser;
+      // Handle organization assignment AFTER saving the user
+      if (organizationId) {
+        this.logger.log(`Processing organizationId: ${organizationId} for user: ${savedUser.userId}`);
+
+        // Verify organization exists
+        const organization = await this.organizationRepository.findOne({
+          where: { organizationId },
+        });
+
+        if (!organization) {
+          throw new NotFoundException(
+            `Organization with ID ${organizationId} not found`,
+          );
+        }
+
+        // Check if user already has this organization
+        const existingUserOrg = await this.userOrganizationRepository.findOne({
+          where: {
+            userId: savedUser.userId,
+            organizationId,
+          },
+        });
+
+        if (!existingUserOrg) {
+          // Reload user with roles to get the latest role information
+          const userWithRoles = await this.userRepository.findOne({
+            where: { userId: savedUser.userId },
+            relations: ['roles'],
+          });
+
+          // Get user's role to determine if they should be admin
+          const userRole = userWithRoles?.roles?.[0] || user.roles?.[0];
+          const roleNameLower = userRole?.name?.toLowerCase() || '';
+          const isAdmin =
+            roleNameLower.includes('admin') ||
+            roleNameLower === 'organization_admin';
+
+          // Create new user-organization relationship using saved user's ID
+          const userOrg = this.userOrganizationRepository.create({
+            userId: savedUser.userId,
+            organizationId,
+            isAdmin,
+            role: userRole?.name || null,
+            status: 'active',
+          });
+
+          this.logger.log(`Creating UserOrganization with:`, {
+            userId: savedUser.userId,
+            organizationId,
+            isAdmin,
+            role: userRole?.name || null,
+          });
+
+          const savedUserOrg = await this.userOrganizationRepository.save(userOrg);
+          this.logger.log(
+            `✅ Assigned user ${savedUser.email} (${savedUser.userId}) to organization ${organization.name} (isAdmin: ${isAdmin}). UserOrg ID: ${savedUserOrg.userOrgId}`,
+          );
+        } else {
+          // Update existing relationship if needed
+          if (existingUserOrg.status !== 'active') {
+            existingUserOrg.status = 'active';
+            await this.userOrganizationRepository.save(existingUserOrg);
+            this.logger.log(
+              `✅ Updated user-organization relationship for user ${savedUser.email} and organization ${organization.name}`,
+            );
+          } else {
+            this.logger.log(
+              `ℹ️ User ${savedUser.email} already has active relationship with organization ${organization.name}`,
+            );
+          }
+        }
+      }
+
+      // Reload user with organizations for response
+      const userWithOrganizations = await this.userRepository.findOne({
+        where: { userId: savedUser.userId },
+        relations: ['userOrganizations', 'userOrganizations.organization'],
+      });
+
+      return userWithOrganizations || savedUser;
     } catch (error) {
       this.logger.error(
         `Failed to update user ${userId}:`,
