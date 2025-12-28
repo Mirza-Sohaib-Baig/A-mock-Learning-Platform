@@ -859,15 +859,33 @@ export class ExamsService {
 
       // Validate exam based on exam category
       if (exam.examCategory === ExamCategory.PRACTICUM) {
-        // For practicum exams, check for problem and rubric data
-        if (!exam.problem) {
+        // For practicum exams, check for questions and criteria
+        const hasQuestions =
+          exam.problem &&
+          typeof exam.problem === 'object' &&
+          exam.problem.questions &&
+          Array.isArray(exam.problem.questions) &&
+          exam.problem.questions.length > 0;
+
+        const hasCriteria =
+          exam.rubric &&
+          typeof exam.rubric === 'object' &&
+          exam.rubric.criteria &&
+          Array.isArray(exam.rubric.criteria) &&
+          exam.rubric.criteria.length > 0;
+
+        // Support legacy format for backward compatibility
+        const hasLegacyProblem = exam.problem && !hasQuestions;
+        const hasLegacyRubric = exam.rubric && !hasCriteria;
+
+        if (!hasQuestions && !hasLegacyProblem) {
           throw new BadRequestException(
-            'Cannot publish practicum exam without problem data',
+            'Cannot publish practicum exam without assessment questions',
           );
         }
-        if (!exam.rubric) {
+        if (!hasCriteria && !hasLegacyRubric) {
           throw new BadRequestException(
-            'Cannot publish practicum exam without rubric data',
+            'Cannot publish practicum exam without rubric criteria',
           );
         }
       } else {
@@ -1103,9 +1121,31 @@ export class ExamsService {
         );
       }
 
+      // Ensure questions array exists and assign IDs if missing
+      const questions = problemData.questions || [];
+      const processedQuestions = questions.map((question: any, index: number) => {
+        // Generate ID if not provided
+        if (!question.id) {
+          question.id = `question-${Date.now()}-${index}`;
+        }
+        // Ensure order is set
+        if (question.order === undefined || question.order === null) {
+          question.order = index + 1;
+        }
+        // Default required to true if not specified
+        if (question.required === undefined || question.required === null) {
+          question.required = true;
+        }
+        return question;
+      });
+
+      const processedData = {
+        questions: processedQuestions,
+      };
+
       // Save problem data to database
       const updateResult = await this.examRepository.update(examId, {
-        problem: problemData,
+        problem: processedData,
         updatedAt: new Date(),
       });
 
@@ -1117,7 +1157,7 @@ export class ExamsService {
 
       return {
         message: 'Problem updated successfully',
-        problemData,
+        problemData: processedData,
         examId,
         updatedAt: new Date(),
       };
@@ -1148,14 +1188,31 @@ export class ExamsService {
         );
       }
 
-      // For now, we'll store rubric data as JSON in the exam entity
-      // In a full implementation, you might want a separate PracticumRubric entity
+      // Ensure criteria array exists and assign IDs if missing
+      const criteria = rubricData.criteria || [];
+      const processedCriteria = criteria.map((criterion: any, index: number) => {
+        // Generate ID if not provided
+        if (!criterion.id) {
+          criterion.id = `criterion-${Date.now()}-${index}`;
+        }
+        // Ensure order is set
+        if (criterion.order === undefined || criterion.order === null) {
+          criterion.order = index + 1;
+        }
+        return criterion;
+      });
+
+      const processedData = {
+        criteria: processedCriteria,
+      };
+
+      // Save rubric data to database
       const updatedExam = await this.examRepository.update(examId, {
-        rubric: rubricData,
+        rubric: processedData,
         updatedAt: new Date(),
       });
 
-      return { message: 'Rubric updated successfully', rubricData };
+      return { message: 'Rubric updated successfully', rubricData: processedData };
     } catch (error) {
       this.logger.error(
         `Failed to update practicum rubric: ${error.message}`,
@@ -1183,37 +1240,191 @@ export class ExamsService {
         );
       }
 
+      // Check for questions in new format
+      const hasQuestions =
+        exam.problem &&
+        typeof exam.problem === 'object' &&
+        exam.problem.questions &&
+        Array.isArray(exam.problem.questions) &&
+        exam.problem.questions.length > 0;
+
+      // Check for criteria in new format
+      const hasCriteria =
+        exam.rubric &&
+        typeof exam.rubric === 'object' &&
+        exam.rubric.criteria &&
+        Array.isArray(exam.rubric.criteria) &&
+        exam.rubric.criteria.length > 0;
+
+      // Count questions
+      const questionCount = hasQuestions
+        ? exam.problem.questions.length
+        : exam.problem
+          ? 1
+          : 0; // Legacy format counts as 1
+
       const summary = {
         duration: exam.duration,
-        problems: exam.problem ? 1 : 0, // Check if problem exists
+        problems: questionCount,
         maxMarks: exam.examScore || 0, // Use actual exam score
         passingScore: exam.passingScore,
         attempts:
           exam.maxAttempts === -1 ? 'Unlimited' : exam.maxAttempts.toString(),
       };
 
-      const problemDetails = exam.problem
-        ? {
+      // Get problem details - support both new and legacy formats
+      let problemDetails: any = null;
+      let questionsList: any[] = [];
+      let requiredQuestionsCount = 0;
+
+      if (exam.problem) {
+        if (hasQuestions) {
+          // New format - extract question details
+          questionsList = exam.problem.questions.map((q: any, index: number) => ({
+            id: q.id || `question-${index + 1}`,
+            order: q.order || index + 1,
+            content: q.content || '',
+            required: q.required !== undefined ? q.required : true,
+            contentPreview: q.content
+              ? q.content.substring(0, 100) + (q.content.length > 100 ? '...' : '')
+              : '',
+          }));
+          requiredQuestionsCount = questionsList.filter((q) => q.required).length;
+
+          problemDetails = {
+            questionCount: exam.problem.questions.length,
+            requiredCount: requiredQuestionsCount,
+            optionalCount: exam.problem.questions.length - requiredQuestionsCount,
+            questions: questionsList,
+          };
+        } else {
+          // Legacy format
+          problemDetails = {
+            questionCount: 1,
+            requiredCount: 1,
+            optionalCount: 0,
+            questions: [
+              {
+                id: 'legacy-question-1',
+                order: 1,
+                content: exam.problem.description || exam.problem.title || 'Legacy problem',
+                required: true,
+                contentPreview: (exam.problem.description || exam.problem.title || '').substring(0, 100),
+              },
+            ],
+            legacyFormat: true,
             title: exam.problem.title,
             description: exam.problem.description,
+          };
+        }
+      }
+
+      // Get rubric details - support both new and legacy formats
+      let rubricDetails: any = null;
+      let criteriaList: any[] = [];
+
+      if (exam.rubric) {
+        if (hasCriteria) {
+          // New format - extract criteria details
+          criteriaList = exam.rubric.criteria.map((c: any, index: number) => ({
+            id: c.id || `criterion-${index + 1}`,
+            order: c.order || index + 1,
+            content: c.content || '',
+            contentPreview: c.content
+              ? c.content.substring(0, 100) + (c.content.length > 100 ? '...' : '')
+              : '',
+          }));
+
+          rubricDetails = {
+            criteriaCount: exam.rubric.criteria.length,
+            criteria: criteriaList,
+          };
+        } else {
+          // Legacy format - convert criteria object to array
+          criteriaList = [];
+          if (exam.rubric.criteria && typeof exam.rubric.criteria === 'object') {
+            let order = 1;
+            for (const [key, value] of Object.entries(exam.rubric.criteria)) {
+              if (value && typeof value === 'object' && 'criteria' in value) {
+                const criterionContent = (value as any).criteria || key;
+                criteriaList.push({
+                  id: `legacy-criterion-${key}`,
+                  order: order++,
+                  content: criterionContent,
+                  contentPreview: criterionContent.substring(0, 100) + (criterionContent.length > 100 ? '...' : ''),
+                  maxPoints: (value as any).maxPoints,
+                });
+              }
+            }
           }
-        : null;
+
+          rubricDetails = {
+            criteriaCount: criteriaList.length,
+            criteria: criteriaList,
+            legacyFormat: true,
+            title: exam.rubric.title,
+            instructions: exam.rubric.instructions,
+            totalPoints: exam.rubric.totalPoints,
+          };
+        }
+      }
 
       const missingFields: string[] = [];
-      if (!exam.problem) missingFields.push('problem');
-      if (!exam.rubric) missingFields.push('rubric');
+      const validationMessages: string[] = [];
+
+      if (!hasQuestions && !exam.problem) {
+        missingFields.push('assessment');
+        validationMessages.push('Assessment questions are required');
+      } else if (hasQuestions && exam.problem.questions.length === 0) {
+        missingFields.push('assessment');
+        validationMessages.push('At least one assessment question is required');
+      }
+
+      if (!hasCriteria && !exam.rubric) {
+        missingFields.push('rubric');
+        validationMessages.push('Rubric criteria are required');
+      } else if (hasCriteria && exam.rubric.criteria.length === 0) {
+        missingFields.push('rubric');
+        validationMessages.push('At least one rubric criterion is required');
+      }
 
       const validation = {
-        hasProblem: !!exam.problem,
-        hasRubric: !!exam.rubric,
-        isComplete: !!(exam.problem && exam.rubric),
+        hasProblem: hasQuestions || !!exam.problem,
+        hasRubric: hasCriteria || !!exam.rubric,
+        isComplete: (hasQuestions || !!exam.problem) && (hasCriteria || !!exam.rubric),
         missingFields,
+        messages: validationMessages,
+        details: {
+          assessment: {
+            exists: hasQuestions || !!exam.problem,
+            questionCount: problemDetails?.questionCount || 0,
+            requiredCount: problemDetails?.requiredCount || 0,
+            optionalCount: problemDetails?.optionalCount || 0,
+            status: (hasQuestions || !!exam.problem)
+              ? problemDetails?.questionCount > 0
+                ? 'complete'
+                : 'incomplete'
+              : 'missing',
+          },
+          rubric: {
+            exists: hasCriteria || !!exam.rubric,
+            criteriaCount: rubricDetails?.criteriaCount || 0,
+            status: (hasCriteria || !!exam.rubric)
+              ? rubricDetails?.criteriaCount > 0
+                ? 'complete'
+                : 'incomplete'
+              : 'missing',
+          },
+        },
       };
 
       return {
         examId: exam.examId,
+        examTitle: exam.title,
+        examDescription: exam.description,
         summary,
-        problemDetails,
+        assessment: problemDetails,
+        rubric: rubricDetails,
         validation,
       };
     } catch (error) {
@@ -1451,21 +1662,31 @@ export class ExamsService {
       const preview = await this.getPracticumExamPreview(examId);
 
       // Get actual problem data from database or use default
-      let problemData = {
-        title: 'Assessment Problem',
-        description:
-          'Problem description will be loaded from database when available',
+      let problemData: any = {
+        questions: [],
       };
 
       // Try to get actual problem data from database
       try {
         if (exam.problem && typeof exam.problem === 'object') {
-          problemData = {
-            title: exam.problem.title || 'Assessment Problem',
-            description:
-              exam.problem.description ||
-              'Problem description will be loaded from database when available',
-          };
+          // Check if it's the new format (with questions array)
+          if (exam.problem.questions && Array.isArray(exam.problem.questions)) {
+            problemData = {
+              questions: exam.problem.questions,
+            };
+          } else {
+            // Legacy format - convert to new format
+            // If old format exists, create a single question from it
+            const legacyQuestion = {
+              id: 'legacy-question-1',
+              content: exam.problem.description || exam.problem.title || 'Assessment Problem',
+              required: true,
+              order: 1,
+            };
+            problemData = {
+              questions: [legacyQuestion],
+            };
+          }
         }
       } catch (error) {
         this.logger.warn(
@@ -1474,20 +1695,38 @@ export class ExamsService {
       }
 
       // Get actual rubric data from database or use default
-      let rubricData = {
-        title: 'Code Quality and Functionality Rubric',
-        instructions: 'Grade each criterion independently and sum the points',
+      let rubricData: any = {
+        criteria: [],
       };
 
       // Try to get actual rubric data from database
       try {
         if (exam.rubric && typeof exam.rubric === 'object') {
-          rubricData = {
-            title: exam.rubric.title || 'Code Quality and Functionality Rubric',
-            instructions:
-              exam.rubric.instructions ||
-              'Grade each criterion independently and sum the points',
-          };
+          // Check if it's the new format (with criteria array)
+          if (exam.rubric.criteria && Array.isArray(exam.rubric.criteria)) {
+            rubricData = {
+              criteria: exam.rubric.criteria,
+            };
+          } else {
+            // Legacy format - convert to new format
+            // If old format exists, convert criteria object to array
+            const criteriaArray: any[] = [];
+            if (exam.rubric.criteria && typeof exam.rubric.criteria === 'object') {
+              let order = 1;
+              for (const [key, value] of Object.entries(exam.rubric.criteria)) {
+                if (value && typeof value === 'object' && 'criteria' in value) {
+                  criteriaArray.push({
+                    id: `legacy-criterion-${key}`,
+                    content: (value as any).criteria || key,
+                    order: order++,
+                  });
+                }
+              }
+            }
+            rubricData = {
+              criteria: criteriaArray.length > 0 ? criteriaArray : [],
+            };
+          }
         }
       } catch (error) {
         this.logger.warn(
