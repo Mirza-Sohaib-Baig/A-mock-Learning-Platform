@@ -3604,7 +3604,7 @@ export class ExamsService {
           userId,
           status: In([
             ExamAttemptStatus.COMPLETED,
-            ExamAttemptStatus.GRADED,
+            ExamAttemptStatus.SUBMITTED,
           ]),
         },
         select: ['examId', 'status'],
