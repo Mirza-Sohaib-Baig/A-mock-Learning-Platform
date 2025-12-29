@@ -227,4 +227,13 @@ export class UpdateUserDto {
   @IsArray()
   @IsString({ each: true })
   permissionIds?: string[];
+
+  @ApiProperty({
+    example: '1b6fcfea-af5c-4daa-8c71-e6e3194763d7',
+    description: 'Organization ID to assign to the user',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  organizationId?: string;
 }

@@ -434,6 +434,7 @@ export const PERSONA_PERMISSION_SETS = {
       USER_PERMISSIONS.PROFILE_EDIT,
       // RRI (take only - learners can take RRI assessments)
       RRI_PERMISSIONS.RRI_TAKE,
+      RRI_PERMISSIONS.RRI_VIEW,
       // Events (view, list, and register for learners)
       EVENT_PERMISSIONS.EVENT_VIEW,
       EVENT_PERMISSIONS.EVENT_LIST,
@@ -466,8 +467,6 @@ export const PERSONA_PERMISSION_SETS = {
       COACHING_PERMISSIONS.COACHING_CREATE,
       COACHING_PERMISSIONS.COACHING_EDIT,
       COACHING_PERMISSIONS.COACHING_DELETE,
-      // Learner cannot have RRI_VIEW (only RRI_TAKE is allowed)
-      RRI_PERMISSIONS.RRI_VIEW,
       // Learner cannot have other dashboard views
       ...PERMISSION_CONFLICT_GROUPS.DASHBOARD_PERMISSIONS.filter(
         (p) => p !== DASHBOARD_PERMISSIONS.DASHBOARD_LEARNER_VIEW,

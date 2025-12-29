@@ -1,13 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsUUID, IsNotEmpty, IsInt, IsOptional, Min } from 'class-validator';
+import { IsString, IsNotEmpty, IsInt, IsOptional, Min } from 'class-validator';
 
 export class SubmitAnswerDto {
   @ApiProperty({
-    description: 'Question ID being answered',
+    description: 'Question ID being answered (UUID for regular exams, custom ID for practicum exams)',
     example: '550e8400-e29b-41d4-a716-446655440000',
   })
   @IsNotEmpty()
-  @IsUUID()
+  @IsString()
   questionId: string;
 
   @ApiProperty({

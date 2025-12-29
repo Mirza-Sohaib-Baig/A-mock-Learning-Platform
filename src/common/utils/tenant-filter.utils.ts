@@ -34,9 +34,13 @@ export class TenantFilterUtils {
       return [];
     }
 
-    return user.userOrganizations.map(
-      (userOrg: UserOrganization) => userOrg.organizationId,
-    );
+    // Handle both entity objects and mapped objects from JWT strategy
+    return user.userOrganizations
+      .map((userOrg: any) => {
+        // Handle both UserOrganization entity and mapped object
+        return userOrg.organizationId || (userOrg as UserOrganization).organizationId;
+      })
+      .filter((id: string) => id != null); // Filter out null/undefined values
   }
 
   /**
@@ -61,14 +65,10 @@ export class TenantFilterUtils {
       return {}; // Superadmin sees everything
     }
 
-    // Learners/students can see all courses regardless of organization
-    if (this.isLearner(user)) {
-      return {}; // Learners see everything
-    }
-
+    // All non-superadmin users (including learners) should only see data from their organization
     const organizationIds = this.getUserOrganizationIds(user);
     if (organizationIds.length === 0) {
-      return { [`${alias}.organizationId`]: null }; // No access to any organization data for non-learner users
+      return { [`${alias}.organizationId`]: null }; // No access to any organization data for users without org
     }
 
     return { [`${alias}.organizationId`]: { $in: organizationIds } };
@@ -119,14 +119,10 @@ export class TenantFilterUtils {
       return queryBuilder; // Superadmin sees everything
     }
 
-    // Learners/students can see all courses regardless of organization
-    if (this.isLearner(user)) {
-      return queryBuilder; // Learners see everything
-    }
-
+    // All non-superadmin users (including learners) should only see courses from their organization
     const organizationIds = this.getUserOrganizationIds(user);
     if (organizationIds.length === 0) {
-      // No access for non-learner users without org - return empty result set
+      // No access for users without org - return empty result set
       return queryBuilder.andWhere('1 = 0'); // This ensures no results are returned
     }
 

@@ -174,26 +174,28 @@ export class OrganizationsService {
 
     // Assign roles to the user based on the role specified
     const roleName = createAdminDto.role ?? 'admin';
+    
+    // Validate that the role exists in the system
     const role = await this.roleRepository.findOne({
       where: { name: roleName },
     });
 
-    if (role) {
-      // Load user with roles to update the relationship
-      const userWithRoles = await this.userRepository.findOne({
-        where: { userId: savedUser.userId },
-        relations: ['roles'],
-      });
-
-      if (userWithRoles) {
-        userWithRoles.roles = [...(userWithRoles.roles || []), role];
-        await this.userRepository.save(userWithRoles);
-        console.log(`✅ Assigned ${roleName} role to user ${savedUser.email}`);
-      }
-    } else {
-      console.warn(
-        `⚠️  Role '${roleName}' not found, user created without role assignment`,
+    if (!role) {
+      throw new NotFoundException(
+        `Role '${roleName}' not found in system. Please provide a valid role name.`,
       );
+    }
+
+    // Load user with roles to update the relationship
+    const userWithRoles = await this.userRepository.findOne({
+      where: { userId: savedUser.userId },
+      relations: ['roles'],
+    });
+
+    if (userWithRoles) {
+      userWithRoles.roles = [...(userWithRoles.roles || []), role];
+      await this.userRepository.save(userWithRoles);
+      console.log(`✅ Assigned ${roleName} role to user ${savedUser.email}`);
     }
 
     // Create user-organization relationship
@@ -364,24 +366,24 @@ export class OrganizationsService {
         where: { name: updateData.role },
       });
 
-      if (role) {
-        // Get current user with roles
-        const userWithRoles = await this.userRepository.findOne({
-          where: { userId },
-          relations: ['roles'],
-        });
+      if (!role) {
+        throw new NotFoundException(
+          `Role '${updateData.role}' not found in system. Please provide a valid role name.`,
+        );
+      }
 
-        if (userWithRoles) {
-          // Remove old roles and add new role
-          userWithRoles.roles = [role];
-          await this.userRepository.save(userWithRoles);
-          console.log(
-            `✅ Updated user role to ${updateData.role} for ${userId}`,
-          );
-        }
-      } else {
-        console.warn(
-          `⚠️  Role '${updateData.role}' not found, user role not updated`,
+      // Get current user with roles
+      const userWithRoles = await this.userRepository.findOne({
+        where: { userId },
+        relations: ['roles'],
+      });
+
+      if (userWithRoles) {
+        // Remove old roles and add new role
+        userWithRoles.roles = [role];
+        await this.userRepository.save(userWithRoles);
+        console.log(
+          `✅ Updated user role to ${updateData.role} for ${userId}`,
         );
       }
     }

@@ -1,7 +1,7 @@
 import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import * as AdmZip from 'adm-zip';
+import AdmZip, { IZipEntry } from 'adm-zip';
 import * as xml2js from 'xml2js';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -1550,7 +1550,7 @@ export class ScormPackageService {
    */
   private async uploadScormFilesToCourse(
     courseId: string,
-    zipEntries: AdmZip.IZipEntry[],
+    zipEntries: IZipEntry[],
     scormImport: ScormImport,
   ): Promise<void> {
     try {

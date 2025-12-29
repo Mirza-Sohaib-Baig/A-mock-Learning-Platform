@@ -859,15 +859,33 @@ export class ExamsService {
 
       // Validate exam based on exam category
       if (exam.examCategory === ExamCategory.PRACTICUM) {
-        // For practicum exams, check for problem and rubric data
-        if (!exam.problem) {
+        // For practicum exams, check for questions and criteria
+        const hasQuestions =
+          exam.problem &&
+          typeof exam.problem === 'object' &&
+          exam.problem.questions &&
+          Array.isArray(exam.problem.questions) &&
+          exam.problem.questions.length > 0;
+
+        const hasCriteria =
+          exam.rubric &&
+          typeof exam.rubric === 'object' &&
+          exam.rubric.criteria &&
+          Array.isArray(exam.rubric.criteria) &&
+          exam.rubric.criteria.length > 0;
+
+        // Support legacy format for backward compatibility
+        const hasLegacyProblem = exam.problem && !hasQuestions;
+        const hasLegacyRubric = exam.rubric && !hasCriteria;
+
+        if (!hasQuestions && !hasLegacyProblem) {
           throw new BadRequestException(
-            'Cannot publish practicum exam without problem data',
+            'Cannot publish practicum exam without assessment questions',
           );
         }
-        if (!exam.rubric) {
+        if (!hasCriteria && !hasLegacyRubric) {
           throw new BadRequestException(
-            'Cannot publish practicum exam without rubric data',
+            'Cannot publish practicum exam without rubric criteria',
           );
         }
       } else {
@@ -1103,9 +1121,31 @@ export class ExamsService {
         );
       }
 
+      // Ensure questions array exists and assign IDs if missing
+      const questions = problemData.questions || [];
+      const processedQuestions = questions.map((question: any, index: number) => {
+        // Generate ID if not provided
+        if (!question.id) {
+          question.id = `question-${Date.now()}-${index}`;
+        }
+        // Ensure order is set
+        if (question.order === undefined || question.order === null) {
+          question.order = index + 1;
+        }
+        // Default required to true if not specified
+        if (question.required === undefined || question.required === null) {
+          question.required = true;
+        }
+        return question;
+      });
+
+      const processedData = {
+        questions: processedQuestions,
+      };
+
       // Save problem data to database
       const updateResult = await this.examRepository.update(examId, {
-        problem: problemData,
+        problem: processedData,
         updatedAt: new Date(),
       });
 
@@ -1117,7 +1157,7 @@ export class ExamsService {
 
       return {
         message: 'Problem updated successfully',
-        problemData,
+        problemData: processedData,
         examId,
         updatedAt: new Date(),
       };
@@ -1148,14 +1188,31 @@ export class ExamsService {
         );
       }
 
-      // For now, we'll store rubric data as JSON in the exam entity
-      // In a full implementation, you might want a separate PracticumRubric entity
+      // Ensure criteria array exists and assign IDs if missing
+      const criteria = rubricData.criteria || [];
+      const processedCriteria = criteria.map((criterion: any, index: number) => {
+        // Generate ID if not provided
+        if (!criterion.id) {
+          criterion.id = `criterion-${Date.now()}-${index}`;
+        }
+        // Ensure order is set
+        if (criterion.order === undefined || criterion.order === null) {
+          criterion.order = index + 1;
+        }
+        return criterion;
+      });
+
+      const processedData = {
+        criteria: processedCriteria,
+      };
+
+      // Save rubric data to database
       const updatedExam = await this.examRepository.update(examId, {
-        rubric: rubricData,
+        rubric: processedData,
         updatedAt: new Date(),
       });
 
-      return { message: 'Rubric updated successfully', rubricData };
+      return { message: 'Rubric updated successfully', rubricData: processedData };
     } catch (error) {
       this.logger.error(
         `Failed to update practicum rubric: ${error.message}`,
@@ -1183,37 +1240,191 @@ export class ExamsService {
         );
       }
 
+      // Check for questions in new format
+      const hasQuestions =
+        exam.problem &&
+        typeof exam.problem === 'object' &&
+        exam.problem.questions &&
+        Array.isArray(exam.problem.questions) &&
+        exam.problem.questions.length > 0;
+
+      // Check for criteria in new format
+      const hasCriteria =
+        exam.rubric &&
+        typeof exam.rubric === 'object' &&
+        exam.rubric.criteria &&
+        Array.isArray(exam.rubric.criteria) &&
+        exam.rubric.criteria.length > 0;
+
+      // Count questions
+      const questionCount = hasQuestions
+        ? exam.problem.questions.length
+        : exam.problem
+          ? 1
+          : 0; // Legacy format counts as 1
+
       const summary = {
         duration: exam.duration,
-        problems: exam.problem ? 1 : 0, // Check if problem exists
+        problems: questionCount,
         maxMarks: exam.examScore || 0, // Use actual exam score
         passingScore: exam.passingScore,
         attempts:
           exam.maxAttempts === -1 ? 'Unlimited' : exam.maxAttempts.toString(),
       };
 
-      const problemDetails = exam.problem
-        ? {
+      // Get problem details - support both new and legacy formats
+      let problemDetails: any = null;
+      let questionsList: any[] = [];
+      let requiredQuestionsCount = 0;
+
+      if (exam.problem) {
+        if (hasQuestions) {
+          // New format - extract question details
+          questionsList = exam.problem.questions.map((q: any, index: number) => ({
+            id: q.id || `question-${index + 1}`,
+            order: q.order || index + 1,
+            content: q.content || '',
+            required: q.required !== undefined ? q.required : true,
+            contentPreview: q.content
+              ? q.content.substring(0, 100) + (q.content.length > 100 ? '...' : '')
+              : '',
+          }));
+          requiredQuestionsCount = questionsList.filter((q) => q.required).length;
+
+          problemDetails = {
+            questionCount: exam.problem.questions.length,
+            requiredCount: requiredQuestionsCount,
+            optionalCount: exam.problem.questions.length - requiredQuestionsCount,
+            questions: questionsList,
+          };
+        } else {
+          // Legacy format
+          problemDetails = {
+            questionCount: 1,
+            requiredCount: 1,
+            optionalCount: 0,
+            questions: [
+              {
+                id: 'legacy-question-1',
+                order: 1,
+                content: exam.problem.description || exam.problem.title || 'Legacy problem',
+                required: true,
+                contentPreview: (exam.problem.description || exam.problem.title || '').substring(0, 100),
+              },
+            ],
+            legacyFormat: true,
             title: exam.problem.title,
             description: exam.problem.description,
+          };
+        }
+      }
+
+      // Get rubric details - support both new and legacy formats
+      let rubricDetails: any = null;
+      let criteriaList: any[] = [];
+
+      if (exam.rubric) {
+        if (hasCriteria) {
+          // New format - extract criteria details
+          criteriaList = exam.rubric.criteria.map((c: any, index: number) => ({
+            id: c.id || `criterion-${index + 1}`,
+            order: c.order || index + 1,
+            content: c.content || '',
+            contentPreview: c.content
+              ? c.content.substring(0, 100) + (c.content.length > 100 ? '...' : '')
+              : '',
+          }));
+
+          rubricDetails = {
+            criteriaCount: exam.rubric.criteria.length,
+            criteria: criteriaList,
+          };
+        } else {
+          // Legacy format - convert criteria object to array
+          criteriaList = [];
+          if (exam.rubric.criteria && typeof exam.rubric.criteria === 'object') {
+            let order = 1;
+            for (const [key, value] of Object.entries(exam.rubric.criteria)) {
+              if (value && typeof value === 'object' && 'criteria' in value) {
+                const criterionContent = (value as any).criteria || key;
+                criteriaList.push({
+                  id: `legacy-criterion-${key}`,
+                  order: order++,
+                  content: criterionContent,
+                  contentPreview: criterionContent.substring(0, 100) + (criterionContent.length > 100 ? '...' : ''),
+                  maxPoints: (value as any).maxPoints,
+                });
+              }
+            }
           }
-        : null;
+
+          rubricDetails = {
+            criteriaCount: criteriaList.length,
+            criteria: criteriaList,
+            legacyFormat: true,
+            title: exam.rubric.title,
+            instructions: exam.rubric.instructions,
+            totalPoints: exam.rubric.totalPoints,
+          };
+        }
+      }
 
       const missingFields: string[] = [];
-      if (!exam.problem) missingFields.push('problem');
-      if (!exam.rubric) missingFields.push('rubric');
+      const validationMessages: string[] = [];
+
+      if (!hasQuestions && !exam.problem) {
+        missingFields.push('assessment');
+        validationMessages.push('Assessment questions are required');
+      } else if (hasQuestions && exam.problem.questions.length === 0) {
+        missingFields.push('assessment');
+        validationMessages.push('At least one assessment question is required');
+      }
+
+      if (!hasCriteria && !exam.rubric) {
+        missingFields.push('rubric');
+        validationMessages.push('Rubric criteria are required');
+      } else if (hasCriteria && exam.rubric.criteria.length === 0) {
+        missingFields.push('rubric');
+        validationMessages.push('At least one rubric criterion is required');
+      }
 
       const validation = {
-        hasProblem: !!exam.problem,
-        hasRubric: !!exam.rubric,
-        isComplete: !!(exam.problem && exam.rubric),
+        hasProblem: hasQuestions || !!exam.problem,
+        hasRubric: hasCriteria || !!exam.rubric,
+        isComplete: (hasQuestions || !!exam.problem) && (hasCriteria || !!exam.rubric),
         missingFields,
+        messages: validationMessages,
+        details: {
+          assessment: {
+            exists: hasQuestions || !!exam.problem,
+            questionCount: problemDetails?.questionCount || 0,
+            requiredCount: problemDetails?.requiredCount || 0,
+            optionalCount: problemDetails?.optionalCount || 0,
+            status: (hasQuestions || !!exam.problem)
+              ? problemDetails?.questionCount > 0
+                ? 'complete'
+                : 'incomplete'
+              : 'missing',
+          },
+          rubric: {
+            exists: hasCriteria || !!exam.rubric,
+            criteriaCount: rubricDetails?.criteriaCount || 0,
+            status: (hasCriteria || !!exam.rubric)
+              ? rubricDetails?.criteriaCount > 0
+                ? 'complete'
+                : 'incomplete'
+              : 'missing',
+          },
+        },
       };
 
       return {
         examId: exam.examId,
+        examTitle: exam.title,
+        examDescription: exam.description,
         summary,
-        problemDetails,
+        assessment: problemDetails,
+        rubric: rubricDetails,
         validation,
       };
     } catch (error) {
@@ -1451,21 +1662,31 @@ export class ExamsService {
       const preview = await this.getPracticumExamPreview(examId);
 
       // Get actual problem data from database or use default
-      let problemData = {
-        title: 'Assessment Problem',
-        description:
-          'Problem description will be loaded from database when available',
+      let problemData: any = {
+        questions: [],
       };
 
       // Try to get actual problem data from database
       try {
         if (exam.problem && typeof exam.problem === 'object') {
-          problemData = {
-            title: exam.problem.title || 'Assessment Problem',
-            description:
-              exam.problem.description ||
-              'Problem description will be loaded from database when available',
-          };
+          // Check if it's the new format (with questions array)
+          if (exam.problem.questions && Array.isArray(exam.problem.questions)) {
+            problemData = {
+              questions: exam.problem.questions,
+            };
+          } else {
+            // Legacy format - convert to new format
+            // If old format exists, create a single question from it
+            const legacyQuestion = {
+              id: 'legacy-question-1',
+              content: exam.problem.description || exam.problem.title || 'Assessment Problem',
+              required: true,
+              order: 1,
+            };
+            problemData = {
+              questions: [legacyQuestion],
+            };
+          }
         }
       } catch (error) {
         this.logger.warn(
@@ -1474,20 +1695,38 @@ export class ExamsService {
       }
 
       // Get actual rubric data from database or use default
-      let rubricData = {
-        title: 'Code Quality and Functionality Rubric',
-        instructions: 'Grade each criterion independently and sum the points',
+      let rubricData: any = {
+        criteria: [],
       };
 
       // Try to get actual rubric data from database
       try {
         if (exam.rubric && typeof exam.rubric === 'object') {
-          rubricData = {
-            title: exam.rubric.title || 'Code Quality and Functionality Rubric',
-            instructions:
-              exam.rubric.instructions ||
-              'Grade each criterion independently and sum the points',
-          };
+          // Check if it's the new format (with criteria array)
+          if (exam.rubric.criteria && Array.isArray(exam.rubric.criteria)) {
+            rubricData = {
+              criteria: exam.rubric.criteria,
+            };
+          } else {
+            // Legacy format - convert to new format
+            // If old format exists, convert criteria object to array
+            const criteriaArray: any[] = [];
+            if (exam.rubric.criteria && typeof exam.rubric.criteria === 'object') {
+              let order = 1;
+              for (const [key, value] of Object.entries(exam.rubric.criteria)) {
+                if (value && typeof value === 'object' && 'criteria' in value) {
+                  criteriaArray.push({
+                    id: `legacy-criterion-${key}`,
+                    content: (value as any).criteria || key,
+                    order: order++,
+                  });
+                }
+              }
+            }
+            rubricData = {
+              criteria: criteriaArray.length > 0 ? criteriaArray : [],
+            };
+          }
         }
       } catch (error) {
         this.logger.warn(
@@ -3342,8 +3581,93 @@ export class ExamsService {
 
       const now = new Date();
 
+      // Check which exams have been completed by the user
+      const examIds = bookings.map((b) => b.exam.examId);
+      
+      // Check ExamInstance for completed exams
+      const completedInstances = await this.examInstanceRepository.find({
+        where: {
+          examId: In(examIds),
+          userId,
+          status: In([
+            ExamInstanceStatus.SUBMITTED,
+            ExamInstanceStatus.GRADED,
+          ]),
+        },
+        select: ['examId', 'status'],
+      });
+
+      // Check ExamAttempt for completed exams (newer flow)
+      const completedAttempts = await this.examAttemptRepository.find({
+        where: {
+          examId: In(examIds),
+          userId,
+          status: In([
+            ExamAttemptStatus.COMPLETED,
+            ExamAttemptStatus.SUBMITTED,
+          ]),
+        },
+        select: ['examId', 'status'],
+      });
+
+      // Create a map of examId -> completion status
+      const completedExamsMap = new Map<string, boolean>();
+      completedInstances.forEach((instance) => {
+        completedExamsMap.set(instance.examId, true);
+      });
+      completedAttempts.forEach((attempt) => {
+        completedExamsMap.set(attempt.examId, true);
+      });
+
+      // Check attempt counts from both ExamInstance and ExamAttempt
+      const instanceAttemptCounts = await this.examInstanceRepository
+        .createQueryBuilder('instance')
+        .select('instance.examId', 'examId')
+        .addSelect('COUNT(*)', 'attemptCount')
+        .where('instance.examId IN (:...examIds)', { examIds })
+        .andWhere('instance.userId = :userId', { userId })
+        .groupBy('instance.examId')
+        .getRawMany();
+
+      const attemptAttemptCounts = await this.examAttemptRepository
+        .createQueryBuilder('attempt')
+        .select('attempt.examId', 'examId')
+        .addSelect('COUNT(*)', 'attemptCount')
+        .where('attempt.examId IN (:...examIds)', { examIds })
+        .andWhere('attempt.userId = :userId', { userId })
+        .groupBy('attempt.examId')
+        .getRawMany();
+
+      // Combine attempt counts from both sources
+      const maxAttemptsMap = new Map<string, number>();
+      instanceAttemptCounts.forEach((row) => {
+        const current = maxAttemptsMap.get(row.examId) || 0;
+        maxAttemptsMap.set(row.examId, current + parseInt(row.attemptCount, 10));
+      });
+      attemptAttemptCounts.forEach((row) => {
+        const current = maxAttemptsMap.get(row.examId) || 0;
+        maxAttemptsMap.set(row.examId, current + parseInt(row.attemptCount, 10));
+      });
+
+      // Filter out bookings where exam has been completed or max attempts reached
+      const filteredBookings = bookings.filter((booking) => {
+        // Check if exam has been completed
+        if (completedExamsMap.has(booking.exam.examId)) {
+          return false; // Exclude completed exams
+        }
+
+        // Check if max attempts reached
+        const attemptCount = maxAttemptsMap.get(booking.exam.examId) || 0;
+        const maxAttempts = booking.exam.maxAttempts;
+        if (maxAttempts !== null && maxAttempts !== -1 && attemptCount >= maxAttempts) {
+          return false; // Exclude if max attempts reached
+        }
+
+        return true; // Include this booking
+      });
+
       // Transform bookings to response DTOs with computed fields as top-level properties
-      const responseBookings = bookings.map((booking) => {
+      const responseBookings = filteredBookings.map((booking) => {
         // Calculate question count
         const questionCount = booking.exam.questions?.length || 0;
 
@@ -4041,6 +4365,7 @@ export class ExamsService {
 
     try {
       // Verify user has a valid booking for this exam
+      // Load exam with appropriate relations based on exam type
       const booking = await queryRunner.manager.findOne(ExamBooking, {
         where: {
           bookingId: startExamDto.bookingId,
@@ -4056,18 +4381,53 @@ export class ExamsService {
         ],
       });
 
+      // For practicum exams, ensure problem field is loaded
+      if (booking?.exam?.examCategory === ExamCategory.PRACTICUM) {
+        // Reload exam with problem field if not already loaded
+        if (!booking.exam.problem) {
+          const examWithProblem = await queryRunner.manager.findOne(Exam, {
+            where: { examId: booking.exam.examId },
+          });
+          if (examWithProblem) {
+            booking.exam.problem = examWithProblem.problem;
+          }
+        }
+      }
+
       if (!booking) {
         throw new BadRequestException('Valid exam booking not found');
       }
 
-      // Verify exam has questions
-      this.logger.log(
-        `Exam ${booking.exam.examId} has ${booking.exam.questions?.length || 0} questions`,
-      );
-      if (!booking.exam.questions || booking.exam.questions.length === 0) {
-        throw new BadRequestException(
-          'This exam has no questions available. Please contact your instructor.',
+      // Verify exam has questions/assessment
+      // For practicum exams, check problem.questions; for others, check exam.questions
+      if (booking.exam.examCategory === ExamCategory.PRACTICUM) {
+        // Practicum exams: check for questions in problem field
+        const hasQuestions =
+          booking.exam.problem &&
+          typeof booking.exam.problem === 'object' &&
+          booking.exam.problem.questions &&
+          Array.isArray(booking.exam.problem.questions) &&
+          booking.exam.problem.questions.length > 0;
+
+        this.logger.log(
+          `Practicum exam ${booking.exam.examId} has ${hasQuestions ? booking.exam.problem.questions.length : 0} assessment questions`,
         );
+
+        if (!hasQuestions) {
+          throw new BadRequestException(
+            'This exam has no assessment questions available. Please contact your instructor.',
+          );
+        }
+      } else {
+        // Other exam types: check exam.questions
+        this.logger.log(
+          `Exam ${booking.exam.examId} has ${booking.exam.questions?.length || 0} questions`,
+        );
+        if (!booking.exam.questions || booking.exam.questions.length === 0) {
+          throw new BadRequestException(
+            'This exam has no questions available. Please contact your instructor.',
+          );
+        }
       }
 
       // Check if exam can be started (within allowed time window)
@@ -4179,6 +4539,19 @@ export class ExamsService {
         relations: ['exam', 'exam.questions', 'exam.questions.questionLibrary'],
       });
 
+      // For practicum exams, ensure problem field is loaded
+      if (instance?.exam?.examCategory === ExamCategory.PRACTICUM) {
+        // Reload exam with problem field if not already loaded
+        if (!instance.exam.problem) {
+          const examWithProblem = await this.examRepository.findOne({
+            where: { examId: instance.exam.examId },
+          });
+          if (examWithProblem) {
+            instance.exam.problem = examWithProblem.problem;
+          }
+        }
+      }
+
       if (!instance) {
         throw new NotFoundException('Exam instance not found');
       }
@@ -4197,24 +4570,67 @@ export class ExamsService {
         throw new BadRequestException('Exam time has expired');
       }
 
-      // Check if exam has questions
-      this.logger.log(
-        `getExamSession: Exam ${instance.exam.examId} has ${instance.exam.questions?.length || 0} questions`,
-      );
-      if (!instance.exam.questions || instance.exam.questions.length === 0) {
-        throw new BadRequestException(
-          'This exam has no questions available. Please contact your instructor.',
+      // Check if exam has questions/assessment
+      // For practicum exams, check problem.questions; for others, check exam.questions
+      if (instance.exam.examCategory === ExamCategory.PRACTICUM) {
+        // Practicum exams: check for questions in problem field
+        const hasQuestions =
+          instance.exam.problem &&
+          typeof instance.exam.problem === 'object' &&
+          instance.exam.problem.questions &&
+          Array.isArray(instance.exam.problem.questions) &&
+          instance.exam.problem.questions.length > 0;
+
+        this.logger.log(
+          `getExamSession: Practicum exam ${instance.exam.examId} has ${hasQuestions ? instance.exam.problem.questions.length : 0} assessment questions`,
         );
+
+        if (!hasQuestions) {
+          throw new BadRequestException(
+            'This exam has no assessment questions available. Please contact your instructor.',
+          );
+        }
+      } else {
+        // Other exam types: check exam.questions
+        this.logger.log(
+          `getExamSession: Exam ${instance.exam.examId} has ${instance.exam.questions?.length || 0} questions`,
+        );
+        if (!instance.exam.questions || instance.exam.questions.length === 0) {
+          throw new BadRequestException(
+            'This exam has no questions available. Please contact your instructor.',
+          );
+        }
       }
 
-      const questions = instance.exam.questions
-        .sort((a, b) => a.order - b.order)
-        .map((eq) => ({
-          ...eq.questionLibrary,
-          order: eq.order,
-          points: eq.points,
-          userAnswer: instance.answers?.[eq.questionLibrary.questionId] || null,
-        }));
+      // Get questions based on exam type
+      let questions: any[] = [];
+      
+      if (instance.exam.examCategory === ExamCategory.PRACTICUM) {
+        // Practicum exams: get questions from problem.questions
+        const problemQuestions = instance.exam.problem?.questions || [];
+        questions = problemQuestions
+          .sort((a: any, b: any) => (a.order || 0) - (b.order || 0))
+          .map((q: any) => ({
+            questionId: q.id || `question-${q.order || 0}`,
+            questionText: q.content || '',
+            questionType: 'text', // Practicum questions are text-based
+            options: null,
+            points: 0, // Practicum questions don't have points in the same way
+            order: q.order || 0,
+            isRequired: q.required !== undefined ? q.required : true,
+            userAnswer: instance.answers?.[q.id || `question-${q.order || 0}`] || null,
+          }));
+      } else {
+        // Other exam types: get questions from exam.questions
+        questions = instance.exam.questions
+          .sort((a, b) => a.order - b.order)
+          .map((eq) => ({
+            ...eq.questionLibrary,
+            order: eq.order,
+            points: eq.points,
+            userAnswer: instance.answers?.[eq.questionLibrary.questionId] || null,
+          }));
+      }
 
       // Validate currentQuestionIndex
       if (
@@ -4306,6 +4722,18 @@ export class ExamsService {
         throw new NotFoundException('Exam instance not found');
       }
 
+      // For practicum exams, ensure problem field is loaded
+      if (instance.exam.examCategory === ExamCategory.PRACTICUM) {
+        if (!instance.exam.problem) {
+          const examWithProblem = await this.examRepository.findOne({
+            where: { examId: instance.exam.examId },
+          });
+          if (examWithProblem) {
+            instance.exam.problem = examWithProblem.problem;
+          }
+        }
+      }
+
       if (
         instance.status === ExamInstanceStatus.SUBMITTED ||
         instance.status === ExamInstanceStatus.GRADED
@@ -4371,6 +4799,18 @@ export class ExamsService {
         throw new NotFoundException('Exam instance not found');
       }
 
+      // For practicum exams, ensure problem field is loaded
+      if (instance.exam.examCategory === ExamCategory.PRACTICUM) {
+        if (!instance.exam.problem) {
+          const examWithProblem = await this.examRepository.findOne({
+            where: { examId: instance.exam.examId },
+          });
+          if (examWithProblem) {
+            instance.exam.problem = examWithProblem.problem;
+          }
+        }
+      }
+
       if (
         instance.status === ExamInstanceStatus.SUBMITTED ||
         instance.status === ExamInstanceStatus.GRADED
@@ -4378,7 +4818,16 @@ export class ExamsService {
         throw new BadRequestException('Exam has already been submitted');
       }
 
-      const totalQuestions = instance.exam.questions.length;
+      // Get total questions based on exam type
+      let totalQuestions = 0;
+      if (instance.exam.examCategory === ExamCategory.PRACTICUM) {
+        // Practicum exams: get count from problem.questions
+        totalQuestions =
+          instance.exam.problem?.questions?.length || 0;
+      } else {
+        // Other exam types: get count from exam.questions
+        totalQuestions = instance.exam.questions?.length || 0;
+      }
       let newQuestionIndex = instance.currentQuestionIndex;
 
       switch (navigateDto.direction) {
@@ -4973,21 +5422,86 @@ export class ExamsService {
         throw new NotFoundException('Exam instance not found');
       }
 
-      // Check if exam is graded
-      if (instance.status !== ExamInstanceStatus.GRADED) {
-        throw new BadRequestException(
-          'Exam review is only available for graded exams',
-        );
+      // For practicum exams, ensure problem field is loaded
+      const isPracticum = instance.exam.examCategory === ExamCategory.PRACTICUM;
+      if (isPracticum && !instance.exam.problem) {
+        const examWithProblem = await this.examRepository.findOne({
+          where: { examId: instance.exam.examId },
+        });
+        if (examWithProblem) {
+          instance.exam.problem = examWithProblem.problem;
+        }
       }
 
-      // Sort questions by order
-      const sortedQuestions = instance.exam.questions.sort(
-        (a, b) => a.order - b.order,
-      );
+      // Check if exam is graded (for practicum, allow submitted status too)
+      if (isPracticum) {
+        if (
+          instance.status !== ExamInstanceStatus.GRADED &&
+          instance.status !== ExamInstanceStatus.SUBMITTED
+        ) {
+          throw new BadRequestException(
+            'Exam review is only available for submitted or graded practicum exams',
+          );
+        }
+      } else {
+        if (instance.status !== ExamInstanceStatus.GRADED) {
+          throw new BadRequestException(
+            'Exam review is only available for graded exams',
+          );
+        }
+      }
 
-      // Build detailed question review
-      const reviewQuestions: ExamReviewQuestionDto[] = sortedQuestions.map(
-        (examQuestion) => {
+      let reviewQuestions: ExamReviewQuestionDto[] = [];
+      let totalQuestions = 0;
+      let maxScore = 0;
+      let correctAnswers = 0;
+      let incorrectAnswers = 0;
+      let unansweredQuestions = 0;
+
+      if (isPracticum) {
+        // Practicum exams: get questions from problem.questions
+        const problemQuestions = instance.exam.problem?.questions || [];
+        const sortedQuestions = problemQuestions.sort(
+          (a: any, b: any) => (a.order || 0) - (b.order || 0),
+        );
+
+        reviewQuestions = sortedQuestions.map((q: any) => {
+          const questionId = q.id || `question-${q.order || 0}`;
+          const userAnswerInfo = instance.answers?.[questionId];
+          const gradingInfo = instance.grading?.[questionId];
+
+          return {
+            questionId,
+            order: q.order || 0,
+            questionText: q.content || '',
+            questionType: 'text', // Practicum questions are text-based
+            options: null,
+            maxPoints: 0, // Practicum questions don't have automatic points
+            pointsEarned: gradingInfo?.points || 0,
+            userAnswer: gradingInfo?.userAnswer || userAnswerInfo?.answer || null,
+            correctAnswer: null, // No correct answer for practicum (manual grading)
+            isCorrect: gradingInfo?.isCorrect || false,
+            explanation: gradingInfo?.feedback || undefined,
+            timeSpent: gradingInfo?.timeSpent || userAnswerInfo?.timeSpent || 0,
+          };
+        });
+
+        totalQuestions = reviewQuestions.length;
+        maxScore = instance.exam.examScore || 0;
+        // For practicum, these don't apply the same way
+        correctAnswers = 0;
+        incorrectAnswers = 0;
+        unansweredQuestions = reviewQuestions.filter(
+          (q) => q.userAnswer === null || q.userAnswer === undefined,
+        ).length;
+      } else {
+        // Regular exams: get questions from exam.questions
+        const sortedQuestions = instance.exam.questions.sort(
+          (a, b) => a.order - b.order,
+        );
+
+        // Build detailed question review
+        reviewQuestions = sortedQuestions.map((examQuestion) => {
           const question = examQuestion.questionLibrary;
           const gradingInfo = instance.grading?.[question.questionId];
           const userAnswerInfo = instance.answers?.[question.questionId];
@@ -5064,18 +5578,19 @@ export class ExamsService {
         },
       );
 
-      // Calculate statistics
-      const totalQuestions = reviewQuestions.length;
-      const correctAnswers = reviewQuestions.filter((q) => q.isCorrect).length;
-      const incorrectAnswers = reviewQuestions.filter(
-        (q) =>
-          !q.isCorrect && q.userAnswer !== null && q.userAnswer !== undefined,
-      ).length;
-      const unansweredQuestions = reviewQuestions.filter(
-        (q) => q.userAnswer === null || q.userAnswer === undefined,
-      ).length;
+        // Calculate statistics for regular exams
+        totalQuestions = reviewQuestions.length;
+        correctAnswers = reviewQuestions.filter((q) => q.isCorrect).length;
+        incorrectAnswers = reviewQuestions.filter(
+          (q) =>
+            !q.isCorrect && q.userAnswer !== null && q.userAnswer !== undefined,
+        ).length;
+        unansweredQuestions = reviewQuestions.filter(
+          (q) => q.userAnswer === null || q.userAnswer === undefined,
+        ).length;
 
-      const maxScore = reviewQuestions.reduce((sum, q) => sum + q.maxPoints, 0);
+        maxScore = reviewQuestions.reduce((sum, q) => sum + q.maxPoints, 0);
+      }
 
       // Get total attempts for this exam
       const totalAttempts = await this.examInstanceRepository.count({
@@ -5086,6 +5601,10 @@ export class ExamsService {
         0,
         instance.exam.maxAttempts - totalAttempts,
       );
+
+      // For practicum exams, results are only meaningful if graded
+      const isGraded = instance.status === ExamInstanceStatus.GRADED;
+      const requiresManualGrading = isPracticum && !isGraded;
 
       return {
         instanceId: instance.instanceId,
@@ -5109,17 +5628,34 @@ export class ExamsService {
           timeSpent: instance.timeSpent || 0,
           status: instance.status,
         },
-        results: {
-          score: Number(instance.score) || 0,
-          maxScore,
-          percentage: Number(instance.percentage) || 0,
-          passed: instance.passed || false,
-          totalQuestions,
-          correctAnswers,
-          incorrectAnswers,
-          unansweredQuestions,
-          feedback: instance.feedback,
-        },
+        // For practicum exams, results structure is different
+        isPracticum,
+        requiresManualGrading,
+        results: isPracticum && !isGraded
+          ? {
+              // Practicum submitted but not graded yet
+              score: null,
+              maxScore: instance.exam.examScore || 0,
+              percentage: null,
+              passed: null,
+              totalQuestions,
+              correctAnswers: null,
+              incorrectAnswers: null,
+              unansweredQuestions,
+              feedback: 'Your submission is pending manual grading by the instructor.',
+            }
+          : {
+              // Regular exam or graded practicum
+              score: Number(instance.score) || 0,
+              maxScore: isPracticum ? (instance.exam.examScore || 0) : maxScore,
+              percentage: Number(instance.percentage) || 0,
+              passed: instance.passed || false,
+              totalQuestions,
+              correctAnswers: isPracticum ? null : correctAnswers,
+              incorrectAnswers: isPracticum ? null : incorrectAnswers,
+              unansweredQuestions,
+              feedback: instance.feedback,
+            },
         questions: reviewQuestions,
         nextActions: {
           canRetake: !instance.passed && remainingAttempts > 0,
@@ -6302,9 +6838,26 @@ export class ExamsService {
   ): Promise<ExamAttemptsSummaryDto> {
     try {
       // Step 1: Verify exam exists
-      const exam = await this.examRepository.findOne({
+      // First try to find as examId, if not found, try as instanceId
+      let exam = await this.examRepository.findOne({
         where: { examId },
       });
+
+      // If not found as examId, check if it's an instanceId
+      if (!exam) {
+        const instance = await this.examInstanceRepository.findOne({
+          where: { instanceId: examId, userId },
+          relations: ['exam'],
+        });
+
+        if (instance && instance.exam) {
+          exam = instance.exam;
+          examId = instance.exam.examId; // Update examId to the actual exam ID
+          this.logger.log(
+            `Found exam via instanceId: ${examId} (original ID was instanceId)`,
+          );
+        }
+      }
 
       if (!exam) {
         throw new NotFoundException(`Exam with ID ${examId} not found`);
@@ -6367,9 +6920,32 @@ export class ExamsService {
     userId: string,
   ): Promise<ExamAttempt[]> {
     try {
+      // First try to find as examId, if not found, try as instanceId
+      let actualExamId = examId;
+      const exam = await this.examRepository.findOne({
+        where: { examId },
+      });
+
+      // If not found as examId, check if it's an instanceId
+      if (!exam) {
+        const instance = await this.examInstanceRepository.findOne({
+          where: { instanceId: examId, userId },
+          relations: ['exam'],
+        });
+
+        if (instance && instance.exam) {
+          actualExamId = instance.exam.examId;
+          this.logger.log(
+            `Found exam via instanceId: ${actualExamId} (original ID was instanceId)`,
+          );
+        } else {
+          throw new NotFoundException(`Exam with ID ${examId} not found`);
+        }
+      }
+
       const attempts = await this.examAttemptRepository.find({
         where: {
-          examId,
+          examId: actualExamId,
           userId,
         },
         order: {

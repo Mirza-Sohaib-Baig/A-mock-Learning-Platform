@@ -59,7 +59,7 @@ import {
   EmploymentHistoryDto,
   ExamResultDto,
 } from '../dto/account-data-export.dto';
-import * as puppeteer from 'puppeteer';
+import puppeteer from 'puppeteer';
 
 @Injectable()
 export class ProfileService {
