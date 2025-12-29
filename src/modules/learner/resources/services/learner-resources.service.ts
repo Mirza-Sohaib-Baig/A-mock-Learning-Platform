@@ -285,7 +285,7 @@ export class LearnerResourcesService {
         );
       }
     } else if (!fileKey.startsWith('resources/')) {
-      // If it's a relative path that doesn't start with 'resources/', 
+      // If it's a relative path that doesn't start with 'resources/',
       // try to construct it from resource.fileKey or use the resourceId
       if (resource.fileKey) {
         // Extract directory from resource.fileKey and append the filename

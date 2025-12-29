@@ -226,7 +226,8 @@ export class ScormReportingController {
   })
   @ApiResponse({
     status: HttpStatus.FORBIDDEN,
-    description: 'Insufficient permissions - dashboard.instructor.view permission required',
+    description:
+      'Insufficient permissions - dashboard.instructor.view permission required',
   })
   async getInstructorDashboard(
     @Req() req: AuthenticatedRequest,

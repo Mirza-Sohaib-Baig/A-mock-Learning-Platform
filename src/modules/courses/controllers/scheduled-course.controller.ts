@@ -21,7 +21,10 @@ import {
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
-import { EVENT_PERMISSIONS, SYSTEM_PERMISSIONS } from '../../../common/constants/permissions.constants';
+import {
+  EVENT_PERMISSIONS,
+  SYSTEM_PERMISSIONS,
+} from '../../../common/constants/permissions.constants';
 import { ScheduledCourseService } from '../services/scheduled-course.service';
 import { CreateScheduledCourseDto } from '../dto/create-scheduled-course.dto';
 import { ScheduledCourseResponseDto } from '../dto/scheduled-course-response.dto';
@@ -37,7 +40,10 @@ export class ScheduledCourseController {
 
   @Post()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(EVENT_PERMISSIONS.EVENT_CREATE, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(
+    EVENT_PERMISSIONS.EVENT_CREATE,
+    SYSTEM_PERMISSIONS.SUPERADMIN,
+  )
   @ApiOperation({ summary: 'Create a new scheduled instructor-led course' })
   @ApiResponse({
     status: 201,
@@ -59,7 +65,10 @@ export class ScheduledCourseController {
 
   @Get(':scheduledCourseId')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(EVENT_PERMISSIONS.EVENT_VIEW, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(
+    EVENT_PERMISSIONS.EVENT_VIEW,
+    SYSTEM_PERMISSIONS.SUPERADMIN,
+  )
   @ApiOperation({ summary: 'Get a scheduled course by ID' })
   @ApiParam({ name: 'scheduledCourseId', description: 'Scheduled course ID' })
   @ApiResponse({
@@ -76,7 +85,11 @@ export class ScheduledCourseController {
 
   @Get('instructor/:instructorId')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(EVENT_PERMISSIONS.EVENT_VIEW, EVENT_PERMISSIONS.EVENT_LIST, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(
+    EVENT_PERMISSIONS.EVENT_VIEW,
+    EVENT_PERMISSIONS.EVENT_LIST,
+    SYSTEM_PERMISSIONS.SUPERADMIN,
+  )
   @ApiOperation({ summary: 'Get scheduled courses by instructor ID' })
   @ApiParam({ name: 'instructorId', description: 'Instructor user ID' })
   @ApiResponse({
@@ -94,7 +107,11 @@ export class ScheduledCourseController {
 
   @Get('course/:courseId')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(EVENT_PERMISSIONS.EVENT_VIEW, EVENT_PERMISSIONS.EVENT_LIST, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(
+    EVENT_PERMISSIONS.EVENT_VIEW,
+    EVENT_PERMISSIONS.EVENT_LIST,
+    SYSTEM_PERMISSIONS.SUPERADMIN,
+  )
   @ApiOperation({ summary: 'Get scheduled courses by course ID' })
   @ApiParam({ name: 'courseId', description: 'Course ID' })
   @ApiResponse({
@@ -110,7 +127,10 @@ export class ScheduledCourseController {
 
   @Put(':scheduledCourseId')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(EVENT_PERMISSIONS.EVENT_EDIT, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(
+    EVENT_PERMISSIONS.EVENT_EDIT,
+    SYSTEM_PERMISSIONS.SUPERADMIN,
+  )
   @ApiOperation({ summary: 'Update a scheduled course' })
   @ApiParam({ name: 'scheduledCourseId', description: 'Scheduled course ID' })
   @ApiResponse({
@@ -132,7 +152,10 @@ export class ScheduledCourseController {
 
   @Delete(':scheduledCourseId')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(EVENT_PERMISSIONS.EVENT_DELETE, SYSTEM_PERMISSIONS.SUPERADMIN)
+  @RequirePermissions(
+    EVENT_PERMISSIONS.EVENT_DELETE,
+    SYSTEM_PERMISSIONS.SUPERADMIN,
+  )
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a scheduled course' })
   @ApiParam({ name: 'scheduledCourseId', description: 'Scheduled course ID' })

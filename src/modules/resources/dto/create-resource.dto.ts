@@ -79,4 +79,13 @@ export class CreateResourceDto {
   @IsOptional()
   @IsString()
   bucketUrl?: string;
+
+  @ApiProperty({
+    description: 'Organization ID (required for super admin, auto-assigned for regular users)',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: false,
+  })
+  @IsOptionalUUID()
+  @IsOptional()
+  organizationId?: string;
 }

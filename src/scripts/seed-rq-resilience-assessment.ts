@@ -128,29 +128,29 @@ async function seedRQResilienceAssessment() {
     const questionRepository =
       AppDataSource.getRepository(RQAssessmentQuestion);
 
-    console.log('🚀 Starting RQ Resilience Assessment seeding...');
+    console.log('🚀 Starting RRI Resilience Assessment seeding...');
 
     // Check if assessment already exists
     const existingAssessment = await assessmentRepository.findOne({
-      where: { title: 'RQ Resilience Assessment' },
+      where: { title: 'RRI Resilience Assessment' },
     });
 
     if (existingAssessment) {
-      console.log('ℹ️  RQ Resilience Assessment already exists. Skipping...');
+      console.log('ℹ️  RRI Resilience Assessment already exists. Skipping...');
       await AppDataSource.destroy();
       return;
     }
 
     // Step 1: Create the assessment
-    console.log('📋 Creating RQ Resilience Assessment...');
+    console.log('📋 Creating RRI Resilience Assessment...');
     const assessment = assessmentRepository.create({
-      title: 'RQ Resilience Assessment',
+      title: 'RRI Resilience Assessment',
       description:
         'A comprehensive assessment of your resilience across 8 key domains. Rate each statement from 1 (Strongly Disagree) to 10 (Strongly Agree), with 5 being Neutral.',
       instructions:
         'Please read each statement carefully and rate how well it describes you or your experience. Use the scale from 1 (Strongly Disagree) to 10 (Strongly Agree), with 5 being Neutral. Be honest and thoughtful in your responses.',
       overview:
-        'The RQ (Resilience Quotient) model describes 8 key domains of resilience that contribute to personal and professional success. This assessment helps you understand your strengths and areas for growth across these domains: Voice & Contribution, Clarity & Expectations, Trust & Accountability, Support & Belonging, Emotional Regulation, Problem-Solving & Initiative, Adaptability & Support, and Growth Mindset & Learning.',
+        'The RRI (Resilience Readiness Index) model describes 8 key domains of resilience that contribute to personal and professional success. This assessment helps you understand your strengths and areas for growth across these domains: Voice & Contribution, Clarity & Expectations, Trust & Accountability, Support & Belonging, Emotional Regulation, Problem-Solving & Initiative, Adaptability & Support, and Growth Mindset & Learning.',
       status: RQAssessmentStatus.PUBLISHED,
       isActive: true,
       publishedAt: new Date(),
@@ -227,7 +227,7 @@ async function seedRQResilienceAssessment() {
       );
     }
 
-    console.log('✅ RQ Resilience Assessment seeded successfully!');
+    console.log('✅ RRI Resilience Assessment seeded successfully!');
     console.log(`📊 Summary:`);
     console.log(`   - Assessment: ${savedAssessment.title}`);
     console.log(`   - Sections: ${sectionOrder.length}`);

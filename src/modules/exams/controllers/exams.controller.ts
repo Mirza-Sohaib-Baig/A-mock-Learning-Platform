@@ -24,11 +24,14 @@ import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
 import { EXAM_PERMISSIONS, COURSE_PERMISSIONS, USER_PERMISSIONS } from '../../../common/constants/permissions.constants';
+import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 import { ExamsService } from '../services/exams.service';
 import { CreateExamDto } from '../dto/create-exam.dto';
 import { UpdateExamDto } from '../dto/update-exam.dto';
 import { CreateQuestionDto } from '../dto/create-question.dto';
 import { CreateRubricDto } from '../dto/create-rubric.dto';
+import { UpdatePracticumProblemDto } from '../dto/update-practicum-problem.dto';
+import { UpdatePracticumRubricDto } from '../dto/update-practicum-rubric.dto';
 import { PublishExamDto } from '../dto/publish-exam.dto';
 import { Exam, ExamCategory, ExamSubtype } from '../entities/exam.entity';
 import { ExamQuestion } from '../entities/exam-question.entity';
@@ -204,6 +207,17 @@ export class ExamsController {
     @Body() createExamDto: CreateExamDto,
     @Request() req,
   ): Promise<Exam> {
+    // Check if user is super admin using permission-based detection
+    const isSuperAdmin = TenantFilterUtils.isSuperadmin(req.user);
+
+    // Handle organizationId based on user type
+    if (!isSuperAdmin) {
+      // Regular users: Ignore any organizationId in DTO (security: prevent org spoofing)
+      // Organization will be auto-assigned from course in service
+      createExamDto.organizationId = undefined;
+    }
+    // Super admin: Accept organizationId from request body (from dropdown selection)
+
     // Ensure exam category is proctored
     // createExamDto.examCategory = ExamCategory.PROCTORED;
     return this.examsService.create(createExamDto, req.user.userId);
@@ -362,6 +376,17 @@ export class ExamsController {
     @Body() createExamDto: CreateExamDto,
     @Request() req,
   ): Promise<Exam> {
+    // Check if user is super admin using permission-based detection
+    const isSuperAdmin = TenantFilterUtils.isSuperadmin(req.user);
+
+    // Handle organizationId based on user type
+    if (!isSuperAdmin) {
+      // Regular users: Ignore any organizationId in DTO (security: prevent org spoofing)
+      // Organization will be auto-assigned from course in service
+      createExamDto.organizationId = undefined;
+    }
+    // Super admin: Accept organizationId from request body (from dropdown selection)
+
     // Ensure exam category is practicum
     createExamDto.examCategory = ExamCategory.PRACTICUM;
     return this.examsService.create(
@@ -421,15 +446,15 @@ export class ExamsController {
   @UseGuards(JwtAuthGuard, PermissionsGuard) // Temporarily removed for testing
   @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT) // Temporarily removed for testing
   @ApiOperation({
-    summary: 'Update practicum problem definition (Tab 2)',
+    summary: 'Update practicum assessment questions (Tab 2)',
     description:
-      'Update the programming problem definition for practicum exams',
+      'Update the assessment questions for practicum exams. Supports multiple questions with rich text content.',
   })
-  @ApiResponse({ status: 200, description: 'Problem updated successfully' })
+  @ApiResponse({ status: 200, description: 'Assessment questions updated successfully' })
   @ApiResponse({ status: 404, description: 'Exam not found' })
   async updatePracticumProblem(
     @Param('examId') examId: string,
-    @Body() problemData: any,
+    @Body() problemData: UpdatePracticumProblemDto,
   ): Promise<any> {
     return this.examsService.updatePracticumProblem(examId, problemData);
   }
@@ -438,14 +463,14 @@ export class ExamsController {
   @UseGuards(JwtAuthGuard, PermissionsGuard) // Temporarily removed for testing
   @RequirePermissions(EXAM_PERMISSIONS.EXAM_CREATE, EXAM_PERMISSIONS.EXAM_EDIT) // Temporarily removed for testing
   @ApiOperation({
-    summary: 'Update practicum rubric (Tab 3)',
-    description: 'Update the grading rubric for practicum exams',
+    summary: 'Update practicum rubric criteria (Tab 3)',
+    description: 'Update the grading rubric criteria for practicum exams. Supports multiple criteria with rich text content.',
   })
-  @ApiResponse({ status: 200, description: 'Rubric updated successfully' })
+  @ApiResponse({ status: 200, description: 'Rubric criteria updated successfully' })
   @ApiResponse({ status: 404, description: 'Exam not found' })
   async updatePracticumRubric(
     @Param('examId') examId: string,
-    @Body() rubricData: any,
+    @Body() rubricData: UpdatePracticumRubricDto,
   ): Promise<any> {
     return this.examsService.updatePracticumRubric(examId, rubricData);
   }
@@ -661,9 +686,11 @@ export class ExamsController {
         examSubtype: examSubtype as any,
         courseId,
         hasValidTimeslots,
-        instructorId: req.user.permissions?.includes('course.edit') || req.user.permissions?.includes('course.create')
-          ? req.user.userId
-          : undefined,
+        instructorId:
+          req.user.permissions?.includes('course.edit') ||
+          req.user.permissions?.includes('course.create')
+            ? req.user.userId
+            : undefined,
       },
       req.user,
     );
@@ -2210,7 +2237,11 @@ export class ExamsController {
 
   @Get(':examId/attempts/me/list')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW, EXAM_PERMISSIONS.EXAM_TAKE, EXAM_PERMISSIONS.EXAM_GRADE)
+  @RequirePermissions(
+    EXAM_PERMISSIONS.EXAM_VIEW,
+    EXAM_PERMISSIONS.EXAM_TAKE,
+    EXAM_PERMISSIONS.EXAM_GRADE,
+  )
   @ApiOperation({
     summary: 'Get all user attempts for an exam',
     description:

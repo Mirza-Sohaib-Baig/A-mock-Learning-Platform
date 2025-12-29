@@ -1,68 +1,54 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  IsArray,
+  ValidateNested,
   IsString,
-  IsNotEmpty,
-  IsObject,
-  IsNumber,
   IsOptional,
-  Min,
-  Max,
+  IsNotEmpty,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 
-export class UpdatePracticumRubricDto {
+export class RubricCriterionDto {
   @ApiProperty({
-    description: 'Rubric title',
-    example: 'Code Quality and Functionality Rubric',
-  })
-  @IsString()
-  @IsNotEmpty()
-  title: string;
-
-  @ApiProperty({
-    description: 'Rubric criteria with points',
-    example: {
-      functionality: {
-        maxPoints: 40,
-        criteria: 'Code works correctly and handles edge cases',
-      },
-      codeQuality: {
-        maxPoints: 30,
-        criteria: 'Clean, readable, and well-structured code',
-      },
-      documentation: {
-        maxPoints: 20,
-        criteria: 'Clear comments and documentation',
-      },
-      efficiency: {
-        maxPoints: 10,
-        criteria: 'Optimal algorithm and performance',
-      },
-    },
-  })
-  @IsObject()
-  criteria: Record<
-    string,
-    {
-      maxPoints: number;
-      criteria: string;
-    }
-  >;
-
-  @ApiProperty({
-    description: 'Total points for the rubric',
-    example: 100,
-    minimum: 1,
-  })
-  @IsNumber()
-  @Min(1)
-  totalPoints: number;
-
-  @ApiProperty({
-    description: 'Grading instructions',
-    example: 'Grade each criterion independently and sum the points',
+    description: 'Criterion ID (optional, for updates)',
+    example: 'uuid',
     required: false,
   })
   @IsString()
   @IsOptional()
-  instructions?: string;
+  id?: string;
+
+  @ApiProperty({
+    description: 'Criterion content (rich text)',
+    example: 'I often think about how to make apps or websites easier to use?',
+  })
+  @IsString()
+  @IsNotEmpty()
+  content: string;
+
+  @ApiProperty({
+    description: 'Criterion order (for sorting)',
+    example: 1,
+    required: false,
+  })
+  @IsOptional()
+  order?: number;
+}
+
+export class UpdatePracticumRubricDto {
+  @ApiProperty({
+    description: 'List of rubric criteria',
+    type: [RubricCriterionDto],
+    example: [
+      {
+        id: 'uuid-1',
+        content: 'I often think about how to make apps or websites easier to use?',
+        order: 1,
+      },
+    ],
+  })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => RubricCriterionDto)
+  criteria: RubricCriterionDto[];
 }

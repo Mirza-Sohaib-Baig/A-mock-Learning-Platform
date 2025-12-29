@@ -234,42 +234,27 @@ export class CoursesService {
       const userId = user.userId;
 
       if (!isSuperadmin) {
-        // Check if user is a learner - learners can view all courses
-        const isLearner = TenantFilterUtils.isLearner(user);
-        if (isLearner) {
-          // Learners can access any course
-          // Continue to return the course with enrolled students
-        } else {
-          // For non-learners (admins, instructors, etc.), check organization access
-          let hasAccess = false;
+        // All non-superadmin users (including learners) should check organization access
+        let hasAccess = false;
 
-          // Check if user is the creator or instructor of the course
-          if (
+        // Check organization-based access if course has an organization
+        if (course.organizationId) {
+          hasAccess = TenantFilterUtils.canAccessOrganizationData(
+            user,
+            course.organizationId,
+          );
+        }
+
+        // If user has no organization access, check if user is the creator or instructor of the course
+        // This allows creators/instructors to access their own courses even if org doesn't match
+        if (!hasAccess) {
+          hasAccess =
             course.createdBy === userId ||
-            course.instructor?.userId === userId
-          ) {
-            hasAccess = true;
-          }
+            course.instructor?.userId === userId;
+        }
 
-          // Check organization-based access if course has an organization
-          if (!hasAccess && course.organizationId) {
-            hasAccess = TenantFilterUtils.canAccessOrganizationData(
-              user,
-              course.organizationId,
-            );
-          }
-
-          // If user has no organization access and course has no organization,
-          // check if user is creator/instructor
-          if (!hasAccess && !course.organizationId) {
-            hasAccess =
-              course.createdBy === userId ||
-              course.instructor?.userId === userId;
-          }
-
-          if (!hasAccess) {
-            throw new NotFoundException('Course not found');
-          }
+        if (!hasAccess) {
+          throw new NotFoundException('Course not found');
         }
       }
     }
@@ -581,7 +566,9 @@ export class CoursesService {
       const fileExists = await this.spacesService.fileExists(bucketName, key);
       if (!fileExists) {
         this.logger.error(`Video file not found at key: ${key}`);
-        throw new Error(`Video file not found. Please ensure the file was uploaded successfully.`);
+        throw new Error(
+          `Video file not found. Please ensure the file was uploaded successfully.`,
+        );
       }
 
       // Generate presigned GET URL for MUX to pull from Spaces
@@ -602,9 +589,12 @@ export class CoursesService {
 
         // Try HEAD first (more efficient)
         testResponse = await fetch(signedUrl, { method: 'HEAD' });
-        
+
         // If HEAD returns 403/405 (Method Not Allowed), fall back to GET with Range header
-        if (!testResponse.ok && (testResponse.status === 403 || testResponse.status === 405)) {
+        if (
+          !testResponse.ok &&
+          (testResponse.status === 403 || testResponse.status === 405)
+        ) {
           this.logger.log(
             `HEAD request not supported (${testResponse.status}), trying GET with Range header...`,
           );
@@ -613,7 +603,8 @@ export class CoursesService {
             headers: { Range: 'bytes=0-1023' }, // Fetch first 1KB only
           });
           contentType = testResponse.headers.get('content-type');
-          contentLength = testResponse.headers.get('content-length') ||
+          contentLength =
+            testResponse.headers.get('content-length') ||
             testResponse.headers.get('content-range')?.split('/')[1] ||
             null;
         } else {

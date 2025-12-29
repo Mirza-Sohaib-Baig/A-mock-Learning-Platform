@@ -20,7 +20,11 @@ import {
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
-import { QUESTION_PERMISSIONS, EXAM_PERMISSIONS, COURSE_PERMISSIONS } from '../../common/constants/permissions.constants';
+import {
+  QUESTION_PERMISSIONS,
+  EXAM_PERMISSIONS,
+  COURSE_PERMISSIONS,
+} from '../../common/constants/permissions.constants';
 import { QuestionLibraryService } from './question-library.service';
 import { CreateQuestionLibraryDto } from './dto/create-question-library.dto';
 import { UpdateQuestionLibraryDto } from './dto/update-question-library.dto';
@@ -43,7 +47,10 @@ export class QuestionLibraryController {
   ) {}
 
   @Post()
-  @RequirePermissions(QUESTION_PERMISSIONS.QUESTION_CREATE, QUESTION_PERMISSIONS.QUESTION_EDIT)
+  @RequirePermissions(
+    QUESTION_PERMISSIONS.QUESTION_CREATE,
+    QUESTION_PERMISSIONS.QUESTION_EDIT,
+  )
   @ApiOperation({
     summary: 'Create a new question in the library',
     description: 'Add a new question to the question library',
@@ -157,7 +164,10 @@ export class QuestionLibraryController {
   }
 
   @Patch(':id')
-  @RequirePermissions(QUESTION_PERMISSIONS.QUESTION_CREATE, QUESTION_PERMISSIONS.QUESTION_EDIT)
+  @RequirePermissions(
+    QUESTION_PERMISSIONS.QUESTION_CREATE,
+    QUESTION_PERMISSIONS.QUESTION_EDIT,
+  )
   @ApiOperation({
     summary: 'Update a question in the library',
     description: 'Update an existing question in the library',
@@ -176,7 +186,10 @@ export class QuestionLibraryController {
   }
 
   @Delete(':id')
-  @RequirePermissions(QUESTION_PERMISSIONS.QUESTION_CREATE, QUESTION_PERMISSIONS.QUESTION_EDIT)
+  @RequirePermissions(
+    QUESTION_PERMISSIONS.QUESTION_CREATE,
+    QUESTION_PERMISSIONS.QUESTION_EDIT,
+  )
   @ApiOperation({
     summary: 'Delete a question from the library',
     description:
@@ -193,7 +206,10 @@ export class QuestionLibraryController {
   }
 
   @Post('duplicate/:id')
-  @RequirePermissions(QUESTION_PERMISSIONS.QUESTION_CREATE, QUESTION_PERMISSIONS.QUESTION_EDIT)
+  @RequirePermissions(
+    QUESTION_PERMISSIONS.QUESTION_CREATE,
+    QUESTION_PERMISSIONS.QUESTION_EDIT,
+  )
   @ApiOperation({
     summary: 'Duplicate a question in the library',
     description: 'Create a copy of an existing question in the library',
@@ -212,7 +228,11 @@ export class QuestionLibraryController {
   }
 
   @Post('exams/:examId/add-questions')
-  @RequirePermissions(QUESTION_PERMISSIONS.QUESTION_VIEW, EXAM_PERMISSIONS.EXAM_CREATE, COURSE_PERMISSIONS.ASSESSMENT_CREATE)
+  @RequirePermissions(
+    QUESTION_PERMISSIONS.QUESTION_VIEW,
+    EXAM_PERMISSIONS.EXAM_CREATE,
+    COURSE_PERMISSIONS.ASSESSMENT_CREATE,
+  )
   @ApiOperation({
     summary: 'Add questions from library to an exam',
     description: 'Add multiple questions from the library to a specific exam',

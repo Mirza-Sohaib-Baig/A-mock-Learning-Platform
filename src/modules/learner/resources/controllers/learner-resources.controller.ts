@@ -27,13 +27,20 @@ import { CreateResourceInteractionDto } from '../dto/resource-interaction.dto';
 import { JwtAuthGuard } from '../../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../../../common/decorators/permissions.decorator';
-import { RESOURCE_PERMISSIONS, COURSE_PERMISSIONS, USER_PERMISSIONS } from '../../../../common/constants/permissions.constants';
+import {
+  RESOURCE_PERMISSIONS,
+  COURSE_PERMISSIONS,
+  USER_PERMISSIONS,
+} from '../../../../common/constants/permissions.constants';
 
 @ApiTags('Learner Resources')
 @ApiBearerAuth()
 @Controller('learner/resources')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
-@RequirePermissions(RESOURCE_PERMISSIONS.RESOURCE_VIEW, COURSE_PERMISSIONS.RESOURCE_VIEW)
+@RequirePermissions(
+  RESOURCE_PERMISSIONS.RESOURCE_VIEW,
+  COURSE_PERMISSIONS.RESOURCE_VIEW,
+)
 export class LearnerResourcesController {
   constructor(
     private readonly learnerResourcesService: LearnerResourcesService,

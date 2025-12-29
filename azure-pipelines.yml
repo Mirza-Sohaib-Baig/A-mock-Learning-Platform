@@ -1,0 +1,102 @@
+trigger:
+  branches:
+    include:
+    - develop
+    
+variables:
+- group: stellar-env-grp
+- name: node_version
+  value: '22.x'
+- name: app_name
+  value: 'stellar-dev-backend-app-service'
+- name: service_connection
+  value: 'azure-backend-servconn'
+stages:
+- stage: __default
+  jobs:
+  - job: Job
+    pool:
+      name: 'Default'
+      demands:
+      - npm
+      - node.js
+    steps:
+    - task: NodeTool@0
+      inputs:
+        versionSpec: '$(node_version)'
+      displayName: 'Use Node.js $(node_version)'
+    - task: CmdLine@2
+      displayName: 'Install dependencies and build Nest.js app'
+      inputs:
+        script: |
+          npm ci
+          npm run build
+          
+    - task: CmdLine@2
+      displayName: "Running Database Migration Script"
+      inputs:
+        script: |
+          # echo "Running DB migrations..."
+          # npm run migration:run
+    # - task: CmdLine@2   
+    #   displayName: "Running Database Seeders Script"
+    #   inputs:
+    #     script: |
+    #       echo "Running DB seeders script..."
+    #       npm run seed:roles
+    #       npm run seed:superadmin
+    #       npm run seed:system
+    #       npm run seed:rq-assessment
+
+    - task: CmdLine@2
+      displayName: 'Generating .env files for staging/dev environment '
+      inputs:
+        script: |
+          echo "Generating .env file for staging/dev..."
+          echo "BREVO_FROM_EMAIL=$(BREVO_FROM_EMAIL)" >> .env
+          echo "BREVO_HOST=$(BREVO_HOST)" >> .env
+          echo "BREVO_PASSWORD=$(BREVO_PASSWORD)" >> .env
+          echo "BREVO_PORT=$(BREVO_PORT)" >> .env
+          echo "BREVO_USERNAME=$(BREVO_USERNAME)" >> .env
+          echo "DB_HOST=$(DB_HOST)" >> .env
+          echo "DB_NAME=$(DB_NAME)" >> .env
+          echo "DB_PASSWORD=$(DB_PASSWORD)" >> .env
+          echo "DB_PORT=$(DB_PORT)" >> .env
+          echo "DB_USER=$(DB_USER)" >> .env
+          echo "EMAIL_PROVIDER=$(EMAIL_PROVIDER)" >> .env
+          echo "JWT_SECRET=$(JWT_SECRET)" >> .env
+          echo "MUX_TOKEN_ID=$(MUX_TOKEN_ID)" >> .env
+          echo "MUX_TOKEN_SECRET=$(MUX_TOKEN_SECRET)" >> .env
+          echo "OPENAI_API_KEY=$(OPENAI_API_KEY)" >> .env
+          echo "OPENAI_MAX_TOKENS=$(OPENAI_MAX_TOKENS)" >> .env
+          echo "OPENAI_MODEL=$(OPENAI_MODEL)" >> .env
+          echo "OPENAI_TEMPERATURE=$(OPENAI_TEMPERATURE)" >> .env
+          echo "SENDGRID_API_KEY=$(SENDGRID_API_KEY)" >> .env
+          echo "SENDGRID_FROM_EMAIL=$(SENDGRID_FROM_EMAIL)" >> .env
+          echo "SPACES_ACCESS_KEY_ID=$(SPACES_ACCESS_KEY_ID)" >> .env
+          echo "SPACES_BUCKET_COURSE_IMG=$(SPACES_BUCKET_COURSE_IMG)" >> .env
+          echo "SPACES_ENDPOINT=$(SPACES_ENDPOINT)" >> .env
+          echo "SPACES_SECRET_ACCESS_KEY=$(SPACES_SECRET_ACCESS_KEY)" >> .env
+          echo "ZOOM_ACCOUNT_ID=$(ZOOM_ACCOUNT_ID)" >> .env
+          echo "ZOOM_CLIENT_ID=$(ZOOM_CLIENT_ID)" >> .env
+          echo "ZOOM_CLIENT_SECRET=$(ZOOM_CLIENT_SECRET)" >> .env
+          echo "MICROSOFT_TENANT_ID=$(MICROSOFT_TENANT_ID)" >> .env
+          echo "MICROSOFT_CLIENT_ID=$(MICROSOFT_CLIENT_ID)" >> .env
+          echo "MICROSOFT_CLIENT_SECRET=$(MICROSOFT_CLIENT_SECRET)" >> .env
+          echo "MICROSOFT_ORGANIZER_EMAIL=$(MICROSOFT_ORGANIZER_EMAIL)" >> .env
+          echo "EVENTS_BUCKET_NAME=$(EVENTS_BUCKET_NAME)" >> .env
+    - task: ArchiveFiles@2
+      inputs:
+        rootFolderOrFile: '$(System.DefaultWorkingDirectory)'
+        includeRootFolder: false
+        archiveType: 'zip'
+        archiveFile: '$(Build.ArtifactStagingDirectory)/build.zip'
+        replaceExistingArchive: true
+      displayName: 'Archive build files'
+
+    - task: AzureWebApp@1
+      inputs:
+        azureSubscription: '$(service_connection)'
+        appName: '$(app_name)'
+        package: '$(Build.ArtifactStagingDirectory)/build.zip'
+      displayName: 'Deploy Backend app to Azure Web App'

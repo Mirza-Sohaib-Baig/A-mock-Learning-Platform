@@ -39,6 +39,13 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
+    // Check if user is active (status === 1 means active, 0 means inactive)
+    if (user.status !== 1) {
+      throw new UnauthorizedException(
+        'Your account is inactive. Please contact your administrator.',
+      );
+    }
+
     // Check password
     const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
@@ -108,6 +115,13 @@ export class AuthService {
         // Add any other required fields here
       });
       // Note: User profile will be automatically created by UsersService.create()
+    }
+
+    // Check if user is active (status === 1 means active, 0 means inactive)
+    if (user.status !== 1) {
+      throw new UnauthorizedException(
+        'Your account is inactive. Please contact your administrator.',
+      );
     }
 
     // Update user's last active timestamp

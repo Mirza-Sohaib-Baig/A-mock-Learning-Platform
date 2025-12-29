@@ -198,8 +198,18 @@ async function seedAdmin() {
         function: 'Assessments',
         action: 'Create',
       },
-      { name: 'assessment.view', module: 'Assessment', function: 'Assessments', action: 'View' },
-      { name: 'assessment.edit', module: 'Assessment', function: 'Assessments', action: 'Edit' },
+      {
+        name: 'assessment.view',
+        module: 'Assessment',
+        function: 'Assessments',
+        action: 'View',
+      },
+      {
+        name: 'assessment.edit',
+        module: 'Assessment',
+        function: 'Assessments',
+        action: 'Edit',
+      },
       {
         name: 'assessment.delete',
         module: 'Assessment',

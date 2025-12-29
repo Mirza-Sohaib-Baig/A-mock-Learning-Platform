@@ -88,7 +88,10 @@ export class AssignmentsController {
     status: HttpStatus.UNAUTHORIZED,
     description: 'User not authenticated',
   })
-  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT)
+  @RequirePermissions(
+    ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
+    ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT,
+  )
   async submitAssignment(
     @Param('courseId') courseId: string,
     @Param('assignmentPath') assignmentPath: string,
@@ -140,7 +143,10 @@ export class AssignmentsController {
     status: HttpStatus.NOT_FOUND,
     description: 'Assignment not found',
   })
-  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT)
+  @RequirePermissions(
+    ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
+    ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT,
+  )
   async getAssignment(
     @Param('courseId') courseId: string,
     @Param('assignmentPath') assignmentPath: string,
@@ -184,7 +190,10 @@ export class AssignmentsController {
     status: HttpStatus.UNAUTHORIZED,
     description: 'User not authenticated',
   })
-  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW, ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT)
+  @RequirePermissions(
+    ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
+    ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT,
+  )
   async getUserSubmissions(
     @Param('courseId') courseId: string,
     @Param('assignmentPath') assignmentPath: string,
