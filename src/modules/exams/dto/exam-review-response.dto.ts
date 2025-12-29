@@ -153,7 +153,21 @@ export class ExamReviewResponseDto {
   };
 
   @ApiProperty({
-    description: 'Overall exam results',
+    description: 'Whether this is a practicum exam',
+    example: false,
+    required: false,
+  })
+  isPracticum?: boolean;
+
+  @ApiProperty({
+    description: 'Whether this exam requires manual grading (practicum exams)',
+    example: false,
+    required: false,
+  })
+  requiresManualGrading?: boolean;
+
+  @ApiProperty({
+    description: 'Overall exam results (null values for practicum exams pending grading)',
     example: {
       score: 85,
       maxScore: 100,
@@ -167,15 +181,15 @@ export class ExamReviewResponseDto {
     },
   })
   results: {
-    score: number;
+    score: number | null;
     maxScore: number;
-    percentage: number;
-    passed: boolean;
+    percentage: number | null;
+    passed: boolean | null;
     totalQuestions: number;
-    correctAnswers: number;
-    incorrectAnswers: number;
+    correctAnswers: number | null;
+    incorrectAnswers: number | null;
     unansweredQuestions: number;
-    feedback?: string;
+    feedback?: string | null;
   };
 
   @ApiProperty({

@@ -3581,8 +3581,93 @@ export class ExamsService {
 
       const now = new Date();
 
+      // Check which exams have been completed by the user
+      const examIds = bookings.map((b) => b.exam.examId);
+      
+      // Check ExamInstance for completed exams
+      const completedInstances = await this.examInstanceRepository.find({
+        where: {
+          examId: In(examIds),
+          userId,
+          status: In([
+            ExamInstanceStatus.SUBMITTED,
+            ExamInstanceStatus.GRADED,
+          ]),
+        },
+        select: ['examId', 'status'],
+      });
+
+      // Check ExamAttempt for completed exams (newer flow)
+      const completedAttempts = await this.examAttemptRepository.find({
+        where: {
+          examId: In(examIds),
+          userId,
+          status: In([
+            ExamAttemptStatus.COMPLETED,
+            ExamAttemptStatus.GRADED,
+          ]),
+        },
+        select: ['examId', 'status'],
+      });
+
+      // Create a map of examId -> completion status
+      const completedExamsMap = new Map<string, boolean>();
+      completedInstances.forEach((instance) => {
+        completedExamsMap.set(instance.examId, true);
+      });
+      completedAttempts.forEach((attempt) => {
+        completedExamsMap.set(attempt.examId, true);
+      });
+
+      // Check attempt counts from both ExamInstance and ExamAttempt
+      const instanceAttemptCounts = await this.examInstanceRepository
+        .createQueryBuilder('instance')
+        .select('instance.examId', 'examId')
+        .addSelect('COUNT(*)', 'attemptCount')
+        .where('instance.examId IN (:...examIds)', { examIds })
+        .andWhere('instance.userId = :userId', { userId })
+        .groupBy('instance.examId')
+        .getRawMany();
+
+      const attemptAttemptCounts = await this.examAttemptRepository
+        .createQueryBuilder('attempt')
+        .select('attempt.examId', 'examId')
+        .addSelect('COUNT(*)', 'attemptCount')
+        .where('attempt.examId IN (:...examIds)', { examIds })
+        .andWhere('attempt.userId = :userId', { userId })
+        .groupBy('attempt.examId')
+        .getRawMany();
+
+      // Combine attempt counts from both sources
+      const maxAttemptsMap = new Map<string, number>();
+      instanceAttemptCounts.forEach((row) => {
+        const current = maxAttemptsMap.get(row.examId) || 0;
+        maxAttemptsMap.set(row.examId, current + parseInt(row.attemptCount, 10));
+      });
+      attemptAttemptCounts.forEach((row) => {
+        const current = maxAttemptsMap.get(row.examId) || 0;
+        maxAttemptsMap.set(row.examId, current + parseInt(row.attemptCount, 10));
+      });
+
+      // Filter out bookings where exam has been completed or max attempts reached
+      const filteredBookings = bookings.filter((booking) => {
+        // Check if exam has been completed
+        if (completedExamsMap.has(booking.exam.examId)) {
+          return false; // Exclude completed exams
+        }
+
+        // Check if max attempts reached
+        const attemptCount = maxAttemptsMap.get(booking.exam.examId) || 0;
+        const maxAttempts = booking.exam.maxAttempts;
+        if (maxAttempts !== null && maxAttempts !== -1 && attemptCount >= maxAttempts) {
+          return false; // Exclude if max attempts reached
+        }
+
+        return true; // Include this booking
+      });
+
       // Transform bookings to response DTOs with computed fields as top-level properties
-      const responseBookings = bookings.map((booking) => {
+      const responseBookings = filteredBookings.map((booking) => {
         // Calculate question count
         const questionCount = booking.exam.questions?.length || 0;
 
@@ -4280,6 +4365,7 @@ export class ExamsService {
 
     try {
       // Verify user has a valid booking for this exam
+      // Load exam with appropriate relations based on exam type
       const booking = await queryRunner.manager.findOne(ExamBooking, {
         where: {
           bookingId: startExamDto.bookingId,
@@ -4295,18 +4381,53 @@ export class ExamsService {
         ],
       });
 
+      // For practicum exams, ensure problem field is loaded
+      if (booking?.exam?.examCategory === ExamCategory.PRACTICUM) {
+        // Reload exam with problem field if not already loaded
+        if (!booking.exam.problem) {
+          const examWithProblem = await queryRunner.manager.findOne(Exam, {
+            where: { examId: booking.exam.examId },
+          });
+          if (examWithProblem) {
+            booking.exam.problem = examWithProblem.problem;
+          }
+        }
+      }
+
       if (!booking) {
         throw new BadRequestException('Valid exam booking not found');
       }
 
-      // Verify exam has questions
-      this.logger.log(
-        `Exam ${booking.exam.examId} has ${booking.exam.questions?.length || 0} questions`,
-      );
-      if (!booking.exam.questions || booking.exam.questions.length === 0) {
-        throw new BadRequestException(
-          'This exam has no questions available. Please contact your instructor.',
+      // Verify exam has questions/assessment
+      // For practicum exams, check problem.questions; for others, check exam.questions
+      if (booking.exam.examCategory === ExamCategory.PRACTICUM) {
+        // Practicum exams: check for questions in problem field
+        const hasQuestions =
+          booking.exam.problem &&
+          typeof booking.exam.problem === 'object' &&
+          booking.exam.problem.questions &&
+          Array.isArray(booking.exam.problem.questions) &&
+          booking.exam.problem.questions.length > 0;
+
+        this.logger.log(
+          `Practicum exam ${booking.exam.examId} has ${hasQuestions ? booking.exam.problem.questions.length : 0} assessment questions`,
         );
+
+        if (!hasQuestions) {
+          throw new BadRequestException(
+            'This exam has no assessment questions available. Please contact your instructor.',
+          );
+        }
+      } else {
+        // Other exam types: check exam.questions
+        this.logger.log(
+          `Exam ${booking.exam.examId} has ${booking.exam.questions?.length || 0} questions`,
+        );
+        if (!booking.exam.questions || booking.exam.questions.length === 0) {
+          throw new BadRequestException(
+            'This exam has no questions available. Please contact your instructor.',
+          );
+        }
       }
 
       // Check if exam can be started (within allowed time window)
@@ -4418,6 +4539,19 @@ export class ExamsService {
         relations: ['exam', 'exam.questions', 'exam.questions.questionLibrary'],
       });
 
+      // For practicum exams, ensure problem field is loaded
+      if (instance?.exam?.examCategory === ExamCategory.PRACTICUM) {
+        // Reload exam with problem field if not already loaded
+        if (!instance.exam.problem) {
+          const examWithProblem = await this.examRepository.findOne({
+            where: { examId: instance.exam.examId },
+          });
+          if (examWithProblem) {
+            instance.exam.problem = examWithProblem.problem;
+          }
+        }
+      }
+
       if (!instance) {
         throw new NotFoundException('Exam instance not found');
       }
@@ -4436,24 +4570,67 @@ export class ExamsService {
         throw new BadRequestException('Exam time has expired');
       }
 
-      // Check if exam has questions
-      this.logger.log(
-        `getExamSession: Exam ${instance.exam.examId} has ${instance.exam.questions?.length || 0} questions`,
-      );
-      if (!instance.exam.questions || instance.exam.questions.length === 0) {
-        throw new BadRequestException(
-          'This exam has no questions available. Please contact your instructor.',
+      // Check if exam has questions/assessment
+      // For practicum exams, check problem.questions; for others, check exam.questions
+      if (instance.exam.examCategory === ExamCategory.PRACTICUM) {
+        // Practicum exams: check for questions in problem field
+        const hasQuestions =
+          instance.exam.problem &&
+          typeof instance.exam.problem === 'object' &&
+          instance.exam.problem.questions &&
+          Array.isArray(instance.exam.problem.questions) &&
+          instance.exam.problem.questions.length > 0;
+
+        this.logger.log(
+          `getExamSession: Practicum exam ${instance.exam.examId} has ${hasQuestions ? instance.exam.problem.questions.length : 0} assessment questions`,
         );
+
+        if (!hasQuestions) {
+          throw new BadRequestException(
+            'This exam has no assessment questions available. Please contact your instructor.',
+          );
+        }
+      } else {
+        // Other exam types: check exam.questions
+        this.logger.log(
+          `getExamSession: Exam ${instance.exam.examId} has ${instance.exam.questions?.length || 0} questions`,
+        );
+        if (!instance.exam.questions || instance.exam.questions.length === 0) {
+          throw new BadRequestException(
+            'This exam has no questions available. Please contact your instructor.',
+          );
+        }
       }
 
-      const questions = instance.exam.questions
-        .sort((a, b) => a.order - b.order)
-        .map((eq) => ({
-          ...eq.questionLibrary,
-          order: eq.order,
-          points: eq.points,
-          userAnswer: instance.answers?.[eq.questionLibrary.questionId] || null,
-        }));
+      // Get questions based on exam type
+      let questions: any[] = [];
+      
+      if (instance.exam.examCategory === ExamCategory.PRACTICUM) {
+        // Practicum exams: get questions from problem.questions
+        const problemQuestions = instance.exam.problem?.questions || [];
+        questions = problemQuestions
+          .sort((a: any, b: any) => (a.order || 0) - (b.order || 0))
+          .map((q: any) => ({
+            questionId: q.id || `question-${q.order || 0}`,
+            questionText: q.content || '',
+            questionType: 'text', // Practicum questions are text-based
+            options: null,
+            points: 0, // Practicum questions don't have points in the same way
+            order: q.order || 0,
+            isRequired: q.required !== undefined ? q.required : true,
+            userAnswer: instance.answers?.[q.id || `question-${q.order || 0}`] || null,
+          }));
+      } else {
+        // Other exam types: get questions from exam.questions
+        questions = instance.exam.questions
+          .sort((a, b) => a.order - b.order)
+          .map((eq) => ({
+            ...eq.questionLibrary,
+            order: eq.order,
+            points: eq.points,
+            userAnswer: instance.answers?.[eq.questionLibrary.questionId] || null,
+          }));
+      }
 
       // Validate currentQuestionIndex
       if (
@@ -4545,6 +4722,18 @@ export class ExamsService {
         throw new NotFoundException('Exam instance not found');
       }
 
+      // For practicum exams, ensure problem field is loaded
+      if (instance.exam.examCategory === ExamCategory.PRACTICUM) {
+        if (!instance.exam.problem) {
+          const examWithProblem = await this.examRepository.findOne({
+            where: { examId: instance.exam.examId },
+          });
+          if (examWithProblem) {
+            instance.exam.problem = examWithProblem.problem;
+          }
+        }
+      }
+
       if (
         instance.status === ExamInstanceStatus.SUBMITTED ||
         instance.status === ExamInstanceStatus.GRADED
@@ -4610,6 +4799,18 @@ export class ExamsService {
         throw new NotFoundException('Exam instance not found');
       }
 
+      // For practicum exams, ensure problem field is loaded
+      if (instance.exam.examCategory === ExamCategory.PRACTICUM) {
+        if (!instance.exam.problem) {
+          const examWithProblem = await this.examRepository.findOne({
+            where: { examId: instance.exam.examId },
+          });
+          if (examWithProblem) {
+            instance.exam.problem = examWithProblem.problem;
+          }
+        }
+      }
+
       if (
         instance.status === ExamInstanceStatus.SUBMITTED ||
         instance.status === ExamInstanceStatus.GRADED
@@ -4617,7 +4818,16 @@ export class ExamsService {
         throw new BadRequestException('Exam has already been submitted');
       }
 
-      const totalQuestions = instance.exam.questions.length;
+      // Get total questions based on exam type
+      let totalQuestions = 0;
+      if (instance.exam.examCategory === ExamCategory.PRACTICUM) {
+        // Practicum exams: get count from problem.questions
+        totalQuestions =
+          instance.exam.problem?.questions?.length || 0;
+      } else {
+        // Other exam types: get count from exam.questions
+        totalQuestions = instance.exam.questions?.length || 0;
+      }
       let newQuestionIndex = instance.currentQuestionIndex;
 
       switch (navigateDto.direction) {
@@ -5212,21 +5422,86 @@ export class ExamsService {
         throw new NotFoundException('Exam instance not found');
       }
 
-      // Check if exam is graded
-      if (instance.status !== ExamInstanceStatus.GRADED) {
-        throw new BadRequestException(
-          'Exam review is only available for graded exams',
-        );
+      // For practicum exams, ensure problem field is loaded
+      const isPracticum = instance.exam.examCategory === ExamCategory.PRACTICUM;
+      if (isPracticum && !instance.exam.problem) {
+        const examWithProblem = await this.examRepository.findOne({
+          where: { examId: instance.exam.examId },
+        });
+        if (examWithProblem) {
+          instance.exam.problem = examWithProblem.problem;
+        }
       }
 
-      // Sort questions by order
-      const sortedQuestions = instance.exam.questions.sort(
-        (a, b) => a.order - b.order,
-      );
+      // Check if exam is graded (for practicum, allow submitted status too)
+      if (isPracticum) {
+        if (
+          instance.status !== ExamInstanceStatus.GRADED &&
+          instance.status !== ExamInstanceStatus.SUBMITTED
+        ) {
+          throw new BadRequestException(
+            'Exam review is only available for submitted or graded practicum exams',
+          );
+        }
+      } else {
+        if (instance.status !== ExamInstanceStatus.GRADED) {
+          throw new BadRequestException(
+            'Exam review is only available for graded exams',
+          );
+        }
+      }
 
-      // Build detailed question review
-      const reviewQuestions: ExamReviewQuestionDto[] = sortedQuestions.map(
-        (examQuestion) => {
+      let reviewQuestions: ExamReviewQuestionDto[] = [];
+      let totalQuestions = 0;
+      let maxScore = 0;
+      let correctAnswers = 0;
+      let incorrectAnswers = 0;
+      let unansweredQuestions = 0;
+
+      if (isPracticum) {
+        // Practicum exams: get questions from problem.questions
+        const problemQuestions = instance.exam.problem?.questions || [];
+        const sortedQuestions = problemQuestions.sort(
+          (a: any, b: any) => (a.order || 0) - (b.order || 0),
+        );
+
+        reviewQuestions = sortedQuestions.map((q: any) => {
+          const questionId = q.id || `question-${q.order || 0}`;
+          const userAnswerInfo = instance.answers?.[questionId];
+          const gradingInfo = instance.grading?.[questionId];
+
+          return {
+            questionId,
+            order: q.order || 0,
+            questionText: q.content || '',
+            questionType: 'text', // Practicum questions are text-based
+            options: null,
+            maxPoints: 0, // Practicum questions don't have automatic points
+            pointsEarned: gradingInfo?.points || 0,
+            userAnswer: gradingInfo?.userAnswer || userAnswerInfo?.answer || null,
+            correctAnswer: null, // No correct answer for practicum (manual grading)
+            isCorrect: gradingInfo?.isCorrect || false,
+            explanation: gradingInfo?.feedback || undefined,
+            timeSpent: gradingInfo?.timeSpent || userAnswerInfo?.timeSpent || 0,
+          };
+        });
+
+        totalQuestions = reviewQuestions.length;
+        maxScore = instance.exam.examScore || 0;
+        // For practicum, these don't apply the same way
+        correctAnswers = 0;
+        incorrectAnswers = 0;
+        unansweredQuestions = reviewQuestions.filter(
+          (q) => q.userAnswer === null || q.userAnswer === undefined,
+        ).length;
+      } else {
+        // Regular exams: get questions from exam.questions
+        const sortedQuestions = instance.exam.questions.sort(
+          (a, b) => a.order - b.order,
+        );
+
+        // Build detailed question review
+        reviewQuestions = sortedQuestions.map((examQuestion) => {
           const question = examQuestion.questionLibrary;
           const gradingInfo = instance.grading?.[question.questionId];
           const userAnswerInfo = instance.answers?.[question.questionId];
@@ -5303,18 +5578,19 @@ export class ExamsService {
         },
       );
 
-      // Calculate statistics
-      const totalQuestions = reviewQuestions.length;
-      const correctAnswers = reviewQuestions.filter((q) => q.isCorrect).length;
-      const incorrectAnswers = reviewQuestions.filter(
-        (q) =>
-          !q.isCorrect && q.userAnswer !== null && q.userAnswer !== undefined,
-      ).length;
-      const unansweredQuestions = reviewQuestions.filter(
-        (q) => q.userAnswer === null || q.userAnswer === undefined,
-      ).length;
+        // Calculate statistics for regular exams
+        totalQuestions = reviewQuestions.length;
+        correctAnswers = reviewQuestions.filter((q) => q.isCorrect).length;
+        incorrectAnswers = reviewQuestions.filter(
+          (q) =>
+            !q.isCorrect && q.userAnswer !== null && q.userAnswer !== undefined,
+        ).length;
+        unansweredQuestions = reviewQuestions.filter(
+          (q) => q.userAnswer === null || q.userAnswer === undefined,
+        ).length;
 
-      const maxScore = reviewQuestions.reduce((sum, q) => sum + q.maxPoints, 0);
+        maxScore = reviewQuestions.reduce((sum, q) => sum + q.maxPoints, 0);
+      }
 
       // Get total attempts for this exam
       const totalAttempts = await this.examInstanceRepository.count({
@@ -5325,6 +5601,10 @@ export class ExamsService {
         0,
         instance.exam.maxAttempts - totalAttempts,
       );
+
+      // For practicum exams, results are only meaningful if graded
+      const isGraded = instance.status === ExamInstanceStatus.GRADED;
+      const requiresManualGrading = isPracticum && !isGraded;
 
       return {
         instanceId: instance.instanceId,
@@ -5348,17 +5628,34 @@ export class ExamsService {
           timeSpent: instance.timeSpent || 0,
           status: instance.status,
         },
-        results: {
-          score: Number(instance.score) || 0,
-          maxScore,
-          percentage: Number(instance.percentage) || 0,
-          passed: instance.passed || false,
-          totalQuestions,
-          correctAnswers,
-          incorrectAnswers,
-          unansweredQuestions,
-          feedback: instance.feedback,
-        },
+        // For practicum exams, results structure is different
+        isPracticum,
+        requiresManualGrading,
+        results: isPracticum && !isGraded
+          ? {
+              // Practicum submitted but not graded yet
+              score: null,
+              maxScore: instance.exam.examScore || 0,
+              percentage: null,
+              passed: null,
+              totalQuestions,
+              correctAnswers: null,
+              incorrectAnswers: null,
+              unansweredQuestions,
+              feedback: 'Your submission is pending manual grading by the instructor.',
+            }
+          : {
+              // Regular exam or graded practicum
+              score: Number(instance.score) || 0,
+              maxScore: isPracticum ? (instance.exam.examScore || 0) : maxScore,
+              percentage: Number(instance.percentage) || 0,
+              passed: instance.passed || false,
+              totalQuestions,
+              correctAnswers: isPracticum ? null : correctAnswers,
+              incorrectAnswers: isPracticum ? null : incorrectAnswers,
+              unansweredQuestions,
+              feedback: instance.feedback,
+            },
         questions: reviewQuestions,
         nextActions: {
           canRetake: !instance.passed && remainingAttempts > 0,
@@ -6541,9 +6838,26 @@ export class ExamsService {
   ): Promise<ExamAttemptsSummaryDto> {
     try {
       // Step 1: Verify exam exists
-      const exam = await this.examRepository.findOne({
+      // First try to find as examId, if not found, try as instanceId
+      let exam = await this.examRepository.findOne({
         where: { examId },
       });
+
+      // If not found as examId, check if it's an instanceId
+      if (!exam) {
+        const instance = await this.examInstanceRepository.findOne({
+          where: { instanceId: examId, userId },
+          relations: ['exam'],
+        });
+
+        if (instance && instance.exam) {
+          exam = instance.exam;
+          examId = instance.exam.examId; // Update examId to the actual exam ID
+          this.logger.log(
+            `Found exam via instanceId: ${examId} (original ID was instanceId)`,
+          );
+        }
+      }
 
       if (!exam) {
         throw new NotFoundException(`Exam with ID ${examId} not found`);
@@ -6606,9 +6920,32 @@ export class ExamsService {
     userId: string,
   ): Promise<ExamAttempt[]> {
     try {
+      // First try to find as examId, if not found, try as instanceId
+      let actualExamId = examId;
+      const exam = await this.examRepository.findOne({
+        where: { examId },
+      });
+
+      // If not found as examId, check if it's an instanceId
+      if (!exam) {
+        const instance = await this.examInstanceRepository.findOne({
+          where: { instanceId: examId, userId },
+          relations: ['exam'],
+        });
+
+        if (instance && instance.exam) {
+          actualExamId = instance.exam.examId;
+          this.logger.log(
+            `Found exam via instanceId: ${actualExamId} (original ID was instanceId)`,
+          );
+        } else {
+          throw new NotFoundException(`Exam with ID ${examId} not found`);
+        }
+      }
+
       const attempts = await this.examAttemptRepository.find({
         where: {
-          examId,
+          examId: actualExamId,
           userId,
         },
         order: {
