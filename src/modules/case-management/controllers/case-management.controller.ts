@@ -9,8 +9,9 @@ import {
   Query,
   UseGuards,
   Request,
+  BadRequestException,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
@@ -21,6 +22,8 @@ import { CaseResponseDto } from '../dto/case-response.dto';
 import { FindCasesDto } from '../dto/find-cases.dto';
 import { CreateCaseNoteDto } from '../dto/create-case-note.dto';
 import { CaseNoteResponseDto } from '../dto/case-note-response.dto';
+import { LearnerResponseDto } from '../dto/learner-response.dto';
+import { CoachResponseDto } from '../dto/coach-response.dto';
 import { CASE_PERMISSIONS } from '../../../common/constants/permissions.constants';
 import { SYSTEM_PERMISSIONS } from '../../../common/constants/permissions.constants';
 import { CaseFlagType } from '../entities/case.entity';
@@ -83,6 +86,66 @@ export class CaseManagementController {
     totalPages: number;
   }> {
     return this.caseManagementService.findAll(findCasesDto, req.user);
+  }
+
+  @Get('learners')
+  @RequirePermissions(
+    CASE_PERMISSIONS.CASE_LEARNERS_VIEW,
+    SYSTEM_PERMISSIONS.SUPERADMIN,
+  )
+  @ApiOperation({ summary: 'Get learners enrolled in a course' })
+  @ApiQuery({
+    name: 'courseId',
+    required: true,
+    description: 'Course ID to fetch learners for',
+    type: String,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Learners retrieved successfully',
+    type: [LearnerResponseDto],
+  })
+  @ApiResponse({ status: 400, description: 'Bad request - courseId is required' })
+  @ApiResponse({ status: 404, description: 'Course not found' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  async getCourseLearners(
+    @Query('courseId') courseId: string,
+    @Request() req: AuthenticatedRequest,
+  ): Promise<LearnerResponseDto[]> {
+    if (!courseId) {
+      throw new BadRequestException('courseId query parameter is required');
+    }
+    return this.caseManagementService.getCourseLearners(courseId, req.user);
+  }
+
+  @Get('coaches')
+  @RequirePermissions(
+    CASE_PERMISSIONS.CASE_COACHES_VIEW,
+    SYSTEM_PERMISSIONS.SUPERADMIN,
+  )
+  @ApiOperation({ summary: 'Get coaches assigned to a course' })
+  @ApiQuery({
+    name: 'courseId',
+    required: true,
+    description: 'Course ID to fetch coaches for',
+    type: String,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Coaches retrieved successfully',
+    type: [CoachResponseDto],
+  })
+  @ApiResponse({ status: 400, description: 'Bad request - courseId is required' })
+  @ApiResponse({ status: 404, description: 'Course not found' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  async getCourseCoaches(
+    @Query('courseId') courseId: string,
+    @Request() req: AuthenticatedRequest,
+  ): Promise<CoachResponseDto[]> {
+    if (!courseId) {
+      throw new BadRequestException('courseId query parameter is required');
+    }
+    return this.caseManagementService.getCourseCoaches(courseId, req.user);
   }
 
   @Get('options/flag-types')

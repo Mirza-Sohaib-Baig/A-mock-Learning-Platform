@@ -6,7 +6,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
+import { Repository, In, IsNull } from 'typeorm';
 import { Case, CaseStatus } from '../entities/case.entity';
 import { CaseNote, CaseNoteType } from '../entities/case-note.entity';
 import { CreateCaseDto } from '../dto/create-case.dto';
@@ -17,7 +17,12 @@ import { CreateCaseNoteDto } from '../dto/create-case-note.dto';
 import { CaseNoteResponseDto } from '../dto/case-note-response.dto';
 import { User } from '../../users/entities/user.entity';
 import { Course } from '../../courses/entities/course.entity';
+import { CourseEnrollment } from '../../courses/entities/course-enrollment.entity';
+import { Role } from '../../roles/entities/role.entity';
+import { UserOrganization } from '../../organizations/entities/user-organization.entity';
 import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
+import { LearnerResponseDto } from '../dto/learner-response.dto';
+import { CoachResponseDto } from '../dto/coach-response.dto';
 
 @Injectable()
 export class CaseManagementService {
@@ -32,6 +37,12 @@ export class CaseManagementService {
     private readonly userRepository: Repository<User>,
     @InjectRepository(Course)
     private readonly courseRepository: Repository<Course>,
+    @InjectRepository(CourseEnrollment)
+    private readonly courseEnrollmentRepository: Repository<CourseEnrollment>,
+    @InjectRepository(Role)
+    private readonly roleRepository: Repository<Role>,
+    @InjectRepository(UserOrganization)
+    private readonly userOrganizationRepository: Repository<UserOrganization>,
   ) {}
 
   async create(
@@ -469,6 +480,189 @@ export class CaseManagementService {
     });
 
     return notes.map((note) => CaseNoteResponseDto.fromEntity(note));
+  }
+
+  /**
+   * Get learners enrolled in a course filtered by learner base role
+   */
+  async getCourseLearners(
+    courseId: string,
+    currentUser: any,
+  ): Promise<LearnerResponseDto[]> {
+    // Verify course exists and user has access
+    const course = await this.courseRepository.findOne({
+      where: { courseId },
+    });
+
+    if (!course) {
+      throw new NotFoundException('Course not found');
+    }
+
+    // Check organization access
+    const isSuperadmin = TenantFilterUtils.isSuperadmin(currentUser);
+    const userOrgIds = TenantFilterUtils.getUserOrganizationIds(currentUser);
+
+    if (!isSuperadmin) {
+      if (userOrgIds.length === 0) {
+        throw new ForbiddenException(
+          'User must belong to an organization to view learners',
+        );
+      }
+
+      if (course.organizationId && !userOrgIds.includes(course.organizationId)) {
+        throw new ForbiddenException(
+          'Course must belong to the same organization as the user',
+        );
+      }
+    }
+
+    // Find the learner base role (system role with persona='learner')
+    const learnerBaseRole = await this.roleRepository.findOne({
+      where: {
+        persona: 'learner',
+        organizationId: IsNull(),
+        isSystemRole: true,
+      },
+    });
+
+    if (!learnerBaseRole) {
+      this.logger.warn('Learner base role not found in system');
+      return [];
+    }
+
+    // Get all enrollments for the course
+    const enrollments = await this.courseEnrollmentRepository.find({
+      where: { courseId },
+      relations: ['user', 'user.roles'],
+    });
+
+    // Filter users whose roles have baseRoleId matching the learner base role ID
+    // OR have baseRoleId as null (directly assigned the global learner role)
+    const learnerEnrollments = enrollments.filter((enrollment) => {
+      const user = enrollment.user;
+      if (!user || !user.roles) {
+        return false;
+      }
+
+      // Check if user has any role that:
+      // 1. Has baseRoleId matching the learner base role ID (custom roles extending learner), OR
+      // 2. Has baseRoleId as null and role id matches learner base role id (direct assignment of global learner role)
+      return user.roles.some(
+        (role) =>
+          role.baseRoleId === learnerBaseRole.id ||
+          (role.baseRoleId === null && role.id === learnerBaseRole.id),
+      );
+    });
+
+    // Map to response DTOs
+    return learnerEnrollments.map((enrollment) => {
+      const dto = new LearnerResponseDto();
+      dto.userId = enrollment.user.userId;
+      dto.firstName = enrollment.user.firstName;
+      dto.lastName = enrollment.user.lastName;
+      dto.email = enrollment.user.email;
+      dto.username = enrollment.user.username;
+      dto.enrollmentDate = enrollment.enrollmentDate;
+      dto.enrollmentStatus = enrollment.enrollmentStatus;
+      dto.progressPercentage = enrollment.progressPercentage;
+      return dto;
+    });
+  }
+
+  /**
+   * Get coaches assigned to a course (coaches in the same organization as the course)
+   * filtered by coach base role
+   */
+  async getCourseCoaches(
+    courseId: string,
+    currentUser: any,
+  ): Promise<CoachResponseDto[]> {
+    // Verify course exists and user has access
+    const course = await this.courseRepository.findOne({
+      where: { courseId },
+    });
+
+    if (!course) {
+      throw new NotFoundException('Course not found');
+    }
+
+    // Check organization access
+    const isSuperadmin = TenantFilterUtils.isSuperadmin(currentUser);
+    const userOrgIds = TenantFilterUtils.getUserOrganizationIds(currentUser);
+
+    if (!isSuperadmin) {
+      if (userOrgIds.length === 0) {
+        throw new ForbiddenException(
+          'User must belong to an organization to view coaches',
+        );
+      }
+
+      if (course.organizationId && !userOrgIds.includes(course.organizationId)) {
+        throw new ForbiddenException(
+          'Course must belong to the same organization as the user',
+        );
+      }
+    }
+
+    // If course has no organization, return empty array
+    if (!course.organizationId) {
+      return [];
+    }
+
+    // Find the coach base role (system role with persona='coach')
+    const coachBaseRole = await this.roleRepository.findOne({
+      where: {
+        persona: 'coach',
+        organizationId: IsNull(),
+        isSystemRole: true,
+      },
+    });
+
+    if (!coachBaseRole) {
+      this.logger.warn('Coach base role not found in system');
+      return [];
+    }
+
+    // Get all users in the course's organization
+    const userOrganizations = await this.userOrganizationRepository.find({
+      where: { organizationId: course.organizationId },
+      relations: ['user', 'user.roles'],
+    });
+
+    // Filter users whose roles have baseRoleId matching the coach base role ID
+    // OR have baseRoleId as null (directly assigned the global coach role)
+    const coaches = userOrganizations
+      .map((uo) => uo.user)
+      .filter((user) => {
+        if (!user || !user.roles) {
+          return false;
+        }
+
+        // Check if user has any role that:
+        // 1. Has baseRoleId matching the coach base role ID (custom roles extending coach), OR
+        // 2. Has baseRoleId as null and role id matches coach base role id (direct assignment of global coach role)
+        return user.roles.some(
+          (role) =>
+            role.baseRoleId === coachBaseRole.id ||
+            (role.baseRoleId === null && role.id === coachBaseRole.id),
+        );
+      });
+
+    // Remove duplicates (in case user has multiple org memberships)
+    const uniqueCoaches = Array.from(
+      new Map(coaches.map((coach) => [coach.userId, coach])).values(),
+    );
+
+    // Map to response DTOs
+    return uniqueCoaches.map((coach) => {
+      const dto = new CoachResponseDto();
+      dto.userId = coach.userId;
+      dto.firstName = coach.firstName;
+      dto.lastName = coach.lastName;
+      dto.email = coach.email;
+      dto.username = coach.username;
+      return dto;
+    });
   }
 }
 

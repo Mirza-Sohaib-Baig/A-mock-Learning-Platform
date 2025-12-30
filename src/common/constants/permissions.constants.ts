@@ -199,6 +199,8 @@ export const CASE_PERMISSIONS = {
   CASE_CREATE: 'case.create',
   CASE_EDIT: 'case.edit',
   CASE_DELETE: 'case.delete',
+  CASE_LEARNERS_VIEW: 'case.learners.view',
+  CASE_COACHES_VIEW: 'case.coaches.view',
 } as const;
 
 // All permission constants combined
