@@ -213,7 +213,7 @@ export class UsersController {
   @ApiOperation({
     summary: 'Get users by role for dropdown',
     description:
-      'Returns users with specified role, returning only userId and full name for dropdown purposes. Special case: When requesting "Student" role, also includes "Learner" role users.',
+      'Returns users with specified role, returning only userId and full name for dropdown purposes. Special case: When requesting "Student" role, also includes "Learner" role users. Can optionally filter by organizationId.',
   })
   @ApiResponse({
     status: 200,
@@ -226,10 +226,17 @@ export class UsersController {
       'Role name (e.g., Instructor, Admin, Learner, Student). Note: Student role will also return Learner role users.',
     example: 'Student',
   })
+  @ApiQuery({
+    name: 'organizationId',
+    required: false,
+    description: 'Filter users by organization ID. Only users belonging to this organization will be returned.',
+    example: '1b6fcfea-af5c-4daa-8c71-e6e3194763d7',
+  })
   async getUsersByRole(
     @Param('role') role: string,
+    @Query('organizationId') organizationId?: string,
   ): Promise<Array<{ userId: string; fullName: string }>> {
-    return this.usersService.getUsersByRole(role);
+    return this.usersService.getUsersByRole(role, organizationId);
   }
 
   @Get('test-email')
