@@ -193,6 +193,14 @@ export const EVENT_PERMISSIONS = {
   EVENT_REGISTER: 'event.register',
 } as const;
 
+// Case Management Module Permissions
+export const CASE_PERMISSIONS = {
+  CASE_VIEW: 'case.view',
+  CASE_CREATE: 'case.create',
+  CASE_EDIT: 'case.edit',
+  CASE_DELETE: 'case.delete',
+} as const;
+
 // All permission constants combined
 export const PERMISSIONS = {
   ...SYSTEM_PERMISSIONS,
@@ -210,6 +218,7 @@ export const PERMISSIONS = {
   ...REPORT_PERMISSIONS,
   ...RRI_PERMISSIONS,
   ...EVENT_PERMISSIONS,
+  ...CASE_PERMISSIONS,
 } as const;
 
 // Type for all permission names

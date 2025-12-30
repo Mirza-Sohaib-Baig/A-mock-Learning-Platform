@@ -36,6 +36,7 @@ import {
   REPORT_PERMISSIONS,
   RRI_PERMISSIONS,
   EVENT_PERMISSIONS,
+  CASE_PERMISSIONS,
 } from '../common/constants/permissions.constants';
 
 const AppDataSource = new DataSource({
@@ -70,11 +71,156 @@ async function seedPersonas() {
       permissionMap.set(perm.name, perm);
     });
 
-    // Helper to get permissions by names
-    const getPermissions = (names: string[]): Permission[] => {
-      return names
-        .map((name) => permissionMap.get(name))
-        .filter((p): p is Permission => p !== undefined);
+    // Helper function to parse permission name and get module, function, action
+    const parsePermissionName = (permissionName: string): {
+      module: string;
+      function: string;
+      action: string;
+    } => {
+      const parts = permissionName.split('.');
+
+      // Handle case management permissions (case.view, case.create, etc.)
+      if (parts.length === 2 && parts[0] === 'case') {
+        const [module, action] = parts;
+        const actionMap: Record<string, string> = {
+          create: 'Create',
+          view: 'View',
+          edit: 'Edit',
+          delete: 'Delete',
+        };
+        return {
+          module: 'Case',
+          function: 'CaseManagement',
+          action: actionMap[action] || action.charAt(0).toUpperCase() + action.slice(1),
+        };
+      }
+
+      // Handle system permissions
+      if (permissionName.startsWith('system.')) {
+        if (permissionName === SYSTEM_PERMISSIONS.SUPERADMIN) {
+          return { module: 'System', function: 'Superadmin', action: 'Manage' };
+        }
+        const systemPart = parts[1];
+        return {
+          module: 'System',
+          function: systemPart.charAt(0).toUpperCase() + systemPart.slice(1),
+          action: 'Manage',
+        };
+      }
+
+      // Handle 3-part permissions (e.g., "user.account.create")
+      if (parts.length === 3) {
+        const [module, functionPart, action] = parts;
+        const moduleName = module.charAt(0).toUpperCase() + module.slice(1);
+        const functionMap: Record<string, string> = {
+          account: 'Account',
+          role: 'Roles',
+          profile: 'Profile',
+          content: 'Content',
+          resource: 'Resources',
+          assessment: 'Assessment',
+          grading: 'Grading',
+          pricing: 'Pricing',
+        };
+        const functionName = functionMap[functionPart] || functionPart.charAt(0).toUpperCase() + functionPart.slice(1);
+        const actionMap: Record<string, string> = {
+          create: 'Create',
+          view: 'View',
+          edit: 'Edit',
+          delete: 'Delete',
+          list: 'List',
+          take: 'Take',
+          grade: 'Grade',
+          enroll: 'Enroll',
+          publish: 'Publish',
+        };
+        return {
+          module: moduleName,
+          function: functionName,
+          action: actionMap[action] || action.charAt(0).toUpperCase() + action.slice(1),
+        };
+      }
+
+      // Handle 2-part permissions (e.g., "course.create", "event.view")
+      if (parts.length === 2) {
+        const [module, action] = parts;
+        let moduleName = module.charAt(0).toUpperCase() + module.slice(1);
+        let functionName = 'Information';
+        let actionName = action.charAt(0).toUpperCase() + action.slice(1);
+
+        const moduleMap: Record<string, { module: string; function: string }> = {
+          course: { module: 'Course', function: 'Courses' },
+          event: { module: 'Event', function: 'Events' },
+          coaching: { module: 'Coaching', function: 'Coaching' },
+          organization: { module: 'Organization', function: 'Organization' },
+          resource: { module: 'Resource', function: 'Resources' },
+          question: { module: 'Question', function: 'QuestionLibrary' },
+          assessment: { module: 'Assessment', function: 'Assessments' },
+          learner: { module: 'Learner', function: 'Information' },
+          report: { module: 'Report', function: 'Reports' },
+          rri: { module: 'RRI', function: 'RRI' },
+          dashboard: { module: 'Dashboard', function: 'Dashboard' },
+        };
+
+        if (moduleMap[module]) {
+          moduleName = moduleMap[module].module;
+          functionName = moduleMap[module].function;
+        }
+
+        const actionMap: Record<string, string> = {
+          create: 'Create',
+          view: 'View',
+          edit: 'Edit',
+          delete: 'Delete',
+          list: 'List',
+          take: 'Take',
+          submit: 'Submit',
+          grade: 'Grade',
+          enroll: 'Enroll',
+          publish: 'Publish',
+          assign: 'Assign',
+          update: 'Update',
+          register: 'Register',
+        };
+        actionName = actionMap[action] || actionName;
+
+        return { module: moduleName, function: functionName, action: actionName };
+      }
+
+      // Fallback
+      return {
+        module: 'System',
+        function: 'General',
+        action: 'Manage',
+      };
+    };
+
+    // Helper to get or create permissions by names
+    const getPermissions = async (names: string[]): Promise<Permission[]> => {
+      const permissions: Permission[] = [];
+      
+      for (const name of names) {
+        let permission = permissionMap.get(name);
+        
+        if (!permission) {
+          // Permission doesn't exist, create it
+          const { module, function: functionName, action } = parsePermissionName(name);
+          permission = permissionRepository.create({
+            name,
+            module,
+            function: functionName,
+            action,
+            isActive: true,
+          });
+          permission = await permissionRepository.save(permission);
+          permissionMap.set(name, permission);
+          console.log(`  ✨ Created missing permission: ${name} (${module}.${functionName}.${action})`);
+        }
+        
+        permissions.push(permission);
+      }
+      
+      return permissions;
     };
 
     // 1. Create Superadmin Role (Global, System Role)
@@ -103,7 +249,7 @@ async function seedPersonas() {
     }
 
     // Assign all permissions to superadmin role (god mode - no restrictions)
-    const superadminPermissions = getPermissions([
+    const superadminPermissions = await getPermissions([
       // System permissions
       SYSTEM_PERMISSIONS.SUPERADMIN,
       SYSTEM_PERMISSIONS.ORGANIZATIONS_ALL,
@@ -215,6 +361,11 @@ async function seedPersonas() {
       COACHING_PERMISSIONS.COACHING_CREATE,
       COACHING_PERMISSIONS.COACHING_EDIT,
       COACHING_PERMISSIONS.COACHING_DELETE,
+      // Case Management (all)
+      CASE_PERMISSIONS.CASE_VIEW,
+      CASE_PERMISSIONS.CASE_CREATE,
+      CASE_PERMISSIONS.CASE_EDIT,
+      CASE_PERMISSIONS.CASE_DELETE,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_SUPERADMIN_VIEW,
     ] as string[]);
@@ -253,7 +404,7 @@ async function seedPersonas() {
     }
 
     // Assign admin permissions
-    const adminPermissions = getPermissions([
+    const adminPermissions = await getPermissions([
       // User management
       USER_PERMISSIONS.ACCOUNT_CREATE,
       USER_PERMISSIONS.ACCOUNT_VIEW,
@@ -318,6 +469,11 @@ async function seedPersonas() {
       EVENT_PERMISSIONS.EVENT_EDIT,
       EVENT_PERMISSIONS.EVENT_DELETE,
       EVENT_PERMISSIONS.EVENT_LIST,
+      // Case Management (all)
+      CASE_PERMISSIONS.CASE_VIEW,
+      CASE_PERMISSIONS.CASE_CREATE,
+      CASE_PERMISSIONS.CASE_EDIT,
+      CASE_PERMISSIONS.CASE_DELETE,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_ADMIN_VIEW,
     ] as string[]);
@@ -356,7 +512,7 @@ async function seedPersonas() {
     }
 
     // Assign instructor permissions
-    const instructorPermissions = getPermissions([
+    const instructorPermissions = await getPermissions([
       // Course management
       COURSE_PERMISSIONS.COURSE_CREATE,
       COURSE_PERMISSIONS.COURSE_VIEW,
@@ -409,6 +565,11 @@ async function seedPersonas() {
       EVENT_PERMISSIONS.EVENT_VIEW,
       EVENT_PERMISSIONS.EVENT_EDIT,
       EVENT_PERMISSIONS.EVENT_LIST,
+      // Case Management (all)
+      CASE_PERMISSIONS.CASE_VIEW,
+      CASE_PERMISSIONS.CASE_CREATE,
+      CASE_PERMISSIONS.CASE_EDIT,
+      CASE_PERMISSIONS.CASE_DELETE,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_INSTRUCTOR_VIEW,
     ] as string[]);
@@ -447,7 +608,7 @@ async function seedPersonas() {
     }
 
     // Assign coach permissions
-    const coachPermissions = getPermissions([
+    const coachPermissions = await getPermissions([
       // Learner management
       LEARNER_PERMISSIONS.LEARNER_VIEW,
       LEARNER_PERMISSIONS.LEARNER_PROGRESS_VIEW,
@@ -483,6 +644,11 @@ async function seedPersonas() {
       EVENT_PERMISSIONS.EVENT_VIEW,
       EVENT_PERMISSIONS.EVENT_EDIT,
       EVENT_PERMISSIONS.EVENT_LIST,
+      // Case Management (all)
+      CASE_PERMISSIONS.CASE_VIEW,
+      CASE_PERMISSIONS.CASE_CREATE,
+      CASE_PERMISSIONS.CASE_EDIT,
+      CASE_PERMISSIONS.CASE_DELETE,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_COACH_VIEW,
     ] as string[]);
@@ -520,7 +686,7 @@ async function seedPersonas() {
     }
 
     // Assign learner permissions
-    const learnerPermissions = getPermissions([
+    const learnerPermissions = await getPermissions([
       // Course access
       COURSE_PERMISSIONS.COURSE_VIEW,
       COURSE_PERMISSIONS.COURSE_ENROLL,
