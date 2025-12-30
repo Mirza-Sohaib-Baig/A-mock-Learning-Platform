@@ -19,6 +19,8 @@ import { CreateCaseDto } from '../dto/create-case.dto';
 import { UpdateCaseDto } from '../dto/update-case.dto';
 import { CaseResponseDto } from '../dto/case-response.dto';
 import { FindCasesDto } from '../dto/find-cases.dto';
+import { CreateCaseNoteDto } from '../dto/create-case-note.dto';
+import { CaseNoteResponseDto } from '../dto/case-note-response.dto';
 import { CASE_PERMISSIONS } from '../../../common/constants/permissions.constants';
 import { SYSTEM_PERMISSIONS } from '../../../common/constants/permissions.constants';
 import { CaseFlagType } from '../entities/case.entity';
@@ -121,6 +123,71 @@ export class CaseManagementController {
     }));
 
     return { flagTypes };
+  }
+
+  @Get(':id/history')
+  @RequirePermissions(
+    CASE_PERMISSIONS.CASE_VIEW,
+    SYSTEM_PERMISSIONS.SUPERADMIN,
+  )
+  @ApiOperation({ summary: 'Get complete case history (notes and status changes timeline)' })
+  @ApiResponse({
+    status: 200,
+    description: 'Case history retrieved successfully',
+    type: [CaseNoteResponseDto],
+  })
+  @ApiResponse({ status: 404, description: 'Case not found' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  async getCaseHistory(
+    @Param('id') caseId: string,
+    @Request() req: AuthenticatedRequest,
+  ): Promise<CaseNoteResponseDto[]> {
+    return this.caseManagementService.getCaseHistory(caseId, req.user);
+  }
+
+  @Post(':id/notes')
+  @RequirePermissions(
+    CASE_PERMISSIONS.CASE_EDIT,
+    CASE_PERMISSIONS.CASE_VIEW,
+    SYSTEM_PERMISSIONS.SUPERADMIN,
+  )
+  @ApiOperation({ summary: 'Add a note to a case' })
+  @ApiResponse({
+    status: 201,
+    description: 'Note created successfully',
+    type: CaseNoteResponseDto,
+  })
+  @ApiResponse({ status: 404, description: 'Case not found' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  async createNote(
+    @Param('id') caseId: string,
+    @Body() createNoteDto: CreateCaseNoteDto,
+    @Request() req: AuthenticatedRequest,
+  ): Promise<CaseNoteResponseDto> {
+    return this.caseManagementService.createNote(
+      caseId,
+      createNoteDto,
+      req.user,
+    );
+  }
+
+  @Get(':id/notes')
+  @RequirePermissions(
+    CASE_PERMISSIONS.CASE_VIEW,
+    SYSTEM_PERMISSIONS.SUPERADMIN,
+  )
+  @ApiOperation({ summary: 'Get all notes for a case (notes only, excludes status changes)' })
+  @ApiResponse({
+    status: 200,
+    description: 'Notes retrieved successfully',
+    type: [CaseNoteResponseDto],
+  })
+  @ApiResponse({ status: 404, description: 'Case not found' })
+  async getCaseNotes(
+    @Param('id') caseId: string,
+    @Request() req: AuthenticatedRequest,
+  ): Promise<CaseNoteResponseDto[]> {
+    return this.caseManagementService.getCaseNotes(caseId, req.user);
   }
 
   @Get(':id')

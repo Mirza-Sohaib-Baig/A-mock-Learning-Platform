@@ -5,11 +5,13 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   ManyToOne,
+  OneToMany,
   JoinColumn,
   Index,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 import { Course } from '../../courses/entities/course.entity';
+import { CaseNote } from './case-note.entity';
 
 export enum CaseFlagType {
   ATTENDANCE_ISSUE = 'attendance_issue',
@@ -85,5 +87,9 @@ export class Case {
 
   @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
   updatedAt: Date;
+
+  // Relations
+  @OneToMany(() => CaseNote, (note) => note.case, { cascade: true })
+  notes: CaseNote[];
 }
 

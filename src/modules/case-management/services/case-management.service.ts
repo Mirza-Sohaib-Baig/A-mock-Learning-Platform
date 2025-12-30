@@ -8,10 +8,13 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { Case, CaseStatus } from '../entities/case.entity';
+import { CaseNote, CaseNoteType } from '../entities/case-note.entity';
 import { CreateCaseDto } from '../dto/create-case.dto';
 import { UpdateCaseDto } from '../dto/update-case.dto';
 import { CaseResponseDto } from '../dto/case-response.dto';
 import { FindCasesDto } from '../dto/find-cases.dto';
+import { CreateCaseNoteDto } from '../dto/create-case-note.dto';
+import { CaseNoteResponseDto } from '../dto/case-note-response.dto';
 import { User } from '../../users/entities/user.entity';
 import { Course } from '../../courses/entities/course.entity';
 import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
@@ -23,6 +26,8 @@ export class CaseManagementService {
   constructor(
     @InjectRepository(Case)
     private readonly caseRepository: Repository<Case>,
+    @InjectRepository(CaseNote)
+    private readonly caseNoteRepository: Repository<CaseNote>,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
     @InjectRepository(Course)
@@ -127,6 +132,17 @@ export class CaseManagementService {
     });
 
     const savedCase = await this.caseRepository.save(newCase);
+
+    // Create initial "Flag Raised" note
+    const flagRaisedNote = this.caseNoteRepository.create({
+      caseId: savedCase.caseId,
+      userId: currentUser.userId,
+      noteType: CaseNoteType.FLAG_RAISED,
+      content: createCaseDto.description,
+      previousStatus: null,
+      newStatus: CaseStatus.OPEN,
+    });
+    await this.caseNoteRepository.save(flagRaisedNote);
 
     // Load relations for response
     const caseWithRelations = await this.caseRepository.findOne({
@@ -328,8 +344,47 @@ export class CaseManagementService {
       }
     }
 
-    // Update the case
-    await this.caseRepository.update(caseId, updateCaseDto);
+    // Get the current case to check for status changes
+    const currentCase = await this.caseRepository.findOne({
+      where: { caseId },
+    });
+
+    if (!currentCase) {
+      throw new NotFoundException('Case not found');
+    }
+
+    const previousStatus = currentCase.status;
+    const statusChanged = updateCaseDto.status && updateCaseDto.status !== previousStatus;
+
+    // Extract note from updateCaseDto if provided
+    const { note, ...updateData } = updateCaseDto;
+
+    // Update the case (excluding note field)
+    await this.caseRepository.update(caseId, updateData);
+
+    // If status changed, create a status change entry
+    if (statusChanged) {
+      const statusChangeNote = this.caseNoteRepository.create({
+        caseId,
+        userId: currentUser.userId,
+        noteType: CaseNoteType.STATUS_CHANGE,
+        content: note || `Status changed from ${previousStatus} to ${updateCaseDto.status}`,
+        previousStatus,
+        newStatus: updateCaseDto.status,
+      });
+      await this.caseNoteRepository.save(statusChangeNote);
+    } else if (note) {
+      // If only a note was provided (no status change), create a regular note
+      const regularNote = this.caseNoteRepository.create({
+        caseId,
+        userId: currentUser.userId,
+        noteType: CaseNoteType.NOTE,
+        content: note,
+        previousStatus: null,
+        newStatus: null,
+      });
+      await this.caseNoteRepository.save(regularNote);
+    }
 
     // Return updated case
     return this.findOne(caseId, currentUser);
@@ -340,6 +395,80 @@ export class CaseManagementService {
     await this.findOne(caseId, currentUser);
 
     await this.caseRepository.delete(caseId);
+  }
+
+  /**
+   * Create a note for a case
+   */
+  async createNote(
+    caseId: string,
+    createNoteDto: CreateCaseNoteDto,
+    currentUser: any,
+  ): Promise<CaseNoteResponseDto> {
+    // Verify the case exists and user has access
+    await this.findOne(caseId, currentUser);
+
+    const note = this.caseNoteRepository.create({
+      caseId,
+      userId: currentUser.userId,
+      noteType: CaseNoteType.NOTE,
+      content: createNoteDto.content,
+      previousStatus: null,
+      newStatus: null,
+    });
+
+    const savedNote = await this.caseNoteRepository.save(note);
+
+    // Load user relation
+    const noteWithUser = await this.caseNoteRepository.findOne({
+      where: { noteId: savedNote.noteId },
+      relations: ['user'],
+    });
+
+    return CaseNoteResponseDto.fromEntity(noteWithUser!);
+  }
+
+  /**
+   * Get complete case history (all notes and status changes in chronological order)
+   */
+  async getCaseHistory(
+    caseId: string,
+    currentUser: any,
+  ): Promise<CaseNoteResponseDto[]> {
+    // Verify the case exists and user has access
+    await this.findOne(caseId, currentUser);
+
+    // Get all activities (notes and status changes) in chronological order
+    const activities = await this.caseNoteRepository.find({
+      where: { caseId },
+      relations: ['user'],
+      order: { createdAt: 'ASC' }, // Oldest first for timeline
+    });
+
+    return activities.map((activity) => CaseNoteResponseDto.fromEntity(activity));
+  }
+
+  /**
+   * Get only notes for a case (excludes status changes and flag_raised entries)
+   */
+  async getCaseNotes(
+    caseId: string,
+    currentUser: any,
+  ): Promise<CaseNoteResponseDto[]> {
+    // Verify the case exists and user has access
+    await this.findOne(caseId, currentUser);
+
+    // Get only regular notes (exclude status changes and flag_raised)
+    const notes = await this.caseNoteRepository.find({
+      where: {
+        caseId,
+        noteType: CaseNoteType.NOTE,
+      },
+      relations: ['user'],
+      order: { createdAt: 'ASC' },
+    });
+
+    return notes.map((note) => CaseNoteResponseDto.fromEntity(note));
   }
 }
 
