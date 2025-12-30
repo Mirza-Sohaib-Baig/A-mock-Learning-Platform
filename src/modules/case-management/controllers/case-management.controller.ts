@@ -177,7 +177,14 @@ export class CaseManagementController {
   getFlagTypes(): { flagTypes: Array<{ value: string; label: string }> } {
     // Map enum values to user-friendly labels
     const flagTypeLabels: Record<CaseFlagType, string> = {
+      [CaseFlagType.CONTENT_UNDERSTANDING_ISSUE]: 'Content Understanding Issue',
+      [CaseFlagType.ASSESSMENT_DIFFICULTY_CONFUSION]: 'Assessment Difficulty / Confusion',
+      [CaseFlagType.ASSIGNMENT_SUBMISSION_ISSUE]: 'Assignment Submission Issue',
+      [CaseFlagType.TECHNICAL_PLATFORM_ISSUE]: 'Technical / Platform Issue',
+      [CaseFlagType.PACING_WORKLOAD_CONCERN]: 'Pacing / Workload Concern',
       [CaseFlagType.ATTENDANCE_ISSUE]: 'Attendance Issue',
+      [CaseFlagType.FEEDBACK_REQUEST]: 'Feedback Request',
+      [CaseFlagType.PERSONAL_WELLBEING_CONCERN]: 'Personal / Wellbeing Concern',
     };
 
     const flagTypes = Object.values(CaseFlagType).map((value) => ({
