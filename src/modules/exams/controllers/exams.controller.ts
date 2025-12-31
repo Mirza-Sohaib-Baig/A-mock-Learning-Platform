@@ -676,6 +676,25 @@ export class ExamsController {
     @Query('courseId') courseId?: string,
     @Query('hasValidTimeslots') hasValidTimeslots?: boolean,
   ): Promise<{ items: Exam[]; total: number }> {
+    // Check if user is superadmin - superadmins see all exams across all organizations
+    // Check both permission and role name as fallback
+    const isSuperadmin =
+      TenantFilterUtils.isSuperadmin(req.user) ||
+      req.user?.roles?.some((role: any) => {
+        if (typeof role === 'string') {
+          return role === 'superadmin';
+        }
+        return role?.name === 'superadmin';
+      });
+    
+    // Check if user is org admin - org admins should see all exams in their org, not just their own
+    const isOrgAdmin =
+      !isSuperadmin &&
+      (req.user?.userOrganizations?.some(
+        (userOrg: any) => userOrg.isAdmin === true || userOrg.role === 'admin',
+      ) ||
+        req.user?.roles?.includes('admin'));
+
     return this.examsService.findAll(
       {
         page,
@@ -686,9 +705,13 @@ export class ExamsController {
         examSubtype: examSubtype as any,
         courseId,
         hasValidTimeslots,
+        // Only set instructorId for non-admin users (neither superadmin nor org admin)
+        // Superadmins and org admins should see all exams (superadmin: all orgs, org admin: their org)
         instructorId:
-          req.user.permissions?.includes('course.edit') ||
-          req.user.permissions?.includes('course.create')
+          !isSuperadmin &&
+          !isOrgAdmin &&
+          (req.user.permissions?.includes('course.edit') ||
+            req.user.permissions?.includes('course.create'))
             ? req.user.userId
             : undefined,
       },
