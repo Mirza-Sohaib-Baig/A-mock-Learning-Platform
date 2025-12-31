@@ -64,6 +64,7 @@ import {
 import { QuestionLibraryService } from '../../question-library/question-library.service';
 import { User } from '../../users/entities/user.entity';
 import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
+import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 
 @Injectable()
 export class ExamsService {
@@ -222,6 +223,7 @@ export class ExamsService {
     user?: User,
   ): Promise<{ items: Exam[]; total: number }> {
     try {
+      console.log('🔍 ExamsService.findAll called with user:', JSON.stringify(user, null, 2));
       const {
         page = 1,
         limit = 10,
@@ -235,17 +237,122 @@ export class ExamsService {
       } = params;
       const skip = (page - 1) * limit;
 
-      const isSuperadmin = user ? UserFilterUtils.isSuperadmin(user) : false;
+      // Check if user is superadmin - check both permission and role name as fallback
+      const isSuperadmin = user
+        ? (UserFilterUtils.isSuperadmin(user) ||
+            user.roles?.some((role: any) => {
+              if (typeof role === 'string') {
+                return role === 'superadmin';
+              }
+              return role?.name === 'superadmin';
+            }))
+        : false;
       const userId = user?.userId;
+      console.log(`🔍 User ID: ${userId}, isSuperadmin: ${isSuperadmin}`);
+      if (isSuperadmin) {
+        this.logger.log(`🔑 Superadmin detected: ${userId} - will see all exams across all organizations`);
+      } else {
+        this.logger.log(
+          `🔍 User ${userId} is NOT superadmin. Permissions: ${JSON.stringify(user?.permissions)}, Roles: ${JSON.stringify(user?.roles)}`,
+        );
+      }
+
+      // Check if user is an organization admin
+      // This can be determined by:
+      // 1. userOrganizations with isAdmin = true (check both entity and mapped object structure)
+      // 2. userOrganizations role field equals 'admin'
+      // 3. roles array containing 'admin' role name (baseRole check - JWT payload has role names as strings)
+      const isOrgAdmin = user
+        ? (() => {
+            // Check userOrganizations for isAdmin flag or admin role
+            if (user.userOrganizations && Array.isArray(user.userOrganizations)) {
+              const hasAdminOrg = user.userOrganizations.some((userOrg: any) => {
+                // Handle both entity objects and mapped objects from JWT
+                const isAdmin = userOrg.isAdmin === true || userOrg.role === 'admin';
+                if (isAdmin) {
+                  this.logger.log(
+                    `✅ Admin detected via userOrganizations: ${JSON.stringify(userOrg)}`,
+                  );
+                }
+                return isAdmin;
+              });
+              if (hasAdminOrg) return true;
+            }
+
+            // Check TenantFilterUtils (handles entity structure)
+            if (TenantFilterUtils.isOrganizationAdmin(user)) {
+              this.logger.log('✅ Admin detected via TenantFilterUtils.isOrganizationAdmin');
+              return true;
+            }
+
+            // Check roles array for 'admin' role name
+            if (user.roles && Array.isArray(user.roles)) {
+              const hasAdminRole = user.roles.some((role: any) => {
+                // Handle both string role names (from JWT) and Role entities (if loaded)
+                if (typeof role === 'string') {
+                  return role === 'admin';
+                }
+                return role?.persona === 'admin' || role?.name === 'admin';
+              });
+              if (hasAdminRole) {
+                this.logger.log(`✅ Admin detected via roles: ${JSON.stringify(user.roles)}`);
+                return true;
+              }
+            }
+
+            this.logger.log(
+              `❌ User ${userId} is NOT an org admin. userOrganizations: ${JSON.stringify(user.userOrganizations)}, roles: ${JSON.stringify(user.roles)}`,
+            );
+            return false;
+          })()
+        : false;
 
       const queryBuilder = this.examRepository.createQueryBuilder('exam');
+      let needsCourseJoin = false;
 
       // Apply user-based filtering
       if (userId && !isSuperadmin) {
-        queryBuilder.andWhere(
-          '(exam.created_by = :userId OR exam.instructorId = :userId)',
-          { userId },
-        );
+        if (isOrgAdmin) {
+          // Org admins see all exams in their organization(s)
+          const organizationIds = TenantFilterUtils.getUserOrganizationIds(user);
+          this.logger.log(
+            `🔍 Org admin detected. User: ${userId}, Organization IDs: ${JSON.stringify(organizationIds)}`,
+          );
+          if (organizationIds.length > 0) {
+            // Filter by exam.organizationId OR course.organizationId (in case exam.organizationId is null)
+            // Use COALESCE to handle null exam.organizationId by falling back to course.organizationId
+            queryBuilder
+              .leftJoin('exam.course', 'course')
+              .andWhere(
+                '(COALESCE(exam.organizationId, course.organizationId) IN (:...organizationIds))',
+                { organizationIds },
+              );
+            needsCourseJoin = true;
+            this.logger.log(
+              `✅ Applied organization filter for org admin: ${organizationIds.join(', ')}`,
+            );
+            // Log the SQL query for debugging
+            const sql = queryBuilder.getSql();
+            this.logger.log(`🔍 SQL Query: ${sql}`);
+            this.logger.log(`🔍 SQL Parameters: ${JSON.stringify(queryBuilder.getParameters())}`);
+          } else {
+            // If no organization IDs found, fall back to user's own exams
+            this.logger.warn(
+              `⚠️ Org admin user ${userId} has no organization IDs, falling back to own exams`,
+            );
+            queryBuilder.andWhere(
+              '(exam.created_by = :userId OR exam.instructorId = :userId)',
+              { userId },
+            );
+          }
+        } else {
+          // Regular users see only their own created exams or exams where they are instructor
+          this.logger.log(`👤 Regular user detected: ${userId}`);
+          queryBuilder.andWhere(
+            '(exam.created_by = :userId OR exam.instructorId = :userId)',
+            { userId },
+          );
+        }
       }
 
       if (search) {
