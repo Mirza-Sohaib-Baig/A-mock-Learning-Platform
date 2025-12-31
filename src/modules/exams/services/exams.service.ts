@@ -3584,6 +3584,11 @@ export class ExamsService {
       // Check which exams have been completed by the user
       const examIds = bookings.map((b) => b.exam.examId);
       
+      // If no bookings, return empty array early to avoid SQL syntax errors
+      if (examIds.length === 0) {
+        return [];
+      }
+      
       // Check ExamInstance for completed exams
       const completedInstances = await this.examInstanceRepository.find({
         where: {
