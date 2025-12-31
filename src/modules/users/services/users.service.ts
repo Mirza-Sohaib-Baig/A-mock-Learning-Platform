@@ -623,17 +623,21 @@ export class UsersService {
    * Returns only userId and full name (firstName + lastName)
    * Special case: When requesting "Student" role, also includes "Learner" role
    * For "Coach" role: Uses baseRoleId matching logic and organization filtering
+   * Can optionally filter by organizationId for other roles
    */
   async getUsersByRole(
     role: string,
     currentUser?: any,
+    organizationId?: string,
   ): Promise<
     Array<{
       userId: string;
       fullName: string;
     }>
   > {
-    this.logger.log(`Getting users by role: ${role}`);
+    this.logger.log(
+      `Getting users by role: ${role}${organizationId ? ` for organization: ${organizationId}` : ''}`,
+    );
 
     const isSuperadmin = currentUser
       ? TenantFilterUtils.isSuperadmin(currentUser)
@@ -669,8 +673,14 @@ export class UsersService {
           { coachBaseRoleId: coachBaseRole.id },
         );
 
-      // Apply organization filtering for non-superadmin users
-      if (!isSuperadmin) {
+      // Apply organization filtering
+      // If organizationId is provided, use it; otherwise use currentUser's organizations for non-superadmin users
+      if (organizationId) {
+        // Filter by specific organizationId if provided
+        queryBuilder.andWhere('userOrganizations.organizationId = :organizationId', {
+          organizationId,
+        });
+      } else if (!isSuperadmin) {
         if (userOrgIds.length === 0) {
           // User has no organizations, return empty array
           this.logger.log('User has no organizations, returning empty array');
@@ -717,7 +727,20 @@ export class UsersService {
       .createQueryBuilder('user')
       .leftJoinAndSelect('user.roles', 'roles')
       .where('LOWER(roles.name) IN (:...roles)', { roles: rolesToSearch })
-      .andWhere('user.status = :status', { status: 1 }) // Only active users
+      .andWhere('user.status = :status', { status: 1 }); // Only active users
+
+    // Filter by organization if organizationId is provided
+    if (organizationId) {
+      queryBuilder
+        .innerJoin(
+          'user.userOrganizations',
+          'userOrg',
+          'userOrg.organizationId = :organizationId',
+          { organizationId },
+        );
+    }
+
+    queryBuilder
       .orderBy('user.firstName', 'ASC')
       .addOrderBy('user.lastName', 'ASC');
 
@@ -732,7 +755,9 @@ export class UsersService {
     }));
 
     this.logger.log(
-      `Found ${users.length} users with role(s): ${rolesToSearch.join(', ')}`,
+      `Found ${users.length} users with role(s): ${rolesToSearch.join(', ')}${
+        organizationId ? ` in organization: ${organizationId}` : ''
+      }`,
     );
 
     return items;

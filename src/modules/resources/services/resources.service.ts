@@ -136,12 +136,12 @@ export class ResourcesService {
         title: createResourceDto.title,
         categoryId,
         format: createResourceDto.format,
-        courseId,
+        courseId: createResourceDto.courseId || null,
         content: createResourceDto.content,
         uploadedById,
-        bucketUrl: (createResourceDto as any).bucketUrl || null,
-        fileKey: (createResourceDto as any).fileKey || null,
-        organizationId,
+        bucketUrl: createResourceDto.bucketUrl || null,
+        fileKey: createResourceDto.fileKey || null,
+        organizationId: createResourceDto.organizationId || null,
       });
 
       const savedResource = await this.resourceRepository.save(resource);
