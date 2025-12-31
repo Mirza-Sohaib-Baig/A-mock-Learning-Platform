@@ -192,7 +192,7 @@ export class CourseRepository {
   async findOne(courseId: string): Promise<Course | null> {
     return this.repository.findOne({
       where: { courseId },
-      relations: ['instructor', 'creator'],
+      relations: ['instructor', 'creator', 'coachAssignments', 'coachAssignments.coach'],
     });
   }
 

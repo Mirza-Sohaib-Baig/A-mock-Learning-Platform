@@ -23,6 +23,7 @@ import {
   REPORT_PERMISSIONS,
   RRI_PERMISSIONS,
   EVENT_PERMISSIONS,
+  CASE_PERMISSIONS,
 } from '../common/constants/permissions.constants';
 
 const AppDataSource = new DataSource({
@@ -245,6 +246,16 @@ function parsePermissionName(permissionName: string): {
         register: 'Register',
       };
       actionName = actionMap[action] || actionName;
+    } else if (module === 'case') {
+      moduleName = 'Case';
+      functionName = 'CaseManagement';
+      const actionMap: Record<string, string> = {
+        create: 'Create',
+        view: 'View',
+        edit: 'Edit',
+        delete: 'Delete',
+      };
+      actionName = actionMap[action] || actionName;
     }
 
     return { module: moduleName, function: functionName, action: actionName };
@@ -372,6 +383,7 @@ async function resetAndSeedDatabase() {
     Object.values(REPORT_PERMISSIONS).forEach((p) => allPermissionNames.add(p));
     Object.values(RRI_PERMISSIONS).forEach((p) => allPermissionNames.add(p));
     Object.values(EVENT_PERMISSIONS).forEach((p) => allPermissionNames.add(p));
+    Object.values(CASE_PERMISSIONS).forEach((p) => allPermissionNames.add(p));
 
     const uniquePermissionNames = Array.from(allPermissionNames).sort();
     console.log(
@@ -728,6 +740,13 @@ async function resetAndSeedDatabase() {
       EVENT_PERMISSIONS.EVENT_VIEW,
       EVENT_PERMISSIONS.EVENT_EDIT,
       EVENT_PERMISSIONS.EVENT_LIST,
+      // Case Management (all)
+      CASE_PERMISSIONS.CASE_VIEW,
+      CASE_PERMISSIONS.CASE_CREATE,
+      CASE_PERMISSIONS.CASE_EDIT,
+      CASE_PERMISSIONS.CASE_DELETE,
+      CASE_PERMISSIONS.CASE_LEARNERS_VIEW,
+      CASE_PERMISSIONS.CASE_COACHES_VIEW,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_INSTRUCTOR_VIEW,
     ]
@@ -793,6 +812,13 @@ async function resetAndSeedDatabase() {
       EVENT_PERMISSIONS.EVENT_VIEW,
       EVENT_PERMISSIONS.EVENT_EDIT,
       EVENT_PERMISSIONS.EVENT_LIST,
+      // Case Management (all)
+      CASE_PERMISSIONS.CASE_VIEW,
+      CASE_PERMISSIONS.CASE_CREATE,
+      CASE_PERMISSIONS.CASE_EDIT,
+      CASE_PERMISSIONS.CASE_DELETE,
+      CASE_PERMISSIONS.CASE_LEARNERS_VIEW,
+      CASE_PERMISSIONS.CASE_COACHES_VIEW,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_COACH_VIEW,
     ]

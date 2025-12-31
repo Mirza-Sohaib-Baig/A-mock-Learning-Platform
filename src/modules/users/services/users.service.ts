@@ -27,9 +27,11 @@ import {
 import { DeleteAccountDto } from '../dto/delete-account.dto';
 import { ToggleThemeDto, ThemeResponseDto } from '../dto/toggle-theme.dto';
 import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
+import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 import { UserOrganization } from '../../organizations/entities/user-organization.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { EmploymentHistory } from '../entities/employment-history.entity';
+import { IsNull } from 'typeorm';
 
 @Injectable()
 export class UsersService {
@@ -620,10 +622,12 @@ export class UsersService {
    * Get users by role for dropdown purposes
    * Returns only userId and full name (firstName + lastName)
    * Special case: When requesting "Student" role, also includes "Learner" role
-   * Can optionally filter by organizationId
+   * For "Coach" role: Uses baseRoleId matching logic and organization filtering
+   * Can optionally filter by organizationId for other roles
    */
   async getUsersByRole(
     role: string,
+    currentUser?: any,
     organizationId?: string,
   ): Promise<
     Array<{
@@ -635,6 +639,78 @@ export class UsersService {
       `Getting users by role: ${role}${organizationId ? ` for organization: ${organizationId}` : ''}`,
     );
 
+    const isSuperadmin = currentUser
+      ? TenantFilterUtils.isSuperadmin(currentUser)
+      : false;
+    const userOrgIds = currentUser
+      ? TenantFilterUtils.getUserOrganizationIds(currentUser)
+      : [];
+
+    // Special handling for Coach role
+    if (role.toLowerCase() === 'coach') {
+      // Find the coach base role (system role with persona='coach')
+      const coachBaseRole = await this.roleRepo.findOne({
+        where: {
+          persona: 'coach',
+          organizationId: IsNull(),
+          isSystemRole: true,
+        },
+      });
+
+      if (!coachBaseRole) {
+        this.logger.warn('Coach base role not found in system');
+        return [];
+      }
+
+      // Build query to find users with coach role
+      const queryBuilder = this.userRepository
+        .createQueryBuilder('user')
+        .leftJoinAndSelect('user.roles', 'roles')
+        .leftJoinAndSelect('user.userOrganizations', 'userOrganizations')
+        .where('user.status = :status', { status: 1 }) // Only active users
+        .andWhere(
+          '(roles.baseRoleId = :coachBaseRoleId OR (roles.baseRoleId IS NULL AND roles.id = :coachBaseRoleId))',
+          { coachBaseRoleId: coachBaseRole.id },
+        );
+
+      // Apply organization filtering for non-superadmin users
+      if (!isSuperadmin) {
+        if (userOrgIds.length === 0) {
+          // User has no organizations, return empty array
+          this.logger.log('User has no organizations, returning empty array');
+          return [];
+        }
+        // Filter by organization membership
+        queryBuilder.andWhere('userOrganizations.organizationId IN (:...organizationIds)', {
+          organizationIds: userOrgIds,
+        });
+      }
+
+      queryBuilder
+        .orderBy('user.firstName', 'ASC')
+        .addOrderBy('user.lastName', 'ASC');
+
+      const users = await queryBuilder.getMany();
+
+      // Remove duplicates (in case user has multiple org memberships)
+      const uniqueUsers = Array.from(
+        new Map(users.map((user) => [user.userId, user])).values(),
+      );
+
+      const items = uniqueUsers.map((user) => ({
+        userId: user.userId,
+        fullName:
+          `${user.firstName || ''} ${user.lastName || ''}`.trim() ||
+          user.email ||
+          'Unknown User',
+      }));
+
+      this.logger.log(`Found ${items.length} coaches`);
+
+      return items;
+    }
+
+    // Original logic for other roles (Instructor, Student, etc.)
     // Special case: When requesting Student role, also include Learner role
     const rolesToSearch =
       role.toLowerCase() === 'student'

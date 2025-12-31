@@ -9,6 +9,7 @@ import {
 import { User } from '../../users/entities/user.entity';
 import { CourseEnrollment } from './course-enrollment.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
+import { CourseCoachAssignment } from './course-coach-assignment.entity';
 // import { Assignment } from "./Assignment";
 // import { Certification } from "./Certification";
 // import { AccessLevel } from "./AccessLevel";
@@ -126,6 +127,13 @@ export class Course {
     { name: 'organization_id', referencedColumnName: 'organizationId' },
   ])
   organization: Organization;
+
+  // Course coach assignments relationship
+  @OneToMany(
+    () => CourseCoachAssignment,
+    (assignment) => assignment.course,
+  )
+  coachAssignments: CourseCoachAssignment[];
 
   // @OneToMany(() => CourseComments, (courseComments) => courseComments.course)
   // courseComments: CourseComments[];
