@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ExamsController } from './controllers/exams.controller';
 import { QuestionCategoriesController } from './controllers/question-categories.controller';
 import { ExamsService } from './services/exams.service';
+import { AssessmentTrackingService } from './services/assessment-tracking.service';
 import { Exam } from './entities/exam.entity';
 import { ExamQuestion } from './entities/exam-question.entity';
 import { ExamRubric } from './entities/exam-rubric.entity';
@@ -34,7 +35,7 @@ import { RbacModule } from '../rbac/rbac.module';
     RbacModule,
   ],
   controllers: [ExamsController, QuestionCategoriesController],
-  providers: [ExamsService],
-  exports: [ExamsService],
+  providers: [ExamsService, AssessmentTrackingService],
+  exports: [ExamsService, AssessmentTrackingService],
 })
 export class ExamsModule {}

@@ -26,6 +26,7 @@ import { RequirePermissions } from '../../../common/decorators/permissions.decor
 import { EXAM_PERMISSIONS, COURSE_PERMISSIONS, USER_PERMISSIONS } from '../../../common/constants/permissions.constants';
 import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 import { ExamsService } from '../services/exams.service';
+import { AssessmentTrackingService } from '../services/assessment-tracking.service';
 import { CreateExamDto } from '../dto/create-exam.dto';
 import { UpdateExamDto } from '../dto/update-exam.dto';
 import { CreateQuestionDto } from '../dto/create-question.dto';
@@ -78,13 +79,26 @@ import {
   DifficultyLevel,
   QuestionCategory,
 } from '../../question-library/entities/question-library.entity';
+import {
+  GradeSubmissionDto,
+  GradeSubmissionResponseDto,
+} from '../dto/grade-submission.dto';
+import {
+  AssessmentSubmissionListResponseDto,
+} from '../dto/assessment-submission-list.dto';
+import {
+  PracticumSubmissionDetailResponseDto,
+} from '../dto/practicum-submission-detail.dto';
 
 @ApiTags('Exams')
 @Controller('exams')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class ExamsController {
-  constructor(private readonly examsService: ExamsService) {}
+  constructor(
+    private readonly examsService: ExamsService,
+    private readonly assessmentTrackingService: AssessmentTrackingService,
+  ) {}
 
   @Get('categories-test')
   @ApiOperation({
@@ -2290,5 +2304,142 @@ export class ExamsController {
     );
 
     return { data: attempts };
+  }
+
+  // ===== ASSESSMENT TRACKING ENDPOINTS =====
+
+  @Get('submissions')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW)
+  @ApiOperation({
+    summary: 'Get all exam submissions with filtering and pagination',
+    description:
+      'Retrieve all exam submissions for instructors and admins. Supports filtering by learner, course, exam category, and status.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Submissions retrieved successfully',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number for pagination',
+    example: 1,
+    type: Number,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Number of items per page',
+    example: 10,
+    type: Number,
+  })
+  @ApiQuery({
+    name: 'learnerId',
+    required: false,
+    description: 'Filter by learner ID',
+  })
+  @ApiQuery({
+    name: 'courseId',
+    required: false,
+    description: 'Filter by course ID',
+  })
+  @ApiQuery({
+    name: 'examCategory',
+    required: false,
+    description: 'Filter by exam category (practicum, proctored, etc.)',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    description: 'Filter by status (graded, pending)',
+    enum: ['graded', 'pending'],
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Search by learner name or course name',
+  })
+  async getSubmissions(
+    @Request() req: any,
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
+    @Query('learnerId') learnerId?: string,
+    @Query('courseId') courseId?: string,
+    @Query('examCategory') examCategory?: string,
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+  ): Promise<AssessmentSubmissionListResponseDto> {
+    return this.assessmentTrackingService.findAllSubmissions(
+      {
+        page,
+        limit,
+        learnerId,
+        courseId,
+        examCategory,
+        status,
+        search,
+      },
+      req.user,
+    );
+  }
+
+  @Get('submissions/practicum/:instanceId')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW)
+  @ApiOperation({
+    summary: 'Get practicum submission details',
+    description:
+      'Retrieve detailed information about a practicum exam submission including questions, marks, rubrics, and learner answers.',
+  })
+  @ApiParam({
+    name: 'instanceId',
+    description: 'Exam instance ID',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Submission details retrieved successfully',
+  })
+  @ApiResponse({ status: 404, description: 'Submission not found' })
+  @ApiResponse({ status: 400, description: 'Not a practicum exam' })
+  async getPracticumSubmissionDetail(
+    @Param('instanceId') instanceId: string,
+    @Request() req: any,
+  ): Promise<PracticumSubmissionDetailResponseDto> {
+    return this.assessmentTrackingService.getPracticumSubmissionDetail(
+      instanceId,
+      req.user,
+    );
+  }
+
+  @Patch('submissions/:instanceId/grade')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_GRADE)
+  @ApiOperation({
+    summary: 'Grade a submission manually',
+    description:
+      'Enter marks for each question and provide feedback. System will automatically calculate total score, percentage, and pass/fail status.',
+  })
+  @ApiParam({
+    name: 'instanceId',
+    description: 'Exam instance ID',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Submission graded successfully',
+  })
+  @ApiResponse({ status: 404, description: 'Submission not found' })
+  @ApiResponse({ status: 400, description: 'Invalid grading data' })
+  @ApiResponse({ status: 403, description: 'Permission denied' })
+  async gradeSubmission(
+    @Param('instanceId') instanceId: string,
+    @Body() gradeDto: GradeSubmissionDto,
+    @Request() req: any,
+  ): Promise<GradeSubmissionResponseDto> {
+    return this.assessmentTrackingService.gradeSubmission(
+      instanceId,
+      gradeDto,
+      req.user,
+    );
   }
 }
