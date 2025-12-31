@@ -6,6 +6,7 @@ import {
   IsNumber,
   IsObject,
   IsBoolean,
+  IsArray,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
@@ -89,6 +90,30 @@ export class CreateCourseDto {
   @IsOptional()
   @IsUUID()
   organizationId?: string;
+
+  @ApiProperty({
+    example: ['uuid1', 'uuid2'],
+    description:
+      'Array of coach user IDs to assign to the course (supports both "coaches" and "coachIds" field names)',
+    required: false,
+    type: [String],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  coachIds?: string[];
+
+  @ApiProperty({
+    example: ['uuid1', 'uuid2'],
+    description:
+      'Array of coach user IDs to assign to the course (legacy field name - same as coachIds)',
+    required: false,
+    type: [String],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  coaches?: string[];
 
   @ApiProperty({
     example: false,

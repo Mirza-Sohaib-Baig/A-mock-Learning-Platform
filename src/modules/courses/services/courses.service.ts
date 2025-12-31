@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, In } from 'typeorm';
 import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
 import { UserOrganization } from '../../organizations/entities/user-organization.entity';
@@ -34,6 +34,10 @@ import {
 import { Course } from '../entities/course.entity';
 import { ScheduledCourse } from '../entities/scheduled-course.entity';
 import { CourseSession } from '../entities/course-session.entity';
+import { CourseCoachAssignment } from '../entities/course-coach-assignment.entity';
+import { Role } from '../../roles/entities/role.entity';
+import { IsNull } from 'typeorm';
+import { BadRequestException } from '@nestjs/common';
 import { CourseRepository } from '../repositories/course.repository';
 import { CourseEnrollmentService } from './course-enrollment.service';
 import { MuxService } from './mux.service';
@@ -59,6 +63,10 @@ export class CoursesService {
     private readonly scheduledCourseRepository: Repository<ScheduledCourse>,
     @InjectRepository(CourseSession)
     private readonly courseSessionRepository: Repository<CourseSession>,
+    @InjectRepository(CourseCoachAssignment)
+    private readonly courseCoachAssignmentRepository: Repository<CourseCoachAssignment>,
+    @InjectRepository(Role)
+    private readonly roleRepository: Repository<Role>,
     private readonly courseRepo: CourseRepository,
     private readonly spacesService: SpacesService,
     private readonly muxService: MuxService, // Add this line
@@ -71,8 +79,15 @@ export class CoursesService {
     createCourseDto: CreateCourseDto,
     createdByUserId?: string,
   ): Promise<Course> {
-    // Extract instructorId and organizationId from DTO
-    const { instructorId, organizationId, ...courseData } = createCourseDto;
+    // Extract instructorId, organizationId, and coachIds from DTO
+    const {
+      instructorId,
+      organizationId,
+      coachIds,
+      coaches,
+      ...courseData
+    } = createCourseDto;
+    const finalCoachIds = coachIds || coaches;
 
     // Create course object
     const course = this.courseRepository.create(courseData);
@@ -131,6 +146,82 @@ export class CoursesService {
       await this.courseRepository.update(savedCourse.courseId, {
         bucketUrl,
       });
+
+      // Handle coach assignments if provided
+      if (finalCoachIds && finalCoachIds.length > 0) {
+        // Validate that course has an organization
+        if (!savedCourse.organizationId) {
+          this.logger.warn(
+            'Cannot assign coaches to course without organization. Skipping coach assignments.',
+          );
+        } else {
+          try {
+            // Find the coach base role (system role with persona='coach')
+            const coachBaseRole = await this.roleRepository.findOne({
+              where: {
+                persona: 'coach',
+                organizationId: IsNull(),
+                isSystemRole: true,
+              },
+            });
+
+            if (coachBaseRole) {
+              // Fetch all coaches to validate
+              const coachesToValidate = await this.userRepository.find({
+                where: { userId: In(finalCoachIds) },
+                relations: ['roles', 'userOrganizations'],
+              });
+
+              // Validate each coach
+              for (const coach of coachesToValidate) {
+                // Check if user has coach role
+                const hasCoachRole = coach.roles?.some(
+                  (role) =>
+                    role.baseRoleId === coachBaseRole.id ||
+                    (role.baseRoleId === null && role.id === coachBaseRole.id),
+                );
+
+                if (!hasCoachRole) {
+                  this.logger.warn(
+                    `User ${coach.userId} does not have a coach role. Skipping assignment.`,
+                  );
+                  continue;
+                }
+
+                // Check if coach belongs to the same organization as the course
+                const coachOrgIds =
+                  coach.userOrganizations?.map((uo) => uo.organizationId) || [];
+                if (!coachOrgIds.includes(savedCourse.organizationId)) {
+                  this.logger.warn(
+                    `Coach ${coach.userId} does not belong to the same organization as the course. Skipping assignment.`,
+                  );
+                  continue;
+                }
+
+                // Create assignment
+                const assignment = this.courseCoachAssignmentRepository.create({
+                  courseId: savedCourse.courseId,
+                  coachId: coach.userId,
+                });
+
+                await this.courseCoachAssignmentRepository.save(assignment);
+              }
+              this.logger.log(
+                `Assigned coaches to course ${savedCourse.courseId}`,
+              );
+            } else {
+              this.logger.warn(
+                'Coach base role not found in system. Skipping coach assignments.',
+              );
+            }
+          } catch (error) {
+            this.logger.error(
+              `Failed to assign coaches to course ${savedCourse.courseId}: ${error.message}`,
+            );
+            // Don't fail course creation if coach assignment fails
+          }
+        }
+      }
 
       // Return the updated course
       return this.findOne(savedCourse.courseId);
@@ -302,7 +393,17 @@ export class CoursesService {
       );
     }
 
-    // Add enrolled students array and scheduled courses to the course response
+    // Get assigned coaches for this course
+    const coachAssignments = course.coachAssignments || [];
+    const coaches = coachAssignments.map((assignment) => ({
+      userId: assignment.coach?.userId,
+      username: assignment.coach?.username,
+      firstName: assignment.coach?.firstName,
+      lastName: assignment.coach?.lastName,
+      email: assignment.coach?.email,
+    })).filter((coach) => coach.userId); // Filter out any null coaches
+
+    // Add enrolled students array, coaches, and scheduled courses to the course response
     const courseWithEnrolledStudents = {
       ...course,
       manifest: manifestWithLocks,
@@ -315,6 +416,7 @@ export class CoursesService {
         enrollmentDate: enrollment.enrollmentDate,
         progressPercentage: enrollment.progressPercentage,
       })),
+      coaches: coaches,
       scheduledCourses: scheduledCourses,
     };
 
@@ -327,17 +429,21 @@ export class CoursesService {
   ): Promise<Course> {
     const course = await this.findOne(courseId);
 
-    // Extract instructorId, studentIds, and scheduledCourseData from DTO
+    // Extract instructorId, studentIds, coachIds, and scheduledCourseData from DTO
     const {
       instructorId,
       studentIds,
       students,
+      coachIds,
+      coaches,
       scheduledCourseData,
       ...updateData
     } = updateCourseDto;
 
     // Use either studentIds or students field, prioritizing studentIds
     const finalStudentIds = studentIds || students;
+    // Use either coachIds or coaches field, prioritizing coachIds
+    const finalCoachIds = coachIds || coaches;
 
     // Create the update object with proper typing (exclude scheduledCourseData)
     const updateObject: Partial<Course> = { ...updateData };
@@ -436,6 +542,125 @@ export class CoursesService {
         );
         // Don't fail the entire update if enrollment fails
         // You might want to handle this differently based on your requirements
+      }
+    }
+
+    // Handle coach assignments if provided
+    if (finalCoachIds !== undefined) {
+      try {
+        // Validate that course has an organization
+        if (!course.organizationId) {
+          throw new BadRequestException(
+            'Course must belong to an organization to assign coaches',
+          );
+        }
+
+        // Find the coach base role (system role with persona='coach')
+        const coachBaseRole = await this.roleRepository.findOne({
+          where: {
+            persona: 'coach',
+            organizationId: IsNull(),
+            isSystemRole: true,
+          },
+        });
+
+        if (!coachBaseRole) {
+          throw new BadRequestException(
+            'Coach base role not found in system',
+          );
+        }
+
+        // Get current coach assignments for this course
+        const currentAssignments =
+          await this.courseCoachAssignmentRepository.find({
+            where: { courseId },
+          });
+
+        const currentCoachIds = currentAssignments.map((a) => a.coachId);
+        const newCoachIds = finalCoachIds || [];
+
+        // Find coaches to remove (in current but not in new list)
+        const coachesToRemove = currentCoachIds.filter(
+          (id) => !newCoachIds.includes(id),
+        );
+
+        // Find coaches to add (in new but not in current list)
+        const coachesToAdd = newCoachIds.filter(
+          (id) => !currentCoachIds.includes(id),
+        );
+
+        // Validate and add new coaches
+        if (coachesToAdd.length > 0) {
+          // Fetch all coaches to validate
+          const coachesToValidate = await this.userRepository.find({
+            where: { userId: In(coachesToAdd) },
+            relations: ['roles', 'userOrganizations'],
+          });
+
+          // Validate each coach
+          for (const coach of coachesToValidate) {
+            // Check if user has coach role
+            const hasCoachRole = coach.roles?.some(
+              (role) =>
+                role.baseRoleId === coachBaseRole.id ||
+                (role.baseRoleId === null && role.id === coachBaseRole.id),
+            );
+
+            if (!hasCoachRole) {
+              throw new BadRequestException(
+                `User ${coach.userId} does not have a coach role`,
+              );
+            }
+
+            // Check if coach belongs to the same organization as the course
+            const coachOrgIds =
+              coach.userOrganizations?.map((uo) => uo.organizationId) || [];
+            if (!coachOrgIds.includes(course.organizationId)) {
+              throw new BadRequestException(
+                `Coach ${coach.userId} must belong to the same organization as the course`,
+              );
+            }
+          }
+
+          // Create new assignments
+          const newAssignments = coachesToAdd.map((coachId) =>
+            this.courseCoachAssignmentRepository.create({
+              courseId,
+              coachId,
+            }),
+          );
+
+          await this.courseCoachAssignmentRepository.save(newAssignments);
+          this.logger.log(
+            `Assigned ${coachesToAdd.length} coaches to course ${courseId}`,
+          );
+        }
+
+        // Remove coaches who are no longer in the list
+        if (coachesToRemove.length > 0) {
+          await this.courseCoachAssignmentRepository.delete({
+            courseId,
+            coachId: In(coachesToRemove),
+          });
+          this.logger.log(
+            `Removed ${coachesToRemove.length} coaches from course ${courseId}`,
+          );
+        }
+
+        // If no coaches provided, remove all assignments
+        if (newCoachIds.length === 0 && currentCoachIds.length > 0) {
+          await this.courseCoachAssignmentRepository.delete({ courseId });
+          this.logger.log(`Removed all coaches from course ${courseId}`);
+        }
+      } catch (error) {
+        this.logger.error(
+          `Failed to update coach assignments in course ${courseId}: ${error.message}`,
+        );
+        // Re-throw BadRequestException to provide clear error messages
+        if (error instanceof BadRequestException) {
+          throw error;
+        }
+        // For other errors, log but don't fail the entire update
       }
     }
 

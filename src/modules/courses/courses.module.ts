@@ -24,8 +24,10 @@ import { CommentReply } from './entities/comment-reply.entity';
 import { CommentLike } from './entities/comment-like.entity';
 import { ScheduledCourse } from './entities/scheduled-course.entity';
 import { CourseSession } from './entities/course-session.entity';
+import { CourseCoachAssignment } from './entities/course-coach-assignment.entity';
 import { User } from '../users/entities/user.entity';
 import { UserOrganization } from '../organizations/entities/user-organization.entity';
+import { Role } from '../roles/entities/role.entity';
 import { CourseRepository } from './repositories/course.repository';
 import { UploadChunkDto } from './dto/upload-chunk.dto';
 import { UnifiedCourseProgress } from '../scorm-progress/entities/unified-course-progress.entity';
@@ -45,9 +47,11 @@ import { RbacModule } from '../rbac/rbac.module';
       CommentLike,
       ScheduledCourse,
       CourseSession,
+      CourseCoachAssignment,
       User,
       UserOrganization,
       UnifiedCourseProgress,
+      Role,
     ]),
     ConfigModule,
     ExamsModule,
