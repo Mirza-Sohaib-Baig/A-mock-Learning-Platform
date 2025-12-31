@@ -1,7 +1,7 @@
 import { IsOptional, IsEnum, IsUUID, IsInt, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { CaseStatus, CaseFlagType } from '../entities/case.entity';
+import { CaseStatus } from '../entities/case.entity';
 
 export class FindCasesDto {
   @ApiPropertyOptional({
@@ -51,12 +51,12 @@ export class FindCasesDto {
   status?: CaseStatus;
 
   @ApiPropertyOptional({
-    description: 'Filter by flag type',
-    enum: CaseFlagType,
+    description: 'Filter by flag type ID',
+    example: '123e4567-e89b-12d3-a456-426614174003',
   })
-  @IsEnum(CaseFlagType)
+  @IsUUID('4')
   @IsOptional()
-  flagType?: CaseFlagType;
+  flagTypeId?: string;
 
   @ApiPropertyOptional({
     description: 'Filter by assigned coach ID',

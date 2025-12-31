@@ -9,11 +9,12 @@ import { Course } from '../courses/entities/course.entity';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
 import { Role } from '../roles/entities/role.entity';
 import { UserOrganization } from '../organizations/entities/user-organization.entity';
+import { FlagType } from './entities/flag-type.entity';
 import { RbacModule } from '../rbac/rbac.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Case, CaseNote, User, Course, CourseEnrollment, Role, UserOrganization]),
+    TypeOrmModule.forFeature([Case, CaseNote, User, Course, CourseEnrollment, Role, UserOrganization, FlagType]),
     RbacModule,
   ],
   controllers: [CaseManagementController],

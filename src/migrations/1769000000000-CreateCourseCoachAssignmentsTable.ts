@@ -115,3 +115,4 @@ export class CreateCourseCoachAssignmentsTable1769000000000 implements Migration
   }
 }
 
+

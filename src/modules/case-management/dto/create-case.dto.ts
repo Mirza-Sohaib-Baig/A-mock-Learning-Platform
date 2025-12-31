@@ -1,12 +1,9 @@
 import {
   IsUUID,
-  IsEnum,
   IsString,
   IsNotEmpty,
-  ValidateIf,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { CaseFlagType } from '../entities/case.entity';
 
 export class CreateCaseDto {
   @ApiProperty({
@@ -26,13 +23,12 @@ export class CreateCaseDto {
   courseId: string;
 
   @ApiProperty({
-    description: 'Type of flag for this case',
-    enum: CaseFlagType,
-    example: CaseFlagType.ATTENDANCE_ISSUE,
+    description: 'ID of the flag type for this case',
+    example: '123e4567-e89b-12d3-a456-426614174003',
   })
-  @IsEnum(CaseFlagType, { message: 'Flag type must be a valid enum value' })
-  @IsNotEmpty({ message: 'Flag type is required' })
-  flagType: CaseFlagType;
+  @IsUUID('4', { message: 'Flag type ID must be a valid UUID' })
+  @IsNotEmpty({ message: 'Flag type ID is required' })
+  flagTypeId: string;
 
   @ApiProperty({
     description: 'ID of the coach assigned to handle this case',

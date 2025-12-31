@@ -24,9 +24,9 @@ import { CreateCaseNoteDto } from '../dto/create-case-note.dto';
 import { CaseNoteResponseDto } from '../dto/case-note-response.dto';
 import { LearnerResponseDto } from '../dto/learner-response.dto';
 import { CoachResponseDto } from '../dto/coach-response.dto';
+import { FlagTypeResponseDto } from '../dto/flag-type-response.dto';
 import { CASE_PERMISSIONS } from '../../../common/constants/permissions.constants';
 import { SYSTEM_PERMISSIONS } from '../../../common/constants/permissions.constants';
-import { CaseFlagType } from '../entities/case.entity';
 
 interface AuthenticatedRequest extends Request {
   user?: {
@@ -158,41 +158,10 @@ export class CaseManagementController {
   @ApiResponse({
     status: 200,
     description: 'Flag types retrieved successfully',
-    schema: {
-      type: 'object',
-      properties: {
-        flagTypes: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              value: { type: 'string', example: 'attendance_issue' },
-              label: { type: 'string', example: 'Attendance Issue' },
-            },
-          },
-        },
-      },
-    },
+    type: [FlagTypeResponseDto],
   })
-  getFlagTypes(): { flagTypes: Array<{ value: string; label: string }> } {
-    // Map enum values to user-friendly labels
-    const flagTypeLabels: Record<CaseFlagType, string> = {
-      [CaseFlagType.CONTENT_UNDERSTANDING_ISSUE]: 'Content Understanding Issue',
-      [CaseFlagType.ASSESSMENT_DIFFICULTY_CONFUSION]: 'Assessment Difficulty / Confusion',
-      [CaseFlagType.ASSIGNMENT_SUBMISSION_ISSUE]: 'Assignment Submission Issue',
-      [CaseFlagType.TECHNICAL_PLATFORM_ISSUE]: 'Technical / Platform Issue',
-      [CaseFlagType.PACING_WORKLOAD_CONCERN]: 'Pacing / Workload Concern',
-      [CaseFlagType.ATTENDANCE_ISSUE]: 'Attendance Issue',
-      [CaseFlagType.FEEDBACK_REQUEST]: 'Feedback Request',
-      [CaseFlagType.PERSONAL_WELLBEING_CONCERN]: 'Personal / Wellbeing Concern',
-    };
-
-    const flagTypes = Object.values(CaseFlagType).map((value) => ({
-      value,
-      label: flagTypeLabels[value],
-    }));
-
-    return { flagTypes };
+  async getFlagTypes(): Promise<FlagTypeResponseDto[]> {
+    return this.caseManagementService.getFlagTypes();
   }
 
   @Get(':id/history')

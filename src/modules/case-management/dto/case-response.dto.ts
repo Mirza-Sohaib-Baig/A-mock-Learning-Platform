@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Case, CaseFlagType, CaseStatus } from '../entities/case.entity';
+import { Case, CaseStatus } from '../entities/case.entity';
 
 export class CaseResponseDto {
   @ApiProperty({ description: 'Case ID' })
@@ -25,8 +25,13 @@ export class CaseResponseDto {
     title: string | null;
   };
 
-  @ApiProperty({ enum: CaseFlagType, description: 'Flag type' })
-  flagType: CaseFlagType;
+  @ApiProperty({ description: 'Flag type information', required: false })
+  flagType?: {
+    flagTypeId: string;
+    name: string;
+    label: string;
+    description: string | null;
+  };
 
   @ApiProperty({ description: 'Assigned coach ID' })
   assignedTo: string;
@@ -70,7 +75,6 @@ export class CaseResponseDto {
     dto.caseId = caseEntity.caseId;
     dto.learnerId = caseEntity.learnerId;
     dto.courseId = caseEntity.courseId;
-    dto.flagType = caseEntity.flagType;
     dto.assignedTo = caseEntity.assignedTo;
     dto.description = caseEntity.description;
     dto.status = caseEntity.status;
@@ -110,6 +114,15 @@ export class CaseResponseDto {
         firstName: caseEntity.creator.firstName,
         lastName: caseEntity.creator.lastName,
         email: caseEntity.creator.email,
+      };
+    }
+
+    if (caseEntity.flagType) {
+      dto.flagType = {
+        flagTypeId: caseEntity.flagType.flagTypeId,
+        name: caseEntity.flagType.name,
+        label: caseEntity.flagType.label,
+        description: caseEntity.flagType.description,
       };
     }
 

@@ -20,9 +20,11 @@ import { Course } from '../../courses/entities/course.entity';
 import { CourseEnrollment } from '../../courses/entities/course-enrollment.entity';
 import { Role } from '../../roles/entities/role.entity';
 import { UserOrganization } from '../../organizations/entities/user-organization.entity';
+import { FlagType } from '../entities/flag-type.entity';
 import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 import { LearnerResponseDto } from '../dto/learner-response.dto';
 import { CoachResponseDto } from '../dto/coach-response.dto';
+import { FlagTypeResponseDto } from '../dto/flag-type-response.dto';
 
 @Injectable()
 export class CaseManagementService {
@@ -43,6 +45,8 @@ export class CaseManagementService {
     private readonly roleRepository: Repository<Role>,
     @InjectRepository(UserOrganization)
     private readonly userOrganizationRepository: Repository<UserOrganization>,
+    @InjectRepository(FlagType)
+    private readonly flagTypeRepository: Repository<FlagType>,
   ) {}
 
   async create(
@@ -131,6 +135,19 @@ export class CaseManagementService {
       );
     }
 
+    // Validate flag type exists and is active
+    const flagType = await this.flagTypeRepository.findOne({
+      where: { flagTypeId: createCaseDto.flagTypeId },
+    });
+
+    if (!flagType) {
+      throw new NotFoundException('Flag type not found');
+    }
+
+    if (!flagType.isActive) {
+      throw new BadRequestException('Flag type is not active');
+    }
+
     // Use the course's organization ID for the case
     const organizationId = course.organizationId;
 
@@ -158,7 +175,7 @@ export class CaseManagementService {
     // Load relations for response
     const caseWithRelations = await this.caseRepository.findOne({
       where: { caseId: savedCase.caseId },
-      relations: ['learner', 'course', 'assignedCoach', 'creator'],
+      relations: ['learner', 'course', 'assignedCoach', 'creator', 'flagType'],
     });
 
     return CaseResponseDto.fromEntity(caseWithRelations!);
@@ -168,7 +185,7 @@ export class CaseManagementService {
     findCasesDto: FindCasesDto,
     currentUser: any,
   ): Promise<{ items: CaseResponseDto[]; total: number; page: number; limit: number; totalPages: number }> {
-    const { page = 1, limit = 10, learnerId, courseId, status, flagType, assignedTo } = findCasesDto;
+    const { page = 1, limit = 10, learnerId, courseId, status, flagTypeId, assignedTo } = findCasesDto;
 
     const isSuperadmin = TenantFilterUtils.isSuperadmin(currentUser);
     const userOrgIds = TenantFilterUtils.getUserOrganizationIds(currentUser);
@@ -178,7 +195,8 @@ export class CaseManagementService {
       .leftJoinAndSelect('case.learner', 'learner')
       .leftJoinAndSelect('case.course', 'course')
       .leftJoinAndSelect('case.assignedCoach', 'assignedCoach')
-      .leftJoinAndSelect('case.creator', 'creator');
+      .leftJoinAndSelect('case.creator', 'creator')
+      .leftJoinAndSelect('case.flagType', 'flagType');
 
     // Apply organization filtering
     if (!isSuperadmin) {
@@ -210,8 +228,8 @@ export class CaseManagementService {
       queryBuilder.andWhere('case.status = :status', { status });
     }
 
-    if (flagType) {
-      queryBuilder.andWhere('case.flagType = :flagType', { flagType });
+    if (flagTypeId) {
+      queryBuilder.andWhere('case.flagTypeId = :flagTypeId', { flagTypeId });
     }
 
     if (assignedTo) {
@@ -247,6 +265,7 @@ export class CaseManagementService {
       .createQueryBuilder('case')
       .leftJoinAndSelect('case.learner', 'learner')
       .leftJoinAndSelect('case.course', 'course')
+      .leftJoinAndSelect('case.flagType', 'flagType')
       .leftJoinAndSelect('case.assignedCoach', 'assignedCoach')
       .leftJoinAndSelect('case.creator', 'creator')
       .where('case.caseId = :caseId', { caseId });
@@ -351,6 +370,20 @@ export class CaseManagementService {
           throw new ForbiddenException(
             'Assigned coach must belong to the same organization',
           );
+        }
+      }
+
+      if (updateCaseDto.flagTypeId) {
+        const flagType = await this.flagTypeRepository.findOne({
+          where: { flagTypeId: updateCaseDto.flagTypeId },
+        });
+
+        if (!flagType) {
+          throw new NotFoundException('Flag type not found');
+        }
+
+        if (!flagType.isActive) {
+          throw new BadRequestException('Flag type is not active');
         }
       }
     }
@@ -663,6 +696,24 @@ export class CaseManagementService {
       dto.username = coach.username;
       return dto;
     });
+  }
+
+  /**
+   * Get all active flag types
+   */
+  async getFlagTypes(): Promise<FlagTypeResponseDto[]> {
+    const flagTypes = await this.flagTypeRepository.find({
+      where: { isActive: true },
+      order: { label: 'ASC' },
+    });
+
+    return flagTypes.map((flagType) => ({
+      flagTypeId: flagType.flagTypeId,
+      name: flagType.name,
+      label: flagType.label,
+      description: flagType.description,
+      isActive: flagType.isActive,
+    }));
   }
 }
 

@@ -12,17 +12,7 @@ import {
 import { User } from '../../users/entities/user.entity';
 import { Course } from '../../courses/entities/course.entity';
 import { CaseNote } from './case-note.entity';
-
-export enum CaseFlagType {
-  CONTENT_UNDERSTANDING_ISSUE = 'content_understanding_issue',
-  ASSESSMENT_DIFFICULTY_CONFUSION = 'assessment_difficulty_confusion',
-  ASSIGNMENT_SUBMISSION_ISSUE = 'assignment_submission_issue',
-  TECHNICAL_PLATFORM_ISSUE = 'technical_platform_issue',
-  PACING_WORKLOAD_CONCERN = 'pacing_workload_concern',
-  ATTENDANCE_ISSUE = 'attendance_issue',
-  FEEDBACK_REQUEST = 'feedback_request',
-  PERSONAL_WELLBEING_CONCERN = 'personal_wellbeing_concern',
-}
+import { FlagType } from './flag-type.entity';
 
 export enum CaseStatus {
   OPEN = 'open',
@@ -55,12 +45,12 @@ export class Case {
   @JoinColumn({ name: 'course_id', referencedColumnName: 'courseId' })
   course: Course;
 
-  @Column({
-    type: 'enum',
-    enum: CaseFlagType,
-    name: 'flag_type',
-  })
-  flagType: CaseFlagType;
+  @Column({ type: 'uuid', name: 'flag_type_id' })
+  flagTypeId: string;
+
+  @ManyToOne(() => FlagType, { nullable: false })
+  @JoinColumn({ name: 'flag_type_id', referencedColumnName: 'flagTypeId' })
+  flagType: FlagType;
 
   @Column({ type: 'uuid', name: 'assigned_to' })
   assignedTo: string;
