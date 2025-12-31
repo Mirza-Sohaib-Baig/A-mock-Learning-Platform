@@ -673,8 +673,14 @@ export class UsersService {
           { coachBaseRoleId: coachBaseRole.id },
         );
 
-      // Apply organization filtering for non-superadmin users
-      if (!isSuperadmin) {
+      // Apply organization filtering
+      // If organizationId is provided, use it; otherwise use currentUser's organizations for non-superadmin users
+      if (organizationId) {
+        // Filter by specific organizationId if provided
+        queryBuilder.andWhere('userOrganizations.organizationId = :organizationId', {
+          organizationId,
+        });
+      } else if (!isSuperadmin) {
         if (userOrgIds.length === 0) {
           // User has no organizations, return empty array
           this.logger.log('User has no organizations, returning empty array');

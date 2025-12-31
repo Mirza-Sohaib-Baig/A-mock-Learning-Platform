@@ -64,6 +64,7 @@ import {
 import { QuestionLibraryService } from '../../question-library/question-library.service';
 import { User } from '../../users/entities/user.entity';
 import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
+import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 
 @Injectable()
 export class ExamsService {
@@ -222,6 +223,7 @@ export class ExamsService {
     user?: User,
   ): Promise<{ items: Exam[]; total: number }> {
     try {
+      console.log('🔍 ExamsService.findAll called with user:', JSON.stringify(user, null, 2));
       const {
         page = 1,
         limit = 10,
@@ -235,17 +237,132 @@ export class ExamsService {
       } = params;
       const skip = (page - 1) * limit;
 
-      const isSuperadmin = user ? UserFilterUtils.isSuperadmin(user) : false;
+      // Check if user is superadmin - check both permission and role name as fallback
+      const isSuperadmin = user
+        ? (UserFilterUtils.isSuperadmin(user) ||
+            user.roles?.some((role: any) => {
+              if (typeof role === 'string') {
+                return role === 'superadmin';
+              }
+              return role?.name === 'superadmin';
+            }))
+        : false;
       const userId = user?.userId;
+      console.log(`🔍 User ID: ${userId}, isSuperadmin: ${isSuperadmin}`);
+      if (isSuperadmin) {
+        this.logger.log(`🔑 Superadmin detected: ${userId} - will see all exams across all organizations`);
+      } else {
+        this.logger.log(
+          `🔍 User ${userId} is NOT superadmin. Permissions: ${JSON.stringify(user?.permissions)}, Roles: ${JSON.stringify(user?.roles)}`,
+        );
+      }
+
+      // Check if user is an organization admin
+      // This can be determined by:
+      // 1. userOrganizations with isAdmin = true (check both entity and mapped object structure)
+      // 2. userOrganizations role field equals 'admin'
+      // 3. roles array containing 'admin' role name (baseRole check - JWT payload has role names as strings)
+      const isOrgAdmin = user
+        ? (() => {
+            // Check userOrganizations for isAdmin flag or admin role
+            if (user.userOrganizations && Array.isArray(user.userOrganizations)) {
+              const hasAdminOrg = user.userOrganizations.some((userOrg: any) => {
+                // Handle both entity objects and mapped objects from JWT
+                const isAdmin = userOrg.isAdmin === true || userOrg.role === 'admin';
+                if (isAdmin) {
+                  this.logger.log(
+                    `✅ Admin detected via userOrganizations: ${JSON.stringify(userOrg)}`,
+                  );
+                }
+                return isAdmin;
+              });
+              if (hasAdminOrg) return true;
+            }
+
+            // Check TenantFilterUtils (handles entity structure)
+            if (TenantFilterUtils.isOrganizationAdmin(user)) {
+              this.logger.log('✅ Admin detected via TenantFilterUtils.isOrganizationAdmin');
+              return true;
+            }
+
+            // Check roles array for 'admin' role name
+            if (user.roles && Array.isArray(user.roles)) {
+              const hasAdminRole = user.roles.some((role: any) => {
+                // Handle both string role names (from JWT) and Role entities (if loaded)
+                if (typeof role === 'string') {
+                  return role === 'admin';
+                }
+                return role?.persona === 'admin' || role?.name === 'admin';
+              });
+              if (hasAdminRole) {
+                this.logger.log(`✅ Admin detected via roles: ${JSON.stringify(user.roles)}`);
+                return true;
+              }
+            }
+
+            this.logger.log(
+              `❌ User ${userId} is NOT an org admin. userOrganizations: ${JSON.stringify(user.userOrganizations)}, roles: ${JSON.stringify(user.roles)}`,
+            );
+            return false;
+          })()
+        : false;
 
       const queryBuilder = this.examRepository.createQueryBuilder('exam');
+      let needsCourseJoin = false;
 
       // Apply user-based filtering
       if (userId && !isSuperadmin) {
-        queryBuilder.andWhere(
-          '(exam.created_by = :userId OR exam.instructorId = :userId)',
-          { userId },
-        );
+        if (isOrgAdmin) {
+          // Org admins see all exams in their organization(s)
+          const organizationIds = TenantFilterUtils.getUserOrganizationIds(user);
+          this.logger.log(
+            `🔍 Org admin detected. User: ${userId}, Organization IDs: ${JSON.stringify(organizationIds)}`,
+          );
+          if (organizationIds.length > 0) {
+            // Filter by exam.organizationId OR course.organizationId (in case exam.organizationId is null)
+            // Use COALESCE to handle null exam.organizationId by falling back to course.organizationId
+            queryBuilder
+              .leftJoin('exam.course', 'course')
+              .andWhere(
+                '(COALESCE(exam.organizationId, course.organizationId) IN (:...organizationIds))',
+                { organizationIds },
+              );
+            needsCourseJoin = true;
+            this.logger.log(
+              `✅ Applied organization filter for org admin: ${organizationIds.join(', ')}`,
+            );
+            // Log the SQL query for debugging
+            const sql = queryBuilder.getSql();
+            this.logger.log(`🔍 SQL Query: ${sql}`);
+            this.logger.log(`🔍 SQL Parameters: ${JSON.stringify(queryBuilder.getParameters())}`);
+          } else {
+            // If no organization IDs found, fall back to user's own exams and courses they teach
+            this.logger.warn(
+              `⚠️ Org admin user ${userId} has no organization IDs, falling back to own exams and courses they teach`,
+            );
+            // Use subquery to check if user is instructor of the course
+            queryBuilder.andWhere(
+              `(exam.created_by = :userId OR exam.instructorId = :userId OR exam.courseId IN (
+                SELECT course_id FROM course WHERE instructor_id = :userId
+              ))`,
+              { userId },
+            );
+          }
+        } else {
+          // Regular users (instructors) see:
+          // 1. Exams they created
+          // 2. Exams where they are set as instructor
+          // 3. Exams from courses where they are assigned as instructor
+          this.logger.log(`👤 Regular user detected: ${userId}`);
+          // Use subquery to check if user is instructor of the course
+          // This is more reliable than joining since we can reference the column directly
+          const whereCondition = `(exam.created_by = :userId OR exam.instructorId = :userId OR exam.courseId IN (
+            SELECT course_id FROM course WHERE instructor_id = :userId
+          ))`;
+          this.logger.log(`🔍 Applying where condition for regular user: ${whereCondition}`);
+          this.logger.log(`🔍 User ID being used: ${userId}`);
+          queryBuilder.andWhere(whereCondition, { userId });
+        }
       }
 
       if (search) {
@@ -275,10 +392,18 @@ export class ExamsService {
         queryBuilder.andWhere('exam.courseId = :courseId', { courseId });
       }
 
-      if (instructorId) {
+      // Only apply instructorId filter if it's different from the current user
+      // (when filtering for a specific instructor, not the current user)
+      // The main user filter already handles showing exams for the current user
+      if (instructorId && instructorId !== userId) {
+        this.logger.log(`🔍 Additional instructorId filter applied for different instructor: ${instructorId}`);
         queryBuilder.andWhere('exam.instructorId = :instructorId', {
           instructorId,
         });
+      } else if (instructorId && instructorId === userId) {
+        this.logger.log(`🔍 instructorId parameter matches current user, skipping redundant filter`);
+      } else {
+        this.logger.log(`🔍 No instructorId parameter provided, skipping instructorId filter`);
       }
 
       // Filter exams with valid timeslots
@@ -296,11 +421,19 @@ export class ExamsService {
           .groupBy('exam.examId');
       }
 
+      // Log the final query for debugging
+      const finalSql = queryBuilder.getSql();
+      const finalParams = queryBuilder.getParameters();
+      this.logger.log(`🔍 Final SQL Query: ${finalSql}`);
+      this.logger.log(`🔍 Final SQL Parameters: ${JSON.stringify(finalParams)}`);
+
       const [items, total] = await queryBuilder
         .skip(skip)
         .take(limit)
         .orderBy('exam.createdAt', 'DESC')
         .getManyAndCount();
+      
+      this.logger.log(`🔍 Query returned ${total} total exams, ${items.length} items`);
 
       // Get question counts and students taken counts for all exams in one query
       const questionCountMap = new Map<string, number>();
@@ -1123,6 +1256,43 @@ export class ExamsService {
 
       // Ensure questions array exists and assign IDs if missing
       const questions = problemData.questions || [];
+      
+      // Validate that all questions have marks assigned
+      const questionsWithoutMarks = questions.filter(
+        (q: any) => q.marks === undefined || q.marks === null,
+      );
+      if (questionsWithoutMarks.length > 0) {
+        throw new BadRequestException({
+          message: 'All questions must have marks assigned',
+          error: 'Bad Request',
+          details: {
+            questionsWithoutMarks: questionsWithoutMarks.length,
+            totalQuestions: questions.length,
+          },
+        });
+      }
+
+      // Calculate total marks assigned
+      const totalMarks = questions.reduce(
+        (sum: number, q: any) => sum + (q.marks || 0),
+        0,
+      );
+
+      // Validate that total marks don't exceed exam score
+      if (totalMarks > exam.examScore) {
+        const exceededBy = totalMarks - exam.examScore;
+        throw new BadRequestException({
+          message: `Total marks assigned (${totalMarks}) exceeds exam total marks (${exam.examScore}). Exceeded by ${exceededBy} marks.`,
+          error: 'Bad Request',
+          details: {
+            totalAssignedMarks: totalMarks,
+            totalAllowedMarks: exam.examScore,
+            exceededBy: exceededBy,
+            remainingMarks: 0,
+          },
+        });
+      }
+
       const processedQuestions = questions.map((question: any, index: number) => {
         // Generate ID if not provided
         if (!question.id) {
@@ -1135,6 +1305,10 @@ export class ExamsService {
         // Default required to true if not specified
         if (question.required === undefined || question.required === null) {
           question.required = true;
+        }
+        // Ensure marks is a number
+        if (typeof question.marks !== 'number') {
+          question.marks = Number(question.marks);
         }
         return question;
       });
@@ -1155,11 +1329,19 @@ export class ExamsService {
         throw new NotFoundException(`Exam with ID ${examId} not found`);
       }
 
+      // Calculate remaining marks for response
+      const remainingMarks = exam.examScore - totalMarks;
+
       return {
         message: 'Problem updated successfully',
         problemData: processedData,
         examId,
         updatedAt: new Date(),
+        marksSummary: {
+          totalAssignedMarks: totalMarks,
+          totalAllowedMarks: exam.examScore,
+          remainingMarks: remainingMarks,
+        },
       };
     } catch (error) {
       this.logger.error(
@@ -1263,19 +1445,11 @@ export class ExamsService {
           ? 1
           : 0; // Legacy format counts as 1
 
-      const summary = {
-        duration: exam.duration,
-        problems: questionCount,
-        maxMarks: exam.examScore || 0, // Use actual exam score
-        passingScore: exam.passingScore,
-        attempts:
-          exam.maxAttempts === -1 ? 'Unlimited' : exam.maxAttempts.toString(),
-      };
-
       // Get problem details - support both new and legacy formats
       let problemDetails: any = null;
       let questionsList: any[] = [];
       let requiredQuestionsCount = 0;
+      let totalAssignedMarks = 0;
 
       if (exam.problem) {
         if (hasQuestions) {
@@ -1285,11 +1459,18 @@ export class ExamsService {
             order: q.order || index + 1,
             content: q.content || '',
             required: q.required !== undefined ? q.required : true,
+            marks: q.marks !== undefined && q.marks !== null ? Number(q.marks) : 0,
             contentPreview: q.content
               ? q.content.substring(0, 100) + (q.content.length > 100 ? '...' : '')
               : '',
           }));
           requiredQuestionsCount = questionsList.filter((q) => q.required).length;
+          
+          // Calculate total assigned marks
+          totalAssignedMarks = questionsList.reduce(
+            (sum: number, q: any) => sum + (q.marks || 0),
+            0,
+          );
 
           problemDetails = {
             questionCount: exam.problem.questions.length,
@@ -1298,7 +1479,7 @@ export class ExamsService {
             questions: questionsList,
           };
         } else {
-          // Legacy format
+          // Legacy format - no marks assigned
           problemDetails = {
             questionCount: 1,
             requiredCount: 1,
@@ -1309,6 +1490,7 @@ export class ExamsService {
                 order: 1,
                 content: exam.problem.description || exam.problem.title || 'Legacy problem',
                 required: true,
+                marks: 0, // Legacy format has no marks
                 contentPreview: (exam.problem.description || exam.problem.title || '').substring(0, 100),
               },
             ],
@@ -1316,8 +1498,23 @@ export class ExamsService {
             title: exam.problem.title,
             description: exam.problem.description,
           };
+          // For legacy format, totalAssignedMarks remains 0
         }
       }
+
+      // Calculate remaining marks after processing questions
+      const remainingMarks = (exam.examScore || 0) - totalAssignedMarks;
+
+      const summary = {
+        duration: exam.duration,
+        problems: questionCount,
+        maxMarks: exam.examScore || 0, // Use actual exam score
+        totalAssignedMarks: totalAssignedMarks,
+        remainingMarks: remainingMarks,
+        passingScore: exam.passingScore,
+        attempts:
+          exam.maxAttempts === -1 ? 'Unlimited' : exam.maxAttempts.toString(),
+      };
 
       // Get rubric details - support both new and legacy formats
       let rubricDetails: any = null;
@@ -1388,12 +1585,34 @@ export class ExamsService {
         validationMessages.push('At least one rubric criterion is required');
       }
 
+      // Marks validation
+      const marksExceeded = totalAssignedMarks > (exam.examScore || 0);
+      const marksExceededBy = marksExceeded
+        ? totalAssignedMarks - (exam.examScore || 0)
+        : 0;
+      const marksValid = !marksExceeded;
+
+      // Add marks validation message if needed
+      if (marksExceeded) {
+        validationMessages.push(
+          `Total marks assigned (${totalAssignedMarks}) exceeds exam total marks (${exam.examScore || 0}). Exceeded by ${marksExceededBy} marks.`,
+        );
+      }
+
       const validation = {
         hasProblem: hasQuestions || !!exam.problem,
         hasRubric: hasCriteria || !!exam.rubric,
-        isComplete: (hasQuestions || !!exam.problem) && (hasCriteria || !!exam.rubric),
+        isComplete:
+          (hasQuestions || !!exam.problem) &&
+          (hasCriteria || !!exam.rubric) &&
+          marksValid,
         missingFields,
         messages: validationMessages,
+        marksValid: marksValid,
+        totalAssignedMarks: totalAssignedMarks,
+        remainingMarks: remainingMarks,
+        marksExceeded: marksExceeded,
+        marksExceededBy: marksExceededBy,
         details: {
           assessment: {
             exists: hasQuestions || !!exam.problem,
@@ -1682,6 +1901,7 @@ export class ExamsService {
               content: exam.problem.description || exam.problem.title || 'Assessment Problem',
               required: true,
               order: 1,
+              marks: 0, // Legacy format has no marks
             };
             problemData = {
               questions: [legacyQuestion],
@@ -5373,7 +5593,7 @@ export class ExamsService {
           ).length,
           timeSpent: instance.timeSpent || 0,
           submittedAt: instance.submittedAt,
-          feedback: instance.feedback,
+          feedback: instance.feedback ?? undefined,
         },
         nextActions: {
           canRetake: !instance.passed && remainingAttempts > 0,

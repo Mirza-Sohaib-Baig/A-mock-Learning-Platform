@@ -69,7 +69,7 @@ export class ExamInstance {
   grading: Record<string, any>;
 
   @Column({ type: 'text', nullable: true })
-  feedback: string;
+  feedback: string | null;
 
   @Column({ type: 'int', nullable: true, comment: 'Time spent in minutes' })
   timeSpent: number;
