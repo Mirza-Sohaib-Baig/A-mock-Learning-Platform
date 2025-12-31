@@ -108,9 +108,14 @@ export class AssessmentTrackingService {
           };
         }
       } else {
-        // Instructors see only submissions from courses they teach
+        // Instructors see submissions from:
+        // 1. Exams they created
+        // 2. Exams where they are set as instructor
+        // 3. Exams from courses where they are assigned as instructor
         queryBuilder.andWhere(
-          '(exam.instructorId = :instructorId OR exam.created_by = :instructorId)',
+          `(exam.instructorId = :instructorId OR exam.created_by = :instructorId OR exam.courseId IN (
+            SELECT course_id FROM course WHERE instructor_id = :instructorId
+          ))`,
           { instructorId: currentUser.userId },
         );
       }
@@ -228,7 +233,7 @@ export class AssessmentTrackingService {
   ): Promise<PracticumSubmissionDetailResponseDto> {
     const instance = await this.examInstanceRepository.findOne({
       where: { instanceId },
-      relations: ['exam', 'user', 'exam.course'],
+      relations: ['exam', 'user', 'exam.course', 'exam.course.instructor'],
     });
 
     if (!instance) {
@@ -251,11 +256,15 @@ export class AssessmentTrackingService {
         ) || false;
 
       if (!isSuperadmin && !isOrgAdmin) {
-        // Instructors can only see submissions from their courses
-        if (
-          instance.exam.instructorId !== currentUser.userId &&
-          instance.exam.createdBy !== currentUser.userId
-        ) {
+        // Instructors can see submissions from:
+        // 1. Exams they created
+        // 2. Exams where they are set as instructor
+        // 3. Exams from courses where they are assigned as instructor
+        const isExamCreator = instance.exam.createdBy === currentUser.userId;
+        const isExamInstructor = instance.exam.instructorId === currentUser.userId;
+        const isCourseInstructor = instance.exam.course?.instructor?.userId === currentUser.userId;
+        
+        if (!isExamCreator && !isExamInstructor && !isCourseInstructor) {
           throw new ForbiddenException(
             'You do not have permission to view this submission',
           );
@@ -367,7 +376,7 @@ export class AssessmentTrackingService {
   ): Promise<GradeSubmissionResponseDto> {
     const instance = await this.examInstanceRepository.findOne({
       where: { instanceId },
-      relations: ['exam', 'exam.course'],
+      relations: ['exam', 'exam.course', 'exam.course.instructor'],
     });
 
     if (!instance) {
@@ -383,11 +392,15 @@ export class AssessmentTrackingService {
         ) || false;
 
       if (!isSuperadmin && !isOrgAdmin) {
-        // Instructors can only grade submissions from their courses
-        if (
-          instance.exam.instructorId !== currentUser.userId &&
-          instance.exam.createdBy !== currentUser.userId
-        ) {
+        // Instructors can grade submissions from:
+        // 1. Exams they created
+        // 2. Exams where they are set as instructor
+        // 3. Exams from courses where they are assigned as instructor
+        const isExamCreator = instance.exam.createdBy === currentUser.userId;
+        const isExamInstructor = instance.exam.instructorId === currentUser.userId;
+        const isCourseInstructor = instance.exam.course?.instructor?.userId === currentUser.userId;
+        
+        if (!isExamCreator && !isExamInstructor && !isCourseInstructor) {
           throw new ForbiddenException(
             'You do not have permission to grade this submission',
           );

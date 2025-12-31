@@ -336,22 +336,32 @@ export class ExamsService {
             this.logger.log(`🔍 SQL Query: ${sql}`);
             this.logger.log(`🔍 SQL Parameters: ${JSON.stringify(queryBuilder.getParameters())}`);
           } else {
-            // If no organization IDs found, fall back to user's own exams
+            // If no organization IDs found, fall back to user's own exams and courses they teach
             this.logger.warn(
-              `⚠️ Org admin user ${userId} has no organization IDs, falling back to own exams`,
+              `⚠️ Org admin user ${userId} has no organization IDs, falling back to own exams and courses they teach`,
             );
+            // Use subquery to check if user is instructor of the course
             queryBuilder.andWhere(
-              '(exam.created_by = :userId OR exam.instructorId = :userId)',
+              `(exam.created_by = :userId OR exam.instructorId = :userId OR exam.courseId IN (
+                SELECT course_id FROM course WHERE instructor_id = :userId
+              ))`,
               { userId },
             );
           }
         } else {
-          // Regular users see only their own created exams or exams where they are instructor
+          // Regular users (instructors) see:
+          // 1. Exams they created
+          // 2. Exams where they are set as instructor
+          // 3. Exams from courses where they are assigned as instructor
           this.logger.log(`👤 Regular user detected: ${userId}`);
-          queryBuilder.andWhere(
-            '(exam.created_by = :userId OR exam.instructorId = :userId)',
-            { userId },
-          );
+          // Use subquery to check if user is instructor of the course
+          // This is more reliable than joining since we can reference the column directly
+          const whereCondition = `(exam.created_by = :userId OR exam.instructorId = :userId OR exam.courseId IN (
+            SELECT course_id FROM course WHERE instructor_id = :userId
+          ))`;
+          this.logger.log(`🔍 Applying where condition for regular user: ${whereCondition}`);
+          this.logger.log(`🔍 User ID being used: ${userId}`);
+          queryBuilder.andWhere(whereCondition, { userId });
         }
       }
 
@@ -382,10 +392,18 @@ export class ExamsService {
         queryBuilder.andWhere('exam.courseId = :courseId', { courseId });
       }
 
-      if (instructorId) {
+      // Only apply instructorId filter if it's different from the current user
+      // (when filtering for a specific instructor, not the current user)
+      // The main user filter already handles showing exams for the current user
+      if (instructorId && instructorId !== userId) {
+        this.logger.log(`🔍 Additional instructorId filter applied for different instructor: ${instructorId}`);
         queryBuilder.andWhere('exam.instructorId = :instructorId', {
           instructorId,
         });
+      } else if (instructorId && instructorId === userId) {
+        this.logger.log(`🔍 instructorId parameter matches current user, skipping redundant filter`);
+      } else {
+        this.logger.log(`🔍 No instructorId parameter provided, skipping instructorId filter`);
       }
 
       // Filter exams with valid timeslots
@@ -403,11 +421,19 @@ export class ExamsService {
           .groupBy('exam.examId');
       }
 
+      // Log the final query for debugging
+      const finalSql = queryBuilder.getSql();
+      const finalParams = queryBuilder.getParameters();
+      this.logger.log(`🔍 Final SQL Query: ${finalSql}`);
+      this.logger.log(`🔍 Final SQL Parameters: ${JSON.stringify(finalParams)}`);
+
       const [items, total] = await queryBuilder
         .skip(skip)
         .take(limit)
         .orderBy('exam.createdAt', 'DESC')
         .getManyAndCount();
+      
+      this.logger.log(`🔍 Query returned ${total} total exams, ${items.length} items`);
 
       // Get question counts and students taken counts for all exams in one query
       const questionCountMap = new Map<string, number>();
@@ -5567,7 +5593,7 @@ export class ExamsService {
           ).length,
           timeSpent: instance.timeSpent || 0,
           submittedAt: instance.submittedAt,
-          feedback: instance.feedback,
+          feedback: instance.feedback ?? undefined,
         },
         nextActions: {
           canRetake: !instance.passed && remainingAttempts > 0,
