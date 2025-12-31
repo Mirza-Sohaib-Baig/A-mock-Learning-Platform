@@ -455,9 +455,6 @@ async function seedPersonas() {
       REPORT_PERMISSIONS.REPORT_VIEW,
       REPORT_PERMISSIONS.REPORT_CREATE,
       REPORT_PERMISSIONS.REPORT_DELETE,
-      // RRI (view and list - admin can view and list RRI assessments)
-      RRI_PERMISSIONS.RRI_VIEW,
-      RRI_PERMISSIONS.RRI_LIST,
       // Events (also used for Sessions/Scheduled Courses)
       EVENT_PERMISSIONS.EVENT_CREATE,
       EVENT_PERMISSIONS.EVENT_VIEW,

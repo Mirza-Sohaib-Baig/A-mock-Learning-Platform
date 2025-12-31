@@ -234,9 +234,6 @@ export const PERSONA_PERMISSION_SETS = {
       REPORT_PERMISSIONS.REPORT_VIEW,
       REPORT_PERMISSIONS.REPORT_CREATE,
       REPORT_PERMISSIONS.REPORT_DELETE,
-      // RRI (view and list - admin can view and list RRI assessments)
-      RRI_PERMISSIONS.RRI_VIEW,
-      RRI_PERMISSIONS.RRI_LIST,
       // Events
       EVENT_PERMISSIONS.EVENT_CREATE,
       EVENT_PERMISSIONS.EVENT_VIEW,
@@ -250,8 +247,12 @@ export const PERSONA_PERMISSION_SETS = {
       // Admin cannot have learner-specific permissions
       COURSE_PERMISSIONS.COURSE_ENROLL,
       COURSE_PERMISSIONS.ASSESSMENT_TAKE,
-      // Admin cannot take RRI (only view)
+      // Admin cannot have RRI permissions
+      RRI_PERMISSIONS.RRI_VIEW,
+      RRI_PERMISSIONS.RRI_LIST,
       RRI_PERMISSIONS.RRI_TAKE,
+      RRI_PERMISSIONS.RRI_ASSIGN,
+      RRI_PERMISSIONS.RRI_UPDATE,
       // Admin cannot have other dashboard views
       ...PERMISSION_CONFLICT_GROUPS.DASHBOARD_PERMISSIONS.filter(
         (p) => p !== DASHBOARD_PERMISSIONS.DASHBOARD_ADMIN_VIEW,
