@@ -1123,6 +1123,43 @@ export class ExamsService {
 
       // Ensure questions array exists and assign IDs if missing
       const questions = problemData.questions || [];
+      
+      // Validate that all questions have marks assigned
+      const questionsWithoutMarks = questions.filter(
+        (q: any) => q.marks === undefined || q.marks === null,
+      );
+      if (questionsWithoutMarks.length > 0) {
+        throw new BadRequestException({
+          message: 'All questions must have marks assigned',
+          error: 'Bad Request',
+          details: {
+            questionsWithoutMarks: questionsWithoutMarks.length,
+            totalQuestions: questions.length,
+          },
+        });
+      }
+
+      // Calculate total marks assigned
+      const totalMarks = questions.reduce(
+        (sum: number, q: any) => sum + (q.marks || 0),
+        0,
+      );
+
+      // Validate that total marks don't exceed exam score
+      if (totalMarks > exam.examScore) {
+        const exceededBy = totalMarks - exam.examScore;
+        throw new BadRequestException({
+          message: `Total marks assigned (${totalMarks}) exceeds exam total marks (${exam.examScore}). Exceeded by ${exceededBy} marks.`,
+          error: 'Bad Request',
+          details: {
+            totalAssignedMarks: totalMarks,
+            totalAllowedMarks: exam.examScore,
+            exceededBy: exceededBy,
+            remainingMarks: 0,
+          },
+        });
+      }
+
       const processedQuestions = questions.map((question: any, index: number) => {
         // Generate ID if not provided
         if (!question.id) {
@@ -1135,6 +1172,10 @@ export class ExamsService {
         // Default required to true if not specified
         if (question.required === undefined || question.required === null) {
           question.required = true;
+        }
+        // Ensure marks is a number
+        if (typeof question.marks !== 'number') {
+          question.marks = Number(question.marks);
         }
         return question;
       });
@@ -1155,11 +1196,19 @@ export class ExamsService {
         throw new NotFoundException(`Exam with ID ${examId} not found`);
       }
 
+      // Calculate remaining marks for response
+      const remainingMarks = exam.examScore - totalMarks;
+
       return {
         message: 'Problem updated successfully',
         problemData: processedData,
         examId,
         updatedAt: new Date(),
+        marksSummary: {
+          totalAssignedMarks: totalMarks,
+          totalAllowedMarks: exam.examScore,
+          remainingMarks: remainingMarks,
+        },
       };
     } catch (error) {
       this.logger.error(
@@ -1263,19 +1312,11 @@ export class ExamsService {
           ? 1
           : 0; // Legacy format counts as 1
 
-      const summary = {
-        duration: exam.duration,
-        problems: questionCount,
-        maxMarks: exam.examScore || 0, // Use actual exam score
-        passingScore: exam.passingScore,
-        attempts:
-          exam.maxAttempts === -1 ? 'Unlimited' : exam.maxAttempts.toString(),
-      };
-
       // Get problem details - support both new and legacy formats
       let problemDetails: any = null;
       let questionsList: any[] = [];
       let requiredQuestionsCount = 0;
+      let totalAssignedMarks = 0;
 
       if (exam.problem) {
         if (hasQuestions) {
@@ -1285,11 +1326,18 @@ export class ExamsService {
             order: q.order || index + 1,
             content: q.content || '',
             required: q.required !== undefined ? q.required : true,
+            marks: q.marks !== undefined && q.marks !== null ? Number(q.marks) : 0,
             contentPreview: q.content
               ? q.content.substring(0, 100) + (q.content.length > 100 ? '...' : '')
               : '',
           }));
           requiredQuestionsCount = questionsList.filter((q) => q.required).length;
+          
+          // Calculate total assigned marks
+          totalAssignedMarks = questionsList.reduce(
+            (sum: number, q: any) => sum + (q.marks || 0),
+            0,
+          );
 
           problemDetails = {
             questionCount: exam.problem.questions.length,
@@ -1298,7 +1346,7 @@ export class ExamsService {
             questions: questionsList,
           };
         } else {
-          // Legacy format
+          // Legacy format - no marks assigned
           problemDetails = {
             questionCount: 1,
             requiredCount: 1,
@@ -1309,6 +1357,7 @@ export class ExamsService {
                 order: 1,
                 content: exam.problem.description || exam.problem.title || 'Legacy problem',
                 required: true,
+                marks: 0, // Legacy format has no marks
                 contentPreview: (exam.problem.description || exam.problem.title || '').substring(0, 100),
               },
             ],
@@ -1316,8 +1365,23 @@ export class ExamsService {
             title: exam.problem.title,
             description: exam.problem.description,
           };
+          // For legacy format, totalAssignedMarks remains 0
         }
       }
+
+      // Calculate remaining marks after processing questions
+      const remainingMarks = (exam.examScore || 0) - totalAssignedMarks;
+
+      const summary = {
+        duration: exam.duration,
+        problems: questionCount,
+        maxMarks: exam.examScore || 0, // Use actual exam score
+        totalAssignedMarks: totalAssignedMarks,
+        remainingMarks: remainingMarks,
+        passingScore: exam.passingScore,
+        attempts:
+          exam.maxAttempts === -1 ? 'Unlimited' : exam.maxAttempts.toString(),
+      };
 
       // Get rubric details - support both new and legacy formats
       let rubricDetails: any = null;
@@ -1388,12 +1452,34 @@ export class ExamsService {
         validationMessages.push('At least one rubric criterion is required');
       }
 
+      // Marks validation
+      const marksExceeded = totalAssignedMarks > (exam.examScore || 0);
+      const marksExceededBy = marksExceeded
+        ? totalAssignedMarks - (exam.examScore || 0)
+        : 0;
+      const marksValid = !marksExceeded;
+
+      // Add marks validation message if needed
+      if (marksExceeded) {
+        validationMessages.push(
+          `Total marks assigned (${totalAssignedMarks}) exceeds exam total marks (${exam.examScore || 0}). Exceeded by ${marksExceededBy} marks.`,
+        );
+      }
+
       const validation = {
         hasProblem: hasQuestions || !!exam.problem,
         hasRubric: hasCriteria || !!exam.rubric,
-        isComplete: (hasQuestions || !!exam.problem) && (hasCriteria || !!exam.rubric),
+        isComplete:
+          (hasQuestions || !!exam.problem) &&
+          (hasCriteria || !!exam.rubric) &&
+          marksValid,
         missingFields,
         messages: validationMessages,
+        marksValid: marksValid,
+        totalAssignedMarks: totalAssignedMarks,
+        remainingMarks: remainingMarks,
+        marksExceeded: marksExceeded,
+        marksExceededBy: marksExceededBy,
         details: {
           assessment: {
             exists: hasQuestions || !!exam.problem,
@@ -1682,6 +1768,7 @@ export class ExamsService {
               content: exam.problem.description || exam.problem.title || 'Assessment Problem',
               required: true,
               order: 1,
+              marks: 0, // Legacy format has no marks
             };
             problemData = {
               questions: [legacyQuestion],

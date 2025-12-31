@@ -6,6 +6,8 @@ import {
   IsBoolean,
   IsOptional,
   IsNotEmpty,
+  IsNumber,
+  Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -42,6 +44,16 @@ export class AssessmentQuestionDto {
   })
   @IsOptional()
   order?: number;
+
+  @ApiProperty({
+    description: 'Points/marks assigned to this question',
+    example: 15,
+    minimum: 0,
+  })
+  @IsNumber()
+  @Min(0)
+  @IsNotEmpty()
+  marks: number;
 }
 
 export class UpdatePracticumProblemDto {
@@ -54,6 +66,7 @@ export class UpdatePracticumProblemDto {
         content: 'I often think about how to make apps or websites easier to use?',
         required: true,
         order: 1,
+        marks: 15,
       },
     ],
   })
