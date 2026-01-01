@@ -22,6 +22,7 @@ import { UserFilterUtils } from '../../../common/utils/user-filter.utils';
 import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 import { Course } from '../../courses/entities/course.entity';
 import { BadRequestException } from '@nestjs/common';
+import { SpacesService } from '../../courses/services/spaces.service';
 
 @Injectable()
 export class ResourcesService {
@@ -36,6 +37,7 @@ export class ResourcesService {
     private readonly courseRepository: Repository<Course>,
     private readonly attachmentsService: AttachmentsService,
     private readonly dataSource: DataSource,
+    private readonly spacesService: SpacesService,
   ) {}
 
   async create(
@@ -539,6 +541,67 @@ export class ResourcesService {
     }
   }
 
+  async downloadFile(id: string, res: Response): Promise<void> {
+    try {
+      // Get the resource
+      const resource = await this.resourceRepository.findOne({
+        where: { resourceId: id, isActive: true },
+      });
+
+      if (!resource) {
+        throw new NotFoundException(`Resource with ID ${id} not found`);
+      }
+
+      if (!resource.bucketUrl || !resource.fileKey) {
+        throw new NotFoundException(
+          `Resource file not found for resource ${id}`,
+        );
+      }
+
+      const bucketName =
+        process.env.RESOURCES_BUCKET_NAME || 'stellar-resources';
+
+      // Get file as buffer from Digital Ocean Spaces
+      const fileData = await this.spacesService.getFileAsBuffer(
+        bucketName,
+        resource.fileKey,
+      );
+
+      // Extract file extension from fileKey or bucketUrl
+      const fileExtension = resource.fileKey.split('.').pop() || 'bin';
+      const fileName = `${resource.title.replace(/[^a-zA-Z0-9]/g, '_')}.${fileExtension}`;
+
+      // Use content type from file data
+      const contentType = fileData.contentType || 'application/octet-stream';
+      const fileBuffer = fileData.buffer;
+
+      // Increment download count
+      await this.incrementDownloadCount(id);
+
+      // Set response headers to force download
+      res.setHeader('Content-Type', contentType);
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${encodeURIComponent(fileName)}"`,
+      );
+      res.setHeader('Content-Length', fileBuffer.length.toString());
+      res.setHeader('Cache-Control', 'no-cache');
+
+      // Send the file buffer
+      res.send(fileBuffer);
+    } catch (error) {
+      this.logger.error(
+        `Failed to download file for resource ${id}: ${error.message}`,
+      );
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new InternalServerErrorException(
+        `Failed to download file: ${error.message}`,
+      );
+    }
+  }
+
   async downloadResourcePackage(id: string, res: Response): Promise<void> {
     try {
       // Get the resource with all details
@@ -846,6 +909,30 @@ export class ResourcesService {
       }
     }
 
+    // Generate download URL if bucketUrl and fileKey are available
+    let downloadUrl: string | null = null;
+    if (resource.bucketUrl && resource.fileKey) {
+      try {
+        const bucketName =
+          process.env.RESOURCES_BUCKET_NAME || 'stellar-resources';
+        // Generate signed download URL valid for 1 hour (3600 seconds)
+        downloadUrl = await this.spacesService.getDownloadUrl(
+          bucketName,
+          resource.fileKey,
+          3600,
+        );
+      } catch (error) {
+        this.logger.warn(
+          `Failed to generate download URL for resource ${resource.resourceId}: ${error.message}`,
+        );
+        // Fallback to bucketUrl if signed URL generation fails
+        downloadUrl = resource.bucketUrl;
+      }
+    } else if (resource.bucketUrl) {
+      // If only bucketUrl is available, use it as download URL
+      downloadUrl = resource.bucketUrl;
+    }
+
     const responseObj = {
       resourceId: resource.resourceId,
       title: resource.title,
@@ -862,6 +949,7 @@ export class ResourcesService {
       bucketUrl: resource.bucketUrl,
       fileKey: resource.fileKey,
       directUrl: resource.bucketUrl, // Use bucketUrl as directUrl for Digital Ocean files
+      downloadUrl: downloadUrl, // Signed download URL for file download
       category: category
         ? {
             categoryId: category.categoryId,

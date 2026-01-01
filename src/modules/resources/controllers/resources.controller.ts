@@ -1040,6 +1040,26 @@ export class ResourcesController {
     return this.resourcesService.incrementDownloadCount(id);
   }
 
+  @Get(':id/download')
+  @ApiOperation({
+    summary: 'Download resource file',
+    description: 'Downloads the resource file with proper headers to force download instead of opening in browser',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'File downloaded successfully',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Resource not found',
+  })
+  async downloadFile(
+    @Param('id') id: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    return this.resourcesService.downloadFile(id, res);
+  }
+
   @Get(':id/download-package')
   @ApiOperation({
     summary: 'Download complete resource package (PDF + Attachments as ZIP)',

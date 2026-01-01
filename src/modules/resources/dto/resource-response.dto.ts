@@ -127,6 +127,13 @@ export class ResourceResponseDto {
   @ApiProperty({ required: false })
   directUrl?: string | null;
 
+  @ApiProperty({
+    required: false,
+    description: 'Download URL for the resource file (signed URL valid for 1 hour)',
+    example: 'https://stellar-resources.nyc3.digitaloceanspaces.com/resources/abc123/document.pdf?X-Amz-Algorithm=...',
+  })
+  downloadUrl?: string | null;
+
   @ApiProperty({ type: CategoryResponseDto })
   category: CategoryResponseDto;
 

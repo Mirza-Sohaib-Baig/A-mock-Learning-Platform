@@ -327,6 +327,56 @@ export class SpacesService {
   }
 
   /**
+   * Get file as buffer (for binary files like PDFs, images, etc.)
+   */
+  async getFileAsBuffer(
+    bucketName: string,
+    filePath: string,
+  ): Promise<{ buffer: Buffer; contentType: string; size: number }> {
+    try {
+      this.logger.log(`Getting file as buffer: ${filePath} from bucket: ${bucketName}`);
+
+      const command = new GetObjectCommand({
+        Bucket: bucketName,
+        Key: filePath,
+      });
+
+      const result = await this.s3Client.send(command);
+
+      if (!result.Body) {
+        throw new Error('File not found or empty');
+      }
+
+      // Convert stream to buffer using transformToByteArray
+      const byteArray = await result.Body.transformToByteArray();
+      const buffer = Buffer.from(byteArray);
+
+      const contentType = result.ContentType || 'application/octet-stream';
+      const size = result.ContentLength || buffer.length;
+
+      this.logger.log(
+        `Successfully retrieved file as buffer: ${filePath}, size: ${size} bytes`,
+      );
+
+      return { buffer, contentType, size };
+    } catch (error) {
+      this.logger.error(
+        `Failed to get file as buffer ${filePath} from bucket ${bucketName}:`,
+        error,
+      );
+
+      // Check if it's a NoSuchKey error (file doesn't exist)
+      if (error.Code === 'NoSuchKey' || error.name === 'NoSuchKey') {
+        const notFoundError = new Error(`File not found: ${filePath}`);
+        notFoundError.name = 'FileNotFound';
+        throw notFoundError;
+      }
+
+      throw error;
+    }
+  }
+
+  /**
    * Check if file exists in bucket
    */
   async fileExists(bucketName: string, filePath: string): Promise<boolean> {
