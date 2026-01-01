@@ -8,7 +8,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
+import { Repository, In, Not } from 'typeorm';
 import { User } from '../entities/user.entity';
 import { CreateUserDto } from '../dto/create-user.dto';
 import { CreateUserAdminDto } from '../dto/create-user-admin.dto';
@@ -953,6 +953,25 @@ export class UsersService {
         });
 
         if (!existingUserOrg) {
+          // Check if user has any other active organizations
+          const existingUserOrgs = await this.userOrganizationRepository.find({
+            where: {
+              userId: savedUser.userId,
+              status: 'active',
+            },
+          });
+
+          // Deactivate old organizations if user is being assigned to a new one
+          if (existingUserOrgs.length > 0) {
+            for (const oldUserOrg of existingUserOrgs) {
+              oldUserOrg.status = 'inactive';
+              await this.userOrganizationRepository.save(oldUserOrg);
+              this.logger.log(
+                `✅ Deactivated old organization ${oldUserOrg.organizationId} for user ${savedUser.email}`,
+              );
+            }
+          }
+
           // Reload user with roles to get the latest role information
           const userWithRoles = await this.userRepository.findOne({
             where: { userId: savedUser.userId },
@@ -987,6 +1006,26 @@ export class UsersService {
             `✅ Assigned user ${savedUser.email} (${savedUser.userId}) to organization ${organization.name} (isAdmin: ${isAdmin}). UserOrg ID: ${savedUserOrg.userOrgId}`,
           );
         } else {
+          // User already has this organization
+          // Check if there are other active organizations and deactivate them
+          const otherActiveOrgs = await this.userOrganizationRepository.find({
+            where: {
+              userId: savedUser.userId,
+              status: 'active',
+              organizationId: Not(organizationId),
+            },
+          });
+
+          if (otherActiveOrgs.length > 0) {
+            for (const oldUserOrg of otherActiveOrgs) {
+              oldUserOrg.status = 'inactive';
+              await this.userOrganizationRepository.save(oldUserOrg);
+              this.logger.log(
+                `✅ Deactivated old organization ${oldUserOrg.organizationId} for user ${savedUser.email}`,
+              );
+            }
+          }
+
           // Update existing relationship if needed
           if (existingUserOrg.status !== 'active') {
             existingUserOrg.status = 'active';
