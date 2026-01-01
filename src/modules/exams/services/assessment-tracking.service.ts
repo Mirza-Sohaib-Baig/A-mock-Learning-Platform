@@ -155,8 +155,10 @@ export class AssessmentTrackingService {
       );
     }
 
-    // Order by submission date (newest first)
-    queryBuilder.orderBy('instance.submittedAt', 'DESC');
+    // Order by submission date (newest first), then by attempt number (highest first) to clearly show multiple attempts
+    queryBuilder
+      .orderBy('instance.submittedAt', 'DESC')
+      .addOrderBy('instance.attemptNumber', 'DESC');
 
     // Get total count
     const total = await queryBuilder.getCount();
@@ -172,11 +174,46 @@ export class AssessmentTrackingService {
         instance.user?.email ||
         'Unknown';
 
-      // Map status
-      const displayStatus =
-        instance.status === ExamInstanceStatus.GRADED
-          ? 'Graded'
-          : 'Pending';
+      // Determine status more accurately:
+      // A submission is considered "Graded" only if it has evidence of grading.
+      // Indicators of grading:
+      // 1. gradedAt timestamp exists (most reliable - indicates manual grading)
+      // 2. OR for practicum exams: grading object has question-level data with awardedMarks
+      // 3. OR for non-practicum exams: has score/percentage (may be auto-graded)
+      // Note: A score of 0.00 alone for practicum doesn't mean it's graded
+      const hasQuestionLevelGrading =
+        instance.grading &&
+        Object.keys(instance.grading).length > 0 &&
+        Object.values(instance.grading).some(
+          (g: any) => g.awardedMarks !== undefined || g.points !== undefined,
+        );
+
+      const hasBeenManuallyGraded =
+        instance.gradedAt !== null && instance.gradedAt !== undefined;
+
+      const isPracticum =
+        instance.exam?.examCategory === ExamCategory.PRACTICUM;
+
+      // Determine if truly graded:
+      // - If status is not GRADED → Pending
+      // - If status is GRADED:
+      //   - Practicum: must have gradedAt OR question-level grading
+      //   - Other exams: must have gradedAt OR (score/percentage exists - may be auto-graded)
+      let isGraded = false;
+      if (instance.status === ExamInstanceStatus.GRADED) {
+        if (isPracticum) {
+          // Practicum exams require manual grading evidence
+          isGraded = hasBeenManuallyGraded || hasQuestionLevelGrading;
+        } else {
+          // Other exams may be auto-graded
+          isGraded =
+            hasBeenManuallyGraded ||
+            instance.score !== null ||
+            (instance.percentage !== null && instance.percentage !== undefined);
+        }
+      }
+
+      const displayStatus = isGraded ? 'Graded' : 'Pending';
 
       // Format grade
       let grade: string | null = null;
