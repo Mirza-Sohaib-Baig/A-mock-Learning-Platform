@@ -28,6 +28,17 @@ import {
   AssignmentSubmissionResponseDto,
   AssignmentDetailsResponseDto,
 } from '../dto/submit-assignment.dto';
+import {
+  AssignmentSubmissionListResponseDto,
+} from '../dto/assignment-submission-list.dto';
+import {
+  AssignmentSubmissionDetailResponseDto,
+} from '../dto/assignment-submission-detail.dto';
+import {
+  GradeAssignmentDto,
+  GradeAssignmentResponseDto,
+} from '../dto/grade-assignment.dto';
+import { Query } from '@nestjs/common';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
@@ -208,6 +219,119 @@ export class AssignmentsController {
       userId,
       courseId,
       assignmentPath,
+    );
+  }
+
+  @Get('submissions')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get all assignment submissions (for instructors/admins)',
+    description:
+      'Retrieve all assignment submissions with filtering. Instructors see submissions from their courses, admins see all.',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Submissions retrieved successfully',
+    type: AssignmentSubmissionListResponseDto,
+  })
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW)
+  async getAllSubmissions(
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
+    @Query('learnerId') learnerId?: string,
+    @Query('courseId') courseId?: string,
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+    @Request() req?: AuthenticatedRequest,
+  ): Promise<AssignmentSubmissionListResponseDto> {
+    return this.assignmentsService.findAllSubmissions(
+      {
+        page: page ? Number(page) : undefined,
+        limit: limit ? Number(limit) : undefined,
+        learnerId,
+        courseId,
+        status,
+        search,
+      },
+      req?.user,
+    );
+  }
+
+  @Get('submissions/:instanceId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get assignment submission details',
+    description:
+      'Get detailed view of a submission including all requirement submissions with download URLs for files.',
+  })
+  @ApiParam({
+    name: 'instanceId',
+    description: 'Assignment instance ID',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Submission details retrieved successfully',
+    type: AssignmentSubmissionDetailResponseDto,
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Submission not found',
+  })
+  @ApiResponse({
+    status: HttpStatus.FORBIDDEN,
+    description: 'No permission to view this submission',
+  })
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW)
+  async getSubmissionDetail(
+    @Param('instanceId') instanceId: string,
+    @Request() req: AuthenticatedRequest,
+  ): Promise<AssignmentSubmissionDetailResponseDto> {
+    return this.assignmentsService.getSubmissionDetail(
+      instanceId,
+      req?.user,
+    );
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('submissions/:instanceId/grade')
+  @ApiOperation({
+    summary: 'Grade an assignment submission',
+    description:
+      'Grade a submission by providing marks for each requirement. Calculates total score and percentage automatically.',
+  })
+  @ApiParam({
+    name: 'instanceId',
+    description: 'Assignment instance ID',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Submission graded successfully',
+    type: GradeAssignmentResponseDto,
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'Invalid grading data',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Submission not found',
+  })
+  @ApiResponse({
+    status: HttpStatus.FORBIDDEN,
+    description: 'No permission to grade this submission',
+  })
+  @RequirePermissions(ASSESSMENT_PERMISSIONS.ASSIGNMENT_GRADE)
+  async gradeSubmission(
+    @Param('instanceId') instanceId: string,
+    @Body() gradeDto: GradeAssignmentDto,
+    @Request() req: AuthenticatedRequest,
+  ): Promise<GradeAssignmentResponseDto> {
+    return this.assignmentsService.gradeSubmission(
+      instanceId,
+      gradeDto,
+      req?.user,
     );
   }
 }

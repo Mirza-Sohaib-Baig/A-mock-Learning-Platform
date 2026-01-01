@@ -179,13 +179,20 @@ export class UpdateCourseDto {
                   type: 'lecture',
                   path: 'module-1/lesson-1/01-lecture.html',
                 },
+                {
+                  order: 2,
+                  title: 'Assignment 1',
+                  type: 'assignment',
+                  path: 'module-1/lesson-1/assignment-1.json',
+                },
               ],
             },
           ],
         },
       ],
     },
-    description: 'Course structure manifest in JSON format',
+    description:
+      'Course structure manifest in JSON format. Assignment files should have totalMarks and each requirement should have marks that sum to totalMarks.',
     required: false,
   })
   @IsOptional()

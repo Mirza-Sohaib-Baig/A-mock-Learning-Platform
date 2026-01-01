@@ -150,13 +150,37 @@ export class UnifiedProgressService {
     }
 
     // Find the module and verify the lesson exists in it
-    const targetModule = manifest.modules.find(
+    let targetModule = manifest.modules.find(
       (m: any) => m.slug === updateData.moduleSlug,
     );
 
+    let actualModuleSlug = updateData.moduleSlug;
+
+    // If module not found, try to auto-detect it by searching for the lesson
+    if (!targetModule) {
+      this.logger.warn(
+        `Module '${updateData.moduleSlug}' not found, attempting to auto-detect from lesson '${updateData.lessonSlug}'`,
+      );
+
+      // Search for the lesson across all modules
+      for (const module of manifest.modules) {
+        const lesson = module.lessons?.find(
+          (l: any) => l.slug === updateData.lessonSlug,
+        );
+        if (lesson) {
+          targetModule = module;
+          actualModuleSlug = module.slug;
+          this.logger.log(
+            `Auto-detected module '${actualModuleSlug}' for lesson '${updateData.lessonSlug}'`,
+          );
+          break;
+        }
+      }
+    }
+
     if (!targetModule) {
       throw new NotFoundException(
-        `Module '${updateData.moduleSlug}' not found in course`,
+        `Module '${updateData.moduleSlug}' not found in course, and lesson '${updateData.lessonSlug}' not found in any module`,
       );
     }
 
@@ -166,9 +190,12 @@ export class UnifiedProgressService {
 
     if (!targetLesson) {
       throw new NotFoundException(
-        `Lesson '${updateData.lessonSlug}' not found in module '${updateData.moduleSlug}'`,
+        `Lesson '${updateData.lessonSlug}' not found in module '${actualModuleSlug}'`,
       );
     }
+
+    // Use the actual module slug (may be different from what was sent)
+    const finalModuleSlug = actualModuleSlug;
 
     // Ensure totalLessons is properly set from course manifest
     if (progress.totalLessons === 0 || !progress.totalLessons) {
@@ -181,7 +208,7 @@ export class UnifiedProgressService {
     // Get current lesson progress
     const currentLessonProgress = progress.getLessonProgress(
       updateData.lessonSlug,
-      updateData.moduleSlug,
+      finalModuleSlug,
     );
 
     // Merge or replace content progress if provided
@@ -239,12 +266,12 @@ export class UnifiedProgressService {
         metadata: updateData.metadata,
         lastAccessed: new Date(),
       },
-      updateData.moduleSlug,
+      finalModuleSlug,
     );
 
     // Update current lesson
     progress.currentLessonSlug = updateData.lessonSlug;
-    progress.currentModuleSlug = updateData.moduleSlug;
+    progress.currentModuleSlug = finalModuleSlug;
 
     // Update timestamps
     if (!progress.firstAccessed) {
@@ -257,7 +284,7 @@ export class UnifiedProgressService {
 
     const savedProgress = await this.unifiedProgressRepository.save(progress);
     this.logger.log(
-      `Updated lesson progress for user ${userId}, module ${updateData.moduleSlug}, lesson ${updateData.lessonSlug} - Progress: ${calculatedProgressPercentage}%, Status: ${calculatedCompletionStatus}`,
+      `Updated lesson progress for user ${userId}, module ${finalModuleSlug}, lesson ${updateData.lessonSlug} - Progress: ${calculatedProgressPercentage}%, Status: ${calculatedCompletionStatus}`,
     );
 
     return savedProgress;

@@ -43,6 +43,7 @@ import { CourseEnrollmentService } from './course-enrollment.service';
 import { MuxService } from './mux.service';
 import { SpacesService } from './spaces.service';
 import { ExamsService } from '../../exams/services/exams.service';
+import { AssignmentValidator } from '../utils/assignment-validator.util';
 
 @Injectable()
 export class CoursesService {
@@ -447,6 +448,11 @@ export class CoursesService {
 
     // Create the update object with proper typing (exclude scheduledCourseData)
     const updateObject: Partial<Course> = { ...updateData };
+
+    // Validate assignments in manifest if manifest is being updated
+    if (updateData.manifest) {
+      await this.validateManifestAssignments(courseId, updateData.manifest);
+    }
 
     // If instructorId is provided, find and set the instructor
     if (instructorId !== undefined) {
@@ -1458,6 +1464,88 @@ export class CoursesService {
       title: course.title || 'Untitled Course',
       modules: [],
     };
+  }
+
+  /**
+   * Validate all assignments in the manifest
+   */
+  private async validateManifestAssignments(
+    courseId: string,
+    manifest: any,
+  ): Promise<void> {
+    if (!manifest || !manifest.modules) {
+      return; // No modules to validate
+    }
+
+    const assignmentPaths: string[] = [];
+
+    // Traverse manifest to find all assignment files
+    for (const module of manifest.modules || []) {
+      for (const lesson of module.lessons || []) {
+        for (const file of lesson.files || []) {
+          if (file.type === 'assignment' && file.path) {
+            // Remove .json extension if present, as assignment paths in manifest may or may not have it
+            let assignmentPath = file.path;
+            if (assignmentPath.endsWith('.json')) {
+              assignmentPath = assignmentPath.slice(0, -5);
+            }
+            assignmentPaths.push(assignmentPath);
+          }
+        }
+      }
+    }
+
+    // Validate each assignment file
+    for (const assignmentPath of assignmentPaths) {
+      try {
+        const filePath = `${assignmentPath}.json`;
+        this.logger.log(
+          `Validating assignment at path: ${filePath} for course: ${courseId}`,
+        );
+
+        // Fetch assignment file
+        const fileContent = await this.getFile(courseId, filePath);
+        const assignmentData = JSON.parse(fileContent.content);
+
+        // Validate assignment structure
+        if (
+          assignmentData.content &&
+          assignmentData.content.type === 'assignment'
+        ) {
+          AssignmentValidator.validateAssignmentStructure(
+            assignmentData.content,
+          );
+          this.logger.log(
+            `Successfully validated assignment at path: ${filePath}`,
+          );
+        } else {
+          this.logger.warn(
+            `Assignment file at ${filePath} does not have valid assignment content structure`,
+          );
+        }
+      } catch (error) {
+        // If file doesn't exist, log warning but don't fail (assignment might be created later)
+        if (error instanceof NotFoundException) {
+          this.logger.warn(
+            `Assignment file not found at ${assignmentPath}.json - skipping validation (file may be created later)`,
+          );
+          continue;
+        }
+
+        // For validation errors, re-throw with context
+        if (error instanceof BadRequestException) {
+          throw new BadRequestException(
+            `Assignment validation failed for ${assignmentPath}: ${error.message}`,
+          );
+        }
+
+        // For other errors, log and re-throw
+        this.logger.error(
+          `Failed to validate assignment at ${assignmentPath}: ${error.message}`,
+        );
+        throw error;
+      }
+    }
   }
 
   /**
