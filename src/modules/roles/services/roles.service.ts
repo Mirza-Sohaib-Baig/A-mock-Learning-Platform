@@ -209,26 +209,35 @@ export class RolesService {
       systemRoles,
     } = params;
 
-    // If system_roles flag is true, return only allowed permissions for each persona (matching permission-restrictions format)
+    // If system_roles flag is true, return actual role entities with their permissions from database
     if (systemRoles) {
       const basePersonas = ['admin', 'instructor', 'coach', 'learner'];
       const items = await Promise.all(
         basePersonas.map(async (persona) => {
-          const restrictions = getPermissionRestrictionsForPersona(persona);
-          const allowedPermissionsNested = convertPermissionsToNestedStructure(
-            restrictions.allowedPermissions,
-          );
-          
-          // Find the actual role entity for this persona to get the UUID
+          // Find the actual role entity for this persona with permissions
           const roleEntity = await this.roleRepository.findOne({
             where: { 
               persona: persona,
               organizationId: IsNull(), // Global system roles
             },
+            relations: ['permissions'], // Load permissions from database
           });
 
+          if (!roleEntity) {
+            return {
+              id: null,
+              persona,
+              allowedPermissions: {},
+            };
+          }
+
+          // Use database fields directly (module, function, action) instead of parsing permission names
+          const allowedPermissionsNested = this.groupPermissionsByModule(
+            roleEntity.permissions || [],
+          );
+
           return {
-            id: roleEntity?.id || null, // Role UUID
+            id: roleEntity.id, // Role UUID
             persona,
             allowedPermissions: allowedPermissionsNested,
           };
