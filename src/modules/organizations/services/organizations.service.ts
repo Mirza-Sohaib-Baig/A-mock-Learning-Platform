@@ -228,7 +228,7 @@ export class OrganizationsService {
         .createQueryBuilder('userOrg')
         .leftJoinAndSelect('userOrg.user', 'user')
         .leftJoinAndSelect('userOrg.organization', 'organization')
-        .where('userOrg.isAdmin = :isAdmin', { isAdmin: true });
+        .where('userOrg.status = :status', { status: 'active' });
 
       if (organizationId) {
         queryBuilder.andWhere('userOrg.organizationId = :organizationId', {
