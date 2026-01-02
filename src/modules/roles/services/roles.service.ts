@@ -605,18 +605,31 @@ export class RolesService {
         // Empty object means clear all permissions
         permissions = [];
       } else if (hasAnyTruePermissions) {
-        // Process all permissions with true values
+        // Process permissions with true values - replace all existing permissions
+        // Only permissions that are true in payload will be saved, all others will be removed
         permissions = await this.processModulePermissions(
           updateRoleDto.permissions,
         );
         
-        // Log for debugging
+        // Log for debugging - show what we're processing
         console.log(
           `📝 Processing permissions for role update: Found ${permissions.length} permissions with true values`,
         );
         console.log(
-          `📝 Permission names: ${permissions.map((p) => p.name).join(', ')}`,
+          `📝 Permission names to save: ${permissions.map((p) => p.name).join(', ')}`,
         );
+        console.log(
+          `📝 Payload permissions object:`,
+          JSON.stringify(updateRoleDto.permissions, null, 2),
+        );
+        
+        // Ensure we only save exactly what came from payload as true
+        // Clear any existing permissions first by explicitly setting the array
+        if (permissions.length === 0) {
+          console.warn(
+            `⚠️  No permissions found to save - all permissions will be removed`,
+          );
+        }
       } else {
         // All permissions are false, explicitly clear
         permissions = [];
@@ -659,9 +672,54 @@ export class RolesService {
       }
     }
 
+    // Explicitly set only the permissions from payload (that are true)
+    // Create a fresh array to ensure TypeORM recognizes this as a replacement
     role.permissions = permissions;
 
+    // Log before saving
+    const existingPermissionCount = role.permissions?.length || 0;
+    console.log(
+      `📊 Existing role had ${existingPermissionCount} permissions before update`,
+    );
+    console.log(
+      `💾 Saving role with ${permissions.length} permissions:`,
+      permissions.map((p) => p.name).join(', '),
+    );
+
+    // Save the role - TypeORM will replace the permissions relationship
     const updatedRole = await this.roleRepository.save(role);
+    
+    // Reload with permissions to verify what was actually saved
+    const savedRole = await this.roleRepository.findOne({
+      where: { id: updatedRole.id },
+      relations: ['permissions'],
+    });
+    
+    const savedPermissionNames = savedRole?.permissions?.map((p) => p.name) || [];
+    console.log(
+      `✅ Role saved with ${savedPermissionNames.length} permissions:`,
+      savedPermissionNames.join(', ') || 'none',
+    );
+    
+    // Verify that only the permissions we intended to save are present
+    const expectedPermissionNames = permissions.map((p) => p.name);
+    const unexpectedPermissions = savedPermissionNames.filter(
+      (name) => !expectedPermissionNames.includes(name),
+    );
+    const missingPermissions = expectedPermissionNames.filter(
+      (name) => !savedPermissionNames.includes(name),
+    );
+    
+    if (unexpectedPermissions.length > 0) {
+      console.warn(
+        `⚠️  Unexpected permissions found in saved role: ${unexpectedPermissions.join(', ')}`,
+      );
+    }
+    if (missingPermissions.length > 0) {
+      console.warn(
+        `⚠️  Expected permissions missing from saved role: ${missingPermissions.join(', ')}`,
+      );
+    }
 
     // Fetch base role if it exists for merging permissions
     let baseRole: Role | null = null;
@@ -1010,9 +1068,14 @@ export class RolesService {
       Profile: 'profile',
       Content: 'content',
       Assessment: 'assessment',
+      Assessments: 'assessment',
       Grading: 'grading',
       Pricing: 'pricing',
       Practicum: 'practicum',
+      CaseManagement: 'case',
+      Events: 'events',
+      Reports: 'reports',
+      RRI: 'rri',
     };
 
     // Process all modules and extract permissions where value is true
@@ -1085,7 +1148,12 @@ export class RolesService {
                     (moduleLower === 'question' &&
                       functionDbName === 'question') ||
                     (moduleLower === 'ai' && functionDbName === 'ai') ||
-                    (moduleLower === 'exam' && functionDbName === 'exam')
+                    (moduleLower === 'exam' && functionDbName === 'exam') ||
+                    (moduleLower === 'event' && functionDbName === 'events') ||
+                    (moduleLower === 'case' && functionDbName === 'case') ||
+                    (moduleLower === 'report' && functionDbName === 'reports') ||
+                    (moduleLower === 'rri' && functionDbName === 'rri') ||
+                    (moduleLower === 'assessment' && functionDbName === 'assessment')
                   ) {
                     permissionNames.push(`${moduleLower}.${actionLower}`);
                   } else {
@@ -1205,6 +1273,135 @@ export class RolesService {
     );
 
     return foundPermissions;
+  }
+
+  /**
+   * Extract permission names that are explicitly false in the payload
+   * This helps identify which permissions should be removed
+   */
+  private extractFalsePermissions(modulePermissions: any): string[] {
+    const permissionNames: string[] = [];
+
+    // Reverse mapping from frontend format (e.g., "Roles") to database format (e.g., "role")
+    const functionToDbName: Record<string, string> = {
+      Roles: 'role',
+      Quizzes: 'quiz',
+      Assignments: 'assignment',
+      Resources: 'resource',
+      Courses: 'course',
+      Exams: 'exam',
+      QuestionLibrary: 'question',
+      Information: 'learner',
+      Progress: 'progress',
+      Coaching: 'coaching',
+      Organization: 'organization',
+      Settings: 'settings',
+      AI: 'ai',
+      Admin: 'admin',
+      Instructor: 'instructor',
+      Coach: 'coach',
+      Learner: 'learner',
+      Superadmin: 'superadmin',
+      Account: 'account',
+      Profile: 'profile',
+      Content: 'content',
+      Assessment: 'assessment',
+      Assessments: 'assessment',
+      Grading: 'grading',
+      Pricing: 'pricing',
+      Practicum: 'practicum',
+      CaseManagement: 'case',
+      Events: 'events',
+      Reports: 'reports',
+      RRI: 'rri',
+    };
+
+    // Process all modules and extract permissions where value is explicitly false
+    Object.entries(modulePermissions).forEach(
+      ([module, functions]: [string, any]) => {
+        if (!functions || typeof functions !== 'object') {
+          return;
+        }
+
+        const moduleLower = module.toLowerCase();
+
+        Object.entries(functions).forEach(
+          ([functionName, actions]: [string, any]) => {
+            if (!actions || typeof actions !== 'object') {
+              return;
+            }
+
+            // Map function name from frontend format to database format
+            const functionDbName =
+              functionToDbName[functionName] || functionName.toLowerCase();
+
+            Object.entries(actions).forEach(
+              ([action, hasPermission]: [string, any]) => {
+                // Only process if permission is explicitly false
+                if (hasPermission === false) {
+                  const actionLower = action.toLowerCase();
+
+                  // Handle special cases (same logic as processModulePermissions)
+                  if (moduleLower === 'dashboard') {
+                    permissionNames.push(
+                      `dashboard.${functionDbName}.${actionLower}`,
+                    );
+                  } else if (moduleLower === 'system') {
+                    if (functionDbName === 'superadmin') {
+                      permissionNames.push('system.superadmin');
+                    } else {
+                      permissionNames.push(
+                        `system.${functionDbName}.${actionLower}`,
+                      );
+                    }
+                  } else if (
+                    moduleLower === 'learner' &&
+                    functionName === 'Progress'
+                  ) {
+                    permissionNames.push(`learner.progress.${actionLower}`);
+                  } else if (
+                    moduleLower === 'user' &&
+                    (functionName === 'Roles' || functionDbName === 'role')
+                  ) {
+                    permissionNames.push(`${moduleLower}.${functionDbName}.${actionLower}`);
+                    permissionNames.push(`${functionDbName}.${actionLower}`);
+                  } else if (
+                    (moduleLower === 'course' && functionDbName === 'course') ||
+                    (moduleLower === 'learner' &&
+                      functionDbName === 'learner') ||
+                    (moduleLower === 'coaching' &&
+                      functionDbName === 'coaching') ||
+                    (moduleLower === 'organization' &&
+                      functionDbName === 'organization') ||
+                    (moduleLower === 'resource' &&
+                      functionDbName === 'resource') ||
+                    (moduleLower === 'question' &&
+                      functionDbName === 'question') ||
+                    (moduleLower === 'ai' && functionDbName === 'ai') ||
+                    (moduleLower === 'exam' && functionDbName === 'exam') ||
+                    (moduleLower === 'event' && functionDbName === 'events') ||
+                    (moduleLower === 'case' && functionDbName === 'case') ||
+                    (moduleLower === 'report' && functionDbName === 'reports') ||
+                    (moduleLower === 'rri' && functionDbName === 'rri') ||
+                    (moduleLower === 'assessment' && functionDbName === 'assessment')
+                  ) {
+                    permissionNames.push(`${moduleLower}.${actionLower}`);
+                  } else {
+                    // Standard 3-part format: module.function.action
+                    permissionNames.push(
+                      `${moduleLower}.${functionDbName}.${actionLower}`,
+                    );
+                  }
+                }
+              },
+            );
+          },
+        );
+      },
+    );
+
+    // Remove duplicates
+    return Array.from(new Set(permissionNames));
   }
 
   async formatRoleResponse(
