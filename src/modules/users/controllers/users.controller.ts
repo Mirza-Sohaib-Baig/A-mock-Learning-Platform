@@ -151,7 +151,7 @@ export class UsersController {
   @ApiQuery({
     name: 'organizationId',
     required: false,
-    description: 'Filter by organization ID (UUID). Only superadmins can use this parameter.',
+    description: 'Filter by organization ID (UUID). If provided, returns users for that organization only.',
     example: 'def311e3-c619-4876-b547-b2e376a6aaba',
   })
   @ApiQuery({

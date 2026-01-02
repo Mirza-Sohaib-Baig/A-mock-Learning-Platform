@@ -110,13 +110,22 @@ export class CoursesController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get courses for dropdown' })
+  @ApiQuery({
+    name: 'organizationId',
+    required: false,
+    description: 'Filter by organization ID (UUID). If provided, returns courses for that organization only.',
+    example: 'def311e3-c619-4876-b547-b2e376a6aaba',
+  })
   @ApiResponse({
     status: 200,
     description: 'Courses for dropdown retrieved successfully',
   })
-  getCoursesForDropdown(@Request() req) {
+  getCoursesForDropdown(
+    @Request() req,
+    @Query('organizationId') organizationId?: string,
+  ) {
     const user: User = req.user;
-    return this.coursesService.getCoursesForDropdown(user);
+    return this.coursesService.getCoursesForDropdown(user, organizationId);
   }
 
   @Get('instructor/:instructorId')

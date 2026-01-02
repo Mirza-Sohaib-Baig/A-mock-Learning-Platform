@@ -364,7 +364,20 @@ export class UsersService {
       ? UserFilterUtils.isSuperadmin(currentUser)
       : false;
 
-    if (currentUser) {
+    // If organizationId is provided, use it for filtering
+    // Otherwise, use existing organization-based filtering logic
+    if (hasValue(organizationId)) {
+      // Filter by the provided organizationId
+      queryBuilder
+        .innerJoin(
+          'user.userOrganizations',
+          'userOrg',
+          'userOrg.organizationId = :filterOrganizationId AND userOrg.status = :activeStatus',
+          { filterOrganizationId: organizationId, activeStatus: 'active' },
+        )
+        .leftJoinAndSelect('user.userOrganizations', 'userOrgAll') // Load all organizations for display
+        .leftJoinAndSelect('userOrgAll.organization', 'organization'); // Load organization details
+    } else if (currentUser) {
       if (!isSuperadmin) {
         // Organization admins can only see users in their organization(s)
         const organizationIds =
@@ -398,18 +411,6 @@ export class UsersService {
       queryBuilder
         .leftJoinAndSelect('user.userOrganizations', 'userOrg')
         .leftJoinAndSelect('userOrg.organization', 'organization');
-    }
-
-    // Organization filter (only for superadmins)
-    if (hasValue(organizationId)) {
-      if (!isSuperadmin) {
-        throw new ForbiddenException(
-          'Only superadmins can filter by organizationId',
-        );
-      }
-      queryBuilder.andWhere('userOrg.organizationId = :filterOrganizationId', {
-        filterOrganizationId: organizationId,
-      });
     }
 
     // General search across multiple fields

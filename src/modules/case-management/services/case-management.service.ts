@@ -53,9 +53,14 @@ export class CaseManagementService {
     createCaseDto: CreateCaseDto,
     currentUser: any,
   ): Promise<CaseResponseDto> {
+    // Check if user is superadmin
+    const isSuperadmin = TenantFilterUtils.isSuperadmin(currentUser);
+    
     // Get user's organization IDs
     const userOrgIds = TenantFilterUtils.getUserOrganizationIds(currentUser);
-    if (userOrgIds.length === 0) {
+    
+    // Only check organization membership for non-superadmin users
+    if (!isSuperadmin && userOrgIds.length === 0) {
       throw new ForbiddenException(
         'User must belong to an organization to create cases',
       );
@@ -71,16 +76,19 @@ export class CaseManagementService {
       throw new NotFoundException('Learner not found');
     }
 
-    const learnerOrgIds =
-      learner.userOrganizations?.map((uo) => uo.organizationId) || [];
-    const hasLearnerAccess = userOrgIds.some((orgId) =>
-      learnerOrgIds.includes(orgId),
-    );
-
-    if (!hasLearnerAccess) {
-      throw new ForbiddenException(
-        'Learner must belong to the same organization as the creator',
+    // For non-superadmin users, validate learner belongs to same organization
+    if (!isSuperadmin) {
+      const learnerOrgIds =
+        learner.userOrganizations?.map((uo) => uo.organizationId) || [];
+      const hasLearnerAccess = userOrgIds.some((orgId) =>
+        learnerOrgIds.includes(orgId),
       );
+
+      if (!hasLearnerAccess) {
+        throw new ForbiddenException(
+          'Learner must belong to the same organization as the creator',
+        );
+      }
     }
 
     // Validate course exists and belongs to same organization
@@ -96,7 +104,8 @@ export class CaseManagementService {
       throw new BadRequestException('Course must belong to an organization');
     }
 
-    if (!userOrgIds.includes(course.organizationId)) {
+    // For non-superadmin users, validate course belongs to same organization
+    if (!isSuperadmin && !userOrgIds.includes(course.organizationId)) {
       throw new ForbiddenException(
         'Course must belong to the same organization as the creator',
       );
@@ -123,16 +132,19 @@ export class CaseManagementService {
       );
     }
 
-    const coachOrgIds =
-      assignedCoach.userOrganizations?.map((uo) => uo.organizationId) || [];
-    const hasCoachAccess = userOrgIds.some((orgId) =>
-      coachOrgIds.includes(orgId),
-    );
-
-    if (!hasCoachAccess) {
-      throw new ForbiddenException(
-        'Assigned coach must belong to the same organization as the creator',
+    // For non-superadmin users, validate coach belongs to same organization
+    if (!isSuperadmin) {
+      const coachOrgIds =
+        assignedCoach.userOrganizations?.map((uo) => uo.organizationId) || [];
+      const hasCoachAccess = userOrgIds.some((orgId) =>
+        coachOrgIds.includes(orgId),
       );
+
+      if (!hasCoachAccess) {
+        throw new ForbiddenException(
+          'Assigned coach must belong to the same organization as the creator',
+        );
+      }
     }
 
     // Validate flag type exists and is active
@@ -299,6 +311,8 @@ export class CaseManagementService {
 
     // If updating learner, course, or assignedTo, validate them
     if (updateCaseDto.learnerId || updateCaseDto.courseId || updateCaseDto.assignedTo) {
+      // Check if user is superadmin
+      const isSuperadmin = TenantFilterUtils.isSuperadmin(currentUser);
       const userOrgIds = TenantFilterUtils.getUserOrganizationIds(currentUser);
 
       if (updateCaseDto.learnerId) {
@@ -311,16 +325,19 @@ export class CaseManagementService {
           throw new NotFoundException('Learner not found');
         }
 
-        const learnerOrgIds =
-          learner.userOrganizations?.map((uo) => uo.organizationId) || [];
-        const hasLearnerAccess = userOrgIds.some((orgId) =>
-          learnerOrgIds.includes(orgId),
-        );
-
-        if (!hasLearnerAccess) {
-          throw new ForbiddenException(
-            'Learner must belong to the same organization',
+        // For non-superadmin users, validate learner belongs to same organization
+        if (!isSuperadmin) {
+          const learnerOrgIds =
+            learner.userOrganizations?.map((uo) => uo.organizationId) || [];
+          const hasLearnerAccess = userOrgIds.some((orgId) =>
+            learnerOrgIds.includes(orgId),
           );
+
+          if (!hasLearnerAccess) {
+            throw new ForbiddenException(
+              'Learner must belong to the same organization',
+            );
+          }
         }
       }
 
@@ -333,7 +350,12 @@ export class CaseManagementService {
           throw new NotFoundException('Course not found');
         }
 
-        if (!course.organizationId || !userOrgIds.includes(course.organizationId)) {
+        if (!course.organizationId) {
+          throw new BadRequestException('Course must belong to an organization');
+        }
+
+        // For non-superadmin users, validate course belongs to same organization
+        if (!isSuperadmin && !userOrgIds.includes(course.organizationId)) {
           throw new ForbiddenException(
             'Course must belong to the same organization',
           );
@@ -360,31 +382,36 @@ export class CaseManagementService {
           );
         }
 
-        const coachOrgIds =
-          assignedCoach.userOrganizations?.map((uo) => uo.organizationId) || [];
-        const hasCoachAccess = userOrgIds.some((orgId) =>
-          coachOrgIds.includes(orgId),
-        );
-
-        if (!hasCoachAccess) {
-          throw new ForbiddenException(
-            'Assigned coach must belong to the same organization',
+        // For non-superadmin users, validate coach belongs to same organization
+        if (!isSuperadmin) {
+          const coachOrgIds =
+            assignedCoach.userOrganizations?.map((uo) => uo.organizationId) || [];
+          const hasCoachAccess = userOrgIds.some((orgId) =>
+            coachOrgIds.includes(orgId),
           );
+
+          if (!hasCoachAccess) {
+            throw new ForbiddenException(
+              'Assigned coach must belong to the same organization',
+            );
+          }
         }
       }
 
-      if (updateCaseDto.flagTypeId) {
-        const flagType = await this.flagTypeRepository.findOne({
-          where: { flagTypeId: updateCaseDto.flagTypeId },
-        });
+    }
 
-        if (!flagType) {
-          throw new NotFoundException('Flag type not found');
-        }
+    // Validate flagTypeId if it's being updated (separate from other validations)
+    if (updateCaseDto.flagTypeId) {
+      const flagType = await this.flagTypeRepository.findOne({
+        where: { flagTypeId: updateCaseDto.flagTypeId },
+      });
 
-        if (!flagType.isActive) {
-          throw new BadRequestException('Flag type is not active');
-        }
+      if (!flagType) {
+        throw new NotFoundException('Flag type not found');
+      }
+
+      if (!flagType.isActive) {
+        throw new BadRequestException('Flag type is not active');
       }
     }
 

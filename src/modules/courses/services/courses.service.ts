@@ -288,16 +288,22 @@ export class CoursesService {
 
   async getCoursesForDropdown(
     user?: User,
+    organizationId?: string,
   ): Promise<Array<{ courseId: string; title: string }>> {
     let queryBuilder = this.courseRepository
       .createQueryBuilder('course')
       .select(['course.courseId', 'course.title'])
       .orderBy('course.title', 'ASC');
 
-    // Apply organization-based filtering (same as /courses endpoint)
-    // This filters by course.organizationId matching user's organization,
-    // not by who created the course
-    if (user) {
+    // If organizationId is provided, filter by it
+    if (organizationId) {
+      queryBuilder.andWhere('course.organizationId = :organizationId', {
+        organizationId,
+      });
+    } else if (user) {
+      // Otherwise, apply organization-based filtering (same as /courses endpoint)
+      // This filters by course.organizationId matching user's organization,
+      // not by who created the course
       TenantFilterUtils.getOrganizationQueryBuilderConditions(
         queryBuilder,
         user,
