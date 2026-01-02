@@ -1248,29 +1248,9 @@ export class RolesService {
     // Get current role's permissions in nested structure
     const currentRolePermissions = this.groupPermissionsByModule(permissions);
 
-    // Determine which allowed permissions to use:
-    // 1. If baseRole exists, use base role's persona allowed permissions
-    // 2. If role has persona but no baseRole, use role's persona allowed permissions
-    // 3. Otherwise, just show assigned permissions
-    let mergedPermissions = currentRolePermissions;
-    let targetPersona: string | null = null;
-
-    if (baseRole && baseRole.persona) {
-      targetPersona = baseRole.persona;
-    } else if (role.persona) {
-      targetPersona = role.persona;
-    }
-
-    if (targetPersona) {
-      const restrictions = getPermissionRestrictionsForPersona(targetPersona);
-      const allowedPermissionsNested = convertPermissionsToNestedStructure(
-        restrictions.allowedPermissions,
-      );
-      mergedPermissions = this.mergePermissionsWithBaseRole(
-        currentRolePermissions,
-        allowedPermissionsNested,
-      );
-    }
+    // Only return assigned permissions, don't merge with base role allowed permissions
+    // This ensures only permissions actually assigned to the role are returned
+    const mergedPermissions = currentRolePermissions;
 
     return {
       id: role.id,
