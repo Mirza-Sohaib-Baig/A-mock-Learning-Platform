@@ -5146,14 +5146,70 @@ export class ExamsService {
 
       await queryRunner.manager.save(ExamInstance, instance);
 
-      // Grade the exam
-      const gradingResult = await this.gradeExam(instance, queryRunner);
+      // Only auto-grade non-practicum exams (proctored, practice_assignment, pre_assessment, post_assessment)
+      // Practicum exams must be graded manually by instructors
+      const isPracticum = instance.exam.examCategory === ExamCategory.PRACTICUM;
+      
+      let gradingResult: ExamResultResponseDto;
+      
+      if (isPracticum) {
+        // For practicum exams, don't auto-grade - just return submission confirmation
+        // The exam will remain in SUBMITTED status until manually graded
+        const totalAttempts = await queryRunner.manager.count(ExamInstance, {
+          where: { userId: instance.userId, examId: instance.examId },
+        });
+
+        const remainingAttempts = Math.max(
+          0,
+          instance.exam.maxAttempts - totalAttempts,
+        );
+
+        gradingResult = {
+          instanceId: instance.instanceId,
+          exam: {
+            examId: instance.exam.examId,
+            title: instance.exam.title,
+          },
+          course: {
+            courseId: instance.exam.course?.courseId || '',
+            title: instance.exam.course?.title || 'Unknown Course',
+          },
+          user: {
+            userId: instance.user?.userId || '',
+            firstName: instance.user?.firstName || '',
+            lastName: instance.user?.lastName || '',
+            username: instance.user?.username || '',
+          },
+          result: {
+            score: 0, // Placeholder - will be set when manually graded
+            percentage: 0, // Placeholder - will be set when manually graded
+            passed: false, // Placeholder - will be set when manually graded
+            totalQuestions: instance.exam.questions?.length || 0,
+            correctAnswers: 0, // Not applicable for practicum (manual grading)
+            timeSpent: instance.timeSpent || 0,
+            submittedAt: instance.submittedAt,
+            feedback: 'Your submission has been received and will be graded by an instructor. Results will be available once grading is complete.',
+          },
+          nextActions: {
+            canRetake: remainingAttempts > 0,
+            remainingAttempts,
+            canViewAnswers: false, // Can't view until manually graded
+          },
+        };
+
+        this.logger.log(
+          `User ${userId} submitted practicum exam ${instance.examId} - awaiting manual grading`,
+        );
+      } else {
+        // Auto-grade non-practicum exams (proctored, practice_assignment, etc.)
+        gradingResult = await this.gradeExam(instance, queryRunner);
+
+        this.logger.log(
+          `User ${userId} submitted exam ${instance.examId}, score: ${gradingResult.result.percentage}%`,
+        );
+      }
 
       await queryRunner.commitTransaction();
-
-      this.logger.log(
-        `User ${userId} submitted exam ${instance.examId}, score: ${gradingResult.result.percentage}%`,
-      );
 
       return gradingResult;
     } catch (error) {
