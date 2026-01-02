@@ -88,8 +88,27 @@ export class UsersService {
     try {
       // Check if email already exists
       const existingUser = await this.findByEmail(createUserAdminDto.email);
+      
+      // If user exists, check if they have any active organizations
       if (existingUser) {
-        throw new ConflictException('Email already exists');
+        // Load user with organizations to check active status
+        const userWithOrgs = await this.userRepository.findOne({
+          where: { userId: existingUser.userId },
+          relations: ['userOrganizations'],
+        });
+
+        // Check if user has any active organizations
+        const hasActiveOrganization = userWithOrgs?.userOrganizations?.some(
+          (uo) => uo.status === 'active',
+        );
+
+        // If user has active organizations, throw error (existing behavior)
+        if (hasActiveOrganization) {
+          throw new ConflictException('Email already exists');
+        }
+
+        // If user exists but has no active organizations, we'll create a new organization relationship
+        // Continue with the flow below to assign organization
       }
 
       // Check if current user is superadmin or organization admin
@@ -108,34 +127,6 @@ export class UsersService {
         );
       }
 
-      // Split full name into first and last name
-      const { firstName, lastName } = this.userUtilsService.splitFullName(
-        createUserAdminDto.fullName,
-      );
-
-      if (!firstName) {
-        throw new BadRequestException(
-          'Full name must contain at least a first name',
-        );
-      }
-
-      // Generate username
-      let username = this.userUtilsService.generateUsername(
-        firstName,
-        lastName,
-      );
-
-      // Check if username exists and generate a unique one
-      let counter = 1;
-      let originalUsername = username;
-      while (await this.findByUsername(username)) {
-        username = `${originalUsername}${counter}`;
-        counter++;
-      }
-
-      // Generate random password
-      const password = this.userUtilsService.generatePassword();
-
       // Find the role
       const role = await this.roleRepo.findOne({
         where: { id: createUserAdminDto.roleId },
@@ -146,27 +137,112 @@ export class UsersService {
         );
       }
 
-      // Create user object
-      const userData = {
-        firstName,
-        lastName,
-        email: createUserAdminDto.email,
-        username,
-        password, // Will be hashed by the entity lifecycle hook
-        phoneNumber: createUserAdminDto.phoneNumber,
-        department: createUserAdminDto.department,
-        joinDate: createUserAdminDto.joinDate
-          ? new Date(createUserAdminDto.joinDate)
-          : new Date(),
-        subscriptionProductNames: [createUserAdminDto.assignedTier],
-        roles: [role],
-      };
+      let savedUser: User;
+      let password: string = '';
+      let isExistingUser = false;
 
-      const user = this.userRepository.create(userData);
-      const savedUser = await this.userRepository.save(user);
+      // If user exists but has no active organizations, update existing user
+      if (existingUser) {
+        isExistingUser = true;
+        
+        // Reload user with roles to ensure proper relationship handling
+        const reloadedUser = await this.userRepository.findOne({
+          where: { userId: existingUser.userId },
+          relations: ['roles'],
+        });
 
-      // Automatically create a user profile for the new admin user
-      await this.createDefaultUserProfile(savedUser.userId);
+        if (!reloadedUser) {
+          throw new NotFoundException('User not found');
+        }
+        
+        savedUser = reloadedUser;
+        
+        // Update user details if provided
+        if (createUserAdminDto.fullName) {
+          const { firstName, lastName } = this.userUtilsService.splitFullName(
+            createUserAdminDto.fullName,
+          );
+          if (firstName) {
+            savedUser.firstName = firstName;
+            savedUser.lastName = lastName || '';
+          }
+        }
+        
+        if (createUserAdminDto.phoneNumber) {
+          savedUser.phoneNumber = createUserAdminDto.phoneNumber;
+        }
+        
+        if (createUserAdminDto.department) {
+          savedUser.department = createUserAdminDto.department;
+        }
+        
+        if (createUserAdminDto.joinDate) {
+          savedUser.joinDate = new Date(createUserAdminDto.joinDate);
+        }
+        
+        if (createUserAdminDto.assignedTier) {
+          savedUser.subscriptionProductNames = [createUserAdminDto.assignedTier];
+        }
+        
+        // Update role
+        savedUser.roles = [role];
+        
+        savedUser = await this.userRepository.save(savedUser);
+        this.logger.log(
+          `✅ Updated existing user ${savedUser.email} and will assign to organization`,
+        );
+      } else {
+        // Create new user
+        // Split full name into first and last name
+        const { firstName, lastName } = this.userUtilsService.splitFullName(
+          createUserAdminDto.fullName,
+        );
+
+        if (!firstName) {
+          throw new BadRequestException(
+            'Full name must contain at least a first name',
+          );
+        }
+
+        // Generate username
+        let username = this.userUtilsService.generateUsername(
+          firstName,
+          lastName,
+        );
+
+        // Check if username exists and generate a unique one
+        let counter = 1;
+        let originalUsername = username;
+        while (await this.findByUsername(username)) {
+          username = `${originalUsername}${counter}`;
+          counter++;
+        }
+
+        // Generate random password
+        password = this.userUtilsService.generatePassword();
+
+        // Create user object
+        const userData = {
+          firstName,
+          lastName,
+          email: createUserAdminDto.email,
+          username,
+          password, // Will be hashed by the entity lifecycle hook
+          phoneNumber: createUserAdminDto.phoneNumber,
+          department: createUserAdminDto.department,
+          joinDate: createUserAdminDto.joinDate
+            ? new Date(createUserAdminDto.joinDate)
+            : new Date(),
+          subscriptionProductNames: [createUserAdminDto.assignedTier],
+          roles: [role],
+        };
+
+        const user = this.userRepository.create(userData);
+        savedUser = await this.userRepository.save(user);
+
+        // Automatically create a user profile for the new admin user
+        await this.createDefaultUserProfile(savedUser.userId);
+      }
 
       // Create user-organization association if organizationId is provided (for super admin)
       if (createUserAdminDto.organizationId) {
@@ -181,32 +257,52 @@ export class UsersService {
           );
         }
 
+        // Check if user-organization relationship already exists
+        const existingUserOrg = await this.userOrganizationRepository.findOne({
+          where: {
+            userId: savedUser.userId,
+            organizationId: createUserAdminDto.organizationId,
+          },
+        });
+
         // Determine isAdmin based on role name (if role contains "admin")
         const roleNameLower = role.name.toLowerCase();
         const isAdmin =
           roleNameLower.includes('admin') ||
           roleNameLower === 'organization_admin';
 
-        // Create user-organization relationship
-        const userOrg = this.userOrganizationRepository.create({
-          userId: savedUser.userId,
-          organizationId: createUserAdminDto.organizationId,
-          isAdmin,
-          role: role.name,
-          status: 'active',
-        });
+        if (existingUserOrg) {
+          // Update existing relationship to active
+          existingUserOrg.status = 'active';
+          existingUserOrg.isAdmin = isAdmin;
+          existingUserOrg.role = role.name;
+          await this.userOrganizationRepository.save(existingUserOrg);
+          this.logger.log(
+            `✅ Reactivated user ${savedUser.email} to organization ${organization.name} (isAdmin: ${isAdmin})`,
+          );
+        } else {
+          // Create new user-organization relationship
+          const userOrg = this.userOrganizationRepository.create({
+            userId: savedUser.userId,
+            organizationId: createUserAdminDto.organizationId,
+            isAdmin,
+            role: role.name,
+            status: 'active',
+          });
 
-        await this.userOrganizationRepository.save(userOrg);
-        this.logger.log(
-          `✅ Assigned user ${savedUser.email} to organization ${organization.name} (isAdmin: ${isAdmin})`,
-        );
+          await this.userOrganizationRepository.save(userOrg);
+          this.logger.log(
+            `✅ Assigned user ${savedUser.email} to organization ${organization.name} (isAdmin: ${isAdmin})`,
+          );
+        }
       }
 
       // Auto-assign user to organization(s) if current user is an organization admin
       if (currentUser && !isSuperadmin) {
-        const organizationIds = currentUser.userOrganizations.map(
-          (uo: any) => uo.organizationId,
-        );
+        const organizationIds =
+          currentUser.userOrganizations?.map(
+            (uo: any) => uo.organizationId,
+          ) || [];
 
         for (const organizationId of organizationIds) {
           // Skip if already assigned via organizationId parameter
@@ -214,53 +310,79 @@ export class UsersService {
             continue;
           }
 
-          const userOrg = this.userOrganizationRepository.create({
-            userId: savedUser.userId,
-            organizationId,
-            isAdmin: false,
-            role: role.name,
-            status: 'active',
+          // Check if relationship already exists
+          const existingUserOrg = await this.userOrganizationRepository.findOne({
+            where: {
+              userId: savedUser.userId,
+              organizationId,
+            },
           });
-          await this.userOrganizationRepository.save(userOrg);
-          this.logger.log(
-            `✅ Assigned user ${savedUser.email} to organization ${organizationId}`,
-          );
+
+          if (existingUserOrg) {
+            // Reactivate existing relationship
+            existingUserOrg.status = 'active';
+            existingUserOrg.isAdmin = false;
+            existingUserOrg.role = role.name;
+            await this.userOrganizationRepository.save(existingUserOrg);
+            this.logger.log(
+              `✅ Reactivated user ${savedUser.email} to organization ${organizationId}`,
+            );
+          } else {
+            // Create new relationship
+            const userOrg = this.userOrganizationRepository.create({
+              userId: savedUser.userId,
+              organizationId,
+              isAdmin: false,
+              role: role.name,
+              status: 'active',
+            });
+            await this.userOrganizationRepository.save(userOrg);
+            this.logger.log(
+              `✅ Assigned user ${savedUser.email} to organization ${organizationId}`,
+            );
+          }
         }
       }
 
-      // Send email with credentials
-      try {
-        console.log(
-          '📧 Attempting to send email to:',
-          createUserAdminDto.email,
-        );
-        console.log('📧 Generated password:', password);
-        console.log('📧 Full name:', createUserAdminDto.fullName);
-
-        const emailResult = await this.emailService.sendUserCredentials({
-          email: createUserAdminDto.email,
-          password,
-          fullName: createUserAdminDto.fullName,
-        });
-
-        console.log('📧 Email sending result:', emailResult);
-
-        if (emailResult) {
+      // Send email with credentials only for new users
+      if (!isExistingUser) {
+        try {
           console.log(
-            '✅ Email sent successfully to:',
+            '📧 Attempting to send email to:',
             createUserAdminDto.email,
           );
-        } else {
-          console.log('❌ Email sending failed for:', createUserAdminDto.email);
+          console.log('📧 Generated password:', password);
+          console.log('📧 Full name:', createUserAdminDto.fullName);
+
+          const emailResult = await this.emailService.sendUserCredentials({
+            email: createUserAdminDto.email,
+            password,
+            fullName: createUserAdminDto.fullName,
+          });
+
+          console.log('📧 Email sending result:', emailResult);
+
+          if (emailResult) {
+            console.log(
+              '✅ Email sent successfully to:',
+              createUserAdminDto.email,
+            );
+          } else {
+            console.log('❌ Email sending failed for:', createUserAdminDto.email);
+          }
+        } catch (emailError) {
+          // Log email error but don't fail the user creation
+          console.error('❌ Failed to send email:', emailError);
+          console.error('❌ Email error details:', {
+            email: createUserAdminDto.email,
+            error: emailError.message,
+            stack: emailError.stack,
+          });
         }
-      } catch (emailError) {
-        // Log email error but don't fail the user creation
-        console.error('❌ Failed to send email:', emailError);
-        console.error('❌ Email error details:', {
-          email: createUserAdminDto.email,
-          error: emailError.message,
-          stack: emailError.stack,
-        });
+      } else {
+        this.logger.log(
+          `ℹ️  Skipping email for existing user ${savedUser.email}`,
+        );
       }
 
       // Load user with userOrganizations for response
@@ -271,17 +393,25 @@ export class UsersService {
 
       return {
         user: userWithOrganizations || savedUser,
-        password,
+        password: isExistingUser ? '' : password, // Only return password for new users
       };
     } catch (error) {
       if (
         error instanceof ConflictException ||
         error instanceof NotFoundException ||
-        error instanceof BadRequestException
+        error instanceof BadRequestException ||
+        error instanceof ForbiddenException
       ) {
         throw error;
       }
-      throw new InternalServerErrorException('Failed to create admin user');
+      // Log the actual error for debugging
+      this.logger.error(
+        `Failed to create admin user: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(
+        `Failed to create admin user: ${error.message}`,
+      );
     }
   }
 
