@@ -27,6 +27,10 @@ import {
   AssignmentSubmissionItemDto,
 } from '../dto/assignment-submission-list.dto';
 import {
+  LearnerAssignmentSubmissionListResponseDto,
+  LearnerAssignmentSubmissionItemDto,
+} from '../dto/learner-assignment-submission-list.dto';
+import {
   AssignmentSubmissionDetailResponseDto,
   LearnerInfoDto,
   AssignmentInfoDto,
@@ -1443,10 +1447,29 @@ export class AssignmentsService {
             description: reqSubmission.description,
           };
         } else if (req.type === 'code') {
-          userSubmission = {
-            type: 'code',
-            codeContent: reqSubmission.codeContent || reqSubmission.content,
-          };
+          // Check if code submission has a file attachment (ZIP file)
+          const attachmentId =
+            reqSubmission.attachmentId ||
+            reqSubmission.details?.attachmentId ||
+            reqSubmission.details?.attachment?.attachmentId;
+
+          if (attachmentId) {
+            // Code submission with file attachment
+            downloadUrl = `/attachments/${attachmentId}/download`;
+            userSubmission = {
+              type: 'code',
+              fileName: reqSubmission.fileName || reqSubmission.details?.fileName,
+              fileSize: reqSubmission.fileSize || reqSubmission.details?.fileSize,
+              downloadUrl,
+              codeContent: reqSubmission.codeContent || reqSubmission.content || null,
+            };
+          } else {
+            // Code submission with text content only
+            userSubmission = {
+              type: 'code',
+              codeContent: reqSubmission.codeContent || reqSubmission.content,
+            };
+          }
         }
       }
 
@@ -1620,6 +1643,360 @@ export class AssignmentsService {
       gradedAt: new Date(instance.gradingInfo.gradedAt),
       overallFeedback: instance.gradingInfo.overallFeedback,
       requirementGrades,
+    };
+  }
+
+  /**
+   * Get learner's own assignment submissions with filtering and pagination
+   */
+  async getMySubmissions(
+    userId: string,
+    params: {
+      page?: number;
+      limit?: number;
+      courseId?: string;
+      status?: string;
+    },
+  ): Promise<LearnerAssignmentSubmissionListResponseDto> {
+    const {
+      page = 1,
+      limit = 10,
+      courseId,
+      status,
+    } = params;
+
+    const queryBuilder = this.assignmentInstanceRepository
+      .createQueryBuilder('instance')
+      .leftJoinAndSelect('instance.course', 'course')
+      .where('instance.userId = :userId', { userId })
+      .andWhere('instance.submissionStatus IN (:...statuses)', {
+        statuses: ['submitted', 'graded'],
+      });
+
+    if (courseId) {
+      queryBuilder.andWhere('instance.courseId = :courseId', { courseId });
+    }
+
+    if (status) {
+      if (status.toLowerCase() === 'graded') {
+        queryBuilder.andWhere('instance.submissionStatus = :gradedStatus', {
+          gradedStatus: 'graded',
+        });
+      } else if (status.toLowerCase() === 'pending') {
+        queryBuilder.andWhere('instance.submissionStatus = :submittedStatus', {
+          submittedStatus: 'submitted',
+        });
+      }
+    }
+
+    // Order by submission date (newest first)
+    queryBuilder.orderBy('instance.createdAt', 'DESC');
+
+    // Get total count
+    const total = await queryBuilder.getCount();
+
+    // Apply pagination
+    queryBuilder.skip((page - 1) * limit).take(limit);
+
+    const instances = await queryBuilder.getMany();
+
+    // Map to response DTOs
+    const items: LearnerAssignmentSubmissionItemDto[] = [];
+
+    for (const instance of instances) {
+      // Get assignment content to get title and totalMarks
+      let assignmentTitle = instance.assignmentPath;
+      let totalMarks = 0;
+
+      try {
+        const assignmentContent = await this.getAssignmentContent(
+          instance.courseId,
+          instance.assignmentPath,
+        );
+        assignmentTitle = assignmentContent.title || instance.assignmentPath;
+        totalMarks = assignmentContent.totalMarks || 0;
+      } catch (error) {
+        this.logger.warn(
+          `Could not load assignment content for ${instance.assignmentPath}: ${error.message}`,
+        );
+      }
+
+      // Determine status
+      const isGraded = instance.submissionStatus === 'graded';
+      const displayStatus: 'Graded' | 'Pending' = isGraded ? 'Graded' : 'Pending';
+
+      // Format grade
+      let grade: string | null = null;
+      if (isGraded && instance.gradingInfo) {
+        const score = instance.score || instance.gradingInfo.score || 0;
+        const percentage = instance.gradingInfo.percentage;
+        if (percentage !== undefined) {
+          grade = `${score}/${totalMarks} (${percentage.toFixed(1)}%)`;
+        } else if (totalMarks > 0) {
+          const calculatedPercentage = (score / totalMarks) * 100;
+          grade = `${score}/${totalMarks} (${calculatedPercentage.toFixed(1)}%)`;
+        } else {
+          grade = `${score}`;
+        }
+      }
+
+      items.push({
+        instanceId: instance.instanceId,
+        courseName: instance.course?.title || 'Unknown Course',
+        courseId: instance.courseId,
+        assignmentPath: instance.assignmentPath,
+        assignmentTitle,
+        submittedAt: instance.createdAt,
+        grade,
+        status: displayStatus,
+        totalMarks,
+      });
+    }
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages,
+    };
+  }
+
+  /**
+   * Get learner's own assignment submission detail
+   */
+  async getMySubmissionDetail(
+    instanceId: string,
+    userId: string,
+  ): Promise<AssignmentSubmissionDetailResponseDto> {
+    const instance = await this.assignmentInstanceRepository.findOne({
+      where: { instanceId },
+      relations: ['user', 'course', 'course.instructor'],
+    });
+
+    if (!instance) {
+      throw new NotFoundException('Assignment submission not found');
+    }
+
+    // Verify ownership
+    if (instance.userId !== userId) {
+      throw new ForbiddenException(
+        'You do not have permission to view this submission',
+      );
+    }
+
+    // Get assignment content
+    const assignmentContent = await this.getAssignmentContent(
+      instance.courseId,
+      instance.assignmentPath,
+    );
+
+    // Build learner info
+    const learner: LearnerInfoDto = {
+      userId: instance.user.userId,
+      fullName: `${instance.user.firstName || ''} ${instance.user.lastName || ''}`.trim() ||
+        instance.user.email ||
+        'Unknown',
+      email: instance.user.email,
+    };
+
+    // Build assignment info
+    const assignment: AssignmentInfoDto = {
+      assignmentPath: instance.assignmentPath,
+      title: assignmentContent.title || instance.assignmentPath,
+      description: assignmentContent.description || null,
+      totalMarks: assignmentContent.totalMarks || 0,
+      dueDate: assignmentContent.settings?.dueDate
+        ? new Date(assignmentContent.settings.dueDate)
+        : null,
+      maxAttempts: assignmentContent.settings?.maxAttempts || -1,
+    };
+
+    // Build submission info
+    const isGraded = instance.submissionStatus === 'graded';
+    const score = instance.score || (instance.gradingInfo?.score ?? null);
+    const percentage = instance.gradingInfo?.percentage ?? null;
+
+    const submission: SubmissionInfoDto = {
+      attemptNumber: 1, // TODO: Calculate attempt number if needed
+      submittedAt: instance.createdAt,
+      gradedAt: instance.gradingInfo?.gradedAt
+        ? new Date(instance.gradingInfo.gradedAt)
+        : null,
+      score: score !== null ? Number(score) : null,
+      percentage: percentage !== null ? Number(percentage) : null,
+      status: instance.submissionStatus,
+      metadata: instance.submissionMetadata || null,
+    };
+
+    // Build requirements with submissions and grading
+    const requirements: RequirementDetailDto[] = [];
+    const requirementSubmissions = instance.requirementSubmissions || [];
+
+    for (const requirement of assignmentContent.requirements || []) {
+      const reqSubmission = requirementSubmissions.find(
+        (rs: any) => rs.requirementId === requirement.id,
+      );
+
+      let userSubmission: any = null;
+      let awardedMarks: number | null = null;
+      let feedback: string | null = null;
+
+      if (reqSubmission) {
+        // Extract attachmentId from various possible locations
+        let attachmentId: string | null = null;
+        if (reqSubmission.attachmentId) {
+          attachmentId = reqSubmission.attachmentId;
+        } else if (reqSubmission.details?.attachmentId) {
+          attachmentId = reqSubmission.details.attachmentId;
+        } else if (reqSubmission.details?.attachment?.attachmentId) {
+          attachmentId = reqSubmission.details.attachment.attachmentId;
+        }
+
+        if (requirement.type === 'text') {
+          userSubmission = {
+            type: 'text',
+            textContent: reqSubmission.content || reqSubmission.textContent || '',
+          };
+        } else if (requirement.type === 'file') {
+          if (attachmentId) {
+            try {
+              const attachment = await this.attachmentsService.getAttachment(
+                attachmentId,
+              );
+              userSubmission = {
+                type: 'file',
+                fileName: attachment.fileName || 'Unknown',
+                fileSize: attachment.fileSize || 0,
+                downloadUrl: `/attachments/${attachmentId}/download`,
+              };
+            } catch (error) {
+              this.logger.warn(
+                `Could not load attachment ${attachmentId}: ${error.message}`,
+              );
+              userSubmission = {
+                type: 'file',
+                fileName: reqSubmission.fileName || 'Unknown',
+                fileSize: reqSubmission.fileSize || 0,
+                downloadUrl: null,
+              };
+            }
+          } else {
+            userSubmission = {
+              type: 'file',
+              fileName: reqSubmission.fileName || 'Unknown',
+              fileSize: reqSubmission.fileSize || 0,
+              downloadUrl: null,
+            };
+          }
+        } else if (requirement.type === 'link') {
+          userSubmission = {
+            type: 'link',
+            url: reqSubmission.url || '',
+            description: reqSubmission.description || null,
+          };
+        } else if (requirement.type === 'code') {
+          // Check if code submission has a file attachment (ZIP file)
+          // Try fallback if attachmentId not found but submissionType is 'zip'
+          if (!attachmentId && reqSubmission.details?.submissionType === 'zip') {
+            try {
+              const attachments =
+                await this.attachmentsService.getAttachments(
+                  'assignment',
+                  instance.userId,
+                );
+              if (attachments.length > 0) {
+                // Find the most recent assignment ZIP attachment for this user
+                const recentAttachment = attachments
+                  .filter((att) => att.type === AttachmentType.OTHER)
+                  .sort(
+                    (a, b) =>
+                      new Date(b.createdAt).getTime() -
+                      new Date(a.createdAt).getTime(),
+                  )[0];
+
+                if (recentAttachment) {
+                  attachmentId = recentAttachment.attachmentId;
+                  this.logger.log(
+                    `Found code ZIP attachmentId via fallback: ${attachmentId}`,
+                  );
+                }
+              }
+            } catch (error) {
+              this.logger.warn(
+                `Failed to get code ZIP attachment via fallback: ${error.message}`,
+              );
+            }
+          }
+
+          if (attachmentId) {
+            try {
+              const attachment = await this.attachmentsService.getAttachment(
+                attachmentId,
+              );
+              userSubmission = {
+                type: 'code',
+                fileName: attachment.fileName || reqSubmission.fileName || reqSubmission.details?.fileName || 'Unknown',
+                fileSize: attachment.fileSize || reqSubmission.fileSize || reqSubmission.details?.fileSize || 0,
+                downloadUrl: `/attachments/${attachmentId}/download`,
+                codeContent: reqSubmission.codeContent || reqSubmission.content || null,
+              };
+            } catch (error) {
+              this.logger.warn(
+                `Could not load attachment ${attachmentId}: ${error.message}`,
+              );
+              userSubmission = {
+                type: 'code',
+                fileName: reqSubmission.fileName || reqSubmission.details?.fileName || 'Unknown',
+                fileSize: reqSubmission.fileSize || reqSubmission.details?.fileSize || 0,
+                downloadUrl: null,
+                codeContent: reqSubmission.codeContent || reqSubmission.content || null,
+              };
+            }
+          } else {
+            // Code submission with text content only (or no file found)
+            userSubmission = {
+              type: 'code',
+              codeContent: reqSubmission.codeContent || reqSubmission.content || '',
+            };
+          }
+        }
+
+        // Get grading info if graded
+        if (isGraded && instance.gradingInfo?.requirementGrades) {
+          const reqGrade = instance.gradingInfo.requirementGrades.find(
+            (rg: any) => rg.requirementId === requirement.id,
+          );
+          if (reqGrade) {
+            awardedMarks = reqGrade.awardedMarks ?? null;
+            feedback = reqGrade.feedback || null;
+          }
+        }
+      }
+
+      requirements.push({
+        id: requirement.id,
+        type: requirement.type,
+        title: requirement.title || '',
+        description: requirement.description || null,
+        maxMarks: requirement.marks || 0,
+        awardedMarks,
+        required: requirement.required !== false,
+        userSubmission,
+        feedback,
+      });
+    }
+
+    return {
+      instanceId: instance.instanceId,
+      learner,
+      assignment,
+      submission,
+      requirements,
+      overallFeedback: instance.gradingInfo?.overallFeedback || null,
+      gradedBy: instance.gradingInfo?.gradedBy || null,
     };
   }
 }

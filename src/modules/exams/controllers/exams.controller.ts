@@ -87,6 +87,9 @@ import {
   AssessmentSubmissionListResponseDto,
 } from '../dto/assessment-submission-list.dto';
 import {
+  LearnerExamSubmissionListResponseDto,
+} from '../dto/learner-submission-list.dto';
+import {
   PracticumSubmissionDetailResponseDto,
 } from '../dto/practicum-submission-detail.dto';
 
@@ -808,6 +811,112 @@ export class ExamsController {
         search,
       },
       req.user,
+    );
+  }
+
+  @Get('my-submissions')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW)
+  @ApiOperation({
+    summary: 'Get learner\'s own exam submissions',
+    description:
+      'Retrieve all exam submissions for the current learner with filtering and pagination.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Submissions retrieved successfully',
+    type: LearnerExamSubmissionListResponseDto,
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number for pagination',
+    example: 1,
+    type: Number,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Number of items per page',
+    example: 10,
+    type: Number,
+  })
+  @ApiQuery({
+    name: 'courseId',
+    required: false,
+    description: 'Filter by course ID',
+  })
+  @ApiQuery({
+    name: 'examCategory',
+    required: false,
+    description: 'Filter by exam category (practicum, proctored, etc.)',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    description: 'Filter by status (graded, pending)',
+    enum: ['graded', 'pending'],
+  })
+  async getMySubmissions(
+    @Request() req: any,
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
+    @Query('courseId') courseId?: string,
+    @Query('examCategory') examCategory?: string,
+    @Query('status') status?: string,
+  ): Promise<LearnerExamSubmissionListResponseDto> {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new BadRequestException('User not authenticated');
+    }
+
+    return this.assessmentTrackingService.getMySubmissions(userId, {
+      page,
+      limit,
+      courseId,
+      examCategory,
+      status,
+    });
+  }
+
+  @Get('my-submissions/:instanceId')
+  @UseGuards(PermissionsGuard)
+  @RequirePermissions(EXAM_PERMISSIONS.EXAM_VIEW)
+  @ApiOperation({
+    summary: 'Get learner\'s own exam submission detail',
+    description:
+      'Retrieve detailed information about a specific exam submission, including questions, answers, marks, and rubrics.',
+  })
+  @ApiParam({
+    name: 'instanceId',
+    description: 'Exam instance ID',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Submission details retrieved successfully',
+    type: PracticumSubmissionDetailResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'No permission to view this submission',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Submission not found',
+  })
+  async getMySubmissionDetail(
+    @Param('instanceId') instanceId: string,
+    @Request() req: any,
+  ): Promise<PracticumSubmissionDetailResponseDto> {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new BadRequestException('User not authenticated');
+    }
+
+    return this.assessmentTrackingService.getMySubmissionDetail(
+      instanceId,
+      userId,
     );
   }
 

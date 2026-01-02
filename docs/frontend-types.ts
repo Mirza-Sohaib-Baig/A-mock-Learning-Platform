@@ -116,13 +116,13 @@ export const PERMISSIONS = {
   AI_LIST: 'ai.list',
 
   // Exam Module
-  EXAM_CREATE: 'exam.create',
-  EXAM_VIEW: 'exam.view',
-  EXAM_EDIT: 'exam.edit',
-  EXAM_DELETE: 'exam.delete',
-  EXAM_LIST: 'exam.list',
-  EXAM_TAKE: 'exam.take',
-  EXAM_GRADE: 'exam.grade',
+  EXAM_CREATE: 'assessment.create',
+  EXAM_VIEW: 'assessment.view',
+  EXAM_EDIT: 'assessment.edit',
+  EXAM_DELETE: 'assessment.delete',
+  EXAM_LIST: 'assessment.list',
+  EXAM_TAKE: 'assessment.take',
+  EXAM_GRADE: 'assessment.grade',
 
   // Dashboard Permissions (Critical for Routing)
   DASHBOARD_SUPERADMIN_VIEW: 'dashboard.superadmin.view',

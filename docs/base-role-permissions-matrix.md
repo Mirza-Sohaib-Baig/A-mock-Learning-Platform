@@ -116,6 +116,7 @@ The system has **5 base roles** (personas):
 - `assessment.edit` - Edit assessments
 - `assessment.delete` - Delete assessments
 - `assessment.list` - List assessments
+- `assessment.grade` - Grade assessments
 
 ### Reports
 

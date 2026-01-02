@@ -908,6 +908,155 @@ Returns assignment content with marks, requirements, and user submission history
 
 Returns all submissions made by the current user for the assignment.
 
+---
+
+## Learner Endpoints
+
+### Get My Assignment Submissions
+
+**Endpoint**: `GET /api/assignments/my-submissions`
+
+Get all assignment submissions made by the current learner with filtering and pagination.
+
+#### Request
+
+**URL**: `GET /api/assignments/my-submissions`
+
+**Query Parameters**:
+
+| Parameter | Type | Required | Description | Example |
+|-----------|------|----------|-------------|---------|
+| `page` | number | No | Page number (default: 1) | `1` |
+| `limit` | number | No | Items per page (default: 10) | `10` |
+| `courseId` | string (UUID) | No | Filter by course ID | `457dff19-a62a-47b5-8b80-625dceccdc86` |
+| `status` | string | No | Filter by status (`graded`, `pending`) | `graded` |
+
+**Headers**:
+```
+Authorization: Bearer {jwt_token}
+```
+
+#### Response
+
+**Success (200 OK)**:
+```json
+{
+  "items": [
+    {
+      "instanceId": "uuid-here",
+      "courseName": "Introduction to JavaScript",
+      "courseId": "457dff19-a62a-47b5-8b80-625dceccdc86",
+      "assignmentPath": "module-1/lesson-1/assignment-1",
+      "assignmentTitle": "Assignment 1",
+      "submittedAt": "2025-01-20T10:30:00Z",
+      "grade": "85/100 (85.0%)",
+      "status": "Graded",
+      "totalMarks": 100
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "limit": 10,
+  "totalPages": 1
+}
+```
+
+### Get My Assignment Submission Detail
+
+**Endpoint**: `GET /api/assignments/my-submissions/:instanceId`
+
+Get detailed information about a specific assignment submission, including requirements, submissions, marks, and feedback.
+
+#### Request
+
+**URL**: `GET /api/assignments/my-submissions/{instanceId}`
+
+**Path Parameters**:
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `instanceId` | string (UUID) | Yes | Assignment instance ID |
+
+**Headers**:
+```
+Authorization: Bearer {jwt_token}
+```
+
+#### Response
+
+**Success (200 OK)**:
+```json
+{
+  "instanceId": "uuid-here",
+  "learner": {
+    "userId": "learner-uuid",
+    "fullName": "John Doe",
+    "email": "learner@example.com"
+  },
+  "assignment": {
+    "assignmentPath": "module-1/lesson-1/assignment-1",
+    "title": "Assignment 1",
+    "description": "Complete the following tasks",
+    "totalMarks": 100,
+    "dueDate": "2025-01-22T23:59:59Z",
+    "maxAttempts": 1
+  },
+  "submission": {
+    "attemptNumber": 1,
+    "submittedAt": "2025-01-20T10:30:00Z",
+    "gradedAt": "2025-01-21T14:30:00Z",
+    "score": 85,
+    "percentage": 85.0,
+    "status": "graded",
+    "metadata": {
+      "submissionNotes": "Assignment submission"
+    }
+  },
+  "requirements": [
+    {
+      "id": "req1",
+      "type": "file",
+      "title": "Submit your solution",
+      "description": "Upload your code file",
+      "maxMarks": 50,
+      "awardedMarks": 45,
+      "required": true,
+      "userSubmission": {
+        "type": "file",
+        "fileName": "solution.js",
+        "fileSize": 1024,
+        "downloadUrl": "/attachments/attachment-uuid/download"
+      },
+      "feedback": "Good work! Consider improving error handling."
+    },
+    {
+      "id": "req2",
+      "type": "text",
+      "title": "Explain your approach",
+      "description": "Write a brief explanation",
+      "maxMarks": 50,
+      "awardedMarks": 40,
+      "required": true,
+      "userSubmission": {
+        "type": "text",
+        "textContent": "I used a recursive approach..."
+      },
+      "feedback": "Clear explanation, but could be more detailed."
+    }
+  ],
+  "overallFeedback": "Well done! Keep up the good work.",
+  "gradedBy": "instructor-uuid"
+}
+```
+
+**Error Responses**:
+
+- **403 Forbidden**: User does not own this submission
+- **404 Not Found**: Submission not found
+- **401 Unauthorized**: User not authenticated
+
+---
+
 ## Notes
 
 - **Marks Validation**: The backend validates that requirement marks sum to `totalMarks` when the course manifest is updated
@@ -920,4 +1069,5 @@ Returns all submissions made by the current user for the assignment.
   - Grading submissions: Requires `assessment.assignment.grade` permission
   - Instructors can only view/grade submissions from courses they're assigned to
   - Admins can view/grade all submissions in their organization
+  - Learners can only view their own submissions
 

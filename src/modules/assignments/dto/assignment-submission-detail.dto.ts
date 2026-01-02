@@ -90,6 +90,8 @@ export class RequirementDetailDto {
     description?: string;
     // For code requirements
     codeContent?: string;
+    // For code requirements with file attachments (ZIP files)
+    // fileName, fileSize, and downloadUrl are also used for code submissions with files
   } | null;
 
   @ApiProperty({ description: 'Grading feedback', nullable: true })
