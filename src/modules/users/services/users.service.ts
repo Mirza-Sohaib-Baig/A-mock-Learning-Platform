@@ -364,10 +364,11 @@ export class UsersService {
       ? UserFilterUtils.isSuperadmin(currentUser)
       : false;
 
+    // Always filter users by active organization status
     // If organizationId is provided, use it for filtering
     // Otherwise, use existing organization-based filtering logic
     if (hasValue(organizationId)) {
-      // Filter by the provided organizationId
+      // Filter by the provided organizationId and ensure it's active
       queryBuilder
         .innerJoin(
           'user.userOrganizations',
@@ -379,18 +380,18 @@ export class UsersService {
         .leftJoinAndSelect('userOrgAll.organization', 'organization'); // Load organization details
     } else if (currentUser) {
       if (!isSuperadmin) {
-        // Organization admins can only see users in their organization(s)
+        // Organization admins can only see users in their organization(s) with active status
         const organizationIds =
           currentUser.userOrganizations?.map((uo) => uo.organizationId) || [];
 
         if (organizationIds.length > 0) {
-          // Use INNER JOIN to filter users by organization
+          // Use INNER JOIN to filter users by organization and active status
           queryBuilder
             .innerJoin(
               'user.userOrganizations',
               'userOrg',
-              'userOrg.organizationId IN (:...organizationIds)',
-              { organizationIds },
+              'userOrg.organizationId IN (:...organizationIds) AND userOrg.status = :activeStatus',
+              { organizationIds, activeStatus: 'active' },
             )
             .leftJoinAndSelect('user.userOrganizations', 'userOrgAll') // Load all organizations for display
             .leftJoinAndSelect('userOrgAll.organization', 'organization'); // Load organization details
@@ -402,15 +403,28 @@ export class UsersService {
             .andWhere('user.user_id = :userId', { userId: currentUser.userId });
         }
       } else {
-        // Superadmins see all users (no filter applied)
+        // Superadmins see all users but only those with active organizations
         queryBuilder
-          .leftJoinAndSelect('user.userOrganizations', 'userOrg')
-          .leftJoinAndSelect('userOrg.organization', 'organization');
+          .innerJoin(
+            'user.userOrganizations',
+            'userOrg',
+            'userOrg.status = :activeStatus',
+            { activeStatus: 'active' },
+          )
+          .leftJoinAndSelect('user.userOrganizations', 'userOrgAll') // Load all organizations for display
+          .leftJoinAndSelect('userOrgAll.organization', 'organization'); // Load organization details
       }
     } else {
+      // For unauthenticated requests, only show users with active organizations
       queryBuilder
-        .leftJoinAndSelect('user.userOrganizations', 'userOrg')
-        .leftJoinAndSelect('userOrg.organization', 'organization');
+        .innerJoin(
+          'user.userOrganizations',
+          'userOrg',
+          'userOrg.status = :activeStatus',
+          { activeStatus: 'active' },
+        )
+        .leftJoinAndSelect('user.userOrganizations', 'userOrgAll') // Load all organizations for display
+        .leftJoinAndSelect('userOrgAll.organization', 'organization'); // Load organization details
     }
 
     // General search across multiple fields
@@ -598,14 +612,17 @@ export class UsersService {
       }
     }
 
-    // Transform userOrganizations to include organizationName
+    // Transform userOrganizations to include organizationName and filter only active ones
     const transformedItems = items.map((user) => {
       if (user.userOrganizations) {
-        user.userOrganizations = user.userOrganizations.map((userOrg) => {
-          (userOrg as any).organizationName =
-            userOrg.organization?.name || null;
-          return userOrg;
-        });
+        // Filter to only include active organizations
+        user.userOrganizations = user.userOrganizations
+          .filter((userOrg) => userOrg.status === 'active')
+          .map((userOrg) => {
+            (userOrg as any).organizationName =
+              userOrg.organization?.name || null;
+            return userOrg;
+          });
       }
       return user;
     });
@@ -1027,12 +1044,38 @@ export class UsersService {
             }
           }
 
-          // Update existing relationship if needed
+          // Reload user with roles to get the latest role information
+          const userWithRoles = await this.userRepository.findOne({
+            where: { userId: savedUser.userId },
+            relations: ['roles'],
+          });
+
+          // Get user's current role to determine if they should be admin
+          const userRole = userWithRoles?.roles?.[0] || user.roles?.[0];
+          const roleNameLower = userRole?.name?.toLowerCase() || '';
+          const isAdmin =
+            roleNameLower.includes('admin') ||
+            roleNameLower === 'organization_admin';
+
+          // Update existing relationship with latest role and admin status
+          let needsUpdate = false;
           if (existingUserOrg.status !== 'active') {
             existingUserOrg.status = 'active';
+            needsUpdate = true;
+          }
+          if (existingUserOrg.role !== userRole?.name) {
+            existingUserOrg.role = userRole?.name || null;
+            needsUpdate = true;
+          }
+          if (existingUserOrg.isAdmin !== isAdmin) {
+            existingUserOrg.isAdmin = isAdmin;
+            needsUpdate = true;
+          }
+
+          if (needsUpdate) {
             await this.userOrganizationRepository.save(existingUserOrg);
             this.logger.log(
-              `✅ Updated user-organization relationship for user ${savedUser.email} and organization ${organization.name}`,
+              `✅ Updated user-organization relationship for user ${savedUser.email} and organization ${organization.name} (role: ${userRole?.name || 'none'}, isAdmin: ${isAdmin})`,
             );
           } else {
             this.logger.log(
