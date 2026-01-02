@@ -192,6 +192,12 @@ export class CreateCourseDto {
                     sco_id: 'quiz_1',
                   },
                 },
+                {
+                  order: 5,
+                  title: 'Assignment 1',
+                  type: 'assignment',
+                  path: 'module-1/lesson-1/assignment-1.json',
+                },
               ],
             },
           ],

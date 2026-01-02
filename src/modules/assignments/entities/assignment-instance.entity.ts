@@ -4,7 +4,11 @@ import {
   PrimaryGeneratedColumn,
   CreateDateColumn,
   UpdateDateColumn,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
+import { User } from '../../users/entities/user.entity';
+import { Course } from '../../courses/entities/course.entity';
 
 @Entity('assignment_instance')
 export class AssignmentInstance {
@@ -66,8 +70,12 @@ export class AssignmentInstance {
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
 
-  // User relationship can be added later if needed
-  // @ManyToOne(() => User, { onDelete: 'CASCADE' })
-  // @JoinColumn({ name: 'user_id' })
-  // user: User;
+  // Relations
+  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'user_id', referencedColumnName: 'userId' })
+  user: User;
+
+  @ManyToOne(() => Course, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'course_id', referencedColumnName: 'courseId' })
+  course: Course;
 }

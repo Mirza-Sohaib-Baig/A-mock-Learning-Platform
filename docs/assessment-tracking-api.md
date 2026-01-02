@@ -625,6 +625,165 @@ Error responses follow this format:
 
 ---
 
+## Learner Endpoints
+
+### Get My Exam Submissions
+
+**Endpoint**: `GET /api/exams/my-submissions`
+
+Get all exam/assessment submissions made by the current learner with filtering and pagination.
+
+#### Request
+
+**URL**: `GET /api/exams/my-submissions`
+
+**Query Parameters**:
+
+| Parameter | Type | Required | Description | Example |
+|-----------|------|----------|-------------|---------|
+| `page` | number | No | Page number (default: 1) | `1` |
+| `limit` | number | No | Items per page (default: 10) | `10` |
+| `courseId` | string (UUID) | No | Filter by course ID | `457dff19-a62a-47b5-8b80-625dceccdc86` |
+| `examCategory` | string | No | Filter by exam category (`practicum`, `proctored`, etc.) | `practicum` |
+| `status` | string | No | Filter by status (`graded`, `pending`) | `graded` |
+
+**Headers**:
+```
+Authorization: Bearer {jwt_token}
+```
+
+#### Response
+
+**Success (200 OK)**:
+```json
+{
+  "items": [
+    {
+      "instanceId": "uuid-here",
+      "courseName": "Introduction to JavaScript",
+      "courseId": "457dff19-a62a-47b5-8b80-625dceccdc86",
+      "assessmentType": "Practicum",
+      "submittedAt": "2025-01-20T10:30:00Z",
+      "grade": "85",
+      "status": "Graded",
+      "attemptNumber": 1,
+      "examId": "exam-uuid",
+      "examTitle": "JavaScript Fundamentals Practicum"
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "limit": 10,
+  "totalPages": 1
+}
+```
+
+### Get My Exam Submission Detail
+
+**Endpoint**: `GET /api/exams/my-submissions/:instanceId`
+
+Get detailed information about a specific practicum exam submission, including questions, answers, marks, and rubrics.
+
+#### Request
+
+**URL**: `GET /api/exams/my-submissions/{instanceId}`
+
+**Path Parameters**:
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `instanceId` | string (UUID) | Yes | Exam instance ID |
+
+**Headers**:
+```
+Authorization: Bearer {jwt_token}
+```
+
+#### Response
+
+**Success (200 OK)**:
+```json
+{
+  "instanceId": "uuid-here",
+  "learner": {
+    "userId": "learner-uuid",
+    "fullName": "John Doe",
+    "email": "learner@example.com"
+  },
+  "exam": {
+    "examId": "exam-uuid",
+    "title": "JavaScript Fundamentals Practicum",
+    "duration": 120,
+    "passingScore": 70,
+    "maxAttempts": 1,
+    "examScore": 100
+  },
+  "submission": {
+    "attemptNumber": 1,
+    "submittedAt": "2025-01-20T10:30:00Z",
+    "gradedAt": "2025-01-21T14:30:00Z",
+    "score": 85,
+    "percentage": 85.0,
+    "passed": true,
+    "status": "graded",
+    "answers": {
+      "q1": "My answer here"
+    },
+    "grading": {
+      "q1": {
+        "awardedMarks": 85,
+        "maxMarks": 100,
+        "feedback": "Good work!"
+      }
+    },
+    "feedback": "Overall good performance."
+  },
+  "questions": [
+    {
+      "id": "q1",
+      "content": "Explain the concept of closures in JavaScript.",
+      "maxMarks": 100,
+      "awardedMarks": 85,
+      "order": 1,
+      "required": true,
+      "userAnswer": "My answer here",
+      "grading": {
+        "awardedMarks": 85,
+        "maxMarks": 100,
+        "feedback": "Good work!"
+      }
+    }
+  ],
+  "rubric": {
+    "criteria": {
+      "understanding": {
+        "maxPoints": 50,
+        "description": "Demonstrates understanding of the concept"
+      }
+    },
+    "totalPoints": 100
+  },
+  "summary": {
+    "duration": 120,
+    "questionsCount": 1,
+    "maxMarks": 100,
+    "passingScore": 70,
+    "maxAttempts": "1"
+  }
+}
+```
+
+**Error Responses**:
+
+- **403 Forbidden**: User does not own this submission
+- **404 Not Found**: Submission not found
+- **400 Bad Request**: Submission is not a practicum exam
+- **401 Unauthorized**: User not authenticated
+
+**Note**: This endpoint is currently only available for practicum exam submissions.
+
+---
+
 ## Notes and Best Practices
 
 1. **Pagination**: Always use pagination for large result sets. Default limit is 10, but you can increase it up to a reasonable maximum (e.g., 100).

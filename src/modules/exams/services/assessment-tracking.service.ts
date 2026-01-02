@@ -17,6 +17,10 @@ import {
   AssessmentSubmissionItemDto,
 } from '../dto/assessment-submission-list.dto';
 import {
+  LearnerExamSubmissionListResponseDto,
+  LearnerExamSubmissionItemDto,
+} from '../dto/learner-submission-list.dto';
+import {
   PracticumSubmissionDetailResponseDto,
   LearnerInfoDto,
   ExamInfoDto,
@@ -307,6 +311,289 @@ export class AssessmentTrackingService {
           );
         }
       }
+    }
+
+    // Extract questions from exam.problem
+    const questions: QuestionDetailDto[] = [];
+    if (instance.exam.problem?.questions) {
+      const problemQuestions = instance.exam.problem.questions;
+      for (const question of problemQuestions) {
+        const questionId = question.id || question.order?.toString() || '';
+        const userAnswer = instance.answers?.[questionId] || null;
+        const grading = instance.grading?.[questionId] || null;
+        const awardedMarks =
+          grading?.awardedMarks !== undefined
+            ? grading.awardedMarks
+            : grading?.points !== undefined
+              ? grading.points
+              : null;
+
+        questions.push({
+          id: questionId,
+          content: question.content || '',
+          maxMarks: question.marks || 0,
+          awardedMarks,
+          order: question.order || 0,
+          required: question.required !== false,
+          userAnswer,
+          grading,
+        });
+      }
+
+      // Sort by order
+      questions.sort((a, b) => a.order - b.order);
+    }
+
+    // Extract rubric
+    let rubric: RubricInfoDto | null = null;
+    if (instance.exam.rubric) {
+      const rubricData = instance.exam.rubric;
+      rubric = {
+        criteria: rubricData.criteria || rubricData,
+        totalPoints: rubricData.totalPoints || instance.exam.examScore || 100,
+      };
+    }
+
+    // Build response
+    const learner: LearnerInfoDto = {
+      userId: instance.user.userId,
+      fullName: `${instance.user.firstName || ''} ${instance.user.lastName || ''}`.trim() ||
+        instance.user.email ||
+        'Unknown',
+      email: instance.user.email,
+    };
+
+    const exam: ExamInfoDto = {
+      examId: instance.exam.examId,
+      title: instance.exam.title,
+      duration: instance.exam.duration,
+      passingScore: Number(instance.exam.passingScore),
+      maxAttempts: instance.exam.maxAttempts,
+      examScore: Number(instance.exam.examScore || 100),
+    };
+
+    const submission: SubmissionInfoDto = {
+      attemptNumber: instance.attemptNumber,
+      submittedAt: instance.submittedAt || instance.createdAt,
+      gradedAt: instance.gradedAt,
+      score: instance.score ? Number(instance.score) : null,
+      percentage: instance.percentage ? Number(instance.percentage) : null,
+      passed: instance.passed,
+      status: instance.status,
+      answers: instance.answers,
+      grading: instance.grading,
+      feedback: instance.feedback,
+    };
+
+    const summary: SummaryInfoDto = {
+      duration: instance.exam.duration,
+      questionsCount: questions.length,
+      maxMarks: Number(instance.exam.examScore || 100),
+      passingScore: Number(instance.exam.passingScore),
+      maxAttempts:
+        instance.exam.maxAttempts === -1
+          ? 'Unlimited'
+          : String(instance.exam.maxAttempts),
+    };
+
+    return {
+      instanceId: instance.instanceId,
+      learner,
+      exam,
+      submission,
+      questions,
+      rubric,
+      summary,
+    };
+  }
+
+  /**
+   * Get learner's own exam submissions with filtering and pagination
+   */
+  async getMySubmissions(
+    userId: string,
+    params: {
+      page?: number;
+      limit?: number;
+      courseId?: string;
+      examCategory?: string;
+      status?: string;
+    },
+  ): Promise<LearnerExamSubmissionListResponseDto> {
+    const {
+      page = 1,
+      limit = 10,
+      courseId,
+      examCategory,
+      status,
+    } = params;
+
+    const queryBuilder = this.examInstanceRepository
+      .createQueryBuilder('instance')
+      .innerJoinAndSelect('instance.exam', 'exam')
+      .where('instance.userId = :userId', { userId })
+      .andWhere('instance.status IN (:...statuses)', {
+        statuses: [ExamInstanceStatus.SUBMITTED, ExamInstanceStatus.GRADED],
+      });
+
+    // Use innerJoin for course when filtering by courseId to ensure it loads
+    // Otherwise use leftJoin to not filter out submissions without courses
+    if (courseId && courseId.trim() !== '') {
+      const trimmedCourseId = courseId.trim();
+      queryBuilder
+        .innerJoinAndSelect('exam.course', 'course')
+        .andWhere('exam.courseId = :courseId', { courseId: trimmedCourseId });
+    } else {
+      queryBuilder.leftJoinAndSelect('exam.course', 'course');
+    }
+
+    if (examCategory) {
+      queryBuilder.andWhere('exam.examCategory = :examCategory', {
+        examCategory,
+      });
+    }
+
+    if (status) {
+      if (status.toLowerCase() === 'graded') {
+        queryBuilder.andWhere('instance.status = :gradedStatus', {
+          gradedStatus: ExamInstanceStatus.GRADED,
+        });
+      } else if (status.toLowerCase() === 'pending') {
+        queryBuilder.andWhere('instance.status = :submittedStatus', {
+          submittedStatus: ExamInstanceStatus.SUBMITTED,
+        });
+      }
+    }
+
+    // Order by submission date (newest first), then by attempt number (highest first)
+    queryBuilder
+      .orderBy('instance.submittedAt', 'DESC')
+      .addOrderBy('instance.attemptNumber', 'DESC');
+
+    // Get total count
+    const total = await queryBuilder.getCount();
+
+    // Apply pagination
+    queryBuilder.skip((page - 1) * limit).take(limit);
+
+    const instances = await queryBuilder.getMany();
+
+    // Map to response DTOs
+    const items: LearnerExamSubmissionItemDto[] = instances.map((instance) => {
+      // Determine status more accurately
+      const hasQuestionLevelGrading =
+        instance.grading &&
+        Object.keys(instance.grading).length > 0 &&
+        Object.values(instance.grading).some(
+          (g: any) => g.awardedMarks !== undefined || g.points !== undefined,
+        );
+
+      const hasBeenManuallyGraded =
+        instance.gradedAt !== null && instance.gradedAt !== undefined;
+
+      const isPracticum =
+        instance.exam?.examCategory === ExamCategory.PRACTICUM;
+
+      let isGraded = false;
+      if (instance.status === ExamInstanceStatus.GRADED) {
+        if (isPracticum) {
+          isGraded = hasBeenManuallyGraded || hasQuestionLevelGrading;
+        } else {
+          isGraded =
+            hasBeenManuallyGraded ||
+            instance.score !== null ||
+            (instance.percentage !== null && instance.percentage !== undefined);
+        }
+      }
+
+      const displayStatus = isGraded ? 'Graded' : 'Pending';
+
+      // Format grade
+      let grade: string | null = null;
+      if (instance.score !== null && instance.score !== undefined) {
+        grade = String(instance.score);
+      } else if (
+        instance.percentage !== null &&
+        instance.percentage !== undefined
+      ) {
+        grade = `${instance.percentage}%`;
+      }
+
+      // Get assessment type from exam category
+      const assessmentType =
+        instance.exam?.examCategory === ExamCategory.PRACTICUM
+          ? 'Practicum'
+          : instance.exam?.examCategory === ExamCategory.PROCTORED
+            ? 'Proctored'
+            : instance.exam?.examCategory || 'Assessment';
+
+      // Get course name and ID - prefer course relation if loaded
+      let courseName = 'Unknown Course';
+      let courseId = instance.exam?.courseId || '';
+      
+      if (instance.exam?.course) {
+        // Course relation is loaded - use it for both name and ID
+        courseName = instance.exam.course.title || 'Unknown Course';
+        courseId = instance.exam.course.courseId || instance.exam.courseId || courseId;
+      } else if (instance.exam?.courseId) {
+        // Course relation not loaded, but we have courseId from exam
+        courseId = instance.exam.courseId;
+        // Course name will remain "Unknown Course" since relation isn't loaded
+      }
+
+      return {
+        instanceId: instance.instanceId,
+        courseName,
+        courseId,
+        assessmentType,
+        submittedAt: instance.submittedAt || instance.createdAt,
+        grade,
+        status: displayStatus,
+        attemptNumber: instance.attemptNumber,
+        examId: instance.examId,
+        examTitle: instance.exam?.title || 'Unknown Exam',
+      };
+    });
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages,
+    };
+  }
+
+  /**
+   * Get learner's own exam submission detail
+   */
+  async getMySubmissionDetail(
+    instanceId: string,
+    userId: string,
+  ): Promise<PracticumSubmissionDetailResponseDto> {
+    const instance = await this.examInstanceRepository.findOne({
+      where: { instanceId },
+      relations: ['exam', 'user', 'exam.course', 'exam.course.instructor'],
+    });
+
+    if (!instance) {
+      throw new NotFoundException('Exam submission not found');
+    }
+
+    // Verify ownership
+    if (instance.userId !== userId) {
+      throw new ForbiddenException(
+        'You do not have permission to view this submission',
+      );
+    }
+
+    // Verify exam is practicum
+    if (instance.exam.examCategory !== ExamCategory.PRACTICUM) {
+      throw new BadRequestException(
+        'This endpoint is only for practicum exam submissions',
+      );
     }
 
     // Extract questions from exam.problem

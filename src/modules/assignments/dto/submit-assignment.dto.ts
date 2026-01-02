@@ -257,6 +257,29 @@ export class AssignmentDetailsResponseDto {
 
   @ApiProperty({
     description: 'Assignment content and requirements',
+    example: {
+      type: 'assignment',
+      totalMarks: 100,
+      requirements: [
+        {
+          id: 'req1',
+          type: 'file',
+          marks: 50,
+          description: 'Submit your assignment file',
+        },
+        {
+          id: 'req2',
+          type: 'link',
+          marks: 50,
+          description: 'Submit your GitHub repository link',
+        },
+      ],
+      settings: {
+        dueDate: '2025-02-01T23:59:59Z',
+        maxAttempts: 1,
+        allowLateSubmission: false,
+      },
+    },
   })
   assignment: any;
 
