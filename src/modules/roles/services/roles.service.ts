@@ -24,6 +24,7 @@ import {
 } from '../../../common/utils/permission-conflicts.util';
 import { convertPermissionsToNestedStructure } from '../../../common/utils/permission-name-parser.util';
 import { PermissionRestrictionsDto } from '../dto/permission-restrictions.dto';
+import { PermissionCacheService } from '../../../common/services/permission-cache.service';
 
 @Injectable()
 export class RolesService {
@@ -32,6 +33,7 @@ export class RolesService {
     private readonly roleRepository: Repository<Role>,
     @InjectRepository(Permission)
     private readonly permissionRepository: Repository<Permission>,
+    private readonly permissionCacheService: PermissionCacheService,
   ) {}
 
   async create(
@@ -766,6 +768,10 @@ export class RolesService {
         `⚠️  Expected permissions missing from saved role: ${missingPermissions.join(', ')}`,
       );
     }
+
+    // Invalidate permission cache for all users with this role
+    // This ensures users get updated permissions immediately after role update
+    await this.permissionCacheService.invalidateRoleUsers(id);
 
     // Fetch base role if it exists for merging permissions
     let baseRole: Role | null = null;
