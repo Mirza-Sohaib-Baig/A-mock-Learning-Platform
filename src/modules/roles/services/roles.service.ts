@@ -601,27 +601,49 @@ export class RolesService {
       }
     }
 
-    // Handle baseRoleId update
-    let persona: string | null = role.persona;
-    if (updateRoleDto.baseRoleId !== undefined) {
+    // Handle multiple base roles: support both baseRoleIds (array) and baseRoleId (single, for backward compatibility)
+    let baseRoleIds: string[] = [];
+    if (updateRoleDto.baseRoleIds && updateRoleDto.baseRoleIds.length > 0) {
+      // New format: multiple base roles
+      baseRoleIds = updateRoleDto.baseRoleIds;
+    } else if (updateRoleDto.baseRoleId !== undefined) {
+      // Old format: single base role (backward compatibility)
       if (updateRoleDto.baseRoleId) {
-        // Fetch new base role
-        const baseRole = await this.roleRepository.findOne({
-          where: { id: updateRoleDto.baseRoleId },
-        });
-        if (!baseRole) {
-          throw new NotFoundException(
-            `Base role with ID ${updateRoleDto.baseRoleId} not found`,
-          );
-        }
-        role.baseRoleId = updateRoleDto.baseRoleId;
-        persona = baseRole.persona;
-        role.persona = persona; // Update persona from base role
+        baseRoleIds = [updateRoleDto.baseRoleId];
       } else {
-        role.baseRoleId = null;
-        // Keep existing persona if baseRoleId is cleared
+        baseRoleIds = []; // Clear base roles
       }
     }
+
+    // Fetch all base roles and update persona
+    let persona: string | null = role.persona;
+    let baseRoles: Role[] = [];
+    if (baseRoleIds.length > 0) {
+      baseRoles = await this.roleRepository.find({
+        where: { id: In(baseRoleIds) },
+      });
+
+      if (baseRoles.length !== baseRoleIds.length) {
+        const foundIds = baseRoles.map((r) => r.id);
+        const missingIds = baseRoleIds.filter((id) => !foundIds.includes(id));
+        throw new NotFoundException(
+          `Base role(s) with ID(s) ${missingIds.join(', ')} not found`,
+        );
+      }
+
+      // Set persona from first base role (if multiple base roles, use first one's persona)
+      if (baseRoles.length > 0) {
+        persona = baseRoles[0].persona;
+        role.persona = persona;
+      }
+    } else if (updateRoleDto.baseRoleId !== undefined || updateRoleDto.baseRoleIds !== undefined) {
+      // Explicitly clearing base roles
+      persona = role.persona; // Keep existing persona if base roles are cleared
+    }
+
+    // For backward compatibility, set baseRoleId to first base role if exists
+    const firstBaseRoleId = baseRoleIds.length > 0 ? baseRoleIds[0] : null;
+    role.baseRoleId = firstBaseRoleId;
 
     // Update basic fields
     if (updateRoleDto.name) role.name = updateRoleDto.name;
@@ -738,6 +760,32 @@ export class RolesService {
 
     // Save the role - TypeORM will replace the permissions relationship
     const updatedRole = await this.roleRepository.save(role);
+    
+    // Update role_base_roles junction table if baseRoleIds were provided
+    if (updateRoleDto.baseRoleIds !== undefined || updateRoleDto.baseRoleId !== undefined) {
+      // Delete existing entries for this role
+      await this.roleRepository.manager.query(
+        `DELETE FROM "role_base_roles" WHERE "role_id" = $1`,
+        [updatedRole.id],
+      );
+
+      // Insert new entries if baseRoleIds exist
+      if (baseRoleIds.length > 0) {
+        const insertQuery = this.roleRepository.manager
+          .createQueryBuilder()
+          .insert()
+          .into('role_base_roles')
+          .values(
+            baseRoleIds.map((baseRoleId) => ({
+              role_id: updatedRole.id,
+              base_role_id: baseRoleId,
+            })),
+          )
+          .orIgnore(); // ON CONFLICT DO NOTHING equivalent
+
+        await insertQuery.execute();
+      }
+    }
     
     // Reload with permissions to verify what was actually saved
     const savedRole = await this.roleRepository.findOne({

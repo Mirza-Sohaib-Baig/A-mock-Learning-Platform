@@ -93,6 +93,16 @@ export class UpdateRoleDto {
   baseRoleId?: string;
 
   @ApiProperty({
+    description: 'Array of base role IDs this role extends (multiple base roles)',
+    example: ['uuid1', 'uuid2', 'uuid3'],
+    required: false,
+  })
+  @IsArray()
+  @IsOptional()
+  @IsUUID('4', { each: true })
+  baseRoleIds?: string[];
+
+  @ApiProperty({
     description:
       'Organization ID (null for global roles, only superadmin can set global roles)',
     example: 'uuid',
