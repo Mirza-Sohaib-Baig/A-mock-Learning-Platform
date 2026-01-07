@@ -276,8 +276,10 @@ export class RolesService {
           }
 
           // Use database fields directly (module, function, action) instead of parsing permission names
+          // Only include permissions that are true (filter out false values)
           const allowedPermissionsNested = this.groupPermissionsByModule(
             roleEntity.permissions || [],
+            true, // filterFalse = true to only return permissions that are true
           );
 
           return {
@@ -1153,7 +1155,11 @@ export class RolesService {
               ([action, hasPermission]: [string, any]) => {
                 // Only process if permission is explicitly true
                 if (hasPermission === true) {
-                  const actionLower = action.toLowerCase();
+                  let actionLower = action.toLowerCase();
+                  // Map edit to update for consistency
+                  if (actionLower === 'edit') {
+                    actionLower = 'update';
+                  }
 
                   // Handle special cases
                   if (moduleLower === 'dashboard') {
@@ -1170,44 +1176,41 @@ export class RolesService {
                         `system.${functionDbName}.${actionLower}`,
                       );
                     }
-                  } else if (
-                    moduleLower === 'learner' &&
-                    functionName === 'Progress'
-                  ) {
-                    // Special case: Learner.Progress -> learner.progress.{action}
-                    permissionNames.push(`learner.progress.${actionLower}`);
-                  } else if (
-                    // Special case: User.Roles -> try both user.role.{action} and role.{action}
-                    moduleLower === 'user' &&
-                    (functionName === 'Roles' || functionDbName === 'role')
-                  ) {
-                    // User.Roles.List -> try both formats (user.role.list and role.list)
-                    // First try the 3-part format (user.role.list) as per constants
-                    permissionNames.push(`${moduleLower}.${functionDbName}.${actionLower}`);
-                    // Also try 2-part format (role.list) as per seed file
-                    permissionNames.push(`${functionDbName}.${actionLower}`);
+                  } else if (moduleLower === 'users' || moduleLower === 'user') {
+                    // Users module: users.{function}.{action}
+                    // Handle Account, Roles, Profile sub-modules
+                    permissionNames.push(`users.${functionDbName}.${actionLower}`);
+                  } else if (moduleLower === 'courses' || moduleLower === 'course') {
+                    // Courses module: courses.{function}.{action}
+                    // Handle Course, Content sub-modules
+                    permissionNames.push(`courses.${functionDbName}.${actionLower}`);
+                  } else if (moduleLower === 'assessments' || moduleLower === 'assessment') {
+                    // Assessments module: assessments.{function}.{action}
+                    // Handle Assessment, Assignment, RRI sub-modules
+                    if (functionDbName === 'rri') {
+                      permissionNames.push(`assessments.rri.${actionLower}`);
+                    } else {
+                      permissionNames.push(`assessments.${functionDbName}.${actionLower}`);
+                    }
+                  } else if (moduleLower === 'cases' || moduleLower === 'case') {
+                    // Cases module: cases.{function}.{action}
+                    // Handle Case, Learners, Coaches sub-modules
+                    permissionNames.push(`cases.${functionDbName}.${actionLower}`);
+                  } else if (moduleLower === 'events' || moduleLower === 'event') {
+                    // Events module: events.event.{action}
+                    permissionNames.push(`events.event.${actionLower}`);
+                  } else if (moduleLower === 'resources' || moduleLower === 'resource') {
+                    // Resources module: resources.resource.{action}
+                    permissionNames.push(`resources.resource.${actionLower}`);
+                  } else if (moduleLower === 'reports' || moduleLower === 'report') {
+                    // Reports module: reports.report.{action}
+                    permissionNames.push(`reports.report.${actionLower}`);
                   } else if (
                     // 2-part format: module.action (when function matches module concept)
-                    (moduleLower === 'course' && functionDbName === 'course') ||
-                    (moduleLower === 'learner' &&
-                      functionDbName === 'learner') ||
-                    (moduleLower === 'coaching' &&
-                      functionDbName === 'coaching') ||
-                    (moduleLower === 'organization' &&
-                      functionDbName === 'organization') ||
-                    (moduleLower === 'resource' &&
-                      functionDbName === 'resource') ||
-                    (moduleLower === 'question' &&
-                      functionDbName === 'question') ||
-                    (moduleLower === 'ai' && functionDbName === 'ai') ||
-                    (moduleLower === 'exam' && functionDbName === 'exam') ||
-                    (moduleLower === 'event' && functionDbName === 'events') ||
-                    (moduleLower === 'case' && functionDbName === 'case') ||
-                    (moduleLower === 'report' && functionDbName === 'reports') ||
-                    (moduleLower === 'rri' && functionDbName === 'rri') ||
-                    (moduleLower === 'assessment' && functionDbName === 'assessment')
+                    (moduleLower === 'organizations' &&
+                      functionDbName === 'organization')
                   ) {
-                    permissionNames.push(`${moduleLower}.${actionLower}`);
+                    permissionNames.push(`organizations.${functionDbName}.${actionLower}`);
                   } else {
                     // Standard 3-part format: module.function.action
                     permissionNames.push(
@@ -1391,7 +1394,11 @@ export class RolesService {
               ([action, hasPermission]: [string, any]) => {
                 // Only process if permission is explicitly false
                 if (hasPermission === false) {
-                  const actionLower = action.toLowerCase();
+                  let actionLower = action.toLowerCase();
+                  // Map edit to update for consistency
+                  if (actionLower === 'edit') {
+                    actionLower = 'update';
+                  }
 
                   // Handle special cases (same logic as processModulePermissions)
                   if (moduleLower === 'dashboard') {
@@ -1406,38 +1413,36 @@ export class RolesService {
                         `system.${functionDbName}.${actionLower}`,
                       );
                     }
+                  } else if (moduleLower === 'users' || moduleLower === 'user') {
+                    // Users module: users.{function}.{action}
+                    permissionNames.push(`users.${functionDbName}.${actionLower}`);
+                  } else if (moduleLower === 'courses' || moduleLower === 'course') {
+                    // Courses module: courses.{function}.{action}
+                    permissionNames.push(`courses.${functionDbName}.${actionLower}`);
+                  } else if (moduleLower === 'assessments' || moduleLower === 'assessment') {
+                    // Assessments module: assessments.{function}.{action}
+                    if (functionDbName === 'rri') {
+                      permissionNames.push(`assessments.rri.${actionLower}`);
+                    } else {
+                      permissionNames.push(`assessments.${functionDbName}.${actionLower}`);
+                    }
+                  } else if (moduleLower === 'cases' || moduleLower === 'case') {
+                    // Cases module: cases.{function}.{action}
+                    permissionNames.push(`cases.${functionDbName}.${actionLower}`);
+                  } else if (moduleLower === 'events' || moduleLower === 'event') {
+                    // Events module: events.event.{action}
+                    permissionNames.push(`events.event.${actionLower}`);
+                  } else if (moduleLower === 'resources' || moduleLower === 'resource') {
+                    // Resources module: resources.resource.{action}
+                    permissionNames.push(`resources.resource.${actionLower}`);
+                  } else if (moduleLower === 'reports' || moduleLower === 'report') {
+                    // Reports module: reports.report.{action}
+                    permissionNames.push(`reports.report.${actionLower}`);
                   } else if (
-                    moduleLower === 'learner' &&
-                    functionName === 'Progress'
+                    (moduleLower === 'organizations' &&
+                      functionDbName === 'organization')
                   ) {
-                    permissionNames.push(`learner.progress.${actionLower}`);
-                  } else if (
-                    moduleLower === 'user' &&
-                    (functionName === 'Roles' || functionDbName === 'role')
-                  ) {
-                    permissionNames.push(`${moduleLower}.${functionDbName}.${actionLower}`);
-                    permissionNames.push(`${functionDbName}.${actionLower}`);
-                  } else if (
-                    (moduleLower === 'course' && functionDbName === 'course') ||
-                    (moduleLower === 'learner' &&
-                      functionDbName === 'learner') ||
-                    (moduleLower === 'coaching' &&
-                      functionDbName === 'coaching') ||
-                    (moduleLower === 'organization' &&
-                      functionDbName === 'organization') ||
-                    (moduleLower === 'resource' &&
-                      functionDbName === 'resource') ||
-                    (moduleLower === 'question' &&
-                      functionDbName === 'question') ||
-                    (moduleLower === 'ai' && functionDbName === 'ai') ||
-                    (moduleLower === 'exam' && functionDbName === 'exam') ||
-                    (moduleLower === 'event' && functionDbName === 'events') ||
-                    (moduleLower === 'case' && functionDbName === 'case') ||
-                    (moduleLower === 'report' && functionDbName === 'reports') ||
-                    (moduleLower === 'rri' && functionDbName === 'rri') ||
-                    (moduleLower === 'assessment' && functionDbName === 'assessment')
-                  ) {
-                    permissionNames.push(`${moduleLower}.${actionLower}`);
+                    permissionNames.push(`organizations.${functionDbName}.${actionLower}`);
                   } else {
                     // Standard 3-part format: module.function.action
                     permissionNames.push(
@@ -1603,7 +1608,7 @@ export class RolesService {
     return merged;
   }
 
-  private groupPermissionsByModule(permissions: Permission[]): any {
+  private groupPermissionsByModule(permissions: Permission[], filterFalse: boolean = false): any {
     const grouped: any = {};
 
     permissions.forEach((permission) => {
@@ -1612,15 +1617,59 @@ export class RolesService {
       }
 
       if (!grouped[permission.module][permission.function]) {
-        grouped[permission.module][permission.function] = {
-          Create: false,
-          View: false,
-          Edit: false,
-        };
+        if (filterFalse) {
+          // Only initialize empty object, don't pre-populate with false values
+          grouped[permission.module][permission.function] = {};
+        } else {
+          // Pre-populate with all possible actions as false
+          grouped[permission.module][permission.function] = {
+            Create: false,
+            View: false,
+            Update: false,
+            Delete: false,
+            List: false,
+            Take: false,
+            Submit: false,
+            Grade: false,
+            Enroll: false,
+            Publish: false,
+            Register: false,
+            Assign: false,
+          };
+        }
       }
 
-      grouped[permission.module][permission.function][permission.action] = true;
+      // Map Edit action to Update for consistency
+      const actionName = permission.action === 'Edit' ? 'Update' : permission.action;
+      grouped[permission.module][permission.function][actionName] = true;
     });
+
+    // If filterFalse is true, clean up empty objects and only return true permissions
+    if (filterFalse) {
+      const cleaned: any = {};
+      Object.keys(grouped).forEach((module) => {
+        const moduleObj: any = {};
+        Object.keys(grouped[module]).forEach((func) => {
+          const funcObj = grouped[module][func];
+          // Filter to only include actions that are true
+          const filteredFunc: any = {};
+          Object.keys(funcObj).forEach((action) => {
+            if (funcObj[action] === true) {
+              filteredFunc[action] = true;
+            }
+          });
+          // Only include function if it has at least one true permission
+          if (Object.keys(filteredFunc).length > 0) {
+            moduleObj[func] = filteredFunc;
+          }
+        });
+        // Only include module if it has at least one function
+        if (Object.keys(moduleObj).length > 0) {
+          cleaned[module] = moduleObj;
+        }
+      });
+      return cleaned;
+    }
 
     return grouped;
   }

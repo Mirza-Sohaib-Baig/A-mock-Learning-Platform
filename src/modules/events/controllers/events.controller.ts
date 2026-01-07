@@ -221,10 +221,10 @@ export class EventsController {
         : new Set(userPermissions);
 
     const isSuperadmin = permissionsSet.has('system.superadmin');
-    // Admin check: user.account.edit (organization.settings.edit removed - only superadmin has org permissions)
-    const isAdmin = permissionsSet.has('user.account.edit');
+    // Admin check: users.account.update (organization.settings.edit removed - only superadmin has org permissions)
+    const isAdmin = permissionsSet.has('users.account.update');
     const isInstructor =
-      permissionsSet.has('course.edit') || permissionsSet.has('course.create');
+      permissionsSet.has('courses.course.update') || permissionsSet.has('courses.course.create');
 
     // Determine ordering: admin/superadmin/instructor -> by creation date, learner -> by start time
     const orderByCreationDate = isSuperadmin || isAdmin || isInstructor;

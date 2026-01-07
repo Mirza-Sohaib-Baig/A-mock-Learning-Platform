@@ -83,8 +83,8 @@ export class TenantFilterUtils {
     // Check permissions array (loaded from JWT strategy)
     if (user.permissions && Array.isArray(user.permissions)) {
       return (
-        user.permissions.includes('course.view') ||
-        user.permissions.includes('course.enroll') ||
+        user.permissions.includes('courses.course.view') ||
+        user.permissions.includes('courses.course.enroll') ||
         user.permissions.some((p: string) => p.startsWith('learner.'))
       );
     }
@@ -92,8 +92,8 @@ export class TenantFilterUtils {
     // Fallback: check if permissions is a Set
     if (user.permissions && user.permissions instanceof Set) {
       return (
-        user.permissions.has('course.view') ||
-        user.permissions.has('course.enroll') ||
+        user.permissions.has('courses.course.view') ||
+        user.permissions.has('courses.course.enroll') ||
         Array.from(user.permissions).some((p: string) =>
           p.startsWith('learner.'),
         )

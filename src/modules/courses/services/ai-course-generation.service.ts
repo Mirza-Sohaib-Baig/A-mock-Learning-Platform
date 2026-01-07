@@ -537,9 +537,9 @@ export class AiCourseGenerationService {
 
     // Check for course management permissions
     const hasCourseEditPermission =
-      permissionsSet.has('course.edit') ||
-      permissionsSet.has('course.create') ||
-      permissionsSet.has('course.*');
+      permissionsSet.has('courses.course.update') ||
+      permissionsSet.has('courses.course.create') ||
+      permissionsSet.has('courses.course.*');
 
     // Superadmin and users with course edit permissions have access
     if (isSuperadmin || hasCourseEditPermission) {

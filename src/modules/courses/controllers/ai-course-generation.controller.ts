@@ -25,7 +25,6 @@ import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
 import {
-  AI_PERMISSIONS,
   COURSE_PERMISSIONS,
 } from '../../../common/constants/permissions.constants';
 
@@ -46,7 +45,7 @@ export class AiCourseGenerationController {
 
   @Post('generate-content')
   @RequirePermissions(
-    AI_PERMISSIONS.AI_GENERATE,
+    COURSE_PERMISSIONS.COURSE_CREATE,
     COURSE_PERMISSIONS.COURSE_EDIT,
     COURSE_PERMISSIONS.CONTENT_CREATE,
   )
@@ -69,7 +68,7 @@ export class AiCourseGenerationController {
 
   @Post('modify-content')
   @RequirePermissions(
-    AI_PERMISSIONS.AI_GENERATE,
+    COURSE_PERMISSIONS.COURSE_CREATE,
     COURSE_PERMISSIONS.COURSE_EDIT,
     COURSE_PERMISSIONS.CONTENT_CREATE,
   )
@@ -91,7 +90,7 @@ export class AiCourseGenerationController {
 
   @Get(':courseId/conversations')
   @RequirePermissions(
-    AI_PERMISSIONS.AI_GENERATE,
+    COURSE_PERMISSIONS.COURSE_CREATE,
     COURSE_PERMISSIONS.COURSE_EDIT,
     COURSE_PERMISSIONS.CONTENT_CREATE,
   )
@@ -115,7 +114,7 @@ export class AiCourseGenerationController {
 
   @Get('conversation/:conversationId')
   @RequirePermissions(
-    AI_PERMISSIONS.AI_GENERATE,
+    COURSE_PERMISSIONS.COURSE_CREATE,
     COURSE_PERMISSIONS.COURSE_EDIT,
     COURSE_PERMISSIONS.CONTENT_CREATE,
   )
@@ -137,7 +136,7 @@ export class AiCourseGenerationController {
 
   @Post(':courseId/save-content')
   @RequirePermissions(
-    AI_PERMISSIONS.AI_GENERATE,
+    COURSE_PERMISSIONS.COURSE_CREATE,
     COURSE_PERMISSIONS.COURSE_EDIT,
     COURSE_PERMISSIONS.CONTENT_CREATE,
   )

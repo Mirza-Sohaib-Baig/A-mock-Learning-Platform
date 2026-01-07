@@ -25,6 +25,9 @@ import { UploadFileDto } from '../dto/upload-file.dto';
 import { FileResponseDto } from '../dto/file-response.dto';
 import { Course } from '../entities/course.entity';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
+import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
+import { COURSE_PERMISSIONS } from '../../../common/constants/permissions.constants';
 import { FindCoursesDto } from '../dto/find-courses.dto';
 import { PaginatedCoursesResponseDto } from '../dto/paginated-courses-response.dto';
 import { CourseOutlineResponseDto } from '../dto/course-outline-response.dto';
@@ -40,7 +43,8 @@ export class CoursesController {
   constructor(private readonly coursesService: CoursesService) {}
 
   @Post()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(COURSE_PERMISSIONS.COURSE_CREATE)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create a new course' })
   @ApiResponse({
@@ -62,7 +66,8 @@ export class CoursesController {
   }
 
   @Get()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(COURSE_PERMISSIONS.COURSE_LIST)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Get all courses',
@@ -107,7 +112,8 @@ export class CoursesController {
   }
 
   @Get('list')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(COURSE_PERMISSIONS.COURSE_LIST)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get courses for dropdown' })
   @ApiQuery({
@@ -129,7 +135,8 @@ export class CoursesController {
   }
 
   @Get('instructor/:instructorId')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(COURSE_PERMISSIONS.COURSE_VIEW)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Get courses by instructor ID',
@@ -178,7 +185,8 @@ export class CoursesController {
   }
 
   @Get('my')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(COURSE_PERMISSIONS.COURSE_VIEW)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Get my courses',
@@ -222,7 +230,8 @@ export class CoursesController {
   }
 
   @Get(':id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(COURSE_PERMISSIONS.COURSE_VIEW)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get a course by ID' })
   @ApiResponse({ status: 200, description: 'Course found', type: Course })
@@ -233,7 +242,8 @@ export class CoursesController {
   }
 
   @Get(':id/outline')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(COURSE_PERMISSIONS.COURSE_VIEW)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Get course outline for AI processing',
@@ -258,7 +268,8 @@ export class CoursesController {
   }
 
   @Put(':id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(COURSE_PERMISSIONS.COURSE_EDIT)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update a course' })
   @ApiResponse({
@@ -279,7 +290,8 @@ export class CoursesController {
   }
 
   @Patch(':id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(COURSE_PERMISSIONS.COURSE_EDIT)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Partially update a course',
@@ -304,7 +316,8 @@ export class CoursesController {
   }
 
   @Delete(':id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(COURSE_PERMISSIONS.COURSE_DELETE)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete a course' })
   @ApiResponse({ status: 200, description: 'Course deleted successfully' })
@@ -314,7 +327,8 @@ export class CoursesController {
   }
 
   @Post(':id/files')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(COURSE_PERMISSIONS.CONTENT_CREATE)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Upload a file to a course bucket and update manifest',
@@ -339,7 +353,8 @@ export class CoursesController {
   }
 
   @Get(':id/files/*filePath')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(COURSE_PERMISSIONS.CONTENT_VIEW)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get a file from a course bucket' })
   @ApiResponse({
@@ -389,7 +404,8 @@ export class CoursesController {
   }
 
   @Get(':id/files')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(COURSE_PERMISSIONS.CONTENT_VIEW)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'List files in a course bucket (for debugging)' })
   @ApiResponse({ status: 200, description: 'Files listed successfully' })
@@ -408,7 +424,8 @@ export class CoursesController {
   }
 
   @Delete(':id/files/*filePath')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(COURSE_PERMISSIONS.CONTENT_DELETE)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete a file from a course bucket' })
   @ApiResponse({ status: 200, description: 'File deleted successfully' })
@@ -451,7 +468,8 @@ export class CoursesController {
   }
 
   @Get(':id/progress')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(COURSE_PERMISSIONS.COURSE_VIEW)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Get course progress tracking information',

@@ -27,8 +27,6 @@ import {
   USER_PERMISSIONS,
   COURSE_PERMISSIONS,
   ASSESSMENT_PERMISSIONS,
-  LEARNER_PERMISSIONS,
-  COACHING_PERMISSIONS,
   ORGANIZATION_PERMISSIONS,
   RESOURCE_PERMISSIONS,
   EXAM_PERMISSIONS,
@@ -79,22 +77,6 @@ async function seedPersonas() {
     } => {
       const parts = permissionName.split('.');
 
-      // Handle case management permissions (case.view, case.create, etc.)
-      if (parts.length === 2 && parts[0] === 'case') {
-        const [module, action] = parts;
-        const actionMap: Record<string, string> = {
-          create: 'Create',
-          view: 'View',
-          edit: 'Edit',
-          delete: 'Delete',
-        };
-        return {
-          module: 'Case',
-          function: 'CaseManagement',
-          action: actionMap[action] || action.charAt(0).toUpperCase() + action.slice(1),
-        };
-      }
-
       // Handle system permissions
       if (permissionName.startsWith('system.')) {
         if (permissionName === SYSTEM_PERMISSIONS.SUPERADMIN) {
@@ -108,40 +90,119 @@ async function seedPersonas() {
         };
       }
 
-      // Handle 3-part permissions (e.g., "user.account.create")
+      // Handle 3-part permissions (e.g., "users.account.create", "courses.course.view")
       if (parts.length === 3) {
         const [module, functionPart, action] = parts;
-        const moduleName = module.charAt(0).toUpperCase() + module.slice(1);
+        
+        // Map module names (handle plural parent modules)
+        const moduleMap: Record<string, string> = {
+          user: 'Users',
+          users: 'Users',
+          course: 'Courses',
+          courses: 'Courses',
+          assessment: 'Assessments',
+          assessments: 'Assessments',
+          case: 'Cases',
+          cases: 'Cases',
+          event: 'Events',
+          events: 'Events',
+          resource: 'Resources',
+          resources: 'Resources',
+          report: 'Reports',
+          reports: 'Reports',
+          dashboard: 'Dashboard',
+          organization: 'Organization',
+          learner: 'Learner',
+          coaching: 'Coaching',
+          question: 'Question',
+          ai: 'AI',
+        };
+        const moduleName = moduleMap[module] || module.charAt(0).toUpperCase() + module.slice(1);
+        
+        // Map function names (singular sub-modules)
         const functionMap: Record<string, string> = {
           account: 'Account',
           role: 'Roles',
+          roles: 'Roles',
           profile: 'Profile',
+          course: 'Course',
           content: 'Content',
-          resource: 'Resources',
+          resource: 'Resource',
           assessment: 'Assessment',
+          assignment: 'Assignment',
+          quiz: 'Quiz',
+          practicum: 'Practicum',
+          rri: 'RRI',
+          case: 'Case',
+          learners: 'Learners',
+          coaches: 'Coaches',
+          event: 'Event',
+          report: 'Report',
+          dashboard: 'Dashboard',
           grading: 'Grading',
           pricing: 'Pricing',
         };
         const functionName = functionMap[functionPart] || functionPart.charAt(0).toUpperCase() + functionPart.slice(1);
+        
+        // Map action names (edit -> update for consistency)
         const actionMap: Record<string, string> = {
           create: 'Create',
           view: 'View',
-          edit: 'Edit',
+          edit: 'Update',
+          update: 'Update',
           delete: 'Delete',
           list: 'List',
           take: 'Take',
+          submit: 'Submit',
           grade: 'Grade',
           enroll: 'Enroll',
           publish: 'Publish',
+          assign: 'Assign',
+          register: 'Register',
         };
+        const actionName = actionMap[action] || action.charAt(0).toUpperCase() + action.slice(1);
+        
         return {
           module: moduleName,
           function: functionName,
-          action: actionMap[action] || action.charAt(0).toUpperCase() + action.slice(1),
+          action: actionName,
         };
       }
 
-      // Handle 2-part permissions (e.g., "course.create", "event.view")
+      // Handle 4-part permissions (e.g., "users.profile.view.others")
+      if (parts.length === 4) {
+        const [module, functionPart, action, modifier] = parts;
+        
+        // Map module names
+        const moduleMap: Record<string, string> = {
+          user: 'Users',
+          users: 'Users',
+        };
+        const moduleName = moduleMap[module] || module.charAt(0).toUpperCase() + module.slice(1);
+        
+        // Map function names
+        const functionMap: Record<string, string> = {
+          account: 'Account',
+          profile: 'Profile',
+        };
+        const functionName = functionMap[functionPart] || functionPart.charAt(0).toUpperCase() + functionPart.slice(1);
+        
+        // Map action names (edit -> update)
+        const actionMap: Record<string, string> = {
+          view: 'View',
+          edit: 'Update',
+          update: 'Update',
+        };
+        const actionName = actionMap[action] || action.charAt(0).toUpperCase() + action.slice(1);
+        
+        return {
+          module: moduleName,
+          function: functionName,
+          action: actionName,
+        };
+      }
+
+      // Handle 2-part permissions (e.g., legacy "course.create", "rri.take")
       if (parts.length === 2) {
         const [module, action] = parts;
         let moduleName = module.charAt(0).toUpperCase() + module.slice(1);
@@ -149,17 +210,24 @@ async function seedPersonas() {
         let actionName = action.charAt(0).toUpperCase() + action.slice(1);
 
         const moduleMap: Record<string, { module: string; function: string }> = {
-          course: { module: 'Course', function: 'Courses' },
-          event: { module: 'Event', function: 'Events' },
+          course: { module: 'Courses', function: 'Course' },
+          courses: { module: 'Courses', function: 'Course' },
+          event: { module: 'Events', function: 'Event' },
+          events: { module: 'Events', function: 'Event' },
           coaching: { module: 'Coaching', function: 'Coaching' },
           organization: { module: 'Organization', function: 'Organization' },
-          resource: { module: 'Resource', function: 'Resources' },
+          resource: { module: 'Resources', function: 'Resource' },
+          resources: { module: 'Resources', function: 'Resource' },
           question: { module: 'Question', function: 'QuestionLibrary' },
-          assessment: { module: 'Assessment', function: 'Assessments' },
+          assessment: { module: 'Assessments', function: 'Assessment' },
+          assessments: { module: 'Assessments', function: 'Assessment' },
           learner: { module: 'Learner', function: 'Information' },
-          report: { module: 'Report', function: 'Reports' },
-          rri: { module: 'RRI', function: 'RRI' },
+          report: { module: 'Reports', function: 'Report' },
+          reports: { module: 'Reports', function: 'Report' },
+          rri: { module: 'Assessments', function: 'RRI' },
           dashboard: { module: 'Dashboard', function: 'Dashboard' },
+          case: { module: 'Cases', function: 'Case' },
+          cases: { module: 'Cases', function: 'Case' },
         };
 
         if (moduleMap[module]) {
@@ -170,7 +238,8 @@ async function seedPersonas() {
         const actionMap: Record<string, string> = {
           create: 'Create',
           view: 'View',
-          edit: 'Edit',
+          edit: 'Update',
+          update: 'Update',
           delete: 'Delete',
           list: 'List',
           take: 'Take',
@@ -179,7 +248,6 @@ async function seedPersonas() {
           enroll: 'Enroll',
           publish: 'Publish',
           assign: 'Assign',
-          update: 'Update',
           register: 'Register',
         };
         actionName = actionMap[action] || actionName;
@@ -252,10 +320,6 @@ async function seedPersonas() {
     const superadminPermissions = await getPermissions([
       // System permissions
       SYSTEM_PERMISSIONS.SUPERADMIN,
-      SYSTEM_PERMISSIONS.ORGANIZATIONS_ALL,
-      SYSTEM_PERMISSIONS.USERS_ALL,
-      SYSTEM_PERMISSIONS.ROLES_ALL,
-      SYSTEM_PERMISSIONS.SETTINGS_ALL,
       // User management (all admin permissions)
       USER_PERMISSIONS.ACCOUNT_CREATE,
       USER_PERMISSIONS.ACCOUNT_VIEW,
@@ -284,20 +348,6 @@ async function seedPersonas() {
       COURSE_PERMISSIONS.CONTENT_VIEW,
       COURSE_PERMISSIONS.CONTENT_EDIT,
       COURSE_PERMISSIONS.CONTENT_DELETE,
-      COURSE_PERMISSIONS.RESOURCE_CREATE,
-      COURSE_PERMISSIONS.RESOURCE_VIEW,
-      COURSE_PERMISSIONS.RESOURCE_EDIT,
-      COURSE_PERMISSIONS.RESOURCE_DELETE,
-      COURSE_PERMISSIONS.ASSESSMENT_CREATE,
-      COURSE_PERMISSIONS.ASSESSMENT_VIEW,
-      COURSE_PERMISSIONS.ASSESSMENT_EDIT,
-      COURSE_PERMISSIONS.ASSESSMENT_DELETE,
-      // COURSE_PERMISSIONS.ASSESSMENT_TAKE, // Learner-specific
-      COURSE_PERMISSIONS.ASSESSMENT_GRADE,
-      COURSE_PERMISSIONS.GRADING_VIEW,
-      COURSE_PERMISSIONS.GRADING_EDIT,
-      COURSE_PERMISSIONS.PRICING_VIEW,
-      COURSE_PERMISSIONS.PRICING_EDIT,
       // Organization permissions (all)
       ORGANIZATION_PERMISSIONS.ORGANIZATION_VIEW,
       ORGANIZATION_PERMISSIONS.ORGANIZATION_CREATE,
@@ -311,34 +361,23 @@ async function seedPersonas() {
       RESOURCE_PERMISSIONS.RESOURCE_EDIT,
       RESOURCE_PERMISSIONS.RESOURCE_DELETE,
       RESOURCE_PERMISSIONS.RESOURCE_LIST,
-      // Exams (all)
+      // Assessments (all)
       EXAM_PERMISSIONS.EXAM_CREATE,
       EXAM_PERMISSIONS.EXAM_VIEW,
-      EXAM_PERMISSIONS.EXAM_EDIT,
+      EXAM_PERMISSIONS.EXAM_UPDATE,
       EXAM_PERMISSIONS.EXAM_DELETE,
       EXAM_PERMISSIONS.EXAM_LIST,
-      // EXAM_PERMISSIONS.EXAM_TAKE, // Learner-specific
       EXAM_PERMISSIONS.EXAM_GRADE,
+      // EXAM_PERMISSIONS.EXAM_TAKE, // Learner-specific
+      // Assignments (grading only)
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_LIST,
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_GRADE,
+      // ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT, // Learner-specific
       // Reports (all)
       REPORT_PERMISSIONS.REPORT_VIEW,
       REPORT_PERMISSIONS.REPORT_CREATE,
       REPORT_PERMISSIONS.REPORT_DELETE,
-      // Assessments (all)
-      ASSESSMENT_PERMISSIONS.QUIZ_CREATE,
-      ASSESSMENT_PERMISSIONS.QUIZ_VIEW,
-      ASSESSMENT_PERMISSIONS.QUIZ_EDIT,
-      ASSESSMENT_PERMISSIONS.QUIZ_DELETE,
-      // ASSESSMENT_PERMISSIONS.QUIZ_TAKE, // Learner-specific
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_CREATE,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_EDIT,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_DELETE,
-      // ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT, // Learner-specific
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_GRADE,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_CREATE,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_VIEW,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_EDIT,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_DELETE,
       // RRI (all permissions except take - create, view, list, assign, update)
       RRI_PERMISSIONS.RRI_ASSIGN,
       RRI_PERMISSIONS.RRI_UPDATE,
@@ -352,15 +391,6 @@ async function seedPersonas() {
       EVENT_PERMISSIONS.EVENT_DELETE,
       EVENT_PERMISSIONS.EVENT_LIST,
       // EVENT_PERMISSIONS.EVENT_REGISTER, // Learner-specific
-      // Learner management (all)
-      LEARNER_PERMISSIONS.LEARNER_VIEW,
-      LEARNER_PERMISSIONS.LEARNER_PROGRESS_VIEW,
-      LEARNER_PERMISSIONS.LEARNER_PROGRESS_EDIT,
-      // Coaching (all)
-      COACHING_PERMISSIONS.COACHING_VIEW,
-      COACHING_PERMISSIONS.COACHING_CREATE,
-      COACHING_PERMISSIONS.COACHING_EDIT,
-      COACHING_PERMISSIONS.COACHING_DELETE,
       // Case Management (all)
       CASE_PERMISSIONS.CASE_VIEW,
       CASE_PERMISSIONS.CASE_CREATE,
@@ -407,20 +437,17 @@ async function seedPersonas() {
 
     // Assign admin permissions
     const adminPermissions = await getPermissions([
-      // User management
+      // User management - Account
       USER_PERMISSIONS.ACCOUNT_CREATE,
       USER_PERMISSIONS.ACCOUNT_VIEW,
       USER_PERMISSIONS.ACCOUNT_EDIT,
       USER_PERMISSIONS.ACCOUNT_DELETE,
       USER_PERMISSIONS.ACCOUNT_LIST,
-      USER_PERMISSIONS.PROFILE_VIEW,
-      USER_PERMISSIONS.PROFILE_EDIT,
-      USER_PERMISSIONS.PROFILE_VIEW_OTHERS,
-      USER_PERMISSIONS.PROFILE_EDIT_OTHERS,
-      // Role management (can create custom roles)
+      // User management - Roles
       USER_PERMISSIONS.ROLE_CREATE,
       USER_PERMISSIONS.ROLE_VIEW,
       USER_PERMISSIONS.ROLE_EDIT,
+      USER_PERMISSIONS.ROLE_DELETE,
       USER_PERMISSIONS.ROLE_LIST,
       // Course management
       COURSE_PERMISSIONS.COURSE_CREATE,
@@ -429,41 +456,27 @@ async function seedPersonas() {
       COURSE_PERMISSIONS.COURSE_DELETE,
       COURSE_PERMISSIONS.COURSE_LIST,
       COURSE_PERMISSIONS.COURSE_PUBLISH,
+      // Content management
       COURSE_PERMISSIONS.CONTENT_CREATE,
       COURSE_PERMISSIONS.CONTENT_VIEW,
       COURSE_PERMISSIONS.CONTENT_EDIT,
       COURSE_PERMISSIONS.CONTENT_DELETE,
-      COURSE_PERMISSIONS.RESOURCE_CREATE,
-      COURSE_PERMISSIONS.RESOURCE_VIEW,
-      COURSE_PERMISSIONS.RESOURCE_EDIT,
-      COURSE_PERMISSIONS.RESOURCE_DELETE,
-      COURSE_PERMISSIONS.ASSESSMENT_CREATE,
-      COURSE_PERMISSIONS.ASSESSMENT_VIEW,
-      COURSE_PERMISSIONS.ASSESSMENT_EDIT,
-      COURSE_PERMISSIONS.ASSESSMENT_DELETE,
-      COURSE_PERMISSIONS.GRADING_VIEW,
-      COURSE_PERMISSIONS.GRADING_EDIT,
-      COURSE_PERMISSIONS.PRICING_VIEW,
-      COURSE_PERMISSIONS.PRICING_EDIT,
-      // Organization permissions removed - only superadmin can manage organizations
-      // Resources
+      // Resources (parent module)
       RESOURCE_PERMISSIONS.RESOURCE_CREATE,
       RESOURCE_PERMISSIONS.RESOURCE_VIEW,
       RESOURCE_PERMISSIONS.RESOURCE_EDIT,
       RESOURCE_PERMISSIONS.RESOURCE_DELETE,
       RESOURCE_PERMISSIONS.RESOURCE_LIST,
-      // Exams
+      // Assessments - Assessment (parent module)
       EXAM_PERMISSIONS.EXAM_CREATE,
       EXAM_PERMISSIONS.EXAM_VIEW,
-      EXAM_PERMISSIONS.EXAM_EDIT,
+      EXAM_PERMISSIONS.EXAM_UPDATE,
       EXAM_PERMISSIONS.EXAM_DELETE,
       EXAM_PERMISSIONS.EXAM_LIST,
       EXAM_PERMISSIONS.EXAM_GRADE,
-      // Assignments
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_CREATE,
+      // Assessments - Assignment (grading only)
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_LIST,
       ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_EDIT,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_DELETE,
       ASSESSMENT_PERMISSIONS.ASSIGNMENT_GRADE,
       // Reports
       REPORT_PERMISSIONS.REPORT_VIEW,
@@ -475,6 +488,7 @@ async function seedPersonas() {
       EVENT_PERMISSIONS.EVENT_EDIT,
       EVENT_PERMISSIONS.EVENT_DELETE,
       EVENT_PERMISSIONS.EVENT_LIST,
+      EVENT_PERMISSIONS.EVENT_REGISTER,
       // Case Management (all)
       CASE_PERMISSIONS.CASE_VIEW,
       CASE_PERMISSIONS.CASE_CREATE,
@@ -521,58 +535,45 @@ async function seedPersonas() {
 
     // Assign instructor permissions
     const instructorPermissions = await getPermissions([
+      // Profile (own only)
+      USER_PERMISSIONS.PROFILE_VIEW,
+      USER_PERMISSIONS.PROFILE_EDIT,
       // Course management
       COURSE_PERMISSIONS.COURSE_CREATE,
       COURSE_PERMISSIONS.COURSE_VIEW,
       COURSE_PERMISSIONS.COURSE_EDIT,
+      COURSE_PERMISSIONS.COURSE_DELETE,
       COURSE_PERMISSIONS.COURSE_LIST,
+      COURSE_PERMISSIONS.COURSE_PUBLISH,
       // Content management
       COURSE_PERMISSIONS.CONTENT_CREATE,
       COURSE_PERMISSIONS.CONTENT_VIEW,
       COURSE_PERMISSIONS.CONTENT_EDIT,
       COURSE_PERMISSIONS.CONTENT_DELETE,
-      // Assessment management
-      COURSE_PERMISSIONS.ASSESSMENT_CREATE,
-      COURSE_PERMISSIONS.ASSESSMENT_VIEW,
-      COURSE_PERMISSIONS.ASSESSMENT_EDIT,
-      COURSE_PERMISSIONS.ASSESSMENT_DELETE,
-      COURSE_PERMISSIONS.ASSESSMENT_GRADE,
-      // Resources
-      COURSE_PERMISSIONS.RESOURCE_CREATE,
-      COURSE_PERMISSIONS.RESOURCE_VIEW,
-      COURSE_PERMISSIONS.RESOURCE_EDIT,
-      COURSE_PERMISSIONS.RESOURCE_DELETE,
-      // Grading
-      COURSE_PERMISSIONS.GRADING_VIEW,
-      COURSE_PERMISSIONS.GRADING_EDIT,
-      // Assessments
-      ASSESSMENT_PERMISSIONS.QUIZ_CREATE,
-      ASSESSMENT_PERMISSIONS.QUIZ_VIEW,
-      ASSESSMENT_PERMISSIONS.QUIZ_EDIT,
-      ASSESSMENT_PERMISSIONS.QUIZ_DELETE,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_CREATE,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_EDIT,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_DELETE,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_GRADE,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_CREATE,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_VIEW,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_EDIT,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_DELETE,
-      // Exams
+      // Resources (parent module)
+      RESOURCE_PERMISSIONS.RESOURCE_CREATE,
+      RESOURCE_PERMISSIONS.RESOURCE_VIEW,
+      RESOURCE_PERMISSIONS.RESOURCE_EDIT,
+      RESOURCE_PERMISSIONS.RESOURCE_DELETE,
+      RESOURCE_PERMISSIONS.RESOURCE_LIST,
+      // Assessments - Assessment (parent module)
       EXAM_PERMISSIONS.EXAM_CREATE,
       EXAM_PERMISSIONS.EXAM_VIEW,
-      EXAM_PERMISSIONS.EXAM_EDIT,
+      EXAM_PERMISSIONS.EXAM_UPDATE,
+      EXAM_PERMISSIONS.EXAM_DELETE,
       EXAM_PERMISSIONS.EXAM_LIST,
       EXAM_PERMISSIONS.EXAM_GRADE,
-      // Profile
-      USER_PERMISSIONS.PROFILE_VIEW,
-      USER_PERMISSIONS.PROFILE_EDIT,
+      // Assessments - Assignment (grading only)
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_LIST,
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_GRADE,
       // Events (view, list, create, edit for instructors - also used for Sessions)
       EVENT_PERMISSIONS.EVENT_CREATE,
       EVENT_PERMISSIONS.EVENT_VIEW,
       EVENT_PERMISSIONS.EVENT_EDIT,
+      EVENT_PERMISSIONS.EVENT_DELETE,
       EVENT_PERMISSIONS.EVENT_LIST,
+      EVENT_PERMISSIONS.EVENT_REGISTER,
       // Case Management
       CASE_PERMISSIONS.CASE_VIEW,
       CASE_PERMISSIONS.CASE_CREATE,
@@ -619,36 +620,23 @@ async function seedPersonas() {
 
     // Assign coach permissions
     const coachPermissions = await getPermissions([
-      // Learner management
-      LEARNER_PERMISSIONS.LEARNER_VIEW,
-      LEARNER_PERMISSIONS.LEARNER_PROGRESS_VIEW,
-      LEARNER_PERMISSIONS.LEARNER_PROGRESS_EDIT,
+      // Profile (own only)
+      USER_PERMISSIONS.PROFILE_VIEW,
+      USER_PERMISSIONS.PROFILE_EDIT,
       // Course view (read-only)
       COURSE_PERMISSIONS.COURSE_VIEW,
       COURSE_PERMISSIONS.COURSE_LIST,
       COURSE_PERMISSIONS.CONTENT_VIEW,
-      // Assessment viewing and grading
-      COURSE_PERMISSIONS.ASSESSMENT_VIEW,
-      COURSE_PERMISSIONS.ASSESSMENT_GRADE,
-      COURSE_PERMISSIONS.GRADING_VIEW,
-      COURSE_PERMISSIONS.GRADING_EDIT,
-      // Coaching
-      COACHING_PERMISSIONS.COACHING_VIEW,
-      COACHING_PERMISSIONS.COACHING_CREATE,
-      COACHING_PERMISSIONS.COACHING_EDIT,
-      COACHING_PERMISSIONS.COACHING_DELETE,
-      // Assessments
-      ASSESSMENT_PERMISSIONS.QUIZ_VIEW,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_GRADE,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_VIEW,
-      // Exams
+      // Resources (view only)
+      RESOURCE_PERMISSIONS.RESOURCE_VIEW,
+      RESOURCE_PERMISSIONS.RESOURCE_LIST,
+      // Assessments - Assessment (view and grade)
       EXAM_PERMISSIONS.EXAM_VIEW,
       EXAM_PERMISSIONS.EXAM_LIST,
       EXAM_PERMISSIONS.EXAM_GRADE,
-      // Profile
-      USER_PERMISSIONS.PROFILE_VIEW,
-      USER_PERMISSIONS.PROFILE_EDIT,
+      // Assessments - Assignment (view and grade)
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_GRADE,
       // Events (create, view, edit, list for coaches - also used for Sessions)
       EVENT_PERMISSIONS.EVENT_CREATE,
       EVENT_PERMISSIONS.EVENT_VIEW,
@@ -698,35 +686,28 @@ async function seedPersonas() {
 
     // Assign learner permissions
     const learnerPermissions = await getPermissions([
+      // Profile (own only)
+      USER_PERMISSIONS.PROFILE_VIEW,
+      USER_PERMISSIONS.PROFILE_EDIT,
       // Course access
       COURSE_PERMISSIONS.COURSE_VIEW,
       COURSE_PERMISSIONS.COURSE_ENROLL,
       COURSE_PERMISSIONS.COURSE_LIST,
       // Content access
       COURSE_PERMISSIONS.CONTENT_VIEW,
-      // Assessment access
-      COURSE_PERMISSIONS.ASSESSMENT_VIEW,
-      COURSE_PERMISSIONS.ASSESSMENT_TAKE,
-      // Resources
-      COURSE_PERMISSIONS.RESOURCE_VIEW,
+      // Resources (parent module - view only)
       RESOURCE_PERMISSIONS.RESOURCE_VIEW,
       RESOURCE_PERMISSIONS.RESOURCE_LIST,
-      // Assessments
-      ASSESSMENT_PERMISSIONS.QUIZ_VIEW,
-      ASSESSMENT_PERMISSIONS.QUIZ_TAKE,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_VIEW,
-      // Exams
+      // Assessments - Assessment (parent module)
       EXAM_PERMISSIONS.EXAM_VIEW,
       EXAM_PERMISSIONS.EXAM_LIST,
       EXAM_PERMISSIONS.EXAM_TAKE,
-      // Profile (own profile only)
-      USER_PERMISSIONS.PROFILE_VIEW,
-      USER_PERMISSIONS.PROFILE_EDIT,
-      // RRI (take only - learners can take RRI assessments)
+      // Assessments - Assignment
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT,
+      // RRI (Take and List)
       RRI_PERMISSIONS.RRI_TAKE,
-      RRI_PERMISSIONS.RRI_VIEW,
+      RRI_PERMISSIONS.RRI_LIST,
       // Events (view, list, and register for learners - also used for Sessions)
       EVENT_PERMISSIONS.EVENT_VIEW,
       EVENT_PERMISSIONS.EVENT_LIST,

@@ -514,15 +514,15 @@ describe('RolesService', () => {
 
       const result = await service.exportRolesCsv(exportDto);
 
-      expect(result.csvContent).toContain('User.Account: Create, View');
+      expect(result.csvContent).toContain('Users.Account: Create, View');
     });
   });
 
   describe('processModulePermissions', () => {
     it('should process module permissions correctly', async () => {
       const modulePermissions = {
-        User: {
-          Account: { Create: true, View: true, Edit: false },
+        Users: {
+          Account: { Create: true, View: true, Update: false },
         },
       };
 
