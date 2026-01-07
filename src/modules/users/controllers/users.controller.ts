@@ -208,7 +208,8 @@ export class UsersController {
   }
 
   @Get('by-role/:role')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_LIST)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Get users by role for dropdown',
@@ -314,8 +315,8 @@ export class UsersController {
   }
 
   @Get(':id')
-  //   @UseGuards(JwtAuthGuard, RolesGuard)
-  //   @Roles(Role.Admin, Role.User)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get a user by ID' })
   @ApiResponse({ status: 200, description: 'User found', type: User })
@@ -328,8 +329,8 @@ export class UsersController {
   }
 
   @Put(':id')
-  // @UseGuards(JwtAuthGuard, RolesGuard)
-  // @Roles(Role.Admin, Role.User)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_EDIT)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update a user and optionally assign roles' })
   @ApiResponse({
@@ -388,8 +389,8 @@ export class UsersController {
   }
 
   @Delete(':id')
-  // @UseGuards(JwtAuthGuard, RolesGuard)
-  // @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_DELETE)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete a user' })
   @ApiResponse({ status: 200, description: 'User deleted successfully' })
@@ -408,8 +409,8 @@ export class UsersController {
   }
 
   @Patch(':id/status')
-  // @UseGuards(JwtAuthGuard, RolesGuard)
-  // @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_EDIT)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update user status (active/inactive)' })
   @ApiResponse({
@@ -426,8 +427,8 @@ export class UsersController {
   }
 
   @Post(':id/reset-password')
-  // @UseGuards(JwtAuthGuard, RolesGuard)
-  // @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_EDIT)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Reset user password and send via email' })
   @ApiResponse({ status: 200, description: 'Password reset successfully' })
@@ -439,8 +440,8 @@ export class UsersController {
   }
 
   @Get('by-email/:email')
-  // @UseGuards(JwtAuthGuard, RolesGuard)
-  // @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get user by email' })
   @ApiResponse({ status: 200, description: 'User found', type: User })
@@ -452,8 +453,8 @@ export class UsersController {
   }
 
   @Get('by-username/:username')
-  // @UseGuards(JwtAuthGuard, RolesGuard)
-  // @Roles(Role.Admin)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get user by username' })
   @ApiResponse({ status: 200, description: 'User found', type: User })

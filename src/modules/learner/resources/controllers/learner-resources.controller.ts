@@ -39,7 +39,6 @@ import {
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @RequirePermissions(
   RESOURCE_PERMISSIONS.RESOURCE_VIEW,
-  COURSE_PERMISSIONS.RESOURCE_VIEW,
 )
 export class LearnerResourcesController {
   constructor(

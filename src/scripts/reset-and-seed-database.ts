@@ -1,3 +1,20 @@
+/**
+ * Reset and Seed Database Script
+ * 
+ * This script resets the database and seeds it with initial data including:
+ * - All permissions from permission constants (using new naming convention)
+ * - System roles (superadmin, admin, instructor, coach, learner)
+ * - Test users for each role
+ * - Test organizations
+ * 
+ * Permission Naming Convention:
+ * - Parent modules are plural: users, courses, assessments, cases, events, resources, reports
+ * - Sub-modules are singular: account, roles, profile, course, content, assessment, assignment, rri, case, event, resource, report
+ * - All "edit" actions are renamed to "update" for consistency
+ * 
+ * Run with: npm run reset:db
+ */
+
 import * as dotenv from 'dotenv';
 dotenv.config();
 
@@ -12,12 +29,8 @@ import {
   USER_PERMISSIONS,
   COURSE_PERMISSIONS,
   ASSESSMENT_PERMISSIONS,
-  LEARNER_PERMISSIONS,
-  COACHING_PERMISSIONS,
   ORGANIZATION_PERMISSIONS,
   RESOURCE_PERMISSIONS,
-  QUESTION_PERMISSIONS,
-  AI_PERMISSIONS,
   EXAM_PERMISSIONS,
   DASHBOARD_PERMISSIONS,
   REPORT_PERMISSIONS,
@@ -41,9 +54,9 @@ const AppDataSource = new DataSource({
 /**
  * Parse permission name to extract module, function, and action
  * Examples:
- * - "user.account.create" -> { module: "User", function: "Account", action: "Create" }
- * - "course.content.view" -> { module: "Course", function: "Content", action: "View" }
- * - "assessment.quiz.create" -> { module: "Assessment", function: "Quizzes", action: "Create" }
+ * - "users.account.create" -> { module: "Users", function: "Account", action: "Create" }
+ * - "courses.content.view" -> { module: "Courses", function: "Content", action: "View" }
+ * - "assessments.quiz.create" -> { module: "Assessments", function: "Quiz", action: "Create" }
  * - "system.superadmin" -> { module: "System", function: "Superadmin", action: "Manage" }
  */
 function parsePermissionName(permissionName: string): {
@@ -87,10 +100,32 @@ function parsePermissionName(permissionName: string): {
       };
     }
 
-    // Map module names
-    const moduleName = module.charAt(0).toUpperCase() + module.slice(1);
+    // Map module names (handle plural parent modules)
+    const moduleMap: Record<string, string> = {
+      user: 'Users',
+      users: 'Users',
+      course: 'Courses',
+      courses: 'Courses',
+      assessment: 'Assessments',
+      assessments: 'Assessments',
+      case: 'Cases',
+      cases: 'Cases',
+      event: 'Events',
+      events: 'Events',
+      resource: 'Resources',
+      resources: 'Resources',
+      report: 'Reports',
+      reports: 'Reports',
+      dashboard: 'Dashboard',
+      organization: 'Organization',
+      learner: 'Learner',
+      coaching: 'Coaching',
+      question: 'Question',
+      ai: 'AI',
+    };
+    const moduleName = moduleMap[module] || module.charAt(0).toUpperCase() + module.slice(1);
 
-    // Map function names (pluralize where needed)
+    // Map function names (singular sub-modules)
     let functionName =
       functionPart.charAt(0).toUpperCase() + functionPart.slice(1);
     const functionMap: Record<string, string> = {
@@ -98,21 +133,22 @@ function parsePermissionName(permissionName: string): {
       role: 'Roles',
       roles: 'Roles',
       profile: 'Profile',
-      courses: 'Courses',
-      course: 'Courses',
+      course: 'Course',
       content: 'Content',
-      resource: 'Resources',
-      resources: 'Resources',
+      resource: 'Resource',
       assessment: 'Assessment',
+      assignment: 'Assignment',
+      quiz: 'Quiz',
+      practicum: 'Practicum',
+      rri: 'RRI',
+      case: 'Case',
+      learners: 'Learners',
+      coaches: 'Coaches',
+      event: 'Event',
+      report: 'Report',
+      dashboard: 'Dashboard',
       grading: 'Grading',
       pricing: 'Pricing',
-      quiz: 'Quizzes',
-      quizzes: 'Quizzes',
-      assignment: 'Assignments',
-      assignments: 'Assignments',
-      practicum: 'Practicum',
-      exam: 'Exams',
-      exams: 'Exams',
       question: 'QuestionLibrary',
       learner: 'Information',
       progress: 'Progress',
@@ -120,19 +156,19 @@ function parsePermissionName(permissionName: string): {
       organization: 'Organization',
       settings: 'Settings',
       ai: 'AI',
-      dashboard: 'Dashboard',
       admin: 'Admin',
       instructor: 'Instructor',
       coach: 'Coach',
     };
     functionName = functionMap[functionPart] || functionName;
 
-    // Map action names
+    // Map action names (edit -> update for consistency)
     let actionName = action.charAt(0).toUpperCase() + action.slice(1);
     const actionMap: Record<string, string> = {
       create: 'Create',
       view: 'View',
-      edit: 'Edit',
+      edit: 'Update',
+      update: 'Update',
       delete: 'Delete',
       list: 'List',
       take: 'Take',
@@ -141,147 +177,111 @@ function parsePermissionName(permissionName: string): {
       enroll: 'Enroll',
       publish: 'Publish',
       generate: 'Generate',
+      register: 'Register',
+      assign: 'Assign',
     };
     actionName = actionMap[action] || actionName;
 
     return { module: moduleName, function: functionName, action: actionName };
   }
 
-  // Handle 2-part permissions (e.g., "course.create", "learner.view")
+  // Handle 2-part permissions (e.g., legacy "course.create", "rri.take")
   if (parts.length === 2) {
     const [module, action] = parts;
     let moduleName = module.charAt(0).toUpperCase() + module.slice(1);
     let functionName = 'Information';
     let actionName = action.charAt(0).toUpperCase() + action.slice(1);
 
-    // Special handling for course.* permissions (e.g., "course.create" -> Course.Courses.Create)
-    if (module === 'course') {
-      moduleName = 'Course';
-      functionName = 'Courses';
-      const actionMap: Record<string, string> = {
-        create: 'Create',
-        view: 'View',
-        edit: 'Edit',
-        delete: 'Delete',
-        list: 'List',
-        enroll: 'Enroll',
-        publish: 'Publish',
-      };
-      actionName = actionMap[action] || actionName;
-    } else if (module === 'learner') {
-      moduleName = 'Learner';
-      if (action === 'view') {
-        functionName = 'Information';
-      } else if (action === 'progress') {
-        // This won't match, but keeping for structure
-        functionName = 'Progress';
-      }
-    } else if (module === 'coaching') {
-      moduleName = 'Coaching';
-      functionName = 'Coaching';
-    } else if (module === 'organization') {
-      moduleName = 'Organization';
-      functionName = 'Organization';
-    } else if (module === 'resource') {
-      moduleName = 'Resource';
-      functionName = 'Resources';
-    } else if (module === 'question') {
-      moduleName = 'Question';
-      functionName = 'QuestionLibrary';
-    } else if (module === 'ai') {
-      moduleName = 'AI';
-      functionName = 'AI';
-    } else if (module === 'assessment') {
-      moduleName = 'Assessment';
-      functionName = 'Assessments';
-      const actionMap: Record<string, string> = {
-        create: 'Create',
-        view: 'View',
-        edit: 'Edit',
-        delete: 'Delete',
-        list: 'List',
-        take: 'Take',
-        grade: 'Grade',
-      };
-      actionName = actionMap[action] || actionName;
-    } else if (module === 'dashboard') {
-      moduleName = 'Dashboard';
-      const dashboardMap: Record<string, string> = {
-        superadmin: 'Superadmin',
-        admin: 'Admin',
-        instructor: 'Instructor',
-        coach: 'Coach',
-        learner: 'Learner',
-      };
-      functionName = dashboardMap[action] || 'Dashboard';
-      actionName = 'View';
-    } else if (module === 'report') {
-      moduleName = 'Report';
-      functionName = 'Reports';
-      const actionMap: Record<string, string> = {
-        view: 'View',
-        create: 'Create',
-        delete: 'Delete',
-      };
-      actionName = actionMap[action] || actionName;
-    } else if (module === 'rri') {
-      moduleName = 'RRI';
-      functionName = 'RRI';
-      const actionMap: Record<string, string> = {
-        assign: 'Assign',
-        update: 'Update',
-        view: 'View',
-        take: 'Take',
-      };
-      actionName = actionMap[action] || actionName;
-    } else if (module === 'event') {
-      moduleName = 'Event';
-      functionName = 'Events';
-      const actionMap: Record<string, string> = {
-        create: 'Create',
-        view: 'View',
-        edit: 'Edit',
-        delete: 'Delete',
-        list: 'List',
-        register: 'Register',
-      };
-      actionName = actionMap[action] || actionName;
-    } else if (module === 'case') {
-      moduleName = 'Case';
-      functionName = 'CaseManagement';
-      const actionMap: Record<string, string> = {
-        create: 'Create',
-        view: 'View',
-        edit: 'Edit',
-        delete: 'Delete',
-      };
-      actionName = actionMap[action] || actionName;
+    // Map module names (handle plural parent modules)
+    const moduleMap: Record<string, { module: string; function: string }> = {
+      course: { module: 'Courses', function: 'Course' },
+      courses: { module: 'Courses', function: 'Course' },
+      event: { module: 'Events', function: 'Event' },
+      events: { module: 'Events', function: 'Event' },
+      coaching: { module: 'Coaching', function: 'Coaching' },
+      organization: { module: 'Organization', function: 'Organization' },
+      resource: { module: 'Resources', function: 'Resource' },
+      resources: { module: 'Resources', function: 'Resource' },
+      question: { module: 'Question', function: 'QuestionLibrary' },
+      assessment: { module: 'Assessments', function: 'Assessment' },
+      assessments: { module: 'Assessments', function: 'Assessment' },
+      learner: { module: 'Learner', function: 'Information' },
+      report: { module: 'Reports', function: 'Report' },
+      reports: { module: 'Reports', function: 'Report' },
+      rri: { module: 'Assessments', function: 'RRI' },
+      dashboard: { module: 'Dashboard', function: 'Dashboard' },
+      case: { module: 'Cases', function: 'Case' },
+      cases: { module: 'Cases', function: 'Case' },
+    };
+
+    if (moduleMap[module]) {
+      moduleName = moduleMap[module].module;
+      functionName = moduleMap[module].function;
     }
+
+    const actionMap: Record<string, string> = {
+      create: 'Create',
+      view: 'View',
+      edit: 'Update',
+      update: 'Update',
+      delete: 'Delete',
+      list: 'List',
+      take: 'Take',
+      submit: 'Submit',
+      grade: 'Grade',
+      enroll: 'Enroll',
+      publish: 'Publish',
+      assign: 'Assign',
+      register: 'Register',
+    };
+    actionName = actionMap[action] || actionName;
 
     return { module: moduleName, function: functionName, action: actionName };
   }
 
-  // Handle 4-part permissions (e.g., "user.profile.view.others")
+  // Handle 4-part permissions (e.g., "users.profile.view.others", "users.profile.update.others")
   if (parts.length === 4) {
     const [module, functionPart, action, modifier] = parts;
-    const moduleName = module.charAt(0).toUpperCase() + module.slice(1);
-    const functionName =
-      functionPart.charAt(0).toUpperCase() + functionPart.slice(1);
+    
+    // Map module names
+    const moduleMap: Record<string, string> = {
+      user: 'Users',
+      users: 'Users',
+    };
+    const moduleName = moduleMap[module] || module.charAt(0).toUpperCase() + module.slice(1);
+    
+    // Map function names
+    const functionMap: Record<string, string> = {
+      account: 'Account',
+      profile: 'Profile',
+    };
+    const functionName = functionMap[functionPart] || functionPart.charAt(0).toUpperCase() + functionPart.slice(1);
 
-    // For "user.profile.view.others" -> User.Profile.View
+    // For "users.profile.view.others" -> Users.Profile.View
+    // For "users.profile.update.others" -> Users.Profile.Update
     if (
-      module === 'user' &&
+      (module === 'user' || module === 'users') &&
       functionPart === 'profile' &&
       modifier === 'others'
     ) {
-      return { module: 'User', function: 'Profile', action: 'View' };
+      const actionMap: Record<string, string> = {
+        view: 'View',
+        edit: 'Update',
+        update: 'Update',
+      };
+      return { 
+        module: 'Users', 
+        function: 'Profile', 
+        action: actionMap[action] || action.charAt(0).toUpperCase() + action.slice(1)
+      };
     }
 
-    // Default action mapping
+    // Default action mapping (edit -> update)
     const actionMap: Record<string, string> = {
       create: 'Create',
       view: 'View',
-      edit: 'Edit',
+      edit: 'Update',
+      update: 'Update',
       delete: 'Delete',
     };
     const actionName =
@@ -360,22 +360,12 @@ async function resetAndSeedDatabase() {
     Object.values(ASSESSMENT_PERMISSIONS).forEach((p) =>
       allPermissionNames.add(p),
     );
-    Object.values(LEARNER_PERMISSIONS).forEach((p) =>
-      allPermissionNames.add(p),
-    );
-    Object.values(COACHING_PERMISSIONS).forEach((p) =>
-      allPermissionNames.add(p),
-    );
     Object.values(ORGANIZATION_PERMISSIONS).forEach((p) =>
       allPermissionNames.add(p),
     );
     Object.values(RESOURCE_PERMISSIONS).forEach((p) =>
       allPermissionNames.add(p),
     );
-    Object.values(QUESTION_PERMISSIONS).forEach((p) =>
-      allPermissionNames.add(p),
-    );
-    Object.values(AI_PERMISSIONS).forEach((p) => allPermissionNames.add(p));
     Object.values(EXAM_PERMISSIONS).forEach((p) => allPermissionNames.add(p));
     Object.values(DASHBOARD_PERMISSIONS).forEach((p) =>
       allPermissionNames.add(p),
@@ -458,10 +448,6 @@ async function resetAndSeedDatabase() {
     const superadminPermissions = [
       // System permissions
       SYSTEM_PERMISSIONS.SUPERADMIN,
-      SYSTEM_PERMISSIONS.ORGANIZATIONS_ALL,
-      SYSTEM_PERMISSIONS.USERS_ALL,
-      SYSTEM_PERMISSIONS.ROLES_ALL,
-      SYSTEM_PERMISSIONS.SETTINGS_ALL,
       // User management (all admin permissions)
       USER_PERMISSIONS.ACCOUNT_CREATE,
       USER_PERMISSIONS.ACCOUNT_VIEW,
@@ -490,20 +476,6 @@ async function resetAndSeedDatabase() {
       COURSE_PERMISSIONS.CONTENT_VIEW,
       COURSE_PERMISSIONS.CONTENT_EDIT,
       COURSE_PERMISSIONS.CONTENT_DELETE,
-      COURSE_PERMISSIONS.RESOURCE_CREATE,
-      COURSE_PERMISSIONS.RESOURCE_VIEW,
-      COURSE_PERMISSIONS.RESOURCE_EDIT,
-      COURSE_PERMISSIONS.RESOURCE_DELETE,
-      COURSE_PERMISSIONS.ASSESSMENT_CREATE,
-      COURSE_PERMISSIONS.ASSESSMENT_VIEW,
-      COURSE_PERMISSIONS.ASSESSMENT_EDIT,
-      COURSE_PERMISSIONS.ASSESSMENT_DELETE,
-      // COURSE_PERMISSIONS.ASSESSMENT_TAKE, // Learner-specific
-      COURSE_PERMISSIONS.ASSESSMENT_GRADE,
-      COURSE_PERMISSIONS.GRADING_VIEW,
-      COURSE_PERMISSIONS.GRADING_EDIT,
-      COURSE_PERMISSIONS.PRICING_VIEW,
-      COURSE_PERMISSIONS.PRICING_EDIT,
       // Organization permissions (all)
       ORGANIZATION_PERMISSIONS.ORGANIZATION_VIEW,
       ORGANIZATION_PERMISSIONS.ORGANIZATION_CREATE,
@@ -517,35 +489,23 @@ async function resetAndSeedDatabase() {
       RESOURCE_PERMISSIONS.RESOURCE_EDIT,
       RESOURCE_PERMISSIONS.RESOURCE_DELETE,
       RESOURCE_PERMISSIONS.RESOURCE_LIST,
-      // Exams (all)
+      // Assessments (all)
       EXAM_PERMISSIONS.EXAM_CREATE,
       EXAM_PERMISSIONS.EXAM_VIEW,
-      EXAM_PERMISSIONS.EXAM_EDIT,
+      EXAM_PERMISSIONS.EXAM_UPDATE,
       EXAM_PERMISSIONS.EXAM_DELETE,
       EXAM_PERMISSIONS.EXAM_LIST,
       EXAM_PERMISSIONS.EXAM_GRADE,
       // EXAM_PERMISSIONS.EXAM_TAKE, // Learner-specific
-      EXAM_PERMISSIONS.EXAM_GRADE,
+      // Assignments (grading only)
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_LIST,
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_GRADE,
+      // ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT, // Learner-specific
       // Reports (all)
       REPORT_PERMISSIONS.REPORT_VIEW,
       REPORT_PERMISSIONS.REPORT_CREATE,
       REPORT_PERMISSIONS.REPORT_DELETE,
-      // Assessments (all)
-      ASSESSMENT_PERMISSIONS.QUIZ_CREATE,
-      ASSESSMENT_PERMISSIONS.QUIZ_VIEW,
-      ASSESSMENT_PERMISSIONS.QUIZ_EDIT,
-      ASSESSMENT_PERMISSIONS.QUIZ_DELETE,
-      // ASSESSMENT_PERMISSIONS.QUIZ_TAKE, // Learner-specific
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_CREATE,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_EDIT,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_DELETE,
-      // ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT, // Learner-specific
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_GRADE,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_CREATE,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_VIEW,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_EDIT,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_DELETE,
       // RRI (all permissions except take - create, view, list, assign, update)
       RRI_PERMISSIONS.RRI_ASSIGN,
       RRI_PERMISSIONS.RRI_UPDATE,
@@ -559,15 +519,6 @@ async function resetAndSeedDatabase() {
       EVENT_PERMISSIONS.EVENT_DELETE,
       EVENT_PERMISSIONS.EVENT_LIST,
       // EVENT_PERMISSIONS.EVENT_REGISTER, // Learner-specific
-      // Learner management (all)
-      LEARNER_PERMISSIONS.LEARNER_VIEW,
-      LEARNER_PERMISSIONS.LEARNER_PROGRESS_VIEW,
-      LEARNER_PERMISSIONS.LEARNER_PROGRESS_EDIT,
-      // Coaching (all)
-      COACHING_PERMISSIONS.COACHING_VIEW,
-      COACHING_PERMISSIONS.COACHING_CREATE,
-      COACHING_PERMISSIONS.COACHING_EDIT,
-      COACHING_PERMISSIONS.COACHING_DELETE,
       // Case Management (all)
       CASE_PERMISSIONS.CASE_VIEW,
       CASE_PERMISSIONS.CASE_CREATE,
@@ -579,7 +530,11 @@ async function resetAndSeedDatabase() {
       DASHBOARD_PERMISSIONS.DASHBOARD_SUPERADMIN_VIEW,
     ]
       .map((name) => permissionMap.get(name))
-      .filter((p): p is Permission => p !== undefined);
+      .filter((p): p is Permission => p !== undefined)
+      // Remove duplicates by permission ID
+      .filter((permission, index, self) => 
+        index === self.findIndex((p) => p.id === permission.id)
+      );
 
     superadminRole.permissions = superadminPermissions;
     await roleRepository.save(superadminRole);
@@ -602,20 +557,17 @@ async function resetAndSeedDatabase() {
     await roleRepository.save(adminRole);
 
     const adminPermissions = [
-      // User management
+      // User management - Account
       USER_PERMISSIONS.ACCOUNT_CREATE,
       USER_PERMISSIONS.ACCOUNT_VIEW,
       USER_PERMISSIONS.ACCOUNT_EDIT,
       USER_PERMISSIONS.ACCOUNT_DELETE,
       USER_PERMISSIONS.ACCOUNT_LIST,
-      USER_PERMISSIONS.PROFILE_VIEW,
-      USER_PERMISSIONS.PROFILE_EDIT,
-      USER_PERMISSIONS.PROFILE_VIEW_OTHERS,
-      USER_PERMISSIONS.PROFILE_EDIT_OTHERS,
-      // Role management
+      // User management - Roles
       USER_PERMISSIONS.ROLE_CREATE,
       USER_PERMISSIONS.ROLE_VIEW,
       USER_PERMISSIONS.ROLE_EDIT,
+      USER_PERMISSIONS.ROLE_DELETE,
       USER_PERMISSIONS.ROLE_LIST,
       // Course management
       COURSE_PERMISSIONS.COURSE_CREATE,
@@ -624,36 +576,28 @@ async function resetAndSeedDatabase() {
       COURSE_PERMISSIONS.COURSE_DELETE,
       COURSE_PERMISSIONS.COURSE_LIST,
       COURSE_PERMISSIONS.COURSE_PUBLISH,
+      // Content management
       COURSE_PERMISSIONS.CONTENT_CREATE,
       COURSE_PERMISSIONS.CONTENT_VIEW,
       COURSE_PERMISSIONS.CONTENT_EDIT,
       COURSE_PERMISSIONS.CONTENT_DELETE,
-      COURSE_PERMISSIONS.RESOURCE_CREATE,
-      COURSE_PERMISSIONS.RESOURCE_VIEW,
-      COURSE_PERMISSIONS.RESOURCE_EDIT,
-      COURSE_PERMISSIONS.RESOURCE_DELETE,
-      COURSE_PERMISSIONS.ASSESSMENT_CREATE,
-      COURSE_PERMISSIONS.ASSESSMENT_VIEW,
-      COURSE_PERMISSIONS.ASSESSMENT_EDIT,
-      COURSE_PERMISSIONS.ASSESSMENT_DELETE,
-      COURSE_PERMISSIONS.GRADING_VIEW,
-      COURSE_PERMISSIONS.GRADING_EDIT,
-      COURSE_PERMISSIONS.PRICING_VIEW,
-      COURSE_PERMISSIONS.PRICING_EDIT,
-      // Organization permissions removed - only superadmin can manage organizations
-      // Resources
+      // Resources (parent module)
       RESOURCE_PERMISSIONS.RESOURCE_CREATE,
       RESOURCE_PERMISSIONS.RESOURCE_VIEW,
       RESOURCE_PERMISSIONS.RESOURCE_EDIT,
       RESOURCE_PERMISSIONS.RESOURCE_DELETE,
       RESOURCE_PERMISSIONS.RESOURCE_LIST,
-      // Exams
+      // Assessments - Assessment (parent module)
       EXAM_PERMISSIONS.EXAM_CREATE,
       EXAM_PERMISSIONS.EXAM_VIEW,
-      EXAM_PERMISSIONS.EXAM_EDIT,
+      EXAM_PERMISSIONS.EXAM_UPDATE,
       EXAM_PERMISSIONS.EXAM_DELETE,
       EXAM_PERMISSIONS.EXAM_LIST,
       EXAM_PERMISSIONS.EXAM_GRADE,
+      // Assessments - Assignment (grading only)
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_LIST,
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_GRADE,
       // Reports
       REPORT_PERMISSIONS.REPORT_VIEW,
       REPORT_PERMISSIONS.REPORT_CREATE,
@@ -664,6 +608,7 @@ async function resetAndSeedDatabase() {
       EVENT_PERMISSIONS.EVENT_EDIT,
       EVENT_PERMISSIONS.EVENT_DELETE,
       EVENT_PERMISSIONS.EVENT_LIST,
+      EVENT_PERMISSIONS.EVENT_REGISTER,
       // Case Management (all)
       CASE_PERMISSIONS.CASE_VIEW,
       CASE_PERMISSIONS.CASE_CREATE,
@@ -675,7 +620,11 @@ async function resetAndSeedDatabase() {
       DASHBOARD_PERMISSIONS.DASHBOARD_ADMIN_VIEW,
     ]
       .map((name) => permissionMap.get(name))
-      .filter((p): p is Permission => p !== undefined);
+      .filter((p): p is Permission => p !== undefined)
+      // Remove duplicates by permission ID
+      .filter((permission, index, self) => 
+        index === self.findIndex((p) => p.id === permission.id)
+      );
 
     adminRole.permissions = adminPermissions;
     await roleRepository.save(adminRole);
@@ -701,58 +650,45 @@ async function resetAndSeedDatabase() {
     await roleRepository.save(instructorRole);
 
     const instructorPermissions = [
+      // Profile (own only)
+      USER_PERMISSIONS.PROFILE_VIEW,
+      USER_PERMISSIONS.PROFILE_EDIT,
       // Course management
       COURSE_PERMISSIONS.COURSE_CREATE,
       COURSE_PERMISSIONS.COURSE_VIEW,
       COURSE_PERMISSIONS.COURSE_EDIT,
+      COURSE_PERMISSIONS.COURSE_DELETE,
       COURSE_PERMISSIONS.COURSE_LIST,
+      COURSE_PERMISSIONS.COURSE_PUBLISH,
       // Content management
       COURSE_PERMISSIONS.CONTENT_CREATE,
       COURSE_PERMISSIONS.CONTENT_VIEW,
       COURSE_PERMISSIONS.CONTENT_EDIT,
       COURSE_PERMISSIONS.CONTENT_DELETE,
-      // Assessment management
-      COURSE_PERMISSIONS.ASSESSMENT_CREATE,
-      COURSE_PERMISSIONS.ASSESSMENT_VIEW,
-      COURSE_PERMISSIONS.ASSESSMENT_EDIT,
-      COURSE_PERMISSIONS.ASSESSMENT_DELETE,
-      COURSE_PERMISSIONS.ASSESSMENT_GRADE,
-      // Resources
-      COURSE_PERMISSIONS.RESOURCE_CREATE,
-      COURSE_PERMISSIONS.RESOURCE_VIEW,
-      COURSE_PERMISSIONS.RESOURCE_EDIT,
-      COURSE_PERMISSIONS.RESOURCE_DELETE,
-      // Grading
-      COURSE_PERMISSIONS.GRADING_VIEW,
-      COURSE_PERMISSIONS.GRADING_EDIT,
-      // Assessments
-      ASSESSMENT_PERMISSIONS.QUIZ_CREATE,
-      ASSESSMENT_PERMISSIONS.QUIZ_VIEW,
-      ASSESSMENT_PERMISSIONS.QUIZ_EDIT,
-      ASSESSMENT_PERMISSIONS.QUIZ_DELETE,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_CREATE,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_EDIT,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_DELETE,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_GRADE,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_CREATE,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_VIEW,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_EDIT,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_DELETE,
-      // Exams
+      // Resources (parent module)
+      RESOURCE_PERMISSIONS.RESOURCE_CREATE,
+      RESOURCE_PERMISSIONS.RESOURCE_VIEW,
+      RESOURCE_PERMISSIONS.RESOURCE_EDIT,
+      RESOURCE_PERMISSIONS.RESOURCE_DELETE,
+      RESOURCE_PERMISSIONS.RESOURCE_LIST,
+      // Assessments - Assessment (parent module)
       EXAM_PERMISSIONS.EXAM_CREATE,
       EXAM_PERMISSIONS.EXAM_VIEW,
-      EXAM_PERMISSIONS.EXAM_EDIT,
+      EXAM_PERMISSIONS.EXAM_UPDATE,
+      EXAM_PERMISSIONS.EXAM_DELETE,
       EXAM_PERMISSIONS.EXAM_LIST,
       EXAM_PERMISSIONS.EXAM_GRADE,
-      // Profile
-      USER_PERMISSIONS.PROFILE_VIEW,
-      USER_PERMISSIONS.PROFILE_EDIT,
+      // Assessments - Assignment (grading only)
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_LIST,
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_GRADE,
       // Events (view, list, create, edit for instructors - also used for Sessions)
       EVENT_PERMISSIONS.EVENT_CREATE,
       EVENT_PERMISSIONS.EVENT_VIEW,
       EVENT_PERMISSIONS.EVENT_EDIT,
+      EVENT_PERMISSIONS.EVENT_DELETE,
       EVENT_PERMISSIONS.EVENT_LIST,
+      EVENT_PERMISSIONS.EVENT_REGISTER,
       // Case Management (all)
       CASE_PERMISSIONS.CASE_VIEW,
       CASE_PERMISSIONS.CASE_CREATE,
@@ -764,7 +700,11 @@ async function resetAndSeedDatabase() {
       DASHBOARD_PERMISSIONS.DASHBOARD_INSTRUCTOR_VIEW,
     ]
       .map((name) => permissionMap.get(name))
-      .filter((p): p is Permission => p !== undefined);
+      .filter((p): p is Permission => p !== undefined)
+      // Remove duplicates by permission ID
+      .filter((permission, index, self) => 
+        index === self.findIndex((p) => p.id === permission.id)
+      );
 
     instructorRole.permissions = instructorPermissions;
     await roleRepository.save(instructorRole);
@@ -790,36 +730,23 @@ async function resetAndSeedDatabase() {
     await roleRepository.save(coachRole);
 
     const coachPermissions = [
-      // Learner management
-      LEARNER_PERMISSIONS.LEARNER_VIEW,
-      LEARNER_PERMISSIONS.LEARNER_PROGRESS_VIEW,
-      LEARNER_PERMISSIONS.LEARNER_PROGRESS_EDIT,
+      // Profile (own only)
+      USER_PERMISSIONS.PROFILE_VIEW,
+      USER_PERMISSIONS.PROFILE_EDIT,
       // Course view (read-only)
       COURSE_PERMISSIONS.COURSE_VIEW,
       COURSE_PERMISSIONS.COURSE_LIST,
       COURSE_PERMISSIONS.CONTENT_VIEW,
-      // Assessment viewing and grading
-      COURSE_PERMISSIONS.ASSESSMENT_VIEW,
-      COURSE_PERMISSIONS.ASSESSMENT_GRADE,
-      COURSE_PERMISSIONS.GRADING_VIEW,
-      COURSE_PERMISSIONS.GRADING_EDIT,
-      // Coaching
-      COACHING_PERMISSIONS.COACHING_VIEW,
-      COACHING_PERMISSIONS.COACHING_CREATE,
-      COACHING_PERMISSIONS.COACHING_EDIT,
-      COACHING_PERMISSIONS.COACHING_DELETE,
-      // Assessments
-      ASSESSMENT_PERMISSIONS.QUIZ_VIEW,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_GRADE,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_VIEW,
-      // Exams
+      // Resources (view only)
+      RESOURCE_PERMISSIONS.RESOURCE_VIEW,
+      RESOURCE_PERMISSIONS.RESOURCE_LIST,
+      // Assessments - Assessment (view and grade)
       EXAM_PERMISSIONS.EXAM_VIEW,
       EXAM_PERMISSIONS.EXAM_LIST,
       EXAM_PERMISSIONS.EXAM_GRADE,
-      // Profile
-      USER_PERMISSIONS.PROFILE_VIEW,
-      USER_PERMISSIONS.PROFILE_EDIT,
+      // Assessments - Assignment (view and grade)
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_GRADE,
       // Events (create, view, edit, list for coaches - also used for Sessions)
       EVENT_PERMISSIONS.EVENT_CREATE,
       EVENT_PERMISSIONS.EVENT_VIEW,
@@ -836,7 +763,11 @@ async function resetAndSeedDatabase() {
       DASHBOARD_PERMISSIONS.DASHBOARD_COACH_VIEW,
     ]
       .map((name) => permissionMap.get(name))
-      .filter((p): p is Permission => p !== undefined);
+      .filter((p): p is Permission => p !== undefined)
+      // Remove duplicates by permission ID
+      .filter((permission, index, self) => 
+        index === self.findIndex((p) => p.id === permission.id)
+      );
 
     coachRole.permissions = coachPermissions;
     await roleRepository.save(coachRole);
@@ -861,35 +792,28 @@ async function resetAndSeedDatabase() {
     await roleRepository.save(learnerRole);
 
     const learnerPermissions = [
+      // Profile (own only)
+      USER_PERMISSIONS.PROFILE_VIEW,
+      USER_PERMISSIONS.PROFILE_EDIT,
       // Course access
       COURSE_PERMISSIONS.COURSE_VIEW,
       COURSE_PERMISSIONS.COURSE_ENROLL,
       COURSE_PERMISSIONS.COURSE_LIST,
       // Content access
       COURSE_PERMISSIONS.CONTENT_VIEW,
-      // Assessment access
-      COURSE_PERMISSIONS.ASSESSMENT_VIEW,
-      COURSE_PERMISSIONS.ASSESSMENT_TAKE,
-      // Resources
-      COURSE_PERMISSIONS.RESOURCE_VIEW,
+      // Resources (parent module - view only)
       RESOURCE_PERMISSIONS.RESOURCE_VIEW,
       RESOURCE_PERMISSIONS.RESOURCE_LIST,
-      // Assessments
-      ASSESSMENT_PERMISSIONS.QUIZ_VIEW,
-      ASSESSMENT_PERMISSIONS.QUIZ_TAKE,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT,
-      ASSESSMENT_PERMISSIONS.PRACTICUM_VIEW,
-      // Exams
+      // Assessments - Assessment (parent module)
       EXAM_PERMISSIONS.EXAM_VIEW,
       EXAM_PERMISSIONS.EXAM_LIST,
       EXAM_PERMISSIONS.EXAM_TAKE,
-      // Profile (own profile only)
-      USER_PERMISSIONS.PROFILE_VIEW,
-      USER_PERMISSIONS.PROFILE_EDIT,
-      // RRI (take only - learners can take RRI assessments)
+      // Assessments - Assignment
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
+      ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT,
+      // RRI (Take and List)
       RRI_PERMISSIONS.RRI_TAKE,
-      RRI_PERMISSIONS.RRI_VIEW,
+      RRI_PERMISSIONS.RRI_LIST,
       // Events (view, list, and register for learners - also used for Sessions)
       EVENT_PERMISSIONS.EVENT_VIEW,
       EVENT_PERMISSIONS.EVENT_LIST,
@@ -898,7 +822,11 @@ async function resetAndSeedDatabase() {
       DASHBOARD_PERMISSIONS.DASHBOARD_LEARNER_VIEW,
     ]
       .map((name) => permissionMap.get(name))
-      .filter((p): p is Permission => p !== undefined);
+      .filter((p): p is Permission => p !== undefined)
+      // Remove duplicates by permission ID
+      .filter((permission, index, self) => 
+        index === self.findIndex((p) => p.id === permission.id)
+      );
 
     learnerRole.permissions = learnerPermissions;
     await roleRepository.save(learnerRole);

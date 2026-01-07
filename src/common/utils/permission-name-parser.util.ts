@@ -8,10 +8,10 @@ import { SYSTEM_PERMISSIONS } from '../constants/permissions.constants';
 /**
  * Parse permission name to extract module, function, and action
  * Examples:
- * - "user.account.create" -> { module: "User", function: "Account", action: "Create" }
- * - "course.content.view" -> { module: "Course", function: "Content", action: "View" }
+ * - "users.account.create" -> { module: "Users", function: "Account", action: "Create" }
+ * - "courses.content.view" -> { module: "Courses", function: "Content", action: "View" }
  * - "dashboard.admin.view" -> { module: "Dashboard", function: "Admin", action: "View" }
- * - "rri.take" -> { module: "RRI", function: "RRI", action: "Take" }
+ * - "assessments.rri.take" -> { module: "Assessments", function: "RRI", action: "Take" }
  */
 export function parsePermissionName(permissionName: string): {
   module: string;
@@ -54,26 +54,32 @@ export function parsePermissionName(permissionName: string): {
       };
     }
 
-    // Special handling for organization.settings.* permissions (e.g., "organization.settings.view" -> Organization.Settings.View)
-    if (module === 'organization' && functionPart === 'settings') {
-      const actionMap: Record<string, string> = {
-        create: 'Create',
-        view: 'View',
-        edit: 'Edit',
-        delete: 'Delete',
-      };
-      return {
-        module: 'Organization',
-        function: 'Settings',
-        action:
-          actionMap[action] || action.charAt(0).toUpperCase() + action.slice(1),
-      };
-    }
+    // Map module names (handle plural parent modules)
+    const moduleMap: Record<string, string> = {
+      user: 'Users',
+      users: 'Users',
+      course: 'Courses',
+      courses: 'Courses',
+      assessment: 'Assessments',
+      assessments: 'Assessments',
+      case: 'Cases',
+      cases: 'Cases',
+      event: 'Events',
+      events: 'Events',
+      resource: 'Resources',
+      resources: 'Resources',
+      report: 'Reports',
+      reports: 'Reports',
+      dashboard: 'Dashboard',
+      organization: 'Organization',
+      learner: 'Learner',
+      coaching: 'Coaching',
+      question: 'Question',
+      ai: 'AI',
+    };
+    const moduleName = moduleMap[module] || module.charAt(0).toUpperCase() + module.slice(1);
 
-    // Map module names
-    const moduleName = module.charAt(0).toUpperCase() + module.slice(1);
-
-    // Map function names (pluralize where needed)
+    // Map function names (singular sub-modules)
     let functionName =
       functionPart.charAt(0).toUpperCase() + functionPart.slice(1);
     const functionMap: Record<string, string> = {
@@ -81,41 +87,33 @@ export function parsePermissionName(permissionName: string): {
       role: 'Roles',
       roles: 'Roles',
       profile: 'Profile',
-      courses: 'Courses',
-      course: 'Courses',
+      course: 'Course',
       content: 'Content',
-      resource: 'Resources',
-      resources: 'Resources',
+      resource: 'Resource',
       assessment: 'Assessment',
-      grading: 'Grading',
-      pricing: 'Pricing',
-      quiz: 'Quizzes',
-      quizzes: 'Quizzes',
-      assignment: 'Assignments',
-      assignments: 'Assignments',
-      practicum: 'Practicum',
-      exam: 'Exams',
-      exams: 'Exams',
-      question: 'QuestionLibrary',
-      learner: 'Information',
-      progress: 'Progress',
-      coaching: 'Coaching',
+      assignment: 'Assignment',
+      rri: 'RRI',
+      case: 'Case',
+      learners: 'Learners',
+      coaches: 'Coaches',
+      event: 'Event',
+      report: 'Report',
+      dashboard: 'Dashboard',
       organization: 'Organization',
       settings: 'Settings',
-      ai: 'AI',
-      dashboard: 'Dashboard',
       admin: 'Admin',
       instructor: 'Instructor',
       coach: 'Coach',
     };
     functionName = functionMap[functionPart] || functionName;
 
-    // Map action names
+    // Map action names (edit -> update for consistency)
     let actionName = action.charAt(0).toUpperCase() + action.slice(1);
     const actionMap: Record<string, string> = {
       create: 'Create',
       view: 'View',
-      edit: 'Edit',
+      edit: 'Update',
+      update: 'Update',
       delete: 'Delete',
       list: 'List',
       take: 'Take',
@@ -124,62 +122,68 @@ export function parsePermissionName(permissionName: string): {
       enroll: 'Enroll',
       publish: 'Publish',
       generate: 'Generate',
+      register: 'Register',
+      assign: 'Assign',
     };
     actionName = actionMap[action] || actionName;
 
     return { module: moduleName, function: functionName, action: actionName };
   }
 
-  // Handle 2-part permissions (e.g., "course.create", "rri.take")
+  // Handle 2-part permissions (e.g., legacy "course.create", "rri.take" - should be rare with new structure)
   if (parts.length === 2) {
     const [module, action] = parts;
     let moduleName = module.charAt(0).toUpperCase() + module.slice(1);
     let functionName = 'Information';
     let actionName = action.charAt(0).toUpperCase() + action.slice(1);
 
-    // Special handling for course.* permissions (e.g., "course.create" -> Course.Courses.Create)
-    if (module === 'course') {
-      moduleName = 'Course';
-      functionName = 'Courses';
+    // Map module names (handle plural parent modules)
+    const moduleMap: Record<string, string> = {
+      user: 'Users',
+      users: 'Users',
+      course: 'Courses',
+      courses: 'Courses',
+      assessment: 'Assessments',
+      assessments: 'Assessments',
+      case: 'Cases',
+      cases: 'Cases',
+      event: 'Events',
+      events: 'Events',
+      resource: 'Resources',
+      resources: 'Resources',
+      report: 'Reports',
+      reports: 'Reports',
+      dashboard: 'Dashboard',
+      organization: 'Organizations',
+      organizations: 'Organizations',
+    };
+    moduleName = moduleMap[module] || moduleName;
+
+    // Special handling for legacy 2-part permissions
+    if (module === 'course' || module === 'courses') {
+      functionName = 'Course';
       const actionMap: Record<string, string> = {
         create: 'Create',
         view: 'View',
-        edit: 'Edit',
+        edit: 'Update',
+        update: 'Update',
         delete: 'Delete',
         list: 'List',
         enroll: 'Enroll',
         publish: 'Publish',
       };
       actionName = actionMap[action] || actionName;
-    } else if (module === 'learner') {
-      moduleName = 'Learner';
-      if (action === 'view') {
-        functionName = 'Information';
-      } else if (action === 'progress') {
-        functionName = 'Progress';
-      }
-    } else if (module === 'coaching') {
-      moduleName = 'Coaching';
-      functionName = 'Coaching';
-    } else if (module === 'organization') {
-      moduleName = 'Organization';
+    } else if (module === 'organization' || module === 'organizations') {
       functionName = 'Organization';
-    } else if (module === 'resource') {
-      moduleName = 'Resource';
-      functionName = 'Resources';
-    } else if (module === 'question') {
-      moduleName = 'Question';
-      functionName = 'QuestionLibrary';
-    } else if (module === 'ai') {
-      moduleName = 'AI';
-      functionName = 'AI';
-    } else if (module === 'assessment') {
-      moduleName = 'Assessment';
-      functionName = 'Assessments';
+    } else if (module === 'resource' || module === 'resources') {
+      functionName = 'Resource';
+    } else if (module === 'assessment' || module === 'assessments') {
+      functionName = 'Assessment';
       const actionMap: Record<string, string> = {
         create: 'Create',
         view: 'View',
-        edit: 'Edit',
+        edit: 'Update',
+        update: 'Update',
         delete: 'Delete',
         list: 'List',
         take: 'Take',
@@ -187,7 +191,6 @@ export function parsePermissionName(permissionName: string): {
       };
       actionName = actionMap[action] || actionName;
     } else if (module === 'dashboard') {
-      moduleName = 'Dashboard';
       const dashboardMap: Record<string, string> = {
         superadmin: 'Superadmin',
         admin: 'Admin',
@@ -197,9 +200,8 @@ export function parsePermissionName(permissionName: string): {
       };
       functionName = dashboardMap[action] || 'Dashboard';
       actionName = 'View';
-    } else if (module === 'report') {
-      moduleName = 'Report';
-      functionName = 'Reports';
+    } else if (module === 'report' || module === 'reports') {
+      functionName = 'Report';
       const actionMap: Record<string, string> = {
         view: 'View',
         create: 'Create',
@@ -207,7 +209,8 @@ export function parsePermissionName(permissionName: string): {
       };
       actionName = actionMap[action] || actionName;
     } else if (module === 'rri') {
-      moduleName = 'RRI';
+      // RRI is now under assessments, but handle legacy format
+      moduleName = 'Assessments';
       functionName = 'RRI';
       const actionMap: Record<string, string> = {
         assign: 'Assign',
@@ -217,13 +220,13 @@ export function parsePermissionName(permissionName: string): {
         list: 'List',
       };
       actionName = actionMap[action] || actionName;
-    } else if (module === 'event') {
-      moduleName = 'Event';
-      functionName = 'Events';
+    } else if (module === 'event' || module === 'events') {
+      functionName = 'Event';
       const actionMap: Record<string, string> = {
         create: 'Create',
         view: 'View',
-        edit: 'Edit',
+        edit: 'Update',
+        update: 'Update',
         delete: 'Delete',
         list: 'List',
         register: 'Register',
@@ -234,27 +237,94 @@ export function parsePermissionName(permissionName: string): {
     return { module: moduleName, function: functionName, action: actionName };
   }
 
-  // Handle 4-part permissions (e.g., "user.profile.view.others")
+  // Handle 4-part permissions (e.g., "users.profile.view.others", "users.profile.update.others")
   if (parts.length === 4) {
     const [module, functionPart, action, modifier] = parts;
-    const moduleName = module.charAt(0).toUpperCase() + module.slice(1);
-    const functionName =
-      functionPart.charAt(0).toUpperCase() + functionPart.slice(1);
+    
+    // Map module names (handle plural parent modules)
+    const moduleMap: Record<string, string> = {
+      user: 'Users',
+      users: 'Users',
+      course: 'Courses',
+      courses: 'Courses',
+      assessment: 'Assessments',
+      assessments: 'Assessments',
+      case: 'Cases',
+      cases: 'Cases',
+      event: 'Events',
+      events: 'Events',
+      resource: 'Resources',
+      resources: 'Resources',
+      report: 'Reports',
+      reports: 'Reports',
+      organization: 'Organizations',
+      organizations: 'Organizations',
+    };
+    const moduleName = moduleMap[module] || module.charAt(0).toUpperCase() + module.slice(1);
+    
+    // Map function names
+    const functionMap: Record<string, string> = {
+      account: 'Account',
+      role: 'Roles',
+      roles: 'Roles',
+      profile: 'Profile',
+      course: 'Course',
+      content: 'Content',
+      resource: 'Resource',
+      assessment: 'Assessment',
+      assignment: 'Assignment',
+      case: 'Case',
+      event: 'Event',
+      report: 'Report',
+    };
+    const functionName = functionMap[functionPart] || functionPart.charAt(0).toUpperCase() + functionPart.slice(1);
 
-    // For "user.profile.view.others" -> User.Profile.View
+    // For "users.profile.view.others" -> Users.Profile.View
+    // For "users.profile.update.others" -> Users.Profile.Update
     if (
-      module === 'user' &&
+      (module === 'user' || module === 'users') &&
       functionPart === 'profile' &&
       modifier === 'others'
     ) {
-      return { module: 'User', function: 'Profile', action: 'View' };
+      const actionMap: Record<string, string> = {
+        view: 'View',
+        edit: 'Update',
+        update: 'Update',
+      };
+      return { 
+        module: 'Users', 
+        function: 'Profile', 
+        action: actionMap[action] || action.charAt(0).toUpperCase() + action.slice(1)
+      };
     }
 
-    // Default action mapping
+    // For "organizations.organization.settings.view" -> Organizations.Settings.View
+    // For "organizations.organization.settings.update" -> Organizations.Settings.Update
+    if (
+      (module === 'organization' || module === 'organizations') &&
+      functionPart === 'organization' &&
+      action === 'settings'
+    ) {
+      const actionMap: Record<string, string> = {
+        view: 'View',
+        edit: 'Update',
+        update: 'Update',
+        create: 'Create',
+        delete: 'Delete',
+      };
+      return {
+        module: 'Organizations',
+        function: 'Settings',
+        action: actionMap[modifier] || modifier.charAt(0).toUpperCase() + modifier.slice(1),
+      };
+    }
+
+    // Default action mapping (edit -> update)
     const actionMap: Record<string, string> = {
       create: 'Create',
       view: 'View',
-      edit: 'Edit',
+      edit: 'Update',
+      update: 'Update',
       delete: 'Delete',
     };
     const actionName =
