@@ -71,10 +71,10 @@ export class CreateUserDto {
   auth0UserId?: string;
 
   @ApiProperty({
-    example: [1, 2],
-    description: 'Role IDs to assign to the user',
+    example: ['45de93d3-3250-4891-813c-74047582b610', '1822875d-042d-43cd-a6c0-f8e2505dae46'],
+    description: 'Array of role IDs to assign to the user (multiple roles supported)',
     required: false,
-    type: [Number],
+    type: [String],
   })
   @IsOptional()
   @IsArray()

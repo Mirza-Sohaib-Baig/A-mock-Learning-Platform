@@ -198,8 +198,8 @@ export class UpdateUserDto {
   lastActive?: Date;
 
   @ApiProperty({
-    example: ['45de93d3-3250-4891-813c-74047582b610'],
-    description: 'Role IDs to assign to the user',
+    example: ['45de93d3-3250-4891-813c-74047582b610', '1822875d-042d-43cd-a6c0-f8e2505dae46'],
+    description: 'Array of role IDs to assign to the user (multiple roles supported). If provided, will replace all existing roles.',
     required: false,
     type: [String],
   })
@@ -210,7 +210,7 @@ export class UpdateUserDto {
 
   @ApiProperty({
     example: '45de93d3-3250-4891-813c-74047582b610',
-    description: 'Single role ID to assign to the user',
+    description: 'Single role ID to assign to the user (for backward compatibility). If both roleId and roleIds are provided, roleIds takes precedence.',
     required: false,
   })
   @IsOptional()

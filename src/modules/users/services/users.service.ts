@@ -127,15 +127,32 @@ export class UsersService {
         );
       }
 
-      // Find the role
-      const role = await this.roleRepo.findOne({
-        where: { id: createUserAdminDto.roleId },
-      });
-      if (!role) {
-        throw new NotFoundException(
-          `Role with ID ${createUserAdminDto.roleId} not found`,
+      // Handle multiple roles: support both roleIds (array) and roleId (single, for backward compatibility)
+      let roleIds: string[] = [];
+      if (createUserAdminDto.roleIds && createUserAdminDto.roleIds.length > 0) {
+        // New format: multiple roles
+        roleIds = createUserAdminDto.roleIds;
+      } else if (createUserAdminDto.roleId) {
+        // Old format: single role (backward compatibility)
+        roleIds = [createUserAdminDto.roleId];
+      } else {
+        throw new BadRequestException(
+          'Either roleId or roleIds must be provided',
         );
       }
+
+      // Fetch all roles
+      const roles = await this.roleRepo.findBy({ id: In(roleIds) });
+      if (roles.length !== roleIds.length) {
+        const foundIds = roles.map((r) => r.id);
+        const missingIds = roleIds.filter((id) => !foundIds.includes(id));
+        throw new NotFoundException(
+          `Role(s) with ID(s) ${missingIds.join(', ')} not found`,
+        );
+      }
+
+      // For backward compatibility, use first role for organization relationship logic
+      const role = roles[0];
 
       let savedUser: User;
       let password: string = '';
@@ -184,8 +201,8 @@ export class UsersService {
           savedUser.subscriptionProductNames = [createUserAdminDto.assignedTier];
         }
         
-        // Update role
-        savedUser.roles = [role];
+        // Update roles (multiple roles support)
+        savedUser.roles = roles;
         
         savedUser = await this.userRepository.save(savedUser);
         this.logger.log(
@@ -234,7 +251,7 @@ export class UsersService {
             ? new Date(createUserAdminDto.joinDate)
             : new Date(),
           subscriptionProductNames: [createUserAdminDto.assignedTier],
-          roles: [role],
+          roles: roles, // Multiple roles support
         };
 
         const user = this.userRepository.create(userData);
@@ -265,17 +282,28 @@ export class UsersService {
           },
         });
 
-        // Determine isAdmin based on role name (if role contains "admin")
-        const roleNameLower = role.name.toLowerCase();
-        const isAdmin =
-          roleNameLower.includes('admin') ||
-          roleNameLower === 'organization_admin';
+        // Determine isAdmin based on role names (if any role contains "admin")
+        // Check all roles to see if any is admin
+        const hasAdminRole = roles.some((r) => {
+          const roleNameLower = r.name.toLowerCase();
+          return (
+            roleNameLower.includes('admin') ||
+            roleNameLower === 'organization_admin'
+          );
+        });
+        const isAdmin = hasAdminRole;
+
+        // Use first role name for backward compatibility with userOrganizations.role field
+        // Or use comma-separated role names if multiple roles
+        const roleNameForOrg = roles.length > 1 
+          ? roles.map(r => r.name).join(', ')
+          : role.name;
 
         if (existingUserOrg) {
           // Update existing relationship to active
           existingUserOrg.status = 'active';
           existingUserOrg.isAdmin = isAdmin;
-          existingUserOrg.role = role.name;
+          existingUserOrg.role = roleNameForOrg;
           await this.userOrganizationRepository.save(existingUserOrg);
           this.logger.log(
             `✅ Reactivated user ${savedUser.email} to organization ${organization.name} (isAdmin: ${isAdmin})`,
@@ -286,7 +314,7 @@ export class UsersService {
             userId: savedUser.userId,
             organizationId: createUserAdminDto.organizationId,
             isAdmin,
-            role: role.name,
+            role: roleNameForOrg,
             status: 'active',
           });
 
@@ -318,11 +346,27 @@ export class UsersService {
             },
           });
 
+          // Determine isAdmin based on role names (if any role contains "admin")
+          const hasAdminRole = roles.some((r) => {
+            const roleNameLower = r.name.toLowerCase();
+            return (
+              roleNameLower.includes('admin') ||
+              roleNameLower === 'organization_admin'
+            );
+          });
+          const isAdminForOrg = hasAdminRole;
+
+          // Use first role name for backward compatibility with userOrganizations.role field
+          // Or use comma-separated role names if multiple roles
+          const roleNameForOrg = roles.length > 1 
+            ? roles.map(r => r.name).join(', ')
+            : role.name;
+
           if (existingUserOrg) {
             // Reactivate existing relationship
             existingUserOrg.status = 'active';
-            existingUserOrg.isAdmin = false;
-            existingUserOrg.role = role.name;
+            existingUserOrg.isAdmin = isAdminForOrg;
+            existingUserOrg.role = roleNameForOrg;
             await this.userOrganizationRepository.save(existingUserOrg);
             this.logger.log(
               `✅ Reactivated user ${savedUser.email} to organization ${organizationId}`,
@@ -332,8 +376,8 @@ export class UsersService {
             const userOrg = this.userOrganizationRepository.create({
               userId: savedUser.userId,
               organizationId,
-              isAdmin: false,
-              role: role.name,
+              isAdmin: isAdminForOrg,
+              role: roleNameForOrg,
               status: 'active',
             });
             await this.userOrganizationRepository.save(userOrg);
@@ -385,10 +429,10 @@ export class UsersService {
         );
       }
 
-      // Load user with userOrganizations for response
+      // Load user with userOrganizations and roles for response
       const userWithOrganizations = await this.userRepository.findOne({
         where: { userId: savedUser.userId },
-        relations: ['userOrganizations', 'userOrganizations.organization'],
+        relations: ['userOrganizations', 'userOrganizations.organization', 'roles'],
       });
 
       return {

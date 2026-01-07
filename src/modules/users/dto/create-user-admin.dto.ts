@@ -7,6 +7,7 @@ import {
   IsUUID,
   IsArray,
   IsIn,
+  ValidateIf,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
@@ -57,11 +58,23 @@ export class CreateUserAdminDto {
 
   @ApiProperty({
     example: '550e8400-e29b-41d4-a716-446655440000',
-    description: 'Role ID to assign to the user',
+    description: 'Single role ID to assign to the user (for backward compatibility). Either roleId or roleIds must be provided. If both are provided, roleIds takes precedence.',
+    required: false,
   })
-  @IsNotEmpty()
+  @IsOptional()
   @IsUUID()
-  roleId: string;
+  roleId?: string;
+
+  @ApiProperty({
+    example: ['550e8400-e29b-41d4-a716-446655440000', '1822875d-042d-43cd-a6c0-f8e2505dae46'],
+    description: 'Array of role IDs to assign to the user (multiple roles supported). Either roleId or roleIds must be provided. If both are provided, roleIds takes precedence.',
+    required: false,
+    type: [String],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  roleIds?: string[];
 
   @ApiProperty({
     example: 'premium',

@@ -56,11 +56,18 @@ export class RoleResponseDto {
   updatedAt: Date;
 
   @ApiProperty({
-    description: 'ID of the base role this role extends',
+    description: 'ID of the base role this role extends (single base role - for backward compatibility)',
     example: 'uuid',
     required: false,
   })
   baseRoleId?: string | null;
+
+  @ApiProperty({
+    description: 'Array of base role IDs this role extends (multiple base roles)',
+    example: ['uuid1', 'uuid2', 'uuid3'],
+    required: false,
+  })
+  baseRoleIds?: string[];
 
   @ApiProperty({
     description: 'Organization ID (null for global roles)',
