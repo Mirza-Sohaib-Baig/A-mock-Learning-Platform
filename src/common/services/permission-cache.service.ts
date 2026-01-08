@@ -102,10 +102,15 @@ export class PermissionCacheService {
   private async fetchUserPermissionsFromDB(
     userId: string,
   ): Promise<Set<string>> {
-    const user = await this.userRepository.findOne({
-      where: { userId },
-      relations: ['roles', 'roles.permissions', 'permissions'],
-    });
+    // Use query builder to ensure we get fresh data and bypass any entity caching
+    // This is critical when roles are updated - we need the latest role/permission data
+    const user = await this.userRepository
+      .createQueryBuilder('user')
+      .leftJoinAndSelect('user.roles', 'roles')
+      .leftJoinAndSelect('roles.permissions', 'rolePermissions')
+      .leftJoinAndSelect('user.permissions', 'userPermissions')
+      .where('user.userId = :userId', { userId })
+      .getOne();
 
     if (!user) {
       this.logger.warn(`User ${userId} not found`);

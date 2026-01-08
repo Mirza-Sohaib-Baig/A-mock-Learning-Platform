@@ -32,6 +32,7 @@ import { UserOrganization } from '../../organizations/entities/user-organization
 import { Organization } from '../../organizations/entities/organization.entity';
 import { EmploymentHistory } from '../entities/employment-history.entity';
 import { IsNull } from 'typeorm';
+import { PermissionCacheService } from '../../../common/services/permission-cache.service';
 
 @Injectable()
 export class UsersService {
@@ -54,6 +55,7 @@ export class UsersService {
     private readonly employmentHistoryRepository: Repository<EmploymentHistory>,
     private readonly emailService: EmailService,
     private readonly userUtilsService: UserUtilsService,
+    private readonly permissionCacheService: PermissionCacheService,
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
@@ -1120,6 +1122,21 @@ export class UsersService {
       this.logger.log(`User updated successfully:`, {
         userId: savedUser.userId,
       });
+
+      // If roles were updated, invalidate permission cache to ensure fresh permissions
+      if (roleId || roleIds?.length) {
+        // Reload user from database to ensure TypeORM has fresh entity data
+        await this.userRepository.findOne({
+          where: { userId: savedUser.userId },
+          relations: ['roles', 'roles.permissions'],
+        });
+        
+        // Invalidate permission cache so next permission check gets fresh data
+        this.permissionCacheService.invalidateUserPermissions(savedUser.userId);
+        this.logger.log(
+          `Invalidated permission cache for user ${savedUser.userId} after role update`,
+        );
+      }
 
       // Handle organization assignment AFTER saving the user
       if (organizationId) {

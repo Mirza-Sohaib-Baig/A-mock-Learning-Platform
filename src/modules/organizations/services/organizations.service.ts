@@ -18,6 +18,7 @@ import {
   OrganizationAdminResponseDto,
   OrganizationAdminsListResponseDto,
 } from '../dto/organization-admin-response.dto';
+import { PermissionCacheService } from '../../../common/services/permission-cache.service';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
@@ -31,6 +32,7 @@ export class OrganizationsService {
     private userRepository: Repository<User>,
     @InjectRepository(Role)
     private roleRepository: Repository<Role>,
+    private permissionCacheService: PermissionCacheService,
   ) {}
 
   async create(
@@ -384,6 +386,22 @@ export class OrganizationsService {
         await this.userRepository.save(userWithRoles);
         console.log(
           `✅ Updated user role to ${updateData.role} for ${userId}`,
+        );
+
+        // Reload user from database to ensure TypeORM has fresh entity data
+        // This is critical because TypeORM may cache the entity, and we need
+        // the permission cache service to see the updated roles
+        await this.userRepository.findOne({
+          where: { userId },
+          relations: ['roles', 'roles.permissions'],
+        });
+
+        // Invalidate user's permission cache to ensure fresh permissions are loaded
+        // This is critical when a user's role changes (e.g., from learner to admin)
+        // Without this, the cached permissions would still reflect the old role
+        this.permissionCacheService.invalidateUserPermissions(userId);
+        console.log(
+          `✅ Invalidated permission cache for user ${userId} after role update`,
         );
       }
     }
