@@ -79,6 +79,7 @@ export class CoursesService {
   async create(
     createCourseDto: CreateCourseDto,
     createdByUserId?: string,
+    user?: any,
   ): Promise<Course> {
     // Extract instructorId, organizationId, and coachIds from DTO
     const {
@@ -98,21 +99,37 @@ export class CoursesService {
       course.createdBy = createdByUserId;
     }
 
-    // Set organization ID - prioritize the one from payload, fallback to auto-assignment
-    if (organizationId) {
-      // Use organizationId from payload
-      course.organizationId = organizationId;
-    } else if (createdByUserId) {
-      // Auto-assign organization ID if creator is an organization admin
-      const userOrg = await this.userOrganizationRepository.findOne({
-        where: {
-          userId: createdByUserId,
-          isAdmin: true,
-        },
-      });
+    // Set organization ID based on user role
+    const isSuperadmin = user ? TenantFilterUtils.isSuperadmin(user) : false;
 
-      if (userOrg) {
-        course.organizationId = userOrg.organizationId;
+    if (isSuperadmin) {
+      // Superadmin can choose which organization to create the course for
+      // Use organizationId from payload if provided, otherwise leave it null
+      if (organizationId) {
+        course.organizationId = organizationId;
+      }
+      // If no organizationId provided, superadmin can create global courses (organizationId = null)
+    } else {
+      // Non-superadmin users: ignore organizationId from payload (security)
+      // Auto-extract organization from user's organization membership
+      if (user) {
+        const userOrganizationIds = TenantFilterUtils.getUserOrganizationIds(user);
+        if (userOrganizationIds.length > 0) {
+          // Use the first organization the user belongs to
+          course.organizationId = userOrganizationIds[0];
+        }
+        // If user has no organization, course.organizationId will be null
+      } else if (createdByUserId) {
+        // Fallback: if user object not provided, query database
+        const userOrg = await this.userOrganizationRepository.findOne({
+          where: {
+            userId: createdByUserId,
+          },
+        });
+
+        if (userOrg) {
+          course.organizationId = userOrg.organizationId;
+        }
       }
     }
 

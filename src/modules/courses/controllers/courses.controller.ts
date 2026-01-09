@@ -62,7 +62,7 @@ export class CoursesController {
     @Request() req,
   ): Promise<Course> {
     const user: User = req.user;
-    return this.coursesService.create(createCourseDto, user.userId);
+    return this.coursesService.create(createCourseDto, user.userId, user);
   }
 
   @Get()
