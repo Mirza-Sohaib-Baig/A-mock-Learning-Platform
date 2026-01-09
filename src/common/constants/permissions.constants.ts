@@ -17,14 +17,12 @@ export const USER_PERMISSIONS = {
   ACCOUNT_VIEW: 'users.account.view',
   ACCOUNT_EDIT: 'users.account.update',
   ACCOUNT_DELETE: 'users.account.delete',
-  ACCOUNT_LIST: 'users.account.list',
 
   // Role Management
   ROLE_CREATE: 'users.roles.create',
   ROLE_VIEW: 'users.roles.view',
   ROLE_EDIT: 'users.roles.update',
   ROLE_DELETE: 'users.roles.delete',
-  ROLE_LIST: 'users.roles.list',
 
   // Profile Management
   PROFILE_VIEW: 'users.profile.view',
@@ -39,7 +37,6 @@ export const COURSE_PERMISSIONS = {
   COURSE_VIEW: 'courses.course.view',
   COURSE_EDIT: 'courses.course.update',
   COURSE_DELETE: 'courses.course.delete',
-  COURSE_LIST: 'courses.course.list',
   COURSE_ENROLL: 'courses.course.enroll',
   COURSE_PUBLISH: 'courses.course.publish',
 
@@ -56,7 +53,6 @@ export const ASSESSMENT_PERMISSIONS = {
   ASSIGNMENT_VIEW: 'assessments.assignment.view',
   ASSIGNMENT_SUBMIT: 'assessments.assignment.submit',
   ASSIGNMENT_GRADE: 'assessments.assignment.grade',
-  ASSIGNMENT_LIST: 'assessments.assignment.list',
 } as const;
 
 
@@ -76,7 +72,6 @@ export const RESOURCE_PERMISSIONS = {
   RESOURCE_VIEW: 'resources.resource.view',
   RESOURCE_EDIT: 'resources.resource.update',
   RESOURCE_DELETE: 'resources.resource.delete',
-  RESOURCE_LIST: 'resources.resource.list',
 } as const;
 
 
@@ -86,7 +81,6 @@ export const EXAM_PERMISSIONS = {
   EXAM_VIEW: 'assessments.assessment.view',
   EXAM_UPDATE: 'assessments.assessment.update',
   EXAM_DELETE: 'assessments.assessment.delete',
-  EXAM_LIST: 'assessments.assessment.list',
   EXAM_TAKE: 'assessments.assessment.take',
   EXAM_GRADE: 'assessments.assessment.grade',
 } as const;
@@ -113,7 +107,6 @@ export const RRI_PERMISSIONS = {
   RRI_UPDATE: 'assessments.rri.update',
   RRI_VIEW: 'assessments.rri.view',
   RRI_TAKE: 'assessments.rri.take',
-  RRI_LIST: 'assessments.rri.list',
 } as const;
 
 // Events Module Permissions (also used for Sessions/Scheduled Courses)
@@ -122,7 +115,6 @@ export const EVENT_PERMISSIONS = {
   EVENT_VIEW: 'events.event.view',
   EVENT_EDIT: 'events.event.update',
   EVENT_DELETE: 'events.event.delete',
-  EVENT_LIST: 'events.event.list',
   EVENT_REGISTER: 'events.event.register',
 } as const;
 

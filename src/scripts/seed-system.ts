@@ -87,13 +87,6 @@ async function seedSystem() {
         function: 'Account',
         action: 'Delete',
       },
-      {
-        name: 'user.list',
-        module: 'User',
-        function: 'Account',
-        action: 'List',
-      },
-
       // Role Management
       {
         name: 'role.create',
@@ -109,8 +102,6 @@ async function seedSystem() {
         function: 'Roles',
         action: 'Delete',
       },
-      { name: 'role.list', module: 'Role', function: 'Roles', action: 'List' },
-
       // Permission Management
       {
         name: 'permission.create',
@@ -136,13 +127,6 @@ async function seedSystem() {
         function: 'Permissions',
         action: 'Delete',
       },
-      {
-        name: 'permission.list',
-        module: 'Permission',
-        function: 'Permissions',
-        action: 'List',
-      },
-
       // Course Management
       {
         name: 'course.create',
@@ -168,13 +152,6 @@ async function seedSystem() {
         function: 'Courses',
         action: 'Delete',
       },
-      {
-        name: 'course.list',
-        module: 'Course',
-        function: 'Courses',
-        action: 'List',
-      },
-
       // Assessment Management (formerly Exam)
       {
         name: 'assessment.create',
@@ -200,13 +177,6 @@ async function seedSystem() {
         function: 'Assessments',
         action: 'Delete',
       },
-      {
-        name: 'assessment.list',
-        module: 'Assessment',
-        function: 'Assessments',
-        action: 'List',
-      },
-
       // Resource Management
       {
         name: 'resource.create',
@@ -232,13 +202,6 @@ async function seedSystem() {
         function: 'Resources',
         action: 'Delete',
       },
-      {
-        name: 'resource.list',
-        module: 'Resource',
-        function: 'Resources',
-        action: 'List',
-      },
-
       // Question Library Management
       {
         name: 'question.create',
@@ -264,17 +227,9 @@ async function seedSystem() {
         function: 'QuestionLibrary',
         action: 'Delete',
       },
-      {
-        name: 'question.list',
-        module: 'Question',
-        function: 'QuestionLibrary',
-        action: 'List',
-      },
-
       // AI Module
       { name: 'ai.generate', module: 'AI', function: 'AI', action: 'Generate' },
       { name: 'ai.view', module: 'AI', function: 'AI', action: 'View' },
-      { name: 'ai.list', module: 'AI', function: 'AI', action: 'List' },
 
       // Dashboard Module
       {
@@ -415,7 +370,7 @@ async function seedSystem() {
 
     // Assign viewer permissions (read-only)
     const viewerPermissions = createdPermissions.filter(
-      (p) => p.action === 'View' || p.action === 'List',
+      (p) => p.action === 'View',
     );
     viewerRole.permissions = viewerPermissions;
     await roleRepository.save(viewerRole);

@@ -568,7 +568,7 @@ export class ResourcesController {
   }
 
   @Get()
-  @RequirePermissions(RESOURCE_PERMISSIONS.RESOURCE_LIST)
+  @RequirePermissions(RESOURCE_PERMISSIONS.RESOURCE_VIEW)
   @ApiOperation({ summary: 'Get all resources with pagination and filtering' })
   @ApiQuery({
     name: 'page',

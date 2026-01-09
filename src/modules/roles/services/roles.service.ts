@@ -1312,13 +1312,7 @@ export class RolesService {
         if (name.includes('.roles.')) {
           alternativeNames.push(name.replace('.roles.', '.role.'));
         }
-        // Try different action names
-        if (name.endsWith('.list')) {
-          alternativeNames.push(name.replace('.list', '.view'));
-        }
-        if (name.endsWith('.view')) {
-          alternativeNames.push(name.replace('.view', '.list'));
-        }
+        // Note: list/view alternative logic removed - list permissions are deprecated
       });
 
       if (alternativeNames.length > 0) {
@@ -1336,13 +1330,7 @@ export class RolesService {
             // Check if alternative matches the original pattern
             return (
               altPerm.name.replace('.roles.', '.role.') === missing ||
-              altPerm.name.replace('.role.', '.roles.') === missing ||
-              (altPerm.name.endsWith('.view') &&
-                missing.endsWith('.list') &&
-                altPerm.name.slice(0, -5) === missing.slice(0, -5)) ||
-              (altPerm.name.endsWith('.list') &&
-                missing.endsWith('.view') &&
-                altPerm.name.slice(0, -5) === missing.slice(0, -5))
+              altPerm.name.replace('.role.', '.roles.') === missing
             );
           });
           

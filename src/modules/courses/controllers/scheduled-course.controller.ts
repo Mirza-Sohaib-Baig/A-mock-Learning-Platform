@@ -87,7 +87,6 @@ export class ScheduledCourseController {
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(
     EVENT_PERMISSIONS.EVENT_VIEW,
-    EVENT_PERMISSIONS.EVENT_LIST,
     SYSTEM_PERMISSIONS.SUPERADMIN,
   )
   @ApiOperation({ summary: 'Get scheduled courses by instructor ID' })
@@ -109,7 +108,6 @@ export class ScheduledCourseController {
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(
     EVENT_PERMISSIONS.EVENT_VIEW,
-    EVENT_PERMISSIONS.EVENT_LIST,
     SYSTEM_PERMISSIONS.SUPERADMIN,
   )
   @ApiOperation({ summary: 'Get scheduled courses by course ID' })

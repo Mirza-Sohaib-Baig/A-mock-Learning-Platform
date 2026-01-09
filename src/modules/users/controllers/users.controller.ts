@@ -86,7 +86,7 @@ export class UsersController {
 
   @Get()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_LIST)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get all users with pagination and filtering' })
   @ApiResponse({ status: 200, description: 'Users retrieved successfully' })
@@ -209,7 +209,7 @@ export class UsersController {
 
   @Get('by-role/:role')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_LIST)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Get users by role for dropdown',
@@ -600,7 +600,7 @@ export class UsersController {
 
   @Post('export-csv')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_LIST)
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Export users to CSV file',
