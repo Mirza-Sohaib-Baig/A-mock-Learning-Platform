@@ -170,7 +170,6 @@ function parsePermissionName(permissionName: string): {
       edit: 'Update',
       update: 'Update',
       delete: 'Delete',
-      list: 'List',
       take: 'Take',
       submit: 'Submit',
       grade: 'Grade',
@@ -225,7 +224,6 @@ function parsePermissionName(permissionName: string): {
       edit: 'Update',
       update: 'Update',
       delete: 'Delete',
-      list: 'List',
       take: 'Take',
       submit: 'Submit',
       grade: 'Grade',
@@ -453,7 +451,6 @@ async function resetAndSeedDatabase() {
       USER_PERMISSIONS.ACCOUNT_VIEW,
       USER_PERMISSIONS.ACCOUNT_EDIT,
       USER_PERMISSIONS.ACCOUNT_DELETE,
-      USER_PERMISSIONS.ACCOUNT_LIST,
       USER_PERMISSIONS.PROFILE_VIEW,
       USER_PERMISSIONS.PROFILE_EDIT,
       USER_PERMISSIONS.PROFILE_VIEW_OTHERS,
@@ -463,13 +460,11 @@ async function resetAndSeedDatabase() {
       USER_PERMISSIONS.ROLE_VIEW,
       USER_PERMISSIONS.ROLE_EDIT,
       USER_PERMISSIONS.ROLE_DELETE,
-      USER_PERMISSIONS.ROLE_LIST,
       // Course management (all)
       COURSE_PERMISSIONS.COURSE_CREATE,
       COURSE_PERMISSIONS.COURSE_VIEW,
       COURSE_PERMISSIONS.COURSE_EDIT,
       COURSE_PERMISSIONS.COURSE_DELETE,
-      COURSE_PERMISSIONS.COURSE_LIST,
       COURSE_PERMISSIONS.COURSE_PUBLISH,
       // COURSE_PERMISSIONS.COURSE_ENROLL, // Learner-specific
       COURSE_PERMISSIONS.CONTENT_CREATE,
@@ -488,17 +483,14 @@ async function resetAndSeedDatabase() {
       RESOURCE_PERMISSIONS.RESOURCE_VIEW,
       RESOURCE_PERMISSIONS.RESOURCE_EDIT,
       RESOURCE_PERMISSIONS.RESOURCE_DELETE,
-      RESOURCE_PERMISSIONS.RESOURCE_LIST,
       // Assessments (all)
       EXAM_PERMISSIONS.EXAM_CREATE,
       EXAM_PERMISSIONS.EXAM_VIEW,
       EXAM_PERMISSIONS.EXAM_UPDATE,
       EXAM_PERMISSIONS.EXAM_DELETE,
-      EXAM_PERMISSIONS.EXAM_LIST,
       EXAM_PERMISSIONS.EXAM_GRADE,
       // EXAM_PERMISSIONS.EXAM_TAKE, // Learner-specific
       // Assignments (grading only)
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_LIST,
       ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
       ASSESSMENT_PERMISSIONS.ASSIGNMENT_GRADE,
       // ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT, // Learner-specific
@@ -511,13 +503,11 @@ async function resetAndSeedDatabase() {
       RRI_PERMISSIONS.RRI_UPDATE,
       RRI_PERMISSIONS.RRI_VIEW,
       // RRI_PERMISSIONS.RRI_TAKE, // Learner-specific
-      RRI_PERMISSIONS.RRI_LIST,
       // Events (all)
       EVENT_PERMISSIONS.EVENT_CREATE,
       EVENT_PERMISSIONS.EVENT_VIEW,
       EVENT_PERMISSIONS.EVENT_EDIT,
       EVENT_PERMISSIONS.EVENT_DELETE,
-      EVENT_PERMISSIONS.EVENT_LIST,
       // EVENT_PERMISSIONS.EVENT_REGISTER, // Learner-specific
       // Case Management (all)
       CASE_PERMISSIONS.CASE_VIEW,
@@ -562,19 +552,16 @@ async function resetAndSeedDatabase() {
       USER_PERMISSIONS.ACCOUNT_VIEW,
       USER_PERMISSIONS.ACCOUNT_EDIT,
       USER_PERMISSIONS.ACCOUNT_DELETE,
-      USER_PERMISSIONS.ACCOUNT_LIST,
       // User management - Roles
       USER_PERMISSIONS.ROLE_CREATE,
       USER_PERMISSIONS.ROLE_VIEW,
       USER_PERMISSIONS.ROLE_EDIT,
       USER_PERMISSIONS.ROLE_DELETE,
-      USER_PERMISSIONS.ROLE_LIST,
       // Course management
       COURSE_PERMISSIONS.COURSE_CREATE,
       COURSE_PERMISSIONS.COURSE_VIEW,
       COURSE_PERMISSIONS.COURSE_EDIT,
       COURSE_PERMISSIONS.COURSE_DELETE,
-      COURSE_PERMISSIONS.COURSE_LIST,
       COURSE_PERMISSIONS.COURSE_PUBLISH,
       // Content management
       COURSE_PERMISSIONS.CONTENT_CREATE,
@@ -586,16 +573,13 @@ async function resetAndSeedDatabase() {
       RESOURCE_PERMISSIONS.RESOURCE_VIEW,
       RESOURCE_PERMISSIONS.RESOURCE_EDIT,
       RESOURCE_PERMISSIONS.RESOURCE_DELETE,
-      RESOURCE_PERMISSIONS.RESOURCE_LIST,
       // Assessments - Assessment (parent module)
       EXAM_PERMISSIONS.EXAM_CREATE,
       EXAM_PERMISSIONS.EXAM_VIEW,
       EXAM_PERMISSIONS.EXAM_UPDATE,
       EXAM_PERMISSIONS.EXAM_DELETE,
-      EXAM_PERMISSIONS.EXAM_LIST,
       EXAM_PERMISSIONS.EXAM_GRADE,
       // Assessments - Assignment (grading only)
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_LIST,
       ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
       ASSESSMENT_PERMISSIONS.ASSIGNMENT_GRADE,
       // Reports
@@ -607,7 +591,6 @@ async function resetAndSeedDatabase() {
       EVENT_PERMISSIONS.EVENT_VIEW,
       EVENT_PERMISSIONS.EVENT_EDIT,
       EVENT_PERMISSIONS.EVENT_DELETE,
-      EVENT_PERMISSIONS.EVENT_LIST,
       EVENT_PERMISSIONS.EVENT_REGISTER,
       // Case Management (all)
       CASE_PERMISSIONS.CASE_VIEW,
@@ -658,7 +641,6 @@ async function resetAndSeedDatabase() {
       COURSE_PERMISSIONS.COURSE_VIEW,
       COURSE_PERMISSIONS.COURSE_EDIT,
       COURSE_PERMISSIONS.COURSE_DELETE,
-      COURSE_PERMISSIONS.COURSE_LIST,
       COURSE_PERMISSIONS.COURSE_PUBLISH,
       // Content management
       COURSE_PERMISSIONS.CONTENT_CREATE,
@@ -670,16 +652,13 @@ async function resetAndSeedDatabase() {
       RESOURCE_PERMISSIONS.RESOURCE_VIEW,
       RESOURCE_PERMISSIONS.RESOURCE_EDIT,
       RESOURCE_PERMISSIONS.RESOURCE_DELETE,
-      RESOURCE_PERMISSIONS.RESOURCE_LIST,
       // Assessments - Assessment (parent module)
       EXAM_PERMISSIONS.EXAM_CREATE,
       EXAM_PERMISSIONS.EXAM_VIEW,
       EXAM_PERMISSIONS.EXAM_UPDATE,
       EXAM_PERMISSIONS.EXAM_DELETE,
-      EXAM_PERMISSIONS.EXAM_LIST,
       EXAM_PERMISSIONS.EXAM_GRADE,
       // Assessments - Assignment (grading only)
-      ASSESSMENT_PERMISSIONS.ASSIGNMENT_LIST,
       ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
       ASSESSMENT_PERMISSIONS.ASSIGNMENT_GRADE,
       // Events (view, list, create, edit for instructors - also used for Sessions)
@@ -687,7 +666,6 @@ async function resetAndSeedDatabase() {
       EVENT_PERMISSIONS.EVENT_VIEW,
       EVENT_PERMISSIONS.EVENT_EDIT,
       EVENT_PERMISSIONS.EVENT_DELETE,
-      EVENT_PERMISSIONS.EVENT_LIST,
       EVENT_PERMISSIONS.EVENT_REGISTER,
       // Case Management (all)
       CASE_PERMISSIONS.CASE_VIEW,
@@ -735,14 +713,11 @@ async function resetAndSeedDatabase() {
       USER_PERMISSIONS.PROFILE_EDIT,
       // Course view (read-only)
       COURSE_PERMISSIONS.COURSE_VIEW,
-      COURSE_PERMISSIONS.COURSE_LIST,
       COURSE_PERMISSIONS.CONTENT_VIEW,
       // Resources (view only)
       RESOURCE_PERMISSIONS.RESOURCE_VIEW,
-      RESOURCE_PERMISSIONS.RESOURCE_LIST,
       // Assessments - Assessment (view and grade)
       EXAM_PERMISSIONS.EXAM_VIEW,
-      EXAM_PERMISSIONS.EXAM_LIST,
       EXAM_PERMISSIONS.EXAM_GRADE,
       // Assessments - Assignment (view and grade)
       ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
@@ -751,7 +726,6 @@ async function resetAndSeedDatabase() {
       EVENT_PERMISSIONS.EVENT_CREATE,
       EVENT_PERMISSIONS.EVENT_VIEW,
       EVENT_PERMISSIONS.EVENT_EDIT,
-      EVENT_PERMISSIONS.EVENT_LIST,
       // Case Management (all)
       CASE_PERMISSIONS.CASE_VIEW,
       CASE_PERMISSIONS.CASE_CREATE,
@@ -798,25 +772,20 @@ async function resetAndSeedDatabase() {
       // Course access
       COURSE_PERMISSIONS.COURSE_VIEW,
       COURSE_PERMISSIONS.COURSE_ENROLL,
-      COURSE_PERMISSIONS.COURSE_LIST,
       // Content access
       COURSE_PERMISSIONS.CONTENT_VIEW,
       // Resources (parent module - view only)
       RESOURCE_PERMISSIONS.RESOURCE_VIEW,
-      RESOURCE_PERMISSIONS.RESOURCE_LIST,
       // Assessments - Assessment (parent module)
       EXAM_PERMISSIONS.EXAM_VIEW,
-      EXAM_PERMISSIONS.EXAM_LIST,
       EXAM_PERMISSIONS.EXAM_TAKE,
       // Assessments - Assignment
       ASSESSMENT_PERMISSIONS.ASSIGNMENT_VIEW,
       ASSESSMENT_PERMISSIONS.ASSIGNMENT_SUBMIT,
-      // RRI (Take and List)
+      // RRI (Take only)
       RRI_PERMISSIONS.RRI_TAKE,
-      RRI_PERMISSIONS.RRI_LIST,
-      // Events (view, list, and register for learners - also used for Sessions)
+      // Events (view and register for learners - also used for Sessions)
       EVENT_PERMISSIONS.EVENT_VIEW,
-      EVENT_PERMISSIONS.EVENT_LIST,
       EVENT_PERMISSIONS.EVENT_REGISTER,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_LEARNER_VIEW,

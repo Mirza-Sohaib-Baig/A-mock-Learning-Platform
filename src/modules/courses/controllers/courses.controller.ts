@@ -67,7 +67,7 @@ export class CoursesController {
 
   @Get()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(COURSE_PERMISSIONS.COURSE_LIST)
+  @RequirePermissions(COURSE_PERMISSIONS.COURSE_VIEW)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Get all courses',
@@ -113,7 +113,7 @@ export class CoursesController {
 
   @Get('list')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(COURSE_PERMISSIONS.COURSE_LIST)
+  @RequirePermissions(COURSE_PERMISSIONS.COURSE_VIEW)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get courses for dropdown' })
   @ApiQuery({

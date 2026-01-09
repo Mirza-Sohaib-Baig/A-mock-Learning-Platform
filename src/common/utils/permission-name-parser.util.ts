@@ -115,7 +115,6 @@ export function parsePermissionName(permissionName: string): {
       edit: 'Update',
       update: 'Update',
       delete: 'Delete',
-      list: 'List',
       take: 'Take',
       submit: 'Submit',
       grade: 'Grade',
@@ -168,7 +167,6 @@ export function parsePermissionName(permissionName: string): {
         edit: 'Update',
         update: 'Update',
         delete: 'Delete',
-        list: 'List',
         enroll: 'Enroll',
         publish: 'Publish',
       };
@@ -185,7 +183,6 @@ export function parsePermissionName(permissionName: string): {
         edit: 'Update',
         update: 'Update',
         delete: 'Delete',
-        list: 'List',
         take: 'Take',
         grade: 'Grade',
       };
@@ -217,7 +214,6 @@ export function parsePermissionName(permissionName: string): {
         update: 'Update',
         view: 'View',
         take: 'Take',
-        list: 'List',
       };
       actionName = actionMap[action] || actionName;
     } else if (module === 'event' || module === 'events') {
@@ -228,7 +224,6 @@ export function parsePermissionName(permissionName: string): {
         edit: 'Update',
         update: 'Update',
         delete: 'Delete',
-        list: 'List',
         register: 'Register',
       };
       actionName = actionMap[action] || actionName;

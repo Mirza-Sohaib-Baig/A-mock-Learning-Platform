@@ -197,10 +197,7 @@ export class EventsController {
 
   @Get()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(
-    EVENT_PERMISSIONS.EVENT_LIST,
-    EVENT_PERMISSIONS.EVENT_VIEW,
-  )
+  @RequirePermissions(EVENT_PERMISSIONS.EVENT_VIEW)
   @ApiBearerAuth()
   list(
     @Query('type') type?: string,

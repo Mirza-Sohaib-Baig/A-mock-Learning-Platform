@@ -56,7 +56,7 @@ export class RolesController {
 
   @Get()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(USER_PERMISSIONS.ROLE_LIST)
+  @RequirePermissions(USER_PERMISSIONS.ROLE_VIEW)
   @ApiOperation({
     summary: 'Get all roles with filtering and pagination',
     description:

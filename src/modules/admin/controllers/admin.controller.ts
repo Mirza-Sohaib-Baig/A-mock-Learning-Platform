@@ -66,10 +66,7 @@ export class AdminController {
   }
 
   @Get('analytics/users')
-  @RequirePermissions(
-    USER_PERMISSIONS.ACCOUNT_VIEW,
-    USER_PERMISSIONS.ACCOUNT_LIST,
-  )
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get detailed user analytics',
@@ -118,10 +115,7 @@ export class AdminController {
   }
 
   @Get('analytics/courses')
-  @RequirePermissions(
-    USER_PERMISSIONS.ACCOUNT_VIEW,
-    USER_PERMISSIONS.ACCOUNT_LIST,
-  )
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get detailed course analytics',
@@ -170,10 +164,7 @@ export class AdminController {
   }
 
   @Get('analytics/exams')
-  @RequirePermissions(
-    USER_PERMISSIONS.ACCOUNT_VIEW,
-    USER_PERMISSIONS.ACCOUNT_LIST,
-  )
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get detailed exam analytics',
@@ -222,10 +213,7 @@ export class AdminController {
   }
 
   @Get('stats/users')
-  @RequirePermissions(
-    USER_PERMISSIONS.ACCOUNT_VIEW,
-    USER_PERMISSIONS.ACCOUNT_LIST,
-  )
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get user statistics only',
@@ -241,10 +229,7 @@ export class AdminController {
   }
 
   @Get('stats/courses')
-  @RequirePermissions(
-    USER_PERMISSIONS.ACCOUNT_VIEW,
-    USER_PERMISSIONS.ACCOUNT_LIST,
-  )
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get course statistics only',
@@ -260,10 +245,7 @@ export class AdminController {
   }
 
   @Get('stats/exams')
-  @RequirePermissions(
-    USER_PERMISSIONS.ACCOUNT_VIEW,
-    USER_PERMISSIONS.ACCOUNT_LIST,
-  )
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get exam statistics only',
@@ -279,10 +261,7 @@ export class AdminController {
   }
 
   @Get('stats/resources')
-  @RequirePermissions(
-    USER_PERMISSIONS.ACCOUNT_VIEW,
-    USER_PERMISSIONS.ACCOUNT_LIST,
-  )
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get resource statistics only',
@@ -298,10 +277,7 @@ export class AdminController {
   }
 
   @Get('activity/recent')
-  @RequirePermissions(
-    USER_PERMISSIONS.ACCOUNT_VIEW,
-    USER_PERMISSIONS.ACCOUNT_LIST,
-  )
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get recent activity only',
@@ -317,10 +293,7 @@ export class AdminController {
   }
 
   @Get('dashboard/course-popularity')
-  @RequirePermissions(
-    USER_PERMISSIONS.ACCOUNT_VIEW,
-    USER_PERMISSIONS.ACCOUNT_LIST,
-  )
+  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get course popularity data with filtering' })
   @ApiResponse({
