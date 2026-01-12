@@ -33,6 +33,13 @@ export class OrganizationAdminResponseDto {
   role: string | null;
 
   @ApiProperty({
+    example: 'uuid',
+    description: 'Role ID',
+    nullable: true,
+  })
+  roleId: string | null;
+
+  @ApiProperty({
     example: true,
     description: 'Whether user is admin of the organization',
   })

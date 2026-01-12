@@ -229,6 +229,7 @@ export class OrganizationsService {
       const queryBuilder = this.userOrganizationRepository
         .createQueryBuilder('userOrg')
         .leftJoinAndSelect('userOrg.user', 'user')
+        .leftJoinAndSelect('user.roles', 'roles')
         .leftJoinAndSelect('userOrg.organization', 'organization')
         .where('userOrg.status = :status', { status: 'active' });
 
@@ -261,6 +262,7 @@ export class OrganizationsService {
           organizationId: userOrg.organization?.organizationId || '',
           organizationName: userOrg.organization?.name || '',
           role: userOrg.role,
+          roleId: userOrg.user?.roles?.[0]?.id || null,
           isAdmin: userOrg.isAdmin,
           status: userOrg.status,
           createdAt: userOrg.createdAt,
