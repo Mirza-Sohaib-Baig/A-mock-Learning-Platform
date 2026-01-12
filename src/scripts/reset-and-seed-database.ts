@@ -313,8 +313,16 @@ async function resetAndSeedDatabase() {
     // Use TRUNCATE CASCADE to delete all data and handle foreign key constraints
     console.log('  🗑️  Truncating all tables with CASCADE...');
 
-    // Disable foreign key checks temporarily for a clean reset
-    await AppDataSource.query('SET session_replication_role = replica;');
+    // Try to disable foreign key checks temporarily for a clean reset
+    // Note: This requires superuser privileges, so we wrap it in try-catch
+    // If it fails, TRUNCATE CASCADE should still work fine
+    try {
+      await AppDataSource.query('SET session_replication_role = replica;');
+    } catch (error) {
+      // Permission denied is expected for non-superuser accounts
+      // TRUNCATE CASCADE will handle foreign keys anyway
+      console.log('  ℹ️  Skipped disabling foreign key checks (requires superuser, but CASCADE will handle it)');
+    }
 
     // Delete in order to respect foreign key constraints
     const tablesToDelete = [
@@ -338,8 +346,15 @@ async function resetAndSeedDatabase() {
       }
     }
 
-    // Re-enable foreign key checks
-    await AppDataSource.query('SET session_replication_role = DEFAULT;');
+    // Try to re-enable foreign key checks
+    // Note: This requires superuser privileges, so we wrap it in try-catch
+    try {
+      await AppDataSource.query('SET session_replication_role = DEFAULT;');
+    } catch (error) {
+      // Permission denied is expected for non-superuser accounts
+      // This is safe to ignore as the session will reset on disconnect anyway
+      console.log('  ℹ️  Skipped re-enabling foreign key checks (requires superuser)');
+    }
 
     console.log('✅ Database cleanup completed!\n');
 
