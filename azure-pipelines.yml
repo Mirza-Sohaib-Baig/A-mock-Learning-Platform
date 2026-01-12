@@ -36,7 +36,7 @@ stages:
       displayName: "Running Database Migration Script"
       inputs:
         script: |
-          echo "Running DB migrations..."
+          echo "Running DB migrations..." 
           npm run migration:run
     # - task: CmdLine@2   
     #   displayName: "Running Database Seeders Script"
