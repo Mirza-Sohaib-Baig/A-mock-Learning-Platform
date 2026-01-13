@@ -240,10 +240,33 @@ export class OrganizationsService {
       }
 
       if (search) {
-        queryBuilder.andWhere(
-          '(user.firstName ILIKE :search OR user.lastName ILIKE :search OR user.email ILIKE :search OR organization.name ILIKE :search)',
-          { search: `%${search}%` },
-        );
+        const trimmedSearch = search.trim();
+        const searchParts = trimmedSearch.split(/\s+/);
+        
+        // If search contains space(s), treat it as full name search
+        if (searchParts.length > 1) {
+          const firstNamePart = `%${searchParts[0]}%`;
+          const lastNamePart = `%${searchParts[searchParts.length - 1]}%`;
+          
+          // Search for full name: firstName matches first part AND lastName matches last part
+          // OR firstName matches last part AND lastName matches first part (to handle reverse order)
+          queryBuilder.andWhere(
+            '((user.firstName ILIKE :firstNamePart AND user.lastName ILIKE :lastNamePart) OR ' +
+            '(user.firstName ILIKE :lastNamePart AND user.lastName ILIKE :firstNamePart) OR ' +
+            'user.email ILIKE :search OR organization.name ILIKE :search)',
+            {
+              firstNamePart,
+              lastNamePart,
+              search: `%${trimmedSearch}%`,
+            },
+          );
+        } else {
+          // Single word search - search in individual fields
+          queryBuilder.andWhere(
+            '(user.firstName ILIKE :search OR user.lastName ILIKE :search OR user.email ILIKE :search OR organization.name ILIKE :search)',
+            { search: `%${trimmedSearch}%` },
+          );
+        }
       }
 
       const [userOrganizations, total] = await queryBuilder
