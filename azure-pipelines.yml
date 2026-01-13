@@ -2,7 +2,7 @@ trigger:
   branches:
     include:
     - develop
-     
+      
 variables:
 - group: stellar-env-grp
 - name: node_version
