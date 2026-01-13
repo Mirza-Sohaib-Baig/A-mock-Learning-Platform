@@ -4,13 +4,13 @@ trigger:
       - staging
 
 variables:
-  - group: stellar-env-grp-staging
+  - group: stellar-env-grp
   - name: node_version
     value: '22.x'
   - name: app_name
-    value: 'stellar-staging-backend-app-service'
+    value: 'stellar-dev-backend-app-service'
   - name: service_connection
-    value: 'azure-backend-servconn-staging'
+    value: 'azure-backend-servconn'
 stages:
   - stage: __default
     jobs:
