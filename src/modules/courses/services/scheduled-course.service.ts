@@ -15,6 +15,7 @@ import {
   CourseSession,
   SessionStatus,
 } from '../entities/course-session.entity';
+import { Course } from '../entities/course.entity';
 import { User } from '../../users/entities/user.entity';
 import { CreateScheduledCourseDto } from '../dto/create-scheduled-course.dto';
 import {
@@ -33,6 +34,8 @@ export class ScheduledCourseService {
     private courseSessionRepository: Repository<CourseSession>,
     @InjectRepository(User)
     private userRepository: Repository<User>,
+    @InjectRepository(Course)
+    private courseRepository: Repository<Course>,
   ) {}
 
   async createScheduledCourse(
@@ -79,6 +82,26 @@ export class ScheduledCourseService {
     const scheduledCourseEntity = Array.isArray(savedScheduledCourse)
       ? savedScheduledCourse[0]
       : savedScheduledCourse;
+
+    // Update course table's instructor_id if courseId is provided
+    if (createDto.courseId) {
+      const course = await this.courseRepository.findOne({
+        where: { courseId: createDto.courseId },
+        relations: ['instructor'],
+      });
+      if (course) {
+        const instructor = await this.userRepository.findOne({
+          where: { userId: createDto.instructorId },
+        });
+        if (instructor) {
+          course.instructor = instructor;
+          await this.courseRepository.save(course);
+          this.logger.log(
+            `Updated instructor_id for course ${createDto.courseId} to ${createDto.instructorId}`,
+          );
+        }
+      }
+    }
 
     // Generate sessions based on the schedule
     await this.generateSessions(scheduledCourseEntity);
@@ -158,6 +181,26 @@ export class ScheduledCourseService {
     Object.assign(scheduledCourse, updateData);
     const updatedScheduledCourse =
       await this.scheduledCourseRepository.save(scheduledCourse);
+
+    // Update course table's instructor_id if courseId exists and instructorId is being updated
+    if (scheduledCourse.courseId && updateData.instructorId) {
+      const course = await this.courseRepository.findOne({
+        where: { courseId: scheduledCourse.courseId },
+        relations: ['instructor'],
+      });
+      if (course) {
+        const instructor = await this.userRepository.findOne({
+          where: { userId: updateData.instructorId },
+        });
+        if (instructor) {
+          course.instructor = instructor;
+          await this.courseRepository.save(course);
+          this.logger.log(
+            `Updated instructor_id for course ${scheduledCourse.courseId} to ${updateData.instructorId}`,
+          );
+        }
+      }
+    }
 
     // Regenerate sessions if schedule changed
     if (

@@ -395,6 +395,7 @@ export class CoursesService {
           this.scheduledCourseRepository,
           this.courseSessionRepository,
           this.userRepository,
+          this.courseRepository,
         );
         scheduledCourses =
           await scheduledCourseService.getScheduledCoursesByCourseId(courseId);
@@ -704,6 +705,7 @@ export class CoursesService {
           this.scheduledCourseRepository,
           this.courseSessionRepository,
           this.userRepository,
+          this.courseRepository,
         );
 
         // Create the scheduled course with the courseId
