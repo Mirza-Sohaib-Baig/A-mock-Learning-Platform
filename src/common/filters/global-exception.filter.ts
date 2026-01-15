@@ -50,7 +50,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       return response.status(status).json(message);
     }
 
-    // TEMPORARY: Handle non-HttpException errors for upload file endpoint with detailed info
+    /// TEMPORARY: Handle non-HttpException errors for upload file endpoint with detailed info
     if (isUploadFileEndpoint && !(exception instanceof HttpException)) {
       const errorDetails: any = {
         message: exception?.message || 'Unknown error occurred',
