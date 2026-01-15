@@ -7,7 +7,9 @@ import {
   HttpCode,
   HttpStatus,
   BadRequestException,
+  Res,
 } from '@nestjs/common';
+import { Response } from 'express';
 import {
   ApiTags,
   ApiOperation,
@@ -26,6 +28,7 @@ import {
   VerifyAccessCodeResponseDto,
 } from '../dto/access-code-response.dto';
 import { AssessmentQuestionsResponseDto } from '../dto/assessment-questions.dto';
+import { SubmitAnswerDto } from '../../rq-resilience/dto/submit-answer.dto';
 
 @ApiTags('RRI Landing Page')
 @Controller('rri-landing')
@@ -184,6 +187,193 @@ export class RriLandingPageController {
         throw error;
       }
       throw new BadRequestException('Failed to retrieve assessment with questions');
+    }
+  }
+
+  @Post('external-responses/:responseId/answers')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Save answers for external assessment response',
+    description:
+      'Public endpoint to save answers for an external assessment response. The responseId should be from rq_external_assessment_response table.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Answers saved successfully',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Response not found',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Assessment already submitted or invalid request',
+  })
+  async saveExternalAnswers(
+    @Param('responseId') responseId: string,
+    @Body() body: { answers: SubmitAnswerDto[]; currentQuestionIndex?: number },
+  ) {
+    try {
+      const savedAnswers = await this.rriLandingPageService.saveExternalAnswers(
+        responseId,
+        body.answers,
+        body.currentQuestionIndex,
+      );
+
+      return {
+        success: true,
+        message: 'Answers saved successfully',
+        answers: savedAnswers,
+        count: savedAnswers.length,
+      };
+    } catch (error) {
+      if (error.status) {
+        throw error;
+      }
+      throw new BadRequestException('Failed to save answers');
+    }
+  }
+
+  @Get('external-responses/:responseId/scores')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get domain scores for a completed external assessment',
+    description:
+      'Public endpoint to get domain scores for a completed external assessment. Returns the same format as the regular assessment scores API. The responseId should be from rq_external_assessment_response table.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Assessment scores retrieved successfully',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Response not found',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Assessment not yet completed or results not calculated',
+  })
+  async getExternalAssessmentScores(
+    @Param('responseId') responseId: string,
+  ) {
+    try {
+      return await this.rriLandingPageService.getExternalAssessmentScores(
+        responseId,
+      );
+    } catch (error) {
+      if (error.status) {
+        throw error;
+      }
+      throw new BadRequestException('Failed to get assessment scores');
+    }
+  }
+
+  @Get('external-responses/:responseId/questions-with-answers')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get all questions with their answers grouped by sections',
+    description:
+      'Public endpoint to get all questions with their answers grouped by sections with scores. The responseId should be from rq_external_assessment_response table and answers are fetched from rq_external_assessment_answer table.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Questions with answers retrieved successfully',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Response not found',
+  })
+  async getExternalQuestionsWithAnswers(
+    @Param('responseId') responseId: string,
+  ) {
+    try {
+      return await this.rriLandingPageService.getExternalQuestionsWithAnswers(
+        responseId,
+      );
+    } catch (error) {
+      if (error.status) {
+        throw error;
+      }
+      throw new BadRequestException('Failed to get questions with answers');
+    }
+  }
+
+  @Get('external-responses/:responseId/pdf')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Generate PDF report for external assessment response',
+    description:
+      'Public endpoint to generate PDF report for an external assessment response. The responseId should be from rq_external_assessment_response table.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'PDF generated successfully',
+    headers: {
+      'Content-Type': { description: 'application/pdf' },
+      'Content-Disposition': {
+        description: 'attachment; filename="rq-assessment-report.pdf"',
+      },
+    },
+  })
+  @ApiResponse({ status: 404, description: 'Response not found' })
+  async generateExternalPDF(
+    @Param('responseId') responseId: string,
+    @Res() res: Response,
+  ) {
+    try {
+      const pdfBuffer = await this.rriLandingPageService.generateExternalPDF(
+        responseId,
+      );
+
+      res.set({
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="rq-external-assessment-report-${responseId}.pdf"`,
+        'Content-Length': pdfBuffer.length.toString(),
+      });
+
+      res.send(pdfBuffer);
+    } catch (error) {
+      if (error.status) {
+        throw error;
+      }
+      res.status(500).json({
+        error: 'Failed to generate PDF',
+        message: error.message,
+      });
+    }
+  }
+
+  @Post('external-responses/:responseId/submit')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Submit an external assessment',
+    description:
+      'Public endpoint to submit an external assessment. The responseId should be from rq_external_assessment_response table and answers are fetched from rq_external_assessment_answer table.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Assessment submitted successfully',
+  })
+  @ApiResponse({ status: 404, description: 'Response not found' })
+  @ApiResponse({
+    status: 400,
+    description: 'Validation failed or already submitted',
+  })
+  async submitExternalAssessment(@Param('responseId') responseId: string) {
+    try {
+      return await this.rriLandingPageService.submitExternalAssessment(
+        responseId,
+      );
+    } catch (error) {
+      if (error.status) {
+        throw error;
+      }
+      throw new BadRequestException('Failed to submit assessment');
     }
   }
 }

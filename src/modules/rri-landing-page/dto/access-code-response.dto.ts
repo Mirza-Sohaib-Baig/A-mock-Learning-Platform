@@ -61,6 +61,12 @@ export class VerifyAccessCodeResponseDto {
   accessToken: string;
 
   @ApiProperty({
+    example: 'uuid-response-id',
+    description: 'External Assessment Response ID',
+  })
+  responseId: string;
+
+  @ApiProperty({
     example: 'uuid-here',
     description: 'Assessment ID',
     nullable: true,

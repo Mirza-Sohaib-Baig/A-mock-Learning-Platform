@@ -11,6 +11,7 @@ import {
 } from 'typeorm';
 import { RQAssessmentSection } from './rq-assessment-section.entity';
 import { RQAssessmentAnswer } from './rq-assessment-answer.entity';
+import { RQExternalAssessmentAnswer } from './rq-external-assessment-answer.entity';
 import { RQQuestionType } from '../enums/question-type.enum';
 
 @Entity('rq_assessment_question')
@@ -61,4 +62,7 @@ export class RQAssessmentQuestion {
 
   @OneToMany(() => RQAssessmentAnswer, (answer) => answer.question)
   answers: RQAssessmentAnswer[];
+
+  @OneToMany(() => RQExternalAssessmentAnswer, (answer) => answer.question)
+  externalAnswers: RQExternalAssessmentAnswer[];
 }
