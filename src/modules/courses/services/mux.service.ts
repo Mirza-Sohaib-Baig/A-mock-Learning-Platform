@@ -12,32 +12,28 @@ export class MuxService {
     const tokenId = this.configService.get<string>('MUX_TOKEN_ID');
     const tokenSecret = this.configService.get<string>('MUX_TOKEN_SECRET');
 
-    // TEMPORARY: Enhanced logging for debugging
-    this.logger.log('=== MUX Service Initialization ===');
-    this.logger.log(`MUX_TOKEN_ID: ${tokenId ? 'SET (length: ' + tokenId.length + ', ends with: ***' + tokenId.slice(-4) + ')' : 'NOT SET'}`);
-    this.logger.log(`MUX_TOKEN_SECRET: ${tokenSecret ? 'SET (length: ' + tokenSecret.length + ', ends with: ***' + tokenSecret.slice(-4) + ')' : 'NOT SET'}`);
+    // Trim whitespace that might be present in Azure environment variables
+    const cleanTokenId = tokenId?.trim();
+    const cleanTokenSecret = tokenSecret?.trim();
 
-    if (!tokenId || !tokenSecret) {
+    if (!cleanTokenId || !cleanTokenSecret) {
       this.logger.warn(
         'MUX configuration missing. Video uploads will not be available.',
       );
-      this.logger.warn(`Missing: ${!tokenId ? 'MUX_TOKEN_ID' : ''} ${!tokenSecret ? 'MUX_TOKEN_SECRET' : ''}`);
+      this.logger.warn(
+        `Missing: ${!cleanTokenId ? 'MUX_TOKEN_ID' : ''} ${!cleanTokenSecret ? 'MUX_TOKEN_SECRET' : ''}`,
+      );
       this.isConfigured = false;
     } else {
       try {
         this.muxClient = new Mux({
-          tokenId,
-          tokenSecret,
+          tokenId: cleanTokenId,
+          tokenSecret: cleanTokenSecret,
         });
         this.isConfigured = true;
         this.logger.log('MUX service initialized successfully');
       } catch (error) {
         this.logger.error('Failed to initialize MUX service:', error);
-        this.logger.error('Error details:', {
-          message: error?.message,
-          name: error?.name,
-          stack: error?.stack,
-        });
         this.isConfigured = false;
       }
     }
@@ -196,45 +192,53 @@ export class MuxService {
   }
 
   async createAssetFromUrl(fileUrl: string, fileName: string) {
-    // TEMPORARY: Enhanced logging for debugging
-    const tokenId = this.configService.get<string>('MUX_TOKEN_ID');
-    const tokenSecret = this.configService.get<string>('MUX_TOKEN_SECRET');
-    
-    this.logger.log(`=== MUX createAssetFromUrl called ===`);
-    this.logger.log(`fileName: ${fileName}`);
-    this.logger.log(`fileUrl: ${fileUrl}`);
-    this.logger.log(`MUX_TOKEN_ID configured: ${!!tokenId} (${tokenId ? '***' + tokenId.slice(-4) : 'NOT SET'})`);
-    this.logger.log(`MUX_TOKEN_SECRET configured: ${!!tokenSecret} (${tokenSecret ? '***' + tokenSecret.slice(-4) : 'NOT SET'})`);
-    this.logger.log(`isServiceConfigured: ${this.isServiceConfigured()}`);
-    this.logger.log(`muxClient exists: ${!!this.muxClient}`);
-    
     if (!this.isServiceConfigured()) {
-      const errorMsg = 'MUX service is not configured. Please set MUX_TOKEN_ID and MUX_TOKEN_SECRET environment variables.';
+      const errorMsg =
+        'MUX service is not configured. Please set MUX_TOKEN_ID and MUX_TOKEN_SECRET environment variables.';
+      this.logger.error(errorMsg);
+      throw new Error(errorMsg);
+    }
+
+    if (!this.muxClient) {
+      const errorMsg =
+        'MUX service is not configured. Please set MUX_TOKEN_ID and MUX_TOKEN_SECRET environment variables.';
       this.logger.error(errorMsg);
       throw new Error(errorMsg);
     }
 
     try {
       this.logger.log(`Creating MUX asset from URL for ${fileName}`);
-      if (!this.muxClient) {
-        const errorMsg = 'MUX service is not configured. Please set MUX_TOKEN_ID and MUX_TOKEN_SECRET environment variables.';
-        this.logger.error(errorMsg);
-        throw new Error(errorMsg);
-      }
       
-      this.logger.log(`Calling muxClient.video.assets.create with URL: ${fileUrl}`);
-      const asset = await this.muxClient.video.assets.create({
+      // Re-initialize Mux client with fresh credentials to ensure they're current
+      // This helps with Azure deployments where env vars might be loaded differently
+      const tokenId = this.configService.get<string>('MUX_TOKEN_ID')?.trim();
+      const tokenSecret = this.configService.get<string>('MUX_TOKEN_SECRET')?.trim();
+      
+      if (!tokenId || !tokenSecret) {
+        throw new Error(
+          'MUX credentials are missing. Please verify MUX_TOKEN_ID and MUX_TOKEN_SECRET are set in environment variables.',
+        );
+      }
+
+      // Create a fresh Mux client instance to ensure credentials are current
+      const muxClient = new Mux({
+        tokenId,
+        tokenSecret,
+      });
+
+      const asset = await muxClient.video.assets.create({
         inputs: [{ url: fileUrl }],
         playback_policy: ['public'],
         mp4_support: 'standard',
       });
+      
       this.logger.log(`MUX asset created successfully: ${asset.id}`);
-      // Poll until ready/errored (reuse your existing loop)
+      // Poll until ready/errored
       let attempts = 0;
       const maxAttempts = 60;
       let current = asset;
       while (attempts < maxAttempts) {
-        const fetched = await this.muxClient!.video.assets.retrieve(current.id);
+        const fetched = await muxClient.video.assets.retrieve(current.id);
         this.logger.log(
           `Found asset: ${fetched.id}, status: ${fetched.status}, attempt ${attempts + 1}/${maxAttempts}`,
         );
@@ -272,47 +276,67 @@ export class MuxService {
         current = fetched;
       }
       throw new Error('Video processing timed out');
-    } catch (e) {
-      // TEMPORARY: Enhanced error logging for debugging
-      const errorDetails: any = {
-        message: e?.message || 'Unknown error',
-        name: e?.name || 'Error',
-        stack: e?.stack,
-        code: e?.code,
-        status: e?.status,
-        statusCode: e?.statusCode,
-        response: e?.response,
-        constructorName: e?.constructor?.name,
-        allProperties: Object.keys(e || {}),
-      };
-      
-      // Try to extract more details from the error
-      if (e?.response) {
-        try {
-          errorDetails.responseData = typeof e.response === 'string' 
-            ? e.response 
-            : JSON.stringify(e.response);
-        } catch (stringifyError) {
-          errorDetails.responseData = 'Failed to stringify response';
+    } catch (e: any) {
+      // Enhanced error handling for Mux API errors
+      const is401Error =
+        e?.status === 401 ||
+        e?.statusCode === 401 ||
+        e?.message?.includes('401') ||
+        e?.message?.includes('unauthorized');
+
+      if (is401Error) {
+        const tokenId = this.configService.get<string>('MUX_TOKEN_ID');
+        const tokenSecret = this.configService.get<string>('MUX_TOKEN_SECRET');
+        
+        this.logger.error('=== MUX 401 UNAUTHORIZED ERROR ===');
+        this.logger.error(
+          'MUX API credentials are invalid, missing, or expired.',
+        );
+        this.logger.error(
+          `MUX_TOKEN_ID: ${tokenId ? 'SET (ends with: ***' + tokenId.trim().slice(-4) + ')' : 'NOT SET'}`,
+        );
+        this.logger.error(
+          `MUX_TOKEN_SECRET: ${tokenSecret ? 'SET (ends with: ***' + tokenSecret.trim().slice(-4) + ')' : 'NOT SET'}`,
+        );
+        
+        // Check for common issues
+        if (tokenId && tokenId.includes(' ')) {
+          this.logger.error('WARNING: MUX_TOKEN_ID contains spaces - this may cause authentication issues');
         }
+        if (tokenSecret && tokenSecret.includes(' ')) {
+          this.logger.error('WARNING: MUX_TOKEN_SECRET contains spaces - this may cause authentication issues');
+        }
+        
+        // Extract Mux API error details if available
+        let muxErrorDetails = '';
+        if (e?.response) {
+          try {
+            const responseData = typeof e.response === 'string' 
+              ? JSON.parse(e.response) 
+              : e.response;
+            if (responseData?.error) {
+              muxErrorDetails = JSON.stringify(responseData.error);
+            }
+          } catch (parseError) {
+            muxErrorDetails = String(e.response);
+          }
+        }
+        
+        this.logger.error(`Mux API Error: ${muxErrorDetails || e?.message}`);
       }
-      
-      // Check if it's a 401 Unauthorized error
-      if (e?.status === 401 || e?.statusCode === 401 || e?.message?.includes('401') || e?.message?.includes('unauthorized')) {
-        this.logger.error(`=== MUX 401 UNAUTHORIZED ERROR ===`);
-        this.logger.error(`This indicates MUX API credentials are invalid or missing.`);
-        this.logger.error(`MUX_TOKEN_ID: ${tokenId ? 'SET (***' + tokenId.slice(-4) + ')' : 'NOT SET'}`);
-        this.logger.error(`MUX_TOKEN_SECRET: ${tokenSecret ? 'SET (***' + tokenSecret.slice(-4) + ')' : 'NOT SET'}`);
-        this.logger.error(`Error details: ${JSON.stringify(errorDetails, null, 2)}`);
-      }
-      
-      this.logger.error(`Failed to create asset from URL ${fileName}:`, e);
-      this.logger.error(`Full error details: ${JSON.stringify(errorDetails, null, 2)}`);
-      
-      // Include more details in the error message
+
+      this.logger.error(`Failed to create MUX asset from URL for ${fileName}:`, {
+        message: e?.message,
+        status: e?.status || e?.statusCode,
+        code: e?.code,
+        name: e?.name,
+      });
+
+      // Preserve original error message and status
       const errorMessage = e?.message || 'Unknown error';
-      const enhancedMessage = `Failed to upload video: ${errorMessage}${e?.status ? ` (Status: ${e.status})` : ''}${e?.code ? ` (Code: ${e.code})` : ''}`;
-      
+      const status = e?.status || e?.statusCode;
+      const enhancedMessage = `Failed to upload video: ${errorMessage}${status ? ` (Status: ${status})` : ''}`;
+
       throw new Error(enhancedMessage);
     }
   }

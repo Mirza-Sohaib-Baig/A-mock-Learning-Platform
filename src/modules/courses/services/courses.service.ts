@@ -932,17 +932,14 @@ export class CoursesService {
         fileUrl = url;
         fileSize = size;
         contentType = 'application/json';
-      } catch (e) {
-        // TEMPORARY: Enhanced error logging for debugging
-        this.logger.error('=== MUX UPLOAD FAILED ===');
-        this.logger.error('Error type:', e?.constructor?.name);
-        this.logger.error('Error message:', e?.message);
-        this.logger.error('Error status:', e?.status || e?.statusCode);
-        this.logger.error('Error code:', e?.code);
-        this.logger.error('Error response:', e?.response);
-        this.logger.error('Full error:', e);
+      } catch (e: any) {
+        this.logger.error('MUX upload failed:', {
+          message: e?.message,
+          status: e?.status || e?.statusCode,
+          code: e?.code,
+        });
         
-        // ❌ FAILED: Keep the file on Digital Ocean for debugging
+        // Keep the file on Digital Ocean for debugging
         this.logger.log(`Keeping temporary video file for debugging: ${key}`);
         
         // Preserve original error message and details
@@ -956,7 +953,6 @@ export class CoursesService {
           status: e?.status || e?.statusCode,
           code: e?.code,
           response: e?.response,
-          stack: e?.stack,
         };
         
         throw errorWithDetails;

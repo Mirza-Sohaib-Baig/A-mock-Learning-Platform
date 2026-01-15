@@ -33,10 +33,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         : (message as any)?.message ||
           'Something went wrong. Please try again.';
 
-    // TEMPORARY: Check if this is the upload file endpoint and preserve detailed error info
+    // Check if this is the upload file endpoint and preserve detailed error info
     const isUploadFileEndpoint = request.url?.includes('/files') && request.method === 'POST';
     
-    // TEMPORARY: If HttpException response has errorDetails (from uploadFile), return full details
+    // If HttpException response has errorDetails (from uploadFile), return full details
     if (
       isUploadFileEndpoint &&
       exception instanceof HttpException &&
@@ -50,7 +50,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       return response.status(status).json(message);
     }
 
-    /// TEMPORARY: Handle non-HttpException errors for upload file endpoint with detailed info
+    // Handle non-HttpException errors for upload file endpoint with detailed info
     if (isUploadFileEndpoint && !(exception instanceof HttpException)) {
       const errorDetails: any = {
         message: exception?.message || 'Unknown error occurred',

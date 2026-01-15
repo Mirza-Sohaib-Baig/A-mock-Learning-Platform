@@ -347,64 +347,44 @@ export class CoursesController {
     @Param('id') courseId: string,
     @Body() uploadFileDto: UploadFileDto,
   ): Promise<FileResponseDto> {
-    // TEMPORARY: Extensive error logging for testing purposes only
-    console.log('TEST LOG - CONTROLLER CALLED');
-    console.log('=== CONTROLLER: uploadFile called ===');
-    console.log('courseId:', courseId);
-    console.log('uploadFileDto:', JSON.stringify(uploadFileDto, null, 2));
-    
     try {
       return await this.coursesService.uploadFile(courseId, uploadFileDto);
-    } catch (error) {
-      // TEMPORARY: Collect extensive error information for debugging
+    } catch (error: any) {
+      // Collect error information for debugging
       const errorDetails: any = {
         message: error?.message || 'Unknown error occurred',
         name: error?.name || 'Error',
         stack: error?.stack || 'No stack trace available',
         code: error?.code,
         statusCode: error?.statusCode || error?.status || 500,
-        response: error?.response,
-        cause: error?.cause,
         constructorName: error?.constructor?.name,
-        // Include all error properties
-        allProperties: Object.keys(error || {}),
-        errorString: String(error),
       };
 
-      // Try to stringify the error (may fail for circular references)
-      try {
-        errorDetails.errorJson = JSON.stringify(
-          error,
-          Object.getOwnPropertyNames(error),
-          2,
-        );
-      } catch (stringifyError) {
-        errorDetails.errorJson = `Failed to stringify error: ${stringifyError?.message}`;
+      // Include original error if available
+      if (error?.originalError) {
+        errorDetails.originalError = {
+          message: error.originalError.message,
+          name: error.originalError.name,
+          status: error.originalError.status,
+          code: error.originalError.code,
+        };
       }
-
-      console.error('=== UPLOAD FILE ERROR DETAILS ===');
-      console.error('Error Type:', error?.constructor?.name);
-      console.error('Error Message:', error?.message);
-      console.error('Error Name:', error?.name);
-      console.error('Error Code:', error?.code);
-      console.error('Error Status:', error?.statusCode || error?.status);
-      console.error('Full Error Object:', errorDetails);
-      console.error('Error Stack:', error?.stack);
 
       // Determine status code
       const statusCode =
         error?.statusCode ||
         error?.status ||
-        (error instanceof HttpException ? error.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR);
+        (error instanceof HttpException
+          ? error.getStatus()
+          : HttpStatus.INTERNAL_SERVER_ERROR);
 
-      // TEMPORARY: Throw HttpException with detailed error information in response
+      // Throw HttpException with detailed error information in response
       throw new HttpException(
         {
           code: statusCode,
           status: 'error',
           message: `File upload failed: ${error?.message || 'Unknown error'}`,
           data: null,
-          // TEMPORARY: Include extensive error details for debugging
           errorDetails: errorDetails,
           debugInfo: {
             courseId,
