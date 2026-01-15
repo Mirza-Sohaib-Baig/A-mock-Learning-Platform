@@ -440,4 +440,130 @@ export class EmailService {
   getProvider(): EmailProvider {
     return this.emailProvider;
   }
+
+  async sendCustomEmail(
+    to: string,
+    subject: string,
+    htmlContent: string,
+  ): Promise<boolean> {
+    try {
+      this.logger.log(`Starting custom email send process for: ${to}`);
+
+      if (this.emailProvider === 'sendgrid') {
+        return await this.sendCustomViaSendGrid(to, subject, htmlContent);
+      } else if (this.emailProvider === 'brevo') {
+        return await this.sendCustomViaBrevo(to, subject, htmlContent);
+      } else if (this.emailProvider === 'mailtrap') {
+        return await this.sendCustomViaMailtrap(to, subject, htmlContent);
+      } else {
+        this.logger.error(`Unknown email provider: ${this.emailProvider}`);
+        return false;
+      }
+    } catch (error) {
+      this.logger.error(`Failed to send custom email to ${to}:`, error);
+      return false;
+    }
+  }
+
+  private async sendCustomViaSendGrid(
+    to: string,
+    subject: string,
+    htmlContent: string,
+  ): Promise<boolean> {
+    try {
+      const fromEmail =
+        this.configService.get<string>('SENDGRID_FROM_EMAIL') ||
+        'noreply@yourcompany.com';
+      this.logger.log(`Using from email: ${fromEmail}`);
+
+      const msg = {
+        to: to,
+        from: `"Stellar LMS" <${fromEmail}>`,
+        subject: subject,
+        html: htmlContent,
+      };
+
+      this.logger.log(`Sending custom email via SendGrid to: ${to}`);
+      const response = await sgMail.send(msg);
+      this.logger.log(
+        `Email sent successfully to ${to}: ${response[0].statusCode}`,
+      );
+      return true;
+    } catch (error) {
+      this.logger.error(`SendGrid custom email failed:`, error);
+      if (error.response) {
+        this.logger.error('SendGrid error details:', error.response.body);
+      }
+      return false;
+    }
+  }
+
+  private async sendCustomViaBrevo(
+    to: string,
+    subject: string,
+    htmlContent: string,
+  ): Promise<boolean> {
+    try {
+      if (!this.transporter) {
+        this.logger.error('Brevo transporter not initialized');
+        return false;
+      }
+
+      const fromEmail =
+        this.configService.get<string>('BREVO_FROM_EMAIL') ||
+        'noreply@yourcompany.com';
+      this.logger.log(`Using from email: ${fromEmail}`);
+
+      const mailOptions = {
+        from: `"Stellar LMS" <${fromEmail}>`,
+        to: to,
+        subject: subject,
+        html: htmlContent,
+      };
+
+      this.logger.log(`Sending custom email via Brevo to: ${to}`);
+      const info = await this.transporter.sendMail(mailOptions);
+      this.logger.log(`Email sent successfully to ${to}`);
+      this.logger.log(`Message ID: ${info.messageId}`);
+      return true;
+    } catch (error) {
+      this.logger.error(`Brevo custom email failed:`, error);
+      return false;
+    }
+  }
+
+  private async sendCustomViaMailtrap(
+    to: string,
+    subject: string,
+    htmlContent: string,
+  ): Promise<boolean> {
+    try {
+      if (!this.transporter) {
+        this.logger.error('Mailtrap transporter not initialized');
+        return false;
+      }
+
+      const fromEmail =
+        this.configService.get<string>('MAILTRAP_FROM_EMAIL') ||
+        'noreply@yourcompany.com';
+      this.logger.log(`Using from email: ${fromEmail}`);
+
+      const mailOptions = {
+        from: `"Stellar LMS" <${fromEmail}>`,
+        to: to,
+        subject: subject,
+        html: htmlContent,
+      };
+
+      this.logger.log(`Sending custom email via Mailtrap to: ${to}`);
+      const info = await this.transporter.sendMail(mailOptions);
+      this.logger.log(`Email sent successfully to ${to}`);
+      this.logger.log(`Message ID: ${info.messageId}`);
+      this.logger.log(`Preview URL: ${nodemailer.getTestMessageUrl(info)}`);
+      return true;
+    } catch (error) {
+      this.logger.error(`Mailtrap custom email failed:`, error);
+      return false;
+    }
+  }
 }

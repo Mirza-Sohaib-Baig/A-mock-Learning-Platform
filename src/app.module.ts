@@ -24,6 +24,7 @@ import { AdminModule } from './modules/admin/admin.module';
 import { ScormImportModule } from './modules/scorm-import/scorm-import.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
 import { RQResilienceModule } from './modules/rq-resilience/rq-resilience.module';
+import { RriLandingPageModule } from './modules/rri-landing-page/rri-landing-page.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { ReportsModule } from './modules/reports/reports.module';
 import { EventsModule } from './modules/events/events.module';
@@ -69,6 +70,7 @@ import { CommonModule } from './common/common.module';
     ScormImportModule, // Added ScormImportModule
     OrganizationsModule, // Added OrganizationsModule
     RQResilienceModule, // Added RQResilienceModule
+    RriLandingPageModule, // Added RriLandingPageModule
     ReportsModule, // Added ReportsModule
     EventsModule, // Added EventsModule
     SupportModule, // Added SupportModule

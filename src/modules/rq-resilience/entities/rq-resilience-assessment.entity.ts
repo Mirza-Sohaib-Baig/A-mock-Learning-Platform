@@ -59,6 +59,9 @@ export class RQResilienceAssessment {
   @Column({ type: 'boolean', default: true, name: 'is_active' })
   isActive: boolean;
 
+  @Column({ type: 'smallint', default: 1, name: 'active_on_website' })
+  activeOnWebsite: number;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

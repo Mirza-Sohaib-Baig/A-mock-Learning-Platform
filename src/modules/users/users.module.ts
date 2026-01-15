@@ -73,6 +73,7 @@ import { Organization } from '../organizations/entities/organization.entity';
     UsersService,
     TypeOrmModule,
     UserRepository,
+    EmailService,
     // Export profile services for other modules if needed
     ProfileService,
     ProfileCompletionService,
