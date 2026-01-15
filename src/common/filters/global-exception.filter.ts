@@ -33,6 +33,75 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         : (message as any)?.message ||
           'Something went wrong. Please try again.';
 
+    // TEMPORARY: Check if this is the upload file endpoint and preserve detailed error info
+    const isUploadFileEndpoint = request.url?.includes('/files') && request.method === 'POST';
+    
+    // TEMPORARY: If HttpException response has errorDetails (from uploadFile), return full details
+    if (
+      isUploadFileEndpoint &&
+      exception instanceof HttpException &&
+      typeof message === 'object' &&
+      (message as any)?.errorDetails
+    ) {
+      // Return the full error response with details for debugging
+      this.logger.error(
+        `Upload file error: ${JSON.stringify(message, null, 2)}`,
+      );
+      return response.status(status).json(message);
+    }
+
+    // TEMPORARY: Handle non-HttpException errors for upload file endpoint with detailed info
+    if (isUploadFileEndpoint && !(exception instanceof HttpException)) {
+      const errorDetails: any = {
+        message: exception?.message || 'Unknown error occurred',
+        name: exception?.name || 'Error',
+        stack: exception?.stack || 'No stack trace available',
+        code: exception?.code,
+        statusCode: status,
+        constructorName: exception?.constructor?.name,
+        allProperties: Object.keys(exception || {}),
+        errorString: String(exception),
+      };
+
+      // Try to stringify the error
+      try {
+        errorDetails.errorJson = JSON.stringify(
+          exception,
+          Object.getOwnPropertyNames(exception),
+          2,
+        );
+      } catch (stringifyError) {
+        errorDetails.errorJson = `Failed to stringify error: ${stringifyError?.message}`;
+      }
+
+      const detailedResponse = {
+        code: status,
+        status: 'error',
+        message: `File upload failed: ${exception?.message || 'Unknown error'}`,
+        data: null,
+        errorDetails: errorDetails,
+        debugInfo: {
+          courseId: request.params?.id,
+          uploadFileDto: request.body
+            ? {
+                path: request.body.path,
+                contentType: request.body.contentType,
+                fileType: request.body.fileType,
+                fileTitle: request.body.fileTitle,
+                makePublic: request.body.makePublic,
+                contentLength: request.body.content?.length || 0,
+              }
+            : null,
+          timestamp: new Date().toISOString(),
+        },
+      };
+
+      this.logger.error(
+        `Upload file error (non-HttpException): ${JSON.stringify(detailedResponse, null, 2)}`,
+      );
+      return response.status(status).json(detailedResponse);
+    }
+
     // Skip logging for Phoenix LiveView WebSocket connection attempts
     // These are expected requests from frontend frameworks that don't need WebSocket support
     const isPhoenixWebSocketRequest =
