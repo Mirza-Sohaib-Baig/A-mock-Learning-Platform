@@ -1824,4 +1824,3 @@ export class RolesService {
     return formattedRoles;
   }
 }
-
