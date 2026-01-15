@@ -933,10 +933,33 @@ export class CoursesService {
         fileSize = size;
         contentType = 'application/json';
       } catch (e) {
-        this.logger.error('MUX upload failed:', e);
+        // TEMPORARY: Enhanced error logging for debugging
+        this.logger.error('=== MUX UPLOAD FAILED ===');
+        this.logger.error('Error type:', e?.constructor?.name);
+        this.logger.error('Error message:', e?.message);
+        this.logger.error('Error status:', e?.status || e?.statusCode);
+        this.logger.error('Error code:', e?.code);
+        this.logger.error('Error response:', e?.response);
+        this.logger.error('Full error:', e);
+        
         // ❌ FAILED: Keep the file on Digital Ocean for debugging
         this.logger.log(`Keeping temporary video file for debugging: ${key}`);
-        throw new Error(`Failed to upload video: ${e.message}`);
+        
+        // Preserve original error message and details
+        const originalMessage = e?.message || 'Unknown error';
+        const errorWithDetails = new Error(`Failed to upload video: ${originalMessage}`);
+        
+        // Attach additional error properties for better debugging
+        (errorWithDetails as any).originalError = {
+          message: e?.message,
+          name: e?.name,
+          status: e?.status || e?.statusCode,
+          code: e?.code,
+          response: e?.response,
+          stack: e?.stack,
+        };
+        
+        throw errorWithDetails;
       }
     } else {
       // Handle regular file upload
