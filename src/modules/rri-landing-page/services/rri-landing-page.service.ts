@@ -1111,26 +1111,45 @@ export class RriLandingPageService {
         scoresData = null;
       }
 
-      // Read the HTML template
+      // Read the HTML template - Using RRI_ProfessionalReport_Exam.html
       const templatePath = join(
         process.cwd(),
         'src',
         'modules',
-        'rq-resilience',
+        'rri-landing-page',
         'templates',
-        'ResilienceQuotient_RQ_ProfessionalReport_Exam.html',
+        'RRI_ProfessionalReport_Exam.html',
       );
       let htmlContent = await readFile(templatePath, 'utf-8');
 
       // Replace student name/email in the header (use email from email_access_code)
       const studentEmail = response.externalUser?.email || 'External User';
+      // Get date - use response creation date or current date
+      const reportDate = response.createdAt 
+        ? new Date(response.createdAt).toLocaleDateString('en-US', { 
+            year: 'numeric', 
+            month: 'long', 
+            day: 'numeric' 
+          })
+        : new Date().toLocaleDateString('en-US', { 
+            year: 'numeric', 
+            month: 'long', 
+            day: 'numeric' 
+          });
       htmlContent = await this.replaceExternalStudentName(
         htmlContent,
         studentEmail,
+        reportDate,
       );
 
-      // Generate dynamic HTML for all sections
+      // Generate dynamic HTML for all sections (Sections 1-5)
       htmlContent = this.generateExternalDynamicSections(
+        htmlContent,
+        questionsData,
+      );
+
+      // Generate "Section 6: Your Responses" with all questions and answers
+      htmlContent = this.generateExternalSection6YourResponses(
         htmlContent,
         questionsData,
       );
@@ -1253,12 +1272,32 @@ export class RriLandingPageService {
   private async replaceExternalStudentName(
     htmlContent: string,
     email: string,
+    date?: string,
   ): Promise<string> {
-    const escapedName = this.escapeHtml(email);
-    const styledButton = `<span style="display: inline-block; background-color: #4048c0; color: #ffffff; padding: 16px 32px; border-radius: 12px; font-weight: 700; font-size: 18pt; font-family: 'Aptos', sans-serif; text-align: center; white-space: nowrap; min-width: 200px; box-sizing: border-box;">${escapedName}</span>`;
+    const escapedEmail = this.escapeHtml(email);
+    const escapedDate = date ? this.escapeHtml(date) : '';
+    
+    // Replace {{email}} token
+    htmlContent = htmlContent.replace(/\{\{email\}\}/g, escapedEmail);
+    
+    // Replace {{date}} token
+    if (date) {
+      htmlContent = htmlContent.replace(/\{\{date\}\}/g, escapedDate);
+    }
+    
+    // Replace "Student Name" text with email
+    const studentNamePattern = /Student\s+Name/gi;
+    htmlContent = htmlContent.replace(studentNamePattern, escapedEmail);
+    
+    // Also replace the image placeholder with styled email
+    const styledButton = `<span style="display: inline-block; background-color: #4048c0; color: #ffffff; padding: 16px 32px; border-radius: 12px; font-weight: 700; font-size: 18pt; font-family: 'Aptos', sans-serif; text-align: center; white-space: nowrap; min-width: 200px; box-sizing: border-box;">${escapedEmail}</span>`;
 
     const image9Pattern = /<img[^>]*alt="A purple rectangle with white text"[^>]*>.*?<\/span>/is;
     htmlContent = htmlContent.replace(image9Pattern, styledButton);
+
+    // Replace "Assessment Report for Student Name" with "Assessment Report for [email]"
+    const assessmentReportPattern = /Assessment Report for Student\s+Name/gi;
+    htmlContent = htmlContent.replace(assessmentReportPattern, `Assessment Report for ${escapedEmail}`);
 
     return htmlContent;
   }
@@ -1277,8 +1316,165 @@ export class RriLandingPageService {
       }>;
     },
   ): string {
-    // This is a simplified version - for full implementation, copy the methods from RQResilienceService
-    // For now, return the HTML as-is (sections will be populated from template)
+    // Process each section
+    questionsData.sections.forEach((section) => {
+      htmlContent = this.generateExternalDynamicSectionTable(htmlContent, section);
+    });
+
+    return htmlContent;
+  }
+
+  /**
+   * Generate dynamic table for a single section
+   */
+  private generateExternalDynamicSectionTable(
+    htmlContent: string,
+    section: {
+      sectionId: string;
+      title: string;
+      order: number;
+      questions: Array<{
+        questionText: string;
+        answerValue: any;
+      }>;
+    },
+  ): string {
+    // Calculate raw score (average of all answers)
+    const answeredQuestions = section.questions.filter(
+      (q) => q.answerValue !== null && q.answerValue !== undefined,
+    );
+    const rawScore =
+      answeredQuestions.length > 0
+        ? (
+            answeredQuestions.reduce(
+              (sum, q) => sum + Number(q.answerValue || 0),
+              0,
+            ) / answeredQuestions.length
+          ).toFixed(1)
+        : '0.0';
+
+    // Get CSS class mapping for this section
+    const sectionClasses = this.getExternalSectionClasses(section.title);
+    if (!sectionClasses) {
+      this.logger.warn(
+        `No CSS class mapping found for section: ${section.title}`,
+      );
+      return htmlContent;
+    }
+
+    // Generate table rows matching the exact HTML structure
+    let tableRows = '';
+    section.questions.forEach((question, index) => {
+      const answerValue =
+        question.answerValue !== null && question.answerValue !== undefined
+          ? question.answerValue
+          : '';
+
+      let rowClass: string;
+      let questionCellClass: string;
+      let answerCellClass: string;
+
+      if (index === 0) {
+        // First row: special classes
+        rowClass = sectionClasses.firstRow.rowClass;
+        questionCellClass = sectionClasses.firstRow.questionCellClass;
+        answerCellClass = sectionClasses.firstRow.answerCellClass;
+      } else {
+        // Subsequent rows: alternating pattern
+        const rowPattern = sectionClasses.rowPattern || [
+          '',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c10',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+        ];
+        rowClass = rowPattern[index] || (index % 2 === 1 ? 'c23' : 'c10');
+
+        // Cell classes: alternating with c19
+        const hasC19 = index % 2 === 0;
+        questionCellClass = hasC19
+          ? `${sectionClasses.cellClasses.question} c19`
+          : sectionClasses.cellClasses.question;
+
+        // Answer cell: alternate between main and alternate class if available
+        let answerBase = sectionClasses.cellClasses.answer;
+        if (sectionClasses.cellClasses.answerAlternate) {
+          answerBase =
+            index % 2 === 1
+              ? sectionClasses.cellClasses.answer
+              : sectionClasses.cellClasses.answerAlternate;
+        }
+        answerCellClass = hasC19 ? `${answerBase} c19` : answerBase;
+      }
+
+      tableRows += `<tr class="${rowClass}"><td class="${questionCellClass}" colspan="1" rowspan="1"><p class="c6"><span class="c22">${index + 1}. ${this.escapeHtml(question.questionText)}</span></p></td><td class="${answerCellClass}" colspan="1" rowspan="1"><p class="c6"><span class="c15">${answerValue}</span></p></td></tr>`;
+    });
+
+    // Find and replace the table rows for this section
+    const titleVariations = [
+      section.title,
+      section.title.replace(/&/g, '&amp;'),
+      section.title.replace(/&amp;/g, '&'),
+    ];
+
+    let replaced = false;
+    for (const title of titleVariations) {
+      const titlePattern = new RegExp(
+        `(<p class="c6"><span class="[^"]*">${this.escapeRegex(title)}</span>[^<]*</p>.*?<table class="c42">.*?<tr[^>]*>.*?Question.*?<\/tr>\\s*)(.*?)(<\/table>)`,
+        'is',
+      );
+
+      if (titlePattern.test(htmlContent)) {
+        htmlContent = htmlContent.replace(titlePattern, `$1${tableRows}$3`);
+        replaced = true;
+        break;
+      }
+    }
+
+    // Fallback: try with placeholder if it exists
+    if (!replaced) {
+      const placeholderPattern = /<!--\s*SECTION_TABLE_PLACEHOLDER\s*-->/;
+      const sectionTitleEscaped = this.escapeRegex(section.title);
+      const placeholderWithTitlePattern = new RegExp(
+        `(${sectionTitleEscaped}.*?<!--\\s*SECTION_TABLE_PLACEHOLDER\\s*--><table[^>]*>.*?<tr[^>]*>.*?Question.*?<\\/tr>\\s*)(.*?)(<\\/table>)`,
+        'is',
+      );
+
+      if (placeholderWithTitlePattern.test(htmlContent)) {
+        htmlContent = htmlContent.replace(
+          placeholderWithTitlePattern,
+          `$1${tableRows}$3`,
+        );
+        replaced = true;
+      }
+    }
+
+    // Replace raw score for this section
+    const rawScorePattern = new RegExp(
+      `(${this.escapeRegex(section.title)}[^<]*Raw\\s*Score:\\s*<span class="[^"]*">)[\\d.]+(</span>)`,
+      'i',
+    );
+    if (rawScorePattern.test(htmlContent)) {
+      htmlContent = htmlContent.replace(rawScorePattern, `$1${rawScore}$2`);
+    } else {
+      // Fallback: simpler pattern
+      const simpleRawScorePattern = new RegExp(
+        `(${this.escapeRegex(section.title)}[^<]*Raw\\s*Score:\\s*)[\\d.]+`,
+        'i',
+      );
+      if (simpleRawScorePattern.test(htmlContent)) {
+        htmlContent = htmlContent.replace(
+          simpleRawScorePattern,
+          `$1${rawScore}`,
+        );
+      }
+    }
+
     return htmlContent;
   }
 
@@ -1300,8 +1496,460 @@ export class RriLandingPageService {
       overallResilienceIndex: number;
     },
   ): string {
-    // This is a simplified version - for full implementation, copy the method from RQResilienceService
-    // For now, return the HTML as-is (section 6 will be populated from template)
+    // Define the order and PDF section names for section 6
+    const section6Order = [
+      { pdfName: 'Voice & Contribution', number: 1, cssClass: 'c64' },
+      { pdfName: 'Clarity & Expectations', number: 2, cssClass: 'c43' },
+      { pdfName: 'Respect & Inclusion', number: 3, cssClass: 'c53' },
+      { pdfName: 'Feedback & Growth', number: 4, cssClass: 'c34' },
+      { pdfName: 'Trust & Accountability', number: 5, cssClass: 'c12' },
+      { pdfName: 'Adaptability & Support', number: 6, cssClass: 'c20' },
+      { pdfName: 'Meaning & Motivation', number: 7, cssClass: 'c47' },
+      { pdfName: 'Problem Solving & Confidence', number: 8, cssClass: 'c60' },
+    ];
+
+    // Generate HTML for each subsection
+    let section6Content = '';
+
+    section6Order.forEach((section, index) => {
+      const apiDomainName = this.mapPdfSectionToApiDomain(section.pdfName);
+      const domainScore = scoresData.domainScores[apiDomainName];
+
+      if (!domainScore) {
+        this.logger.warn(
+          `No score data found for domain: ${apiDomainName} (PDF section: ${section.pdfName})`,
+        );
+        return; // Skip this section instead of throwing error
+      }
+
+      const percentage = Math.round(domainScore.percentage);
+      const rawScore = domainScore.rawScore.toFixed(1);
+      const definition = this.escapeHtml(domainScore.definition || '');
+      const yourResult = this.escapeHtml(domainScore.your_result || '');
+      const howOthersSeeYou = this.escapeHtml(
+        domainScore.how_others_may_see_you || '',
+      );
+      const quickTip = this.escapeHtml(domainScore.quick_tip || '');
+
+      // Generate HTML for this subsection
+      let subsectionHtml = '';
+
+      if (index === 0) {
+        // First subsection (Voice & Contribution)
+        subsectionHtml = `<p class="c6 c66"><span class="c17 ${section.cssClass}">&nbsp;${section.number}. ${section.pdfName.replace(/&/g, '&amp;')} &mdash; ${percentage}%</span></p>
+        <p class="c31"><span class="c3 c18">Raw Score: </span><span class="c3">${rawScore}</span></p>
+        <p class="c6">
+            <span class="c3 c18">Definition:</span
+            ><span class="c3">&nbsp;${definition}<br /></span
+            ><span class="c3 c18">Your Result:</span
+            ><span class="c3">&nbsp;${yourResult}<br /></span
+            ><span class="c3 c18">How Others May See You:</span
+            ><span class="c3">&nbsp;${howOthersSeeYou}<br /></span
+            ><span class="c3 c18">Quick Tip:</span
+            ><span class="c1">&nbsp;${quickTip}</span>
+        </p>
+        <p class="c6">
+            <span
+                style="
+                    overflow: hidden;
+                    display: inline-block;
+                    margin: 0px 0px;
+                    border: 0px solid #000000;
+                    transform: rotate(0rad) translateZ(0px);
+                    -webkit-transform: rotate(0rad) translateZ(0px);
+                    width: 49.33px;
+                    height: 49.33px;
+                "
+                ><img
+                    alt="A white line on a blue circle with a check mark in it"
+                    src="images/image1.png"
+                    style="
+                        width: 49.33px;
+                        height: 49.33px;
+                        margin-left: 0px;
+                        margin-top: 0px;
+                        transform: rotate(0rad) translateZ(0px);
+                        -webkit-transform: rotate(0rad) translateZ(0px);
+                    "
+                    title=""
+            /></span>
+        </p>`;
+      } else if (index === 1) {
+        // Second subsection (Clarity & Expectations)
+        subsectionHtml = `
+        <p class="c6">
+            <span class="c3 c18">&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp;</span
+            ><span class="c17 ${section.cssClass}">${section.number}. ${section.pdfName.replace(/&/g, '&amp;')} &mdash; ${percentage}%</span>
+        </p>
+        <p class="c31"><span class="c3 c18">Raw Score: </span><span class="c3">${rawScore}</span></p>
+        <p class="c6">
+            <span class="c3 c18">Definition:</span
+            ><span class="c3">&nbsp;${definition}<br /></span
+            ><span class="c3 c18">Your Result:</span
+            ><span class="c3">&nbsp;${yourResult}<br /></span
+            ><span class="c3 c18">How Others May See You:</span
+            ><span class="c3">&nbsp;${howOthersSeeYou}<br /></span
+            ><span class="c3 c18">Quick Tip:</span
+            ><span class="c1">&nbsp;${quickTip}</span>
+        </p>
+        <p class="c6">
+            <span
+                style="
+                    overflow: hidden;
+                    display: inline-block;
+                    margin: 0px 0px;
+                    border: 0px solid #000000;
+                    transform: rotate(0rad) translateZ(0px);
+                    -webkit-transform: rotate(0rad) translateZ(0px);
+                    width: 49.33px;
+                    height: 49.33px;
+                "
+                ><img
+                    alt="A blue circle with white outline of people in hands"
+                    src="images/image10.png"
+                    style="
+                        width: 49.33px;
+                        height: 49.33px;
+                        margin-left: 0px;
+                        margin-top: 0px;
+                        transform: rotate(0rad) translateZ(0px);
+                        -webkit-transform: rotate(0rad) translateZ(0px);
+                    "
+                    title=""
+            /></span>
+        </p>`;
+      } else if (index === 2) {
+        // Third subsection (Respect & Inclusion)
+        subsectionHtml = `
+        <p class="c6">
+            <span class="c3 c18">&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp;</span
+            ><span class="c17 ${section.cssClass}">${section.number}. ${section.pdfName.replace(/&/g, '&amp;')} &mdash; ${percentage}%</span>
+        </p>
+        <p class="c31"><span class="c3 c18">Raw Score: </span><span class="c3">${rawScore}</span></p>
+        <p class="c6">
+            <span class="c3 c18">Definition:</span
+            ><span class="c3">&nbsp;${definition}<br /></span
+            ><span class="c3 c18">Your Result:</span
+            ><span class="c3">&nbsp;${yourResult}<br /></span
+            ><span class="c3 c18">How Others May See You:</span
+            ><span class="c3">&nbsp;${howOthersSeeYou}<br /></span
+            ><span class="c3 c18">Quick Tip:</span
+            ><span class="c1">&nbsp;${quickTip}</span>
+        </p>
+        <p class="c6">
+            <span
+                style="
+                    overflow: hidden;
+                    display: inline-block;
+                    margin: 0px 0px;
+                    border: 0px solid #000000;
+                    transform: rotate(0rad) translateZ(0px);
+                    -webkit-transform: rotate(0rad) translateZ(0px);
+                    width: 56.13px;
+                    height: 56.13px;
+                "
+                ><img
+                    alt="A blue circle with white line and arrow pointing up"
+                    src="images/image7.png"
+                    style="
+                        width: 56.13px;
+                        height: 56.13px;
+                        margin-left: 0px;
+                        margin-top: 0px;
+                        transform: rotate(0rad) translateZ(0px);
+                        -webkit-transform: rotate(0rad) translateZ(0px);
+                    "
+                    title=""
+            /></span>
+        </p>`;
+      } else if (index === 3) {
+        // Fourth subsection (Feedback & Growth)
+        subsectionHtml = `
+        <p class="c6">
+            <span class="c3 c18">&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp;</span
+            ><span class="c17 ${section.cssClass}">${section.number}. ${section.pdfName.replace(/&/g, '&amp;')} &mdash; ${percentage}%</span>
+        </p>
+        <p class="c31"><span class="c3 c18">Raw Score: </span><span class="c3">${rawScore}</span></p>
+        <p class="c6">
+            <span class="c3 c18">Definition:</span
+            ><span class="c3">&nbsp;${definition}<br /></span
+            ><span class="c3 c18">Your Result:</span
+            ><span class="c3">&nbsp;${yourResult}<br /></span
+            ><span class="c3 c18">How Others May See You:</span
+            ><span class="c3">&nbsp;${howOthersSeeYou}<br /></span
+            ><span class="c3 c18">Quick Tip:</span
+            ><span class="c1">&nbsp;${quickTip}</span>
+        </p>
+        <p class="c6 c21"><span class="c1"></span></p>`;
+      } else if (index === 4) {
+        // Fifth subsection (Trust & Accountability)
+        subsectionHtml = `
+        <p class="c6">
+            <span class="c3 c18">&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp;</span
+            ><span class="c17 ${section.cssClass}">${section.number}. ${section.pdfName.replace(/&/g, '&amp;')} &mdash; ${percentage}%</span
+            ><span
+                style="
+                    overflow: hidden;
+                    display: inline-block;
+                    margin: 0px 0px;
+                    border: 0px solid #000000;
+                    transform: rotate(0rad) translateZ(0px);
+                    -webkit-transform: rotate(0rad) translateZ(0px);
+                    width: 56.14px;
+                    height: 56.14px;
+                "
+                ><img
+                    alt="A logo of handshake in a purple circle"
+                    src="images/image13.png"
+                    style="
+                        width: 56.14px;
+                        height: 56.14px;
+                        margin-left: 0px;
+                        margin-top: 0px;
+                        transform: rotate(0rad) translateZ(0px);
+                        -webkit-transform: rotate(0rad) translateZ(0px);
+                    "
+                    title=""
+            /></span>
+        </p>
+        <p class="c31"><span class="c3 c18">Raw Score: </span><span class="c3">${rawScore}</span></p>
+        <p class="c6">
+            <span class="c3 c18">Definition:</span
+            ><span class="c3">&nbsp;${definition}<br /></span
+            ><span class="c3 c18">Your Result:</span
+            ><span class="c3">&nbsp;${yourResult}<br /></span
+            ><span class="c3 c18">How Others May See You:</span
+            ><span class="c3">&nbsp;${howOthersSeeYou}<br /></span
+            ><span class="c3 c18">Quick Tip:</span
+            ><span class="c1">&nbsp;${quickTip}</span>
+        </p>
+        <p class="c6">
+            <span
+                style="
+                    overflow: hidden;
+                    display: inline-block;
+                    margin: 0px 0px;
+                    border: 0px solid #000000;
+                    transform: rotate(0rad) translateZ(0px);
+                    -webkit-transform: rotate(0rad) translateZ(0px);
+                    width: 59.3px;
+                    height: 59.3px;
+                "
+                ><img
+                    alt="A purple circle with a puzzle piece and a puzzle piece missing"
+                    src="images/image11.png"
+                    style="
+                        width: 59.3px;
+                        height: 59.3px;
+                        margin-left: 0px;
+                        margin-top: 0px;
+                        transform: rotate(0rad) translateZ(0px);
+                        -webkit-transform: rotate(0rad) translateZ(0px);
+                    "
+                    title=""
+            /></span>
+        </p>`;
+      } else if (index === 5) {
+        // Sixth subsection (Adaptability & Support)
+        subsectionHtml = `
+        <p class="c6">
+            <span class="c3 c18">&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp;</span
+            ><span class="c17 ${section.cssClass}">&nbsp;${section.number}. ${section.pdfName.replace(/&/g, '&amp;')} &mdash; ${percentage}%</span>
+        </p>
+        <p class="c31"><span class="c3 c18">Raw Score: </span><span class="c3">${rawScore}</span></p>
+        <p class="c6">
+            <span class="c3 c18">Definition:</span
+            ><span class="c3">&nbsp;${definition}<br /></span
+            ><span class="c3 c18">Your Result:</span
+            ><span class="c3">&nbsp;${yourResult}<br /></span
+            ><span class="c3 c18">How Others May See You:</span
+            ><span class="c3">&nbsp;${howOthersSeeYou}<br /></span
+            ><span class="c3 c18">Quick Tip:</span
+            ><span class="c1">&nbsp;${quickTip}</span>
+        </p>
+        <p class="c6">
+            <span
+                style="
+                    overflow: hidden;
+                    display: inline-block;
+                    margin: 0px 0px;
+                    border: 0px solid #000000;
+                    transform: rotate(0rad) translateZ(0px);
+                    -webkit-transform: rotate(0rad) translateZ(0px);
+                    width: 64.85px;
+                    height: 64.85px;
+                "
+                ><img
+                    alt="A person with arms up and a star above their head"
+                    src="images/image5.png"
+                    style="
+                        width: 64.85px;
+                        height: 64.85px;
+                        margin-left: 0px;
+                        margin-top: 0px;
+                        transform: rotate(0rad) translateZ(0px);
+                        -webkit-transform: rotate(0rad) translateZ(0px);
+                    "
+                    title=""
+            /></span>
+        </p>`;
+      } else if (index === 6) {
+        // Seventh subsection (Meaning & Motivation)
+        subsectionHtml = `
+        <p class="c6">
+            <span class="c17 ${section.cssClass}"
+                >&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; ${section.number}. ${section.pdfName.replace(/&/g, '&amp;')} &mdash; ${percentage}%
+            </span>
+        </p>
+        <p class="c31"><span class="c3 c18">Raw Score: </span><span class="c3">${rawScore}</span></p>
+        <p class="c6">
+            <span class="c3 c18">Definition:</span
+            ><span class="c3">&nbsp;${definition}<br /></span
+            ><span class="c3 c18">Your Result:</span
+            ><span class="c3">&nbsp;${yourResult}<br /></span
+            ><span class="c3 c18">How Others May See You:</span
+            ><span class="c3">&nbsp;${howOthersSeeYou}<br /></span
+            ><span class="c3 c18">Quick Tip:</span
+            ><span class="c1">&nbsp;${quickTip}</span>
+        </p>
+        <p class="c6">
+            <span
+                style="
+                    overflow: hidden;
+                    display: inline-block;
+                    margin: 0px 0px;
+                    border: 0px solid #000000;
+                    transform: rotate(0rad) translateZ(0px);
+                    -webkit-transform: rotate(0rad) translateZ(0px);
+                    width: 64.8px;
+                    height: 64.8px;
+                "
+                ><img
+                    alt="A white light bulb with a check mark and a tick mark on it"
+                    src="images/image4.png"
+                    style="
+                        width: 64.8px;
+                        height: 64.8px;
+                        margin-left: 0px;
+                        margin-top: 0px;
+                        transform: rotate(0rad) translateZ(0px);
+                        -webkit-transform: rotate(0rad) translateZ(0px);
+                    "
+                    title=""
+            /></span>
+        </p>`;
+      } else {
+        // Eighth subsection (Problem Solving & Confidence)
+        subsectionHtml = `
+        <p class="c6">
+            <span class="c3 c18">&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; </span
+            ><span class="c17 ${section.cssClass}">${section.number}. ${section.pdfName.replace(/&/g, '&amp;')} &mdash; ${percentage}%</span>
+        </p>
+        <p class="c31"><span class="c3 c18">Raw Score: </span><span class="c3">${rawScore}</span></p>
+        <p class="c6">
+            <span class="c3 c18">Definition:</span
+            ><span class="c3">&nbsp;${definition}<br /></span
+            ><span class="c3 c18">Your Result:</span
+            ><span class="c3">&nbsp;${yourResult}<br /></span
+            ><span class="c3 c18">How Others May See You:</span
+            ><span class="c3">&nbsp;${howOthersSeeYou}<br /></span
+            ><span class="c3 c18">Quick Tip:</span
+            ><span class="c1">&nbsp;${quickTip}</span>
+        </p>`;
+      }
+
+      section6Content += subsectionHtml;
+    });
+
+    // Replace section 6 content
+    // Try both Section 5 and Section 6 (template might have either)
+    const section5HeaderText = 'Section 5: Impact of Your Results';
+    const section6HeaderText = 'Section 6: Impact of Your Results';
+    let headerStartIndex = -1;
+    let headerText = '';
+
+    // Search for Section 5 first, then Section 6
+    for (let i = 0; i < htmlContent.length - section5HeaderText.length; i++) {
+      if (
+        htmlContent.substring(i, i + section5HeaderText.length) ===
+        section5HeaderText
+      ) {
+        headerText = section5HeaderText;
+        let paraStart = i;
+        while (
+          paraStart > 0 &&
+          htmlContent.substring(paraStart - 1, paraStart + 3) !== '<p '
+        ) {
+          paraStart--;
+        }
+        if (htmlContent.substring(paraStart, paraStart + 3) === '<p ') {
+          let paraEnd = htmlContent.indexOf('</p>', i);
+          if (paraEnd > 0) {
+            paraEnd += 5;
+            headerStartIndex = paraEnd;
+            break;
+          }
+        }
+      }
+    }
+
+    // If Section 5 not found, try Section 6
+    if (headerStartIndex === -1) {
+      for (let i = 0; i < htmlContent.length - section6HeaderText.length; i++) {
+        if (
+          htmlContent.substring(i, i + section6HeaderText.length) ===
+          section6HeaderText
+        ) {
+          headerText = section6HeaderText;
+          let paraStart = i;
+          while (
+            paraStart > 0 &&
+            htmlContent.substring(paraStart - 1, paraStart + 3) !== '<p '
+          ) {
+            paraStart--;
+          }
+          if (htmlContent.substring(paraStart, paraStart + 3) === '<p ') {
+            let paraEnd = htmlContent.indexOf('</p>', i);
+            if (paraEnd > 0) {
+              paraEnd += 5;
+              headerStartIndex = paraEnd;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    // Find the end marker
+    const endMarkerText =
+      '<p class="c6"><span class="c7">Section 6: Your Responses</span>';
+    const endIndex = htmlContent.indexOf(endMarkerText);
+
+    if (headerStartIndex > 0 && endIndex > headerStartIndex) {
+      htmlContent =
+        htmlContent.substring(0, headerStartIndex) +
+        section6Content +
+        htmlContent.substring(endIndex);
+      this.logger.log('Successfully replaced section 6 content');
+    } else {
+      // Try regex pattern as fallback - try both Section 5 and Section 6
+      let fallbackPattern =
+        /(<p class="c6">\s*<span class="c7">Section 5: Impact of Your Results<\/span[^>]*>.*?<\/span>\s*<\/p>)(.*?)(<p class="c6"><span class="c7">Section 6: Your Responses<\/span>)/is;
+      const match = htmlContent.match(fallbackPattern);
+
+      if (match) {
+        htmlContent = htmlContent.replace(
+          fallbackPattern,
+          `$1${section6Content}$3`,
+        );
+        this.logger.log(
+          'Successfully replaced section 6 content using regex pattern',
+        );
+      } else {
+        this.logger.warn('Could not find section 6 pattern in HTML template');
+      }
+    }
+
     return htmlContent;
   }
 
@@ -1879,6 +2527,775 @@ export class RriLandingPageService {
       );
       throw new InternalServerErrorException('Failed to submit assessment');
     }
+  }
+
+  /**
+   * Escape special regex characters
+   */
+  private escapeRegex(text: string): string {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  /**
+   * Get CSS class mapping for a section based on its title
+   */
+  private getExternalSectionClasses(sectionTitle: string): {
+    firstRow: {
+      rowClass: string;
+      questionCellClass: string;
+      answerCellClass: string;
+    };
+    cellClasses: { question: string; answer: string; answerAlternate?: string };
+    rowPattern?: string[];
+  } | null {
+    const titleLower = sectionTitle.toLowerCase();
+
+    // Voice & Contribution
+    if (titleLower.includes('voice') && titleLower.includes('contribution')) {
+      return {
+        firstRow: {
+          rowClass: 'c23',
+          questionCellClass: 'c19 c104',
+          answerCellClass: 'c19 c93',
+        },
+        cellClasses: { question: 'c51', answer: 'c67', answerAlternate: 'c16' },
+        rowPattern: [
+          '',
+          'c23',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c10',
+          'c84',
+          'c10',
+          'c23',
+          'c10',
+        ],
+      };
+    }
+
+    // Clarity & Expectations
+    if (titleLower.includes('clarity') && titleLower.includes('expectation')) {
+      return {
+        firstRow: {
+          rowClass: 'c23',
+          questionCellClass: 'c19 c61',
+          answerCellClass: 'c19 c71',
+        },
+        cellClasses: { question: 'c37', answer: 'c72' },
+        rowPattern: [
+          '',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c10',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+        ],
+      };
+    }
+
+    // Respect & Inclusion / Support & Belonging
+    if (
+      (titleLower.includes('respect') && titleLower.includes('inclusion')) ||
+      (titleLower.includes('support') && titleLower.includes('belonging'))
+    ) {
+      return {
+        firstRow: {
+          rowClass: 'c23',
+          questionCellClass: 'c19 c85',
+          answerCellClass: 'c19 c76',
+        },
+        cellClasses: { question: 'c24', answer: 'c38' },
+        rowPattern: [
+          '',
+          'c23',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c23',
+        ],
+      };
+    }
+
+    // Feedback & Growth / Growth Mindset & Learning
+    if (
+      (titleLower.includes('feedback') && titleLower.includes('growth')) ||
+      (titleLower.includes('growth') && titleLower.includes('learning'))
+    ) {
+      return {
+        firstRow: {
+          rowClass: 'c23',
+          questionCellClass: 'c19 c74',
+          answerCellClass: 'c19 c80',
+        },
+        cellClasses: { question: 'c50', answer: 'c46' },
+        rowPattern: [
+          '',
+          'c23',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c10',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c23',
+        ],
+      };
+    }
+
+    // Trust & Accountability
+    if (titleLower.includes('trust') && titleLower.includes('accountability')) {
+      return {
+        firstRow: {
+          rowClass: 'c23',
+          questionCellClass: 'c19 c101',
+          answerCellClass: 'c19 c70',
+        },
+        cellClasses: { question: 'c59', answer: 'c49' },
+        rowPattern: [
+          '',
+          'c23',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+        ],
+      };
+    }
+
+    // Adaptability & Support
+    if (titleLower.includes('adaptability') && titleLower.includes('support')) {
+      return {
+        firstRow: {
+          rowClass: 'c23',
+          questionCellClass: 'c19 c52',
+          answerCellClass: 'c19 c65',
+        },
+        cellClasses: { question: 'c32', answer: 'c14' },
+        rowPattern: [
+          '',
+          'c23',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+        ],
+      };
+    }
+
+    // Meaning & Motivation / Emotional Regulation
+    if (
+      (titleLower.includes('meaning') && titleLower.includes('motivation')) ||
+      (titleLower.includes('emotional') && titleLower.includes('regulation'))
+    ) {
+      return {
+        firstRow: {
+          rowClass: 'c23',
+          questionCellClass: 'c19 c88',
+          answerCellClass: 'c19 c79',
+        },
+        cellClasses: { question: 'c26', answer: 'c36' },
+        rowPattern: [
+          '',
+          'c23',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c10',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c23',
+        ],
+      };
+    }
+
+    // Problem Solving & Confidence / Problem-Solving & Initiative
+    if (
+      (titleLower.includes('problem') && titleLower.includes('confidence')) ||
+      (titleLower.includes('problem') && titleLower.includes('initiative'))
+    ) {
+      return {
+        firstRow: {
+          rowClass: 'c23',
+          questionCellClass: 'c19 c82',
+          answerCellClass: 'c19 c58',
+        },
+        cellClasses: { question: 'c9', answer: 'c39' },
+        rowPattern: [
+          '',
+          'c23',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+        ],
+      };
+    }
+
+    return null;
+  }
+
+  /**
+   * Map PDF section names to API domain names
+   */
+  private mapPdfSectionToApiDomain(pdfSectionName: string): string {
+    const mapping: Record<string, string> = {
+      'Voice & Contribution': 'Voice & Contribution',
+      'Clarity & Expectations': 'Clarity & Expectations',
+      'Respect & Inclusion': 'Support & Belonging',
+      'Feedback & Growth': 'Growth Mindset & Learning',
+      'Trust & Accountability': 'Trust & Accountability',
+      'Adaptability & Support': 'Adaptability & Support',
+      'Meaning & Motivation': 'Emotional Regulation',
+      'Problem Solving & Confidence': 'Problem-Solving & Initiative',
+    };
+
+    return mapping[pdfSectionName] || pdfSectionName;
+  }
+
+  /**
+   * Map API domain names to PDF section names (reverse mapping)
+   */
+  private mapApiDomainToPdfSection(apiDomainName: string): string {
+    const mapping: Record<string, string> = {
+      'Voice & Contribution': 'Voice & Contribution',
+      'Clarity & Expectations': 'Clarity & Expectations',
+      'Support & Belonging': 'Respect & Inclusion',
+      'Growth Mindset & Learning': 'Feedback & Growth',
+      'Trust & Accountability': 'Trust & Accountability',
+      'Adaptability & Support': 'Adaptability & Support',
+      'Emotional Regulation': 'Meaning & Motivation',
+      'Problem-Solving & Initiative': 'Problem Solving & Confidence',
+    };
+
+    return mapping[apiDomainName] || apiDomainName;
+  }
+
+  /**
+   * Generate "Section 6: Your Responses" with all questions and answers
+   * This section shows questions and their response values for each domain
+   */
+  private generateExternalSection6YourResponses(
+    htmlContent: string,
+    questionsData: {
+      sections: Array<{
+        sectionId: string;
+        title: string;
+        order: number;
+        questions: Array<{
+          questionText: string;
+          answerValue: any;
+        }>;
+      }>;
+    },
+  ): string {
+    this.logger.log(
+      `Generating Section 6: Your Responses with ${questionsData.sections.length} sections`,
+    );
+
+    // Process each section in "Section 6: Your Responses"
+    questionsData.sections.forEach((section) => {
+      this.logger.log(
+        `Processing section "${section.title}" with ${section.questions.length} questions`,
+      );
+      // Map API section name to PDF template section name
+      const pdfSectionName = this.mapApiDomainToPdfSection(section.title);
+      this.logger.log(
+        `Mapped API section "${section.title}" to PDF section "${pdfSectionName}"`,
+      );
+      htmlContent = this.generateExternalSection6ResponseTable(
+        htmlContent,
+        {
+          ...section,
+          title: pdfSectionName, // Use PDF template section name for matching
+        },
+      );
+    });
+
+    return htmlContent;
+  }
+
+  /**
+   * Generate table for a single section in "Section 6: Your Responses"
+   */
+  private generateExternalSection6ResponseTable(
+    htmlContent: string,
+    section: {
+      sectionId: string;
+      title: string;
+      order: number;
+      questions: Array<{
+        questionText: string;
+        answerValue: any;
+      }>;
+    },
+  ): string {
+    this.logger.log(
+      `Generating table for section "${section.title}" in Section 6: Your Responses`,
+    );
+
+    // Calculate raw score (average of all answers)
+    const answeredQuestions = section.questions.filter(
+      (q) => q.answerValue !== null && q.answerValue !== undefined,
+    );
+    const rawScore =
+      answeredQuestions.length > 0
+        ? (
+            answeredQuestions.reduce(
+              (sum, q) => sum + Number(q.answerValue || 0),
+              0,
+            ) / answeredQuestions.length
+          ).toFixed(1)
+        : '0.0';
+
+    this.logger.log(
+      `Calculated raw score for "${section.title}": ${rawScore} (from ${answeredQuestions.length} answered questions)`,
+    );
+
+    // Get CSS class mapping for this section
+    // Try with PDF section name first, then try with original API name
+    let sectionClasses = this.getExternalSectionClasses(section.title);
+    if (!sectionClasses) {
+      // If not found, try to get the original API section name and try again
+      // This handles cases where section.title is already mapped to PDF name
+      this.logger.warn(
+        `No CSS class mapping found for section "${section.title}" in Section 6, trying alternative names`,
+      );
+      // Try common variations
+      const titleLower = section.title.toLowerCase();
+      if (titleLower.includes('meaning') || titleLower.includes('motivation') || titleLower.includes('emotional')) {
+        sectionClasses = this.getExternalSectionClasses('Meaning & Motivation');
+      } else if (titleLower.includes('respect') || titleLower.includes('inclusion') || (titleLower.includes('support') && titleLower.includes('belonging'))) {
+        sectionClasses = this.getExternalSectionClasses('Respect & Inclusion');
+      } else if (titleLower.includes('feedback') || titleLower.includes('growth') || (titleLower.includes('growth') && titleLower.includes('learning'))) {
+        sectionClasses = this.getExternalSectionClasses('Feedback & Growth');
+      } else if (titleLower.includes('problem') && (titleLower.includes('confidence') || titleLower.includes('initiative'))) {
+        sectionClasses = this.getExternalSectionClasses('Problem Solving & Confidence');
+      }
+      
+      if (!sectionClasses) {
+        this.logger.warn(
+          `No CSS class mapping found for section in Section 6: ${section.title}`,
+        );
+        return htmlContent;
+      }
+    }
+
+    // Generate table rows matching the exact HTML structure
+    let tableRows = '';
+    section.questions.forEach((question, index) => {
+      const answerValue =
+        question.answerValue !== null && question.answerValue !== undefined
+          ? question.answerValue
+          : '';
+
+      let rowClass: string;
+      let questionCellClass: string;
+      let answerCellClass: string;
+
+      if (index === 0) {
+        // First row: special classes
+        rowClass = sectionClasses.firstRow.rowClass;
+        questionCellClass = sectionClasses.firstRow.questionCellClass;
+        answerCellClass = sectionClasses.firstRow.answerCellClass;
+      } else {
+        // Subsequent rows: alternating pattern
+        const rowPattern = sectionClasses.rowPattern || [
+          '',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+          'c10',
+          'c23',
+          'c10',
+          'c23',
+          'c10',
+        ];
+        rowClass = rowPattern[index] || (index % 2 === 1 ? 'c23' : 'c10');
+
+        // Cell classes: alternating with c19
+        const hasC19 = index % 2 === 0;
+        questionCellClass = hasC19
+          ? `${sectionClasses.cellClasses.question} c19`
+          : sectionClasses.cellClasses.question;
+
+        // Answer cell: alternate between main and alternate class if available
+        let answerBase = sectionClasses.cellClasses.answer;
+        if (sectionClasses.cellClasses.answerAlternate) {
+          answerBase =
+            index % 2 === 1
+              ? sectionClasses.cellClasses.answer
+              : sectionClasses.cellClasses.answerAlternate;
+        }
+        answerCellClass = hasC19 ? `${answerBase} c19` : answerBase;
+      }
+
+      // Use correct classes for Section 6: Your Responses
+      // Question text: c11 c3, Answer value: c4 c3
+      tableRows += `<tr class="${rowClass}"><td class="${questionCellClass}" colspan="1" rowspan="1"><p class="c6"><span class="c11 c3">${this.escapeHtml(question.questionText)}</span></p></td><td class="${answerCellClass}" colspan="1" rowspan="1"><p class="c6"><span class="c4 c3">${answerValue}</span></p></td></tr>`;
+    });
+
+    // Check if "Section 6: Your Responses" exists in HTML
+    if (!htmlContent.includes('Section 6: Your Responses')) {
+      this.logger.warn(
+        'Section 6: Your Responses not found in HTML template',
+      );
+      return htmlContent;
+    }
+
+    // Find and replace the table rows for this section in "Section 6: Your Responses"
+    // The pattern is: Section 6: Your Responses -> Section Title -> Table
+    const titleVariations = [
+      section.title,
+      section.title.replace(/&/g, '&amp;'),
+      section.title.replace(/&amp;/g, '&'),
+    ];
+
+    this.logger.log(
+      `Trying to match section title "${section.title}" with variations: ${titleVariations.join(', ')}`,
+    );
+
+    let replaced = false;
+    for (const title of titleVariations) {
+      // Pattern 1: With SECTION_TABLE_PLACEHOLDER comment - use [\s\S]*? to match newlines
+      // Section 6: Your Responses -> section title -> placeholder -> table -> header row -> data rows
+      const placeholderPattern = new RegExp(
+        `(<p class="c6"><span class="[^"]*">Section 6: Your Responses</span></p>[\\s\\S]*?<p class="c6"><span class="[^"]*">${this.escapeRegex(title)}</span>[^<]*</p>[\\s\\S]*?<!--\\s*SECTION_TABLE_PLACEHOLDER\\s*-->[\\s\\S]*?<table class="c42">[\\s\\S]*?<tr[^>]*>.*?Question.*?Response.*?<\/tr>\\s*)([\\s\\S]*?)(\\s*<\/table>)`,
+        'i',
+      );
+
+      if (placeholderPattern.test(htmlContent)) {
+        htmlContent = htmlContent.replace(
+          placeholderPattern,
+          `$1${tableRows}$3`,
+        );
+        replaced = true;
+        this.logger.log(
+          `Replaced table rows for section "${section.title}" in Section 6: Your Responses (with SECTION_TABLE_PLACEHOLDER)`,
+        );
+        break;
+      }
+
+      // Pattern 2: With SECTION_6_TABLE_PLACEHOLDER comment
+      const placeholder6Pattern = new RegExp(
+        `(<p class="c6"><span class="[^"]*">Section 6: Your Responses</span></p>[\\s\\S]*?<p class="c6"><span class="[^"]*">${this.escapeRegex(title)}</span>[^<]*</p>[\\s\\S]*?<!--\\s*SECTION_6_TABLE_PLACEHOLDER\\s*-->[\\s\\S]*?<table class="c42">[\\s\\S]*?<tr[^>]*>.*?Question.*?Response.*?<\/tr>\\s*)([\\s\\S]*?)(\\s*<\/table>)`,
+        'i',
+      );
+
+      if (placeholder6Pattern.test(htmlContent)) {
+        htmlContent = htmlContent.replace(
+          placeholder6Pattern,
+          `$1${tableRows}$3`,
+        );
+        replaced = true;
+        this.logger.log(
+          `Replaced table rows for section "${section.title}" in Section 6: Your Responses (with SECTION_6_TABLE_PLACEHOLDER)`,
+        );
+        break;
+      }
+
+      // Pattern 3: Without placeholder, direct match - use [\s\S]*? to match newlines
+      // Section 6: Your Responses -> section title -> table -> header row -> data rows
+      const sectionTitlePattern = new RegExp(
+        `(<p class="c6"><span class="[^"]*">Section 6: Your Responses</span></p>[\\s\\S]*?<p class="c6"><span class="[^"]*">${this.escapeRegex(title)}</span>[^<]*</p>[\\s\\S]*?<table class="c42">[\\s\\S]*?<tr[^>]*>.*?Question.*?Response.*?<\/tr>\\s*)([\\s\\S]*?)(\\s*<\/table>)`,
+        'i',
+      );
+
+      if (sectionTitlePattern.test(htmlContent)) {
+        htmlContent = htmlContent.replace(
+          sectionTitlePattern,
+          `$1${tableRows}$3`,
+        );
+        replaced = true;
+        this.logger.log(
+          `Replaced table rows for section "${section.title}" in Section 6: Your Responses (direct match)`,
+        );
+        break;
+      }
+
+      // Pattern 4: More flexible - allow any content between title and table, match any span classes
+      const flexiblePattern = new RegExp(
+        `(Section 6: Your Responses[\\s\\S]*?<p class="c6"><span[^>]*>${this.escapeRegex(title)}</span>[^<]*</p>[\\s\\S]*?<table class="c42">[\\s\\S]*?<tr[^>]*>.*?Question.*?Response.*?<\/tr>\\s*)([\\s\\S]*?)(<\/table>)`,
+        'i',
+      );
+
+      if (flexiblePattern.test(htmlContent)) {
+        htmlContent = htmlContent.replace(
+          flexiblePattern,
+          `$1${tableRows}$3`,
+        );
+        replaced = true;
+        this.logger.log(
+          `Replaced table rows for section "${section.title}" in Section 6: Your Responses (flexible match)`,
+        );
+        break;
+      }
+
+      // Pattern 5: Ultra flexible - just match section title anywhere after "Section 6: Your Responses" and before table
+      const ultraFlexiblePattern = new RegExp(
+        `(Section 6: Your Responses[\\s\\S]*?${this.escapeRegex(title)}[\\s\\S]*?<table class="c42">[\\s\\S]*?<tr[^>]*>.*?Question.*?Response.*?<\/tr>\\s*)([\\s\\S]*?)(<\/table>)`,
+        'i',
+      );
+
+      if (ultraFlexiblePattern.test(htmlContent)) {
+        htmlContent = htmlContent.replace(
+          ultraFlexiblePattern,
+          `$1${tableRows}$3`,
+        );
+        replaced = true;
+        this.logger.log(
+          `Replaced table rows for section "${section.title}" in Section 6: Your Responses (ultra flexible match)`,
+        );
+        break;
+      }
+    }
+
+    // If regex patterns didn't work, try index-based approach
+    if (!replaced) {
+      this.logger.log(
+        `Regex patterns failed, trying index-based approach for section "${section.title}"`,
+      );
+      
+      for (const title of titleVariations) {
+        // Find "Section 6: Your Responses" section
+        const section6Index = htmlContent.indexOf('Section 6: Your Responses');
+        if (section6Index === -1) {
+          this.logger.warn('Section 6: Your Responses not found');
+          break;
+        }
+
+        // Find the section title after "Section 6: Your Responses"
+        const titlePattern = new RegExp(
+          `<p class="c6"><span class="[^"]*">${this.escapeRegex(title)}</span>`,
+          'i',
+        );
+        const titleMatch = htmlContent.substring(section6Index).match(titlePattern);
+        
+        if (!titleMatch || titleMatch.index === undefined) {
+          continue;
+        }
+
+        const titleStartIndex = section6Index + titleMatch.index;
+        const afterTitle = htmlContent.substring(titleStartIndex);
+
+        // Find the table after the title
+        const tableStartIndex = afterTitle.indexOf('<table class="c42">');
+        if (tableStartIndex === -1) {
+          continue;
+        }
+
+        const tableStart = titleStartIndex + tableStartIndex;
+        const afterTableStart = htmlContent.substring(tableStart);
+
+        // Find header row
+        const headerRowMatch = afterTableStart.match(/(<tr[^>]*>[\s\S]*?Question[\s\S]*?Response[\s\S]*?<\/tr>\s*)/i);
+        if (!headerRowMatch || headerRowMatch.index === undefined) {
+          continue;
+        }
+
+        const headerEndIndex = tableStart + headerRowMatch.index + headerRowMatch[0].length;
+        const afterHeader = htmlContent.substring(headerEndIndex);
+
+        // Find closing table tag
+        const tableEndIndex = afterHeader.indexOf('</table>');
+        if (tableEndIndex === -1) {
+          continue;
+        }
+
+        const tableEnd = headerEndIndex + tableEndIndex + '</table>'.length;
+        const beforeTable = htmlContent.substring(0, headerEndIndex);
+        const afterTable = htmlContent.substring(tableEnd);
+
+        // Replace the content
+        htmlContent = beforeTable + tableRows + afterTable;
+        replaced = true;
+        this.logger.log(
+          `Replaced table rows for section "${section.title}" in Section 6: Your Responses (index-based)`,
+        );
+
+        // After replacing table, immediately find and replace raw score right after the table
+        // Recalculate tableEnd position after replacement - new position is after tableRows + </table>
+        const newTableEnd = beforeTable.length + tableRows.length + '</table>'.length;
+        const afterTableContent = htmlContent.substring(newTableEnd);
+        
+        // Pattern 1: Full paragraph with Raw Score
+        const rawScoreMatch = afterTableContent.match(/(<p class="[^"]*"><span[^>]*>Raw Score:[^<]*<\/span><span[^>]*>)([\d.]+)(<\/span><\/p>)/i);
+        if (rawScoreMatch && rawScoreMatch.index !== undefined) {
+          const rawScoreIndex = newTableEnd + rawScoreMatch.index;
+          const beforeRawScore = htmlContent.substring(0, rawScoreIndex);
+          const afterRawScore = htmlContent.substring(rawScoreIndex + rawScoreMatch[0].length);
+          htmlContent = beforeRawScore + rawScoreMatch[1] + rawScore + rawScoreMatch[3] + afterRawScore;
+          this.logger.log(
+            `Replaced raw score for section "${section.title}" in Section 6: Your Responses (immediate after table - pattern 1)`,
+          );
+        } else {
+          // Pattern 2: Alternative pattern with different structure
+          const altRawScoreMatch = afterTableContent.match(/(Raw Score:[^<]*<span[^>]*>)([\d.]+)(<\/span>)/i);
+          if (altRawScoreMatch && altRawScoreMatch.index !== undefined) {
+            const rawScoreIndex = newTableEnd + altRawScoreMatch.index;
+            const beforeRawScore = htmlContent.substring(0, rawScoreIndex);
+            const afterRawScore = htmlContent.substring(rawScoreIndex + altRawScoreMatch[0].length);
+            htmlContent = beforeRawScore + altRawScoreMatch[1] + rawScore + altRawScoreMatch[3] + afterRawScore;
+            this.logger.log(
+              `Replaced raw score for section "${section.title}" in Section 6: Your Responses (immediate after table - pattern 2)`,
+            );
+          } else {
+            // Pattern 3: Look for Raw Score within next 2000 characters
+            const limitedSearch = afterTableContent.substring(0, 2000);
+            const limitedMatch = limitedSearch.match(/(Raw Score:[^<]*<span[^>]*>)([\d.]+)(<\/span>)/i);
+            if (limitedMatch && limitedMatch.index !== undefined) {
+              const rawScoreIndex = newTableEnd + limitedMatch.index;
+              const beforeRawScore = htmlContent.substring(0, rawScoreIndex);
+              const afterRawScore = htmlContent.substring(rawScoreIndex + limitedMatch[0].length);
+              htmlContent = beforeRawScore + limitedMatch[1] + rawScore + limitedMatch[3] + afterRawScore;
+              this.logger.log(
+                `Replaced raw score for section "${section.title}" in Section 6: Your Responses (immediate after table - pattern 3)`,
+              );
+            } else {
+              this.logger.warn(
+                `Could not find raw score pattern after table for section "${section.title}"`,
+              );
+            }
+          }
+        }
+        break;
+      }
+    }
+
+    if (!replaced) {
+      this.logger.warn(
+        `Could not find pattern to replace table rows for section "${section.title}" in Section 6: Your Responses`,
+      );
+    }
+
+    // Replace raw score for this section in Section 6: Your Responses (fallback if index-based didn't work)
+    // Look for raw score after the table for this section
+    // Template structure: <p class="c6"><span class="c18 c30">Raw Score: </span><span class="c30">7.1</span></p>
+    if (replaced) {
+      // Only try to replace raw score if we successfully replaced the table and it wasn't already replaced
+      let rawScoreReplaced = false;
+      for (const title of titleVariations) {
+        // Pattern 1: Exact match with c18 c30 classes - look for section title, then table, then raw score
+        const rawScorePattern = new RegExp(
+          `(${this.escapeRegex(title)}[\\s\\S]*?<table class="c42">[\\s\\S]*?</table>[\\s\\S]*?<p class="c6"><span class="[^"]*c18[^"]*c30[^"]*">Raw Score:[^<]*</span><span class="[^"]*c30[^"]*">)[\\d.]+(</span></p>)`,
+          'i',
+        );
+        if (rawScorePattern.test(htmlContent)) {
+          htmlContent = htmlContent.replace(
+            rawScorePattern,
+            `$1${rawScore}$2`,
+          );
+          rawScoreReplaced = true;
+          this.logger.log(
+            `Replaced raw score for section "${section.title}" in Section 6: Your Responses (exact match)`,
+          );
+          break;
+        }
+
+        // Pattern 2: More flexible - any classes after table
+        const flexibleRawScorePattern = new RegExp(
+          `(${this.escapeRegex(title)}[\\s\\S]*?<table class="c42">[\\s\\S]*?</table>[\\s\\S]*?<p class="[^"]*"><span[^>]*>Raw Score:[^<]*</span><span[^>]*>)[\\d.]+(</span></p>)`,
+          'i',
+        );
+        if (flexibleRawScorePattern.test(htmlContent)) {
+          htmlContent = htmlContent.replace(
+            flexibleRawScorePattern,
+            `$1${rawScore}$2`,
+          );
+          rawScoreReplaced = true;
+          this.logger.log(
+            `Replaced raw score for section "${section.title}" in Section 6: Your Responses (flexible match)`,
+          );
+          break;
+        }
+
+        // Pattern 3: Simple pattern - just look for Raw Score after the section title (within reasonable distance)
+        const simpleRawScorePattern = new RegExp(
+          `(${this.escapeRegex(title)}[\\s\\S]{0,5000}?Raw Score:[\\s\\S]*?<span[^>]*>)[\\d.]+(</span>)`,
+          'i',
+        );
+        if (simpleRawScorePattern.test(htmlContent)) {
+          htmlContent = htmlContent.replace(
+            simpleRawScorePattern,
+            `$1${rawScore}$2`,
+          );
+          rawScoreReplaced = true;
+          this.logger.log(
+            `Replaced raw score for section "${section.title}" in Section 6: Your Responses (simple match)`,
+          );
+          break;
+        }
+
+        // Pattern 4: Ultra flexible - find section title in "Section 6: Your Responses", then find next Raw Score
+        const section6Index = htmlContent.indexOf('Section 6: Your Responses');
+        if (section6Index !== -1) {
+          const afterSection6 = htmlContent.substring(section6Index);
+          const titleIndex = afterSection6.indexOf(title);
+          if (titleIndex !== -1) {
+            const afterTitle = afterSection6.substring(titleIndex);
+            const rawScoreMatch = afterTitle.match(/(Raw Score:[^<]*<span[^>]*>)([\d.]+)(<\/span>)/i);
+            if (rawScoreMatch && rawScoreMatch.index !== undefined) {
+              const rawScoreStartIndex = section6Index + titleIndex + rawScoreMatch.index;
+              const beforeRawScore = htmlContent.substring(0, rawScoreStartIndex);
+              const afterRawScore = htmlContent.substring(rawScoreStartIndex + rawScoreMatch[0].length);
+              htmlContent = beforeRawScore + rawScoreMatch[1] + rawScore + rawScoreMatch[3] + afterRawScore;
+              rawScoreReplaced = true;
+              this.logger.log(
+                `Replaced raw score for section "${section.title}" in Section 6: Your Responses (index-based)`,
+              );
+              break;
+            }
+          }
+        }
+      }
+
+      if (!rawScoreReplaced) {
+        this.logger.warn(
+          `Could not replace raw score for section "${section.title}" in Section 6: Your Responses`,
+        );
+      }
+    } else {
+      this.logger.warn(
+        `Skipping raw score replacement for "${section.title}" because table was not replaced`,
+      );
+    }
+
+    return htmlContent;
   }
 }
 
