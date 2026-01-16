@@ -420,78 +420,8 @@ export class RriLandingPageService {
 
       let htmlContent = await readFile(templatePath, 'utf-8');
 
-      // Prepare images as attachments with CID for proper email display
-      const imagesPath = join(
-        process.cwd(),
-        'src',
-        'modules',
-        'rri-landing-page',
-        'templates',
-      );
-
-      const attachments: Array<{
-        filename: string;
-        path?: string;
-        cid: string;
-        contentType?: string;
-      }> = [];
-
-      // Read and prepare Stellar Logo as attachment
-      let logoCid = 'stellar-logo';
-      try {
-        const logoPath = join(imagesPath, 'Stellar Logo.svg');
-        attachments.push({
-          filename: 'Stellar Logo.svg',
-          path: logoPath,
-          cid: logoCid,
-          contentType: 'image/svg+xml',
-        });
-        // Replace all variations of the logo path with CID
-        htmlContent = htmlContent.replace(
-          /src="\.\.\/templates\/Stellar Logo\.svg"/g,
-          `src="cid:${logoCid}"`,
-        );
-        htmlContent = htmlContent.replace(
-          /src='\.\.\/templates\/Stellar Logo\.svg'/g,
-          `src="cid:${logoCid}"`,
-        );
-        this.logger.log('Stellar Logo prepared as CID attachment');
-      } catch (error) {
-        this.logger.warn(`Logo image not found or error reading: ${error.message}`);
-      }
-
-      // Read and prepare Container SVG as attachment
-      let containerCid = 'container-image';
-      try {
-        const containerPath = join(imagesPath, 'Container.svg');
-        attachments.push({
-          filename: 'Container.svg',
-          path: containerPath,
-          cid: containerCid,
-          contentType: 'image/svg+xml',
-        });
-        // Replace all variations of the container path with CID
-        htmlContent = htmlContent.replace(
-          /src="\.\.\/templates\/container\.svg"/g,
-          `src="cid:${containerCid}"`,
-        );
-        htmlContent = htmlContent.replace(
-          /src='\.\.\/templates\/container\.svg'/g,
-          `src="cid:${containerCid}"`,
-        );
-        htmlContent = htmlContent.replace(
-          /src="\.\.\/templates\/Container\.svg"/g,
-          `src="cid:${containerCid}"`,
-        );
-        htmlContent = htmlContent.replace(
-          /src='\.\.\/templates\/Container\.svg'/g,
-          `src="cid:${containerCid}"`,
-        );
-        this.logger.log('Container image prepared as CID attachment');
-      } catch (error) {
-        this.logger.warn(`Container image not found or error reading: ${error.message}`);
-      }
-
+      // Images are loaded via absolute URLs in the template, no attachments needed
+      
       // Replace email placeholder
       htmlContent = htmlContent.replace(/\{\{email\}\}/g, email);
 
@@ -520,13 +450,12 @@ export class RriLandingPageService {
       const fromEmail = this.configService.get<string>('RRI_EMAIL_ADDRESS') || 'muhammad.shahwaiz@shispare.com';
       const subject = 'Your RRI Assessment Access Code';
 
-      // Send email using nodemailer with attachments (CID)
+      // Send email using nodemailer - images are loaded via URLs in the template
       const mailOptions = {
         from: `"Stellar LMS" <${fromEmail}>`,
         to: email,
         subject: subject,
         html: htmlContent,
-        attachments: attachments.length > 0 ? attachments : undefined,
       };
 
       this.logger.log(`Sending access code email to ${email} via nodemailer`);
