@@ -14,6 +14,7 @@ import { Organization } from '../../organizations/entities/organization.entity';
 import { User } from '../../users/entities/user.entity';
 import { RQAssessmentSection } from './rq-assessment-section.entity';
 import { RQAssessmentResponse } from './rq-assessment-response.entity';
+import { RQExternalAssessmentResponse } from './rq-external-assessment-response.entity';
 import { RQAssessmentOrganization } from './rq-assessment-organization.entity';
 import { RQAssessmentStatus } from '../enums/assessment-status.enum';
 
@@ -59,6 +60,9 @@ export class RQResilienceAssessment {
   @Column({ type: 'boolean', default: true, name: 'is_active' })
   isActive: boolean;
 
+  @Column({ type: 'smallint', default: 1, name: 'active_on_website' })
+  activeOnWebsite: number;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 
@@ -85,6 +89,9 @@ export class RQResilienceAssessment {
 
   @OneToMany(() => RQAssessmentResponse, (response) => response.assessment)
   responses: RQAssessmentResponse[];
+
+  @OneToMany(() => RQExternalAssessmentResponse, (response) => response.assessment)
+  externalResponses: RQExternalAssessmentResponse[];
 
   @OneToMany(() => RQAssessmentOrganization, (ao) => ao.assessment, {
     cascade: true,
