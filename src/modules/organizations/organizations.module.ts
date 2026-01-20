@@ -7,11 +7,13 @@ import { UserOrganization } from './entities/user-organization.entity';
 import { User } from '../users/entities/user.entity';
 import { Role } from '../roles/entities/role.entity';
 import { RbacModule } from '../rbac/rbac.module';
+import { UsersModule } from '../users/users.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Organization, UserOrganization, User, Role]),
     RbacModule,
+    UsersModule,
   ],
   controllers: [OrganizationsController],
   providers: [OrganizationsService],
