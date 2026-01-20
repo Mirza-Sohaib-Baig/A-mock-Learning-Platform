@@ -117,6 +117,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         data: null,
       });
     }
+    
 
     // 🔥 Log to file (will go to logs/error.log)
     const log = {

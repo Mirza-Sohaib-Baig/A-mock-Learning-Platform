@@ -10,8 +10,6 @@ import {
   UseGuards,
   Query,
   Request,
-  HttpException,
-  HttpStatus,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -347,61 +345,7 @@ export class CoursesController {
     @Param('id') courseId: string,
     @Body() uploadFileDto: UploadFileDto,
   ): Promise<FileResponseDto> {
-    try {
-      return await this.coursesService.uploadFile(courseId, uploadFileDto);
-    } catch (error: any) {
-      // Collect error information for debugging
-      const errorDetails: any = {
-        message: error?.message || 'Unknown error occurred',
-        name: error?.name || 'Error',
-        stack: error?.stack || 'No stack trace available',
-        code: error?.code,
-        statusCode: error?.statusCode || error?.status || 500,
-        constructorName: error?.constructor?.name,
-      };
-
-      // Include original error if available
-      if (error?.originalError) {
-        errorDetails.originalError = {
-          message: error.originalError.message,
-          name: error.originalError.name,
-          status: error.originalError.status,
-          code: error.originalError.code,
-        };
-      }
-
-      // Determine status code
-      const statusCode =
-        error?.statusCode ||
-        error?.status ||
-        (error instanceof HttpException
-          ? error.getStatus()
-          : HttpStatus.INTERNAL_SERVER_ERROR);
-
-      // Throw HttpException with detailed error information in response
-      throw new HttpException(
-        {
-          code: statusCode,
-          status: 'error',
-          message: `File upload failed: ${error?.message || 'Unknown error'}`,
-          data: null,
-          errorDetails: errorDetails,
-          debugInfo: {
-            courseId,
-            uploadFileDto: {
-              path: uploadFileDto.path,
-              contentType: uploadFileDto.contentType,
-              fileType: uploadFileDto.fileType,
-              fileTitle: uploadFileDto.fileTitle,
-              makePublic: uploadFileDto.makePublic,
-              contentLength: uploadFileDto.content?.length || 0,
-            },
-            timestamp: new Date().toISOString(),
-          },
-        },
-        statusCode,
-      );
-    }
+    return this.coursesService.uploadFile(courseId, uploadFileDto);
   }
 
   @Get(':id/files/*filePath')
@@ -420,13 +364,6 @@ export class CoursesController {
     @Param('filePath') filePath: string,
     @Request() req,
   ): Promise<{ content: string; contentType: string; size: number }> {
-    console.log('=== CONTROLLER: getFile called ===');
-    console.log('courseId:', courseId);
-    console.log('filePath (raw):', filePath);
-    console.log('req.url:', req.url);
-    console.log('req.path:', req.path);
-    console.log('req.params:', req.params);
-
     // Extract the actual file path from the URL
     // URL format: /courses/{courseId}/files/{filePath}
     const urlParts = req.url.split('/');
@@ -440,19 +377,8 @@ export class CoursesController {
       actualFilePath = actualFilePath.split('?')[0];
     }
 
-    console.log('actualFilePath (reconstructed):', actualFilePath);
-
     const decodedPath = decodeURIComponent(actualFilePath);
-    console.log('filePath (decoded):', decodedPath);
-
-    try {
-      const result = await this.coursesService.getFile(courseId, decodedPath);
-      console.log('Controller: getFile completed successfully');
-      return result;
-    } catch (error) {
-      console.error('Controller: getFile failed:', error);
-      throw error;
-    }
+    return this.coursesService.getFile(courseId, decodedPath);
   }
 
   @Get(':id/files')
@@ -487,11 +413,6 @@ export class CoursesController {
     @Param('filePath') filePath: string,
     @Request() req,
   ): Promise<void> {
-    console.log('=== CONTROLLER: deleteFile called ===');
-    console.log('courseId:', courseId);
-    console.log('filePath (raw):', filePath);
-    console.log('req.url:', req.url);
-
     // Extract the actual file path from the URL
     // URL format: /courses/{courseId}/files/{filePath}
     const urlParts = req.url.split('/');
@@ -505,18 +426,8 @@ export class CoursesController {
       actualFilePath = actualFilePath.split('?')[0];
     }
 
-    console.log('actualFilePath (reconstructed):', actualFilePath);
-
     const decodedPath = decodeURIComponent(actualFilePath);
-    console.log('filePath (decoded):', decodedPath);
-
-    try {
-      await this.coursesService.deleteFile(courseId, decodedPath);
-      console.log('Controller: deleteFile completed successfully');
-    } catch (error) {
-      console.error('Controller: deleteFile failed:', error);
-      throw error;
-    }
+    await this.coursesService.deleteFile(courseId, decodedPath);
   }
 
   @Get(':id/progress')
@@ -543,34 +454,15 @@ export class CoursesController {
     @Request() req,
   ): Promise<CourseProgressResponseDto> {
     const userId = req.user.userId;
-    console.log('=== CONTROLLER: getCourseProgress called ===');
-    console.log('courseId:', courseId);
-    console.log('userId:', userId);
-
     const progressData = await this.coursesService.getCourseProgress(
       courseId,
       userId,
     );
 
-    console.log('=== CONTROLLER: Progress data retrieved ===');
-    console.log('Progress data keys:', Object.keys(progressData || {}));
-    console.log('currentLessonSlug:', progressData?.currentLessonSlug);
-    console.log('currentModuleSlug:', progressData?.currentModuleSlug);
-    console.log('currentFilePath:', progressData?.currentFilePath);
-
-    const response = {
+    return {
       success: true,
       message: 'Course progress retrieved successfully',
       data: progressData,
     };
-
-    console.log('=== CONTROLLER: Returning response ===');
-    console.log('Response structure:', {
-      success: response.success,
-      hasData: !!response.data,
-      dataKeys: response.data ? Object.keys(response.data) : [],
-    });
-
-    return response;
   }
 }

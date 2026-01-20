@@ -153,6 +153,7 @@ async function seedRQResilienceAssessment() {
         'The RRI (Resilience Readiness Index) model describes 8 key domains of resilience that contribute to personal and professional success. This assessment helps you understand your strengths and areas for growth across these domains: Voice & Contribution, Clarity & Expectations, Trust & Accountability, Support & Belonging, Emotional Regulation, Problem-Solving & Initiative, Adaptability & Support, and Growth Mindset & Learning.',
       status: RQAssessmentStatus.PUBLISHED,
       isActive: true,
+      activeOnWebsite: 1,
       publishedAt: new Date(),
     });
 

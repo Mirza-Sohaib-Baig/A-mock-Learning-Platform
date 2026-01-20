@@ -19,6 +19,7 @@ import {
   OrganizationAdminsListResponseDto,
 } from '../dto/organization-admin-response.dto';
 import { PermissionCacheService } from '../../../common/services/permission-cache.service';
+import { EmailService } from '../../users/services/email.service';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
@@ -33,6 +34,7 @@ export class OrganizationsService {
     @InjectRepository(Role)
     private roleRepository: Repository<Role>,
     private permissionCacheService: PermissionCacheService,
+    private readonly emailService: EmailService,
   ) {}
 
   async create(
@@ -211,6 +213,43 @@ export class OrganizationsService {
 
     const savedUserOrganization =
       await this.userOrganizationRepository.save(userOrganization);
+
+    // Send email with credentials
+    try {
+      const fullName = `${createAdminDto.firstName} ${createAdminDto.lastName}`.trim();
+      
+      console.log(
+        '📧 Attempting to send email to:',
+        createAdminDto.email,
+      );
+      console.log('📧 Password from DTO:', createAdminDto.password);
+      console.log('📧 Full name:', fullName);
+
+      const emailResult = await this.emailService.sendUserCredentials({
+        email: createAdminDto.email,
+        password: createAdminDto.password,
+        fullName: fullName,
+      });
+
+      console.log('📧 Email sending result:', emailResult);
+
+      if (emailResult) {
+        console.log(
+          '✅ Email sent successfully to:',
+          createAdminDto.email,
+        );
+      } else {
+        console.log('❌ Email sending failed for:', createAdminDto.email);
+      }
+    } catch (emailError) {
+      // Log email error but don't fail the user creation
+      console.error('❌ Failed to send email:', emailError);
+      console.error('❌ Email error details:', {
+        email: createAdminDto.email,
+        error: emailError.message,
+        stack: emailError.stack,
+      });
+    }
 
     return {
       user: savedUser,
