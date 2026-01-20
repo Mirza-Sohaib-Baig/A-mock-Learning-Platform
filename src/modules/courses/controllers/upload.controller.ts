@@ -72,6 +72,11 @@ export class UploadController {
       // Validate file type
       this.validateFileType(contentType);
 
+      // Ensure container exists before initiating upload
+      if (bucketName) {
+        await this.spacesService.ensureContainerExists(bucketName);
+      }
+
       // Initiate multipart upload
       const { uploadId, key } =
         await this.spacesService.initiateMultipartUpload(
@@ -153,6 +158,9 @@ export class UploadController {
         }
       }
 
+      // Ensure container exists before completing upload
+      await this.spacesService.ensureContainerExists(bucketName);
+
       // Complete the multipart upload
       const result = await this.spacesService.completeMultipartUpload(
         fileKey,
@@ -187,6 +195,16 @@ export class UploadController {
   async abortUpload(@Body() body: AbortUploadDto, @Request() req) {
     try {
       const { uploadId, fileKey, bucketName } = body;
+
+      if (!bucketName) {
+        throw new HttpException(
+          `Missing required parameter: bucketName`,
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      // Ensure container exists before aborting upload
+      await this.spacesService.ensureContainerExists(bucketName);
 
       await this.spacesService.abortMultipartUpload(
         fileKey,
@@ -271,6 +289,9 @@ export class UploadController {
         );
       }
 
+      // Ensure container exists before generating presigned URL
+      await this.spacesService.ensureContainerExists(bucketName);
+
       // Get the pre-signed URL for this part
       const presignedUrl = await this.spacesService.generatePresignedUrl(
         fileKey,
@@ -279,13 +300,31 @@ export class UploadController {
         bucketName,
       );
 
-      // Upload the chunk to Digital Ocean Spaces using the pre-signed URL
+      // For Azure, we also need the block ID for later use
+      // Generate it the same way as in generatePresignedUrl
+      let blockId: string | null = null;
+      if (presignedUrl.includes('.blob.core.windows.net')) {
+        const blockIdString = `${uploadId}-part-${partNumber}`;
+        const blockIdBuffer = Buffer.alloc(64);
+        Buffer.from(blockIdString).copy(blockIdBuffer);
+        blockId = blockIdBuffer.toString('base64');
+      }
+
+      // Upload the chunk using the pre-signed URL
+      // For Azure Blob Storage, we need to add x-ms-blob-type header for block uploads
+      const headers: Record<string, string> = {
+        'Content-Type': file.mimetype || 'application/octet-stream',
+      };
+
+      // Check if this is an Azure Blob Storage URL and add required header
+      if (presignedUrl.includes('.blob.core.windows.net')) {
+        headers['x-ms-blob-type'] = 'BlockBlob';
+      }
+
       const response = await fetch(presignedUrl, {
         method: 'PUT',
         body: file.buffer as any,
-        headers: {
-          'Content-Type': file.mimetype || 'application/octet-stream',
-        },
+        headers,
       });
 
       if (!response.ok) {
@@ -297,14 +336,57 @@ export class UploadController {
       }
 
       // Get the ETag from the response headers
-      const etag = response.headers.get('etag');
+      // Azure Blob Storage Put Block operation returns ETag in 'ETag' header
+      // Digital Ocean Spaces uses 'etag' (lowercase) header
+      // Note: Headers are case-insensitive in HTTP, but some implementations are case-sensitive
+      let etag: string | null = null;
+
+      // Try different header name variations
+      const headerNames = ['ETag', 'etag', 'ETAG', 'Etag'];
+      for (const headerName of headerNames) {
+        etag = response.headers.get(headerName);
+        if (etag) break;
+      }
+
+      // For Azure, if ETag is not found but upload was successful (201), use block ID
+      // Azure Put Block returns ETag, but if we can't access it, we can use the block ID
+      // since we generate it and will use it for commit anyway
+      if (!etag && presignedUrl.includes('.blob.core.windows.net')) {
+        if (response.status === 201 && blockId) {
+          // Upload was successful, use block ID as ETag (we'll use block IDs for commit anyway)
+          this.logger.log(
+            `ETag not found in headers for Azure block upload, using block ID: ${blockId}`,
+          );
+          etag = blockId;
+        } else {
+          // Log headers for debugging
+          const allHeaders: Record<string, string> = {};
+          response.headers.forEach((value, key) => {
+            allHeaders[key] = value;
+          });
+          this.logger.warn('ETag not found in standard headers, checking all headers:', {
+            headers: allHeaders,
+            status: response.status,
+            statusText: response.statusText,
+          });
+
+          // If upload failed or block ID not available, throw error
+          throw new HttpException(
+            `No ETag received from Azure Blob Storage. Response status: ${response.status}. This may indicate the block upload failed or the SAS URL is invalid.`,
+            HttpStatus.INTERNAL_SERVER_ERROR,
+          );
+        }
+      }
 
       if (!etag) {
         throw new HttpException(
-          'No ETag received from Digital Ocean Spaces',
+          'No ETag received from storage service',
           HttpStatus.INTERNAL_SERVER_ERROR,
         );
       }
+
+      // Remove quotes from ETag if present (Azure sometimes returns ETags with quotes)
+      etag = etag.replace(/^"|"$/g, '');
 
       return {
         ETag: etag,

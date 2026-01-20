@@ -6,7 +6,7 @@ export class FileResponseDto {
 
   @ApiProperty({
     example:
-      'https://new-course-7fc66c.nyc3.digitaloceanspaces.com/module-1/lesson-1/lecture.html',
+      'https://youraccount.blob.core.windows.net/new-course-7fc66c/module-1/lesson-1/lecture.html',
   })
   url: string;
 

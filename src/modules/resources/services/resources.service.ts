@@ -561,6 +561,9 @@ export class ResourcesService {
       const bucketName =
         process.env.RESOURCES_BUCKET_NAME || 'stellar-resources';
 
+      // Ensure the resources container exists
+      await this.spacesService.ensureContainerExists(bucketName);
+
       // Get file as buffer from Digital Ocean Spaces
       const fileData = await this.spacesService.getFileAsBuffer(
         bucketName,
@@ -915,6 +918,10 @@ export class ResourcesService {
       try {
         const bucketName =
           process.env.RESOURCES_BUCKET_NAME || 'stellar-resources';
+        
+        // Ensure the resources container exists
+        await this.spacesService.ensureContainerExists(bucketName);
+        
         // Generate signed download URL valid for 1 hour (3600 seconds)
         downloadUrl = await this.spacesService.getDownloadUrl(
           bucketName,

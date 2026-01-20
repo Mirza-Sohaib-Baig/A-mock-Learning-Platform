@@ -74,7 +74,7 @@ export class CreateResourceDto {
     description: 'Digital Ocean bucket URL for uploaded resources',
     required: false,
     example:
-      'https://stellar-resources.nyc3.digitaloceanspaces.com/resources/abc123/document.pdf',
+      'https://youraccount.blob.core.windows.net/stellar-resources/resources/abc123/document.pdf',
   })
   @IsOptional()
   @IsString()

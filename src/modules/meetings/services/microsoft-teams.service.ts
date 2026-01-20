@@ -41,29 +41,51 @@ export class MicrosoftTeamsService {
       this.organizerEmail =
         this.configService.get<string>('MICROSOFT_ORGANIZER_EMAIL') || '';
 
+      // TEMPORARY: Detailed logging for debugging
+      this.logger.debug('[TEMP] Initializing Microsoft Graph API');
+      this.logger.debug(`[TEMP] Tenant ID: ${tenantId ? `${tenantId.substring(0, 8)}...` : 'NOT SET'}`);
+      this.logger.debug(`[TEMP] Client ID: ${clientId ? `${clientId.substring(0, 8)}...` : 'NOT SET'}`);
+      this.logger.debug(`[TEMP] Client Secret: ${clientSecret ? `${clientSecret.substring(0, 4)}...${clientSecret.substring(clientSecret.length - 4)}` : 'NOT SET'} (length: ${clientSecret?.length || 0})`);
+      this.logger.debug(`[TEMP] Organizer Email: ${this.organizerEmail || 'NOT SET'}`);
+
       if (!tenantId || !clientId || !clientSecret) {
         this.logger.warn(
           'Microsoft Teams credentials not configured. Microsoft Teams integration will be disabled.',
         );
+        this.logger.debug(`[TEMP] Missing credentials - TenantId: ${!!tenantId}, ClientId: ${!!clientId}, ClientSecret: ${!!clientSecret}`);
         return;
       }
 
+      this.logger.debug('[TEMP] Creating ClientSecretCredential...');
       const credential = new ClientSecretCredential(
         tenantId,
         clientId,
         clientSecret,
       );
+      this.logger.debug('[TEMP] ClientSecretCredential created successfully');
+
+      this.logger.debug('[TEMP] Creating TokenCredentialAuthenticationProvider...');
       const authProvider = new TokenCredentialAuthenticationProvider(
         credential,
         {
           scopes: ['https://graph.microsoft.com/.default'],
         },
       );
+      this.logger.debug('[TEMP] TokenCredentialAuthenticationProvider created with scopes: https://graph.microsoft.com/.default');
 
+      this.logger.debug('[TEMP] Initializing Graph Client with middleware...');
       this.graphClient = Client.initWithMiddleware({ authProvider });
       this.logger.log('Microsoft Graph API initialized successfully');
+      this.logger.debug('[TEMP] Graph Client initialization complete');
     } catch (error) {
       this.logger.error('Failed to initialize Microsoft Graph API', error);
+      this.logger.error(`[TEMP] Initialization error details: ${JSON.stringify({
+        message: error?.message,
+        stack: error?.stack,
+        name: error?.name,
+        code: error?.code,
+        statusCode: error?.statusCode,
+      }, null, 2)}`);
     }
   }
 
@@ -81,13 +103,45 @@ export class MicrosoftTeamsService {
     }
 
     try {
+      // TEMPORARY: Log meeting creation start
+      this.logger.debug('[TEMP] Starting meeting creation process');
+      this.logger.debug(`[TEMP] Meeting options: ${JSON.stringify({
+        title: options.title,
+        description: options.description,
+        startTime: options.startTime?.toISOString(),
+        endTime: options.endTime?.toISOString(),
+        timezone: options.timezone,
+        attendeeCount: options.attendeeEmails?.length || 0,
+      }, null, 2)}`);
+
       // First, verify the user exists and get their details
       let userObjectId: string | null = null;
       let userPrincipalName: string | null = null;
       try {
-        const user = await this.graphClient
-          .api(`/users/${this.organizerEmail}`)
-          .get();
+      this.logger.debug(`[TEMP] Attempting to verify organizer user: ${this.organizerEmail}`);
+      this.logger.debug(`[TEMP] Graph API endpoint: /users/${this.organizerEmail}`);
+      this.logger.debug(`[TEMP] Graph Client exists: ${!!this.graphClient}`);
+      this.logger.debug(`[TEMP] Network environment check - NODE_ENV: ${process.env.NODE_ENV}`);
+      this.logger.debug(`[TEMP] Network environment check - HTTPS_PROXY: ${process.env.HTTPS_PROXY ? 'SET' : 'NOT SET'}`);
+      this.logger.debug(`[TEMP] Network environment check - HTTP_PROXY: ${process.env.HTTP_PROXY ? 'SET' : 'NOT SET'}`);
+      this.logger.debug(`[TEMP] Network environment check - NO_PROXY: ${process.env.NO_PROXY || 'NOT SET'}`);
+      
+      const startTime = Date.now();
+      this.logger.debug(`[TEMP] Starting user lookup request at ${new Date().toISOString()}`);
+      const user = await this.graphClient
+        .api(`/users/${this.organizerEmail}`)
+        .get();
+        const duration = Date.now() - startTime;
+        
+        this.logger.debug(`[TEMP] User lookup completed in ${duration}ms`);
+        this.logger.debug(`[TEMP] User response: ${JSON.stringify({
+          id: user.id,
+          userPrincipalName: user.userPrincipalName,
+          displayName: user.displayName,
+          mail: user.mail,
+          accountEnabled: user.accountEnabled,
+        }, null, 2)}`);
+
         userObjectId = user.id;
         userPrincipalName = user.userPrincipalName;
         this.logger.debug(
@@ -101,6 +155,16 @@ export class MicrosoftTeamsService {
           );
         }
       } catch (userError: any) {
+        this.logger.error(`[TEMP] User verification failed: ${JSON.stringify({
+          message: userError?.message,
+          statusCode: userError?.statusCode,
+          code: userError?.code,
+          requestId: userError?.requestId,
+          body: userError?.body,
+          headers: userError?.headers,
+          stack: userError?.stack?.substring(0, 500),
+        }, null, 2)}`);
+
         if (userError.statusCode === 404) {
           throw new BadRequestException(
             `Organizer user "${this.organizerEmail}" not found in Azure AD. Please verify the MICROSOFT_ORGANIZER_EMAIL environment variable is correct and the user exists in your tenant.`,
@@ -128,10 +192,47 @@ export class MicrosoftTeamsService {
       const userIdentifier =
         userObjectId || userPrincipalName || this.organizerEmail;
 
+      this.logger.debug(`[TEMP] User identifier for meeting creation: ${userIdentifier}`);
+      this.logger.debug(`[TEMP] Meeting payload: ${JSON.stringify(onlineMeeting, null, 2)}`);
+      this.logger.debug(`[TEMP] Graph API endpoint: /users/${userIdentifier}/onlineMeetings`);
+
       // Create online meeting
-      const meeting = await this.graphClient
-        .api(`/users/${userIdentifier}/onlineMeetings`)
-        .post(onlineMeeting);
+      this.logger.debug('[TEMP] Attempting to create online meeting via Graph API...');
+      this.logger.debug(`[TEMP] Network environment check before meeting creation - NODE_ENV: ${process.env.NODE_ENV}`);
+      this.logger.debug(`[TEMP] Network environment check - HTTPS_PROXY: ${process.env.HTTPS_PROXY ? 'SET' : 'NOT SET'}`);
+      this.logger.debug(`[TEMP] Network environment check - HTTP_PROXY: ${process.env.HTTP_PROXY ? 'SET' : 'NOT SET'}`);
+      const meetingStartTime = Date.now();
+      this.logger.debug(`[TEMP] Starting meeting creation request at ${new Date().toISOString()}`);
+      let meeting: any;
+      try {
+        meeting = await this.graphClient
+          .api(`/users/${userIdentifier}/onlineMeetings`)
+          .post(onlineMeeting);
+        const meetingDuration = Date.now() - meetingStartTime;
+        this.logger.debug(`[TEMP] Meeting creation completed in ${meetingDuration}ms`);
+        this.logger.debug(`[TEMP] Meeting response: ${JSON.stringify({
+          id: meeting.id,
+          joinUrl: meeting.joinUrl,
+          joinWebUrl: meeting.joinWebUrl,
+          subject: meeting.subject,
+          startDateTime: meeting.startDateTime,
+          endDateTime: meeting.endDateTime,
+          hasPasscode: !!meeting.participants?.meetingInfo?.passcode,
+          hasDialIn: !!meeting.audioConferencing?.tollNumber,
+        }, null, 2)}`);
+      } catch (meetingError: any) {
+        const meetingDuration = Date.now() - meetingStartTime;
+        this.logger.error(`[TEMP] Meeting creation failed after ${meetingDuration}ms: ${JSON.stringify({
+          message: meetingError?.message,
+          statusCode: meetingError?.statusCode,
+          code: meetingError?.code,
+          requestId: meetingError?.requestId,
+          body: meetingError?.body,
+          headers: meetingError?.headers,
+          stack: meetingError?.stack?.substring(0, 500),
+        }, null, 2)}`);
+        throw meetingError;
+      }
 
       const meetingLink = meeting.joinUrl || meeting.joinWebUrl;
       const meetingId = meeting.id;
@@ -151,6 +252,18 @@ export class MicrosoftTeamsService {
       };
     } catch (error: any) {
       this.logger.error('Failed to create Microsoft Teams meeting', error);
+      this.logger.error(`[TEMP] Full error details: ${JSON.stringify({
+        name: error?.name,
+        message: error?.message,
+        statusCode: error?.statusCode,
+        code: error?.code,
+        requestId: error?.requestId,
+        date: error?.date,
+        body: error?.body,
+        headers: error?.headers,
+        stack: error?.stack,
+        cause: error?.cause,
+      }, null, 2)}`);
 
       // Handle Graph API errors with better messages
       if (error.statusCode === 404) {
