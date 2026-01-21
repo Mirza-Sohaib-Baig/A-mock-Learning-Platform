@@ -1,148 +1,163 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
-  S3Client,
-  CreateBucketCommand,
-  DeleteBucketCommand,
-  ListObjectsV2Command,
-  DeleteObjectsCommand,
-  PutObjectCommand,
-  GetObjectCommand,
-  HeadObjectCommand,
-  CopyObjectCommand,
-  DeleteObjectCommand,
-  CreateMultipartUploadCommand,
-  UploadPartCommand,
-  CompleteMultipartUploadCommand,
-  AbortMultipartUploadCommand,
-  PutObjectAclCommand,
-} from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+  BlobServiceClient,
+  ContainerClient,
+  BlobClient,
+  BlockBlobClient,
+  BlobSASPermissions,
+  StorageSharedKeyCredential,
+} from '@azure/storage-blob';
 import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class SpacesService {
   private readonly logger = new Logger(SpacesService.name);
-  private readonly s3Client: S3Client;
-  private readonly bucketPrefix: string;
+  private readonly blobServiceClient: BlobServiceClient;
+  private readonly accountName: string;
+  private readonly defaultContainerName: string;
 
   constructor(private configService: ConfigService) {
-    const endpoint = this.configService.get<string>('SPACES_ENDPOINT');
-    const accessKeyId = this.configService.get<string>('SPACES_ACCESS_KEY_ID');
-    const secretAccessKey = this.configService.get<string>(
-      'SPACES_SECRET_ACCESS_KEY',
+    // Support both connection string and account key authentication
+    const connectionString = this.configService.get<string>(
+      'AZURE_STORAGE_CONNECTION_STRING',
+    );
+    const accountName = this.configService.get<string>(
+      'AZURE_STORAGE_ACCOUNT_NAME',
+    );
+    const accountKey = this.configService.get<string>(
+      'AZURE_STORAGE_ACCOUNT_KEY',
     );
 
-    if (!endpoint || !accessKeyId || !secretAccessKey) {
-      throw new Error('Missing required DigitalOcean Spaces configuration');
-    }
-
-    this.s3Client = new S3Client({
-      endpoint,
-      region: this.configService.get<string>('SPACES_REGION') || 'nyc3',
-      credentials: {
-        accessKeyId,
-        secretAccessKey,
-      },
-    });
-
-    this.bucketPrefix = '';
-  }
-
-  /**
-   * Create a bucket for a course
-   */
-  async createCourseBucket(
-    courseId: string,
-    courseTitle: string,
-  ): Promise<string> {
-    try {
-      // Create a sanitized bucket name
-      const bucketName = this.generateBucketName(courseId, courseTitle);
-
-      this.logger.log(
-        `Creating bucket: ${bucketName} for course: ${courseTitle}`,
+    if (connectionString) {
+      this.blobServiceClient = BlobServiceClient.fromConnectionString(
+        connectionString,
       );
-
-      const command = new CreateBucketCommand({
-        Bucket: bucketName,
-      });
-
-      await this.s3Client.send(command);
-
-      this.logger.log(`Successfully created bucket: ${bucketName}`);
-      return bucketName;
-    } catch (error) {
-      this.logger.error(
-        `Failed to create bucket for course ${courseId}:`,
-        error,
+      // Extract account name from connection string
+      const match = connectionString.match(/AccountName=([^;]+)/);
+      this.accountName = match ? match[1] : accountName || '';
+    } else if (accountName && accountKey) {
+      const sharedKeyCredential = new StorageSharedKeyCredential(
+        accountName,
+        accountKey,
       );
-      throw new Error(`Failed to create course bucket: ${error.message}`);
+      this.blobServiceClient = new BlobServiceClient(
+        `https://${accountName}.blob.core.windows.net`,
+        sharedKeyCredential,
+      );
+      this.accountName = accountName;
+    } else {
+      throw new Error(
+        'Missing required Azure Blob Storage configuration. Provide either AZURE_STORAGE_CONNECTION_STRING or both AZURE_STORAGE_ACCOUNT_NAME and AZURE_STORAGE_ACCOUNT_KEY',
+      );
     }
+
+    this.defaultContainerName =
+      this.configService.get<string>('AZURE_STORAGE_DEFAULT_CONTAINER') ||
+      this.configService.get<string>('SPACES_BUCKET_NAME') ||
+      'default-container';
   }
 
   /**
-   * Delete a course bucket and all its contents
+   * Get container client for a given container name
    */
-  async deleteCourseBucket(bucketName: string): Promise<void> {
-    try {
-      this.logger.log(`Deleting bucket: ${bucketName}`);
-
-      // First, delete all objects in the bucket
-      await this.deleteAllObjects(bucketName);
-
-      // Then delete the bucket itself
-      const command = new DeleteBucketCommand({
-        Bucket: bucketName,
-      });
-
-      await this.s3Client.send(command);
-
-      this.logger.log(`Successfully deleted bucket: ${bucketName}`);
-    } catch (error) {
-      this.logger.error(`Failed to delete bucket ${bucketName}:`, error);
-      throw new Error(`Failed to delete course bucket: ${error.message}`);
-    }
+  private getContainerClient(containerName: string): ContainerClient {
+    return this.blobServiceClient.getContainerClient(containerName);
   }
 
   /**
-   * Delete all objects in a bucket
+   * Get blob client for a given container and blob name
    */
-  private async deleteAllObjects(bucketName: string): Promise<void> {
+  private getBlobClient(
+    containerName: string,
+    blobName: string,
+  ): BlobClient {
+    return this.getContainerClient(containerName).getBlobClient(blobName);
+  }
+
+  /**
+   * Ensure a container exists, create it if it doesn't
+   * @param containerName - Name of the container
+   * @param makePublic - Whether to create the container with public access (default: false)
+   */
+  async ensureContainerExists(
+    containerName: string,
+    makePublic: boolean = false,
+  ): Promise<void> {
     try {
-      const listCommand = new ListObjectsV2Command({
-        Bucket: bucketName,
-      });
+      const containerClient = this.getContainerClient(containerName);
+      const exists = await containerClient.exists();
 
-      const listResult = await this.s3Client.send(listCommand);
-
-      if (listResult.Contents && listResult.Contents.length > 0) {
-        const deleteCommand = new DeleteObjectsCommand({
-          Bucket: bucketName,
-          Delete: {
-            Objects: listResult.Contents.map((obj) => ({ Key: obj.Key })),
-          },
-        });
-
-        await this.s3Client.send(deleteCommand);
+      if (!exists) {
         this.logger.log(
-          `Deleted ${listResult.Contents.length} objects from bucket: ${bucketName}`,
+          `Container ${containerName} does not exist, creating it...`,
         );
+        // Create container with optional public access
+        const options = makePublic
+          ? { access: 'blob' as const } // 'blob' allows public read access to blobs
+          : {};
+        await containerClient.create(options);
+        this.logger.log(
+          `Successfully created container: ${containerName}${makePublic ? ' with public access' : ''}`,
+        );
+      } else if (makePublic) {
+        // Container exists, but we need to ensure it has public access
+        try {
+          await containerClient.setAccessPolicy('blob');
+          this.logger.log(
+            `Updated container ${containerName} to have public access`,
+          );
+        } catch (error) {
+          if (error.code === 'PublicAccessNotPermitted') {
+            this.logger.warn(
+              `Cannot set public access on container ${containerName} (public access not permitted on storage account)`,
+            );
+          } else {
+            this.logger.error(
+              `Failed to set public access on container ${containerName}:`,
+              error,
+            );
+          }
+        }
       }
     } catch (error) {
+      // If container already exists, that's fine
+      if (error.code === 'ContainerAlreadyExists') {
+        this.logger.log(`Container ${containerName} already exists`);
+        // If we need public access, try to set it
+        if (makePublic) {
+          try {
+            const containerClient = this.getContainerClient(containerName);
+            await containerClient.setAccessPolicy('blob');
+            this.logger.log(
+              `Updated existing container ${containerName} to have public access`,
+            );
+          } catch (setError) {
+            if (setError.code === 'PublicAccessNotPermitted') {
+              this.logger.warn(
+                `Cannot set public access on container ${containerName} (public access not permitted on storage account)`,
+              );
+            }
+          }
+        }
+        return;
+      }
       this.logger.error(
-        `Failed to delete objects from bucket ${bucketName}:`,
+        `Failed to ensure container exists: ${containerName}`,
         error,
       );
-      throw error;
+      throw new Error(
+        `Failed to ensure container exists: ${error.message}`,
+      );
     }
   }
 
   /**
-   * Generate a unique bucket name for a course
+   * Generate Azure-compliant container name
+   * Azure requirements: lowercase, 3-63 chars, alphanumeric and hyphens only, cannot start/end with hyphen
    */
   private generateBucketName(courseId: string, courseTitle: string): string {
-    // Sanitize the course title for bucket naming
-    const sanitizedTitle = courseTitle
+    // Sanitize the course title for container naming
+    let sanitizedTitle = courseTitle
       .toLowerCase()
       .replace(/[^a-z0-9-]/g, '-')
       .replace(/-+/g, '-')
@@ -150,30 +165,160 @@ export class SpacesService {
       .substring(0, 20); // Shorter limit
 
     // Use just the first 6 characters of courseId for uniqueness
-    const shortId = courseId.substring(0, 6);
+    const shortId = courseId.substring(0, 6).toLowerCase();
 
-    return `${sanitizedTitle}-${shortId}`;
+    let containerName = `${sanitizedTitle}-${shortId}`;
+
+    // Ensure it meets Azure requirements
+    // Remove leading/trailing hyphens
+    containerName = containerName.replace(/^-|-$/g, '');
+    // Ensure minimum length of 3
+    if (containerName.length < 3) {
+      containerName = `course-${containerName}`;
+    }
+    // Ensure maximum length of 63
+    if (containerName.length > 63) {
+      containerName = containerName.substring(0, 63);
+      containerName = containerName.replace(/-$/, ''); // Remove trailing hyphen if cut off
+    }
+
+    return containerName;
   }
 
   /**
-   * Extract bucket name from bucket URL
+   * Generate Azure Blob Storage URL
+   */
+  generateBlobUrl(containerName: string, blobName: string): string {
+    return `https://${this.accountName}.blob.core.windows.net/${containerName}/${blobName}`;
+  }
+
+  /**
+   * Generate container URL (bucket URL equivalent)
+   */
+  generateContainerUrl(containerName: string): string {
+    return `https://${this.accountName}.blob.core.windows.net/${containerName}`;
+  }
+
+  /**
+   * Create a container (bucket) for a course
+   */
+  async createCourseBucket(
+    courseId: string,
+    courseTitle: string,
+  ): Promise<string> {
+    try {
+      // Create a sanitized container name
+      const containerName = this.generateBucketName(courseId, courseTitle);
+
+      this.logger.log(
+        `Creating container: ${containerName} for course: ${courseTitle}`,
+      );
+
+      const containerClient = this.getContainerClient(containerName);
+      // Create container without public access (private by default)
+      // Public access is not permitted on this storage account
+      // Use SAS URLs for secure access instead
+      await containerClient.create();
+
+      this.logger.log(`Successfully created container: ${containerName}`);
+      return containerName;
+    } catch (error) {
+      this.logger.error(
+        `Failed to create container for course ${courseId}:`,
+        error,
+      );
+      throw new Error(`Failed to create course container: ${error.message}`);
+    }
+  }
+
+  /**
+   * Delete a course container and all its contents
+   */
+  async deleteCourseBucket(containerName: string): Promise<void> {
+    try {
+      this.logger.log(`Deleting container: ${containerName}`);
+
+      // First, delete all blobs in the container
+      await this.deleteAllObjects(containerName);
+
+      // Then delete the container itself
+      const containerClient = this.getContainerClient(containerName);
+      await containerClient.delete();
+
+      this.logger.log(`Successfully deleted container: ${containerName}`);
+    } catch (error) {
+      this.logger.error(`Failed to delete container ${containerName}:`, error);
+      throw new Error(`Failed to delete course container: ${error.message}`);
+    }
+  }
+
+  /**
+   * Delete all objects in a container
+   */
+  private async deleteAllObjects(containerName: string): Promise<void> {
+    try {
+      const containerClient = this.getContainerClient(containerName);
+      let blobCount = 0;
+
+      for await (const blob of containerClient.listBlobsFlat()) {
+        await containerClient.deleteBlob(blob.name);
+        blobCount++;
+      }
+
+      if (blobCount > 0) {
+        this.logger.log(
+          `Deleted ${blobCount} blobs from container: ${containerName}`,
+        );
+      }
+    } catch (error) {
+      this.logger.error(
+        `Failed to delete blobs from container ${containerName}:`,
+        error,
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Extract container name from bucket URL
+   * Supports both Digital Ocean and Azure URL formats
    */
   extractBucketNameFromUrl(bucketUrl: string): string | null {
     try {
-      // Extract bucket name from URL like: https://bucket-name.nyc3.digitaloceanspaces.com
       const url = new URL(bucketUrl);
       const hostname = url.hostname;
+      const pathname = url.pathname;
 
-      // Split by dots and take the first part (bucket name)
-      const parts = hostname.split('.');
-      if (parts.length >= 1) {
-        return parts[0];
+      // Check if it's an Azure Blob Storage URL
+      if (hostname.includes('.blob.core.windows.net')) {
+        // Azure format: https://accountName.blob.core.windows.net/containerName/blobName
+        const pathParts = pathname.split('/').filter((p) => p);
+        if (pathParts.length > 0) {
+          return pathParts[0]; // First path segment is container name
+        }
+        return null;
+      }
+
+      // Check if it's a Digital Ocean Spaces URL (for backward compatibility)
+      if (hostname.includes('digitaloceanspaces.com')) {
+        // Digital Ocean format: https://bucket-name.nyc3.digitaloceanspaces.com
+        const parts = hostname.split('.');
+        if (parts.length >= 1) {
+          return parts[0]; // First part is bucket name
+        }
+        return null;
+      }
+
+      // Try to extract from path if it's a generic URL
+      const pathParts = pathname.split('/').filter((p) => p);
+      if (pathParts.length > 0) {
+        return pathParts[0];
       }
 
       return null;
     } catch (error) {
       this.logger.error(
-        `Failed to extract bucket name from URL: ${bucketUrl}`,
+        `Failed to extract container name from URL: ${bucketUrl}`,
         error,
       );
       return null;
@@ -181,10 +326,10 @@ export class SpacesService {
   }
 
   /**
-   * Upload file content to a course bucket
+   * Upload file content to a course container
    */
   async uploadFile(
-    bucketName: string,
+    containerName: string,
     filePath: string,
     content: string,
     contentType: string,
@@ -204,17 +349,22 @@ export class SpacesService {
         body = content;
       }
 
-      const command = new PutObjectCommand({
-        Bucket: bucketName,
-        Key: filePath,
-        Body: body,
-        ContentType: contentType,
-        ACL: makePublic ? 'public-read' : 'private', // Make file public if requested
+      const blobClient = this.getBlobClient(containerName, filePath);
+      const blockBlobClient = blobClient.getBlockBlobClient();
+
+      await blockBlobClient.upload(body, body.length, {
+        blobHTTPHeaders: {
+          blobContentType: contentType,
+        },
       });
 
-      const result = await this.s3Client.send(command);
+      // If makePublic is true, set blob access tier (Azure doesn't have per-blob ACL like S3)
+      // Public access is typically controlled at container level
+      if (makePublic) {
+        await this.makeFilePublic(containerName, filePath);
+      }
 
-      const fileUrl = `https://${bucketName}.nyc3.digitaloceanspaces.com/${filePath}`;
+      const fileUrl = this.generateBlobUrl(containerName, filePath);
       const size = isBinaryContent
         ? (body as Buffer).length
         : Buffer.byteLength(content, 'utf8');
@@ -222,11 +372,11 @@ export class SpacesService {
       return { url: fileUrl, size };
     } catch (error) {
       this.logger.error(
-        `Failed to upload file ${filePath} to bucket ${bucketName}:`,
+        `Failed to upload file ${filePath} to container ${containerName}:`,
         error,
       );
       console.error(
-        `Failed to upload file ${filePath} to bucket ${bucketName}:`,
+        `Failed to upload file ${filePath} to container ${containerName}:`,
         error,
       );
       throw new Error(`Failed to upload file: ${error.message}`);
@@ -234,37 +384,61 @@ export class SpacesService {
   }
 
   /**
-   * Upload file from Buffer to S3/Spaces
+   * Upload file from Buffer to Azure Blob Storage
    */
   async uploadFileFromBuffer(
-    bucketName: string,
+    containerName: string,
     filePath: string,
     buffer: Buffer,
     contentType: string,
     makePublic: boolean = true,
   ): Promise<{ url: string; size: number }> {
     try {
-      const command = new PutObjectCommand({
-        Bucket: bucketName,
-        Key: filePath,
-        Body: buffer,
-        ContentType: contentType,
-        ACL: makePublic ? 'public-read' : 'private',
+      const blobClient = this.getBlobClient(containerName, filePath);
+      const blockBlobClient = blobClient.getBlockBlobClient();
+
+      await blockBlobClient.upload(buffer, buffer.length, {
+        blobHTTPHeaders: {
+          blobContentType: contentType,
+        },
       });
 
-      await this.s3Client.send(command);
-
-      const region = this.configService.get<string>('SPACES_REGION') || 'nyc3';
-      const fileUrl = `https://${bucketName}.${region}.digitaloceanspaces.com/${filePath}`;
+      let fileUrl: string;
       const size = buffer.length;
 
-      this.logger.log(
-        `Successfully uploaded file to ${fileUrl}, size: ${size} bytes`,
-      );
+      // If makePublic is true, try to set blob access
+      if (makePublic) {
+        const isPublic = await this.makeFilePublic(containerName, filePath);
+        if (isPublic) {
+          // If successful, use direct blob URL
+          fileUrl = this.generateBlobUrl(containerName, filePath);
+          this.logger.log(
+            `Successfully uploaded file to ${fileUrl} (public), size: ${size} bytes`,
+          );
+        } else {
+          // If making public failed (e.g., public access not permitted),
+          // generate a SAS URL instead (valid for 1 year for banner images)
+          this.logger.log(
+            `Public access not available, generating SAS URL for ${filePath}`,
+          );
+          // Generate SAS URL valid for 1 year (31536000 seconds) for banner images
+          fileUrl = await this.getDownloadUrl(containerName, filePath, 31536000);
+          this.logger.log(
+            `Successfully uploaded file with SAS URL, size: ${size} bytes`,
+          );
+        }
+      } else {
+        // If makePublic is false, use direct blob URL
+        fileUrl = this.generateBlobUrl(containerName, filePath);
+        this.logger.log(
+          `Successfully uploaded file to ${fileUrl}, size: ${size} bytes`,
+        );
+      }
+
       return { url: fileUrl, size };
     } catch (error) {
       this.logger.error(
-        `Failed to upload file ${filePath} to bucket ${bucketName}:`,
+        `Failed to upload file ${filePath} to container ${containerName}:`,
         error,
       );
       throw new Error(`Failed to upload file: ${error.message}`);
@@ -272,29 +446,45 @@ export class SpacesService {
   }
 
   /**
-   * Get file content from a course bucket
+   * Get file content from a course container
    */
   async getFile(
-    bucketName: string,
+    containerName: string,
     filePath: string,
   ): Promise<{ content: string; contentType: string; size: number }> {
     try {
-      this.logger.log(`Getting file: ${filePath} from bucket: ${bucketName}`);
+      this.logger.log(
+        `Getting file: ${filePath} from container: ${containerName}`,
+      );
 
-      const command = new GetObjectCommand({
-        Bucket: bucketName,
-        Key: filePath,
-      });
+      const blobClient = this.getBlobClient(containerName, filePath);
 
-      const result = await this.s3Client.send(command);
+      // Check if blob exists
+      const exists = await blobClient.exists();
+      if (!exists) {
+        const notFoundError = new Error(`File not found: ${filePath}`);
+        notFoundError.name = 'FileNotFound';
+        throw notFoundError;
+      }
 
-      if (!result.Body) {
+      // Get blob properties
+      const properties = await blobClient.getProperties();
+      const contentType = properties.contentType || 'application/octet-stream';
+      const size = properties.contentLength || 0;
+
+      // Download blob content
+      const downloadResponse = await blobClient.download();
+      if (!downloadResponse.readableStreamBody) {
         throw new Error('File not found or empty');
       }
 
-      const content = await result.Body.transformToString();
-      const contentType = result.ContentType || 'application/octet-stream';
-      const size = result.ContentLength || 0;
+      // Convert stream to string
+      const chunks: Buffer[] = [];
+      for await (const chunk of downloadResponse.readableStreamBody) {
+        chunks.push(Buffer.from(chunk));
+      }
+      const buffer = Buffer.concat(chunks);
+      const content = buffer.toString('utf8');
 
       this.logger.log(
         `Successfully retrieved file: ${filePath}, size: ${size} bytes`,
@@ -303,22 +493,22 @@ export class SpacesService {
       return { content, contentType, size };
     } catch (error) {
       this.logger.error(
-        `Failed to get file ${filePath} from bucket ${bucketName}:`,
+        `Failed to get file ${filePath} from container ${containerName}:`,
         error,
       );
 
-      // Check if it's a NoSuchKey error (file doesn't exist)
-      if (error.Code === 'NoSuchKey' || error.name === 'NoSuchKey') {
+      // Check if it's a FileNotFound error
+      if (error.name === 'FileNotFound' || error.statusCode === 404) {
         const notFoundError = new Error(`File not found: ${filePath}`);
         notFoundError.name = 'FileNotFound';
         throw notFoundError;
       }
 
-      // Check if it's a NoSuchBucket error (bucket doesn't exist)
-      if (error.Code === 'NoSuchBucket' || error.name === 'NoSuchBucket') {
-        const bucketError = new Error(`Bucket not found: ${bucketName}`);
-        bucketError.name = 'BucketNotFound';
-        throw bucketError;
+      // Check if it's a ContainerNotFound error
+      if (error.statusCode === 404 && error.code === 'ContainerNotFound') {
+        const containerError = new Error(`Container not found: ${containerName}`);
+        containerError.name = 'ContainerNotFound';
+        throw containerError;
       }
 
       // For other errors, throw a generic error
@@ -330,29 +520,41 @@ export class SpacesService {
    * Get file as buffer (for binary files like PDFs, images, etc.)
    */
   async getFileAsBuffer(
-    bucketName: string,
+    containerName: string,
     filePath: string,
   ): Promise<{ buffer: Buffer; contentType: string; size: number }> {
     try {
-      this.logger.log(`Getting file as buffer: ${filePath} from bucket: ${bucketName}`);
+      this.logger.log(
+        `Getting file as buffer: ${filePath} from container: ${containerName}`,
+      );
 
-      const command = new GetObjectCommand({
-        Bucket: bucketName,
-        Key: filePath,
-      });
+      const blobClient = this.getBlobClient(containerName, filePath);
 
-      const result = await this.s3Client.send(command);
+      // Check if blob exists
+      const exists = await blobClient.exists();
+      if (!exists) {
+        const notFoundError = new Error(`File not found: ${filePath}`);
+        notFoundError.name = 'FileNotFound';
+        throw notFoundError;
+      }
 
-      if (!result.Body) {
+      // Get blob properties
+      const properties = await blobClient.getProperties();
+      const contentType = properties.contentType || 'application/octet-stream';
+      const size = properties.contentLength || 0;
+
+      // Download blob content
+      const downloadResponse = await blobClient.download();
+      if (!downloadResponse.readableStreamBody) {
         throw new Error('File not found or empty');
       }
 
-      // Convert stream to buffer using transformToByteArray
-      const byteArray = await result.Body.transformToByteArray();
-      const buffer = Buffer.from(byteArray);
-
-      const contentType = result.ContentType || 'application/octet-stream';
-      const size = result.ContentLength || buffer.length;
+      // Convert stream to buffer
+      const chunks: Buffer[] = [];
+      for await (const chunk of downloadResponse.readableStreamBody) {
+        chunks.push(Buffer.from(chunk));
+      }
+      const buffer = Buffer.concat(chunks);
 
       this.logger.log(
         `Successfully retrieved file as buffer: ${filePath}, size: ${size} bytes`,
@@ -361,12 +563,12 @@ export class SpacesService {
       return { buffer, contentType, size };
     } catch (error) {
       this.logger.error(
-        `Failed to get file as buffer ${filePath} from bucket ${bucketName}:`,
+        `Failed to get file as buffer ${filePath} from container ${containerName}:`,
         error,
       );
 
-      // Check if it's a NoSuchKey error (file doesn't exist)
-      if (error.Code === 'NoSuchKey' || error.name === 'NoSuchKey') {
+      // Check if it's a FileNotFound error
+      if (error.name === 'FileNotFound' || error.statusCode === 404) {
         const notFoundError = new Error(`File not found: ${filePath}`);
         notFoundError.name = 'FileNotFound';
         throw notFoundError;
@@ -377,63 +579,57 @@ export class SpacesService {
   }
 
   /**
-   * Check if file exists in bucket
+   * Check if file exists in container
    */
-  async fileExists(bucketName: string, filePath: string): Promise<boolean> {
+  async fileExists(containerName: string, filePath: string): Promise<boolean> {
     try {
-      const command = new HeadObjectCommand({
-        Bucket: bucketName,
-        Key: filePath,
-      });
-
-      await this.s3Client.send(command);
-      return true;
+      const blobClient = this.getBlobClient(containerName, filePath);
+      return await blobClient.exists();
     } catch (error) {
       return false;
     }
   }
 
   /**
-   * List all files in a bucket (for debugging)
+   * List all files in a container (for debugging)
    */
-  async listFiles(bucketName: string, prefix?: string): Promise<string[]> {
+  async listFiles(containerName: string, prefix?: string): Promise<string[]> {
     try {
-      const command = new ListObjectsV2Command({
-        Bucket: bucketName,
-        Prefix: prefix,
-      });
+      const containerClient = this.getContainerClient(containerName);
+      const fileNames: string[] = [];
 
-      const result = await this.s3Client.send(command);
-
-      if (!result.Contents) {
-        return [];
+      const options = prefix ? { prefix } : {};
+      for await (const blob of containerClient.listBlobsFlat(options)) {
+        if (blob.name) {
+          fileNames.push(blob.name);
+        }
       }
 
-      return result.Contents.map((obj) => obj.Key).filter(
-        (key): key is string => Boolean(key),
-      );
+      return fileNames;
     } catch (error) {
-      this.logger.error(`Failed to list files in bucket ${bucketName}:`, error);
+      this.logger.error(
+        `Failed to list files in container ${containerName}:`,
+        error,
+      );
       throw new Error(`Failed to list files: ${error.message}`);
     }
   }
 
   /**
-   * Copy a file within the same bucket
+   * Copy a file within the same container
    */
   async copyFile(
-    bucketName: string,
+    containerName: string,
     sourcePath: string,
     destinationPath: string,
   ): Promise<void> {
     try {
-      const command = new CopyObjectCommand({
-        Bucket: bucketName,
-        CopySource: `${bucketName}/${sourcePath}`,
-        Key: destinationPath,
-      });
+      const sourceBlobClient = this.getBlobClient(containerName, sourcePath);
+      const destBlobClient = this.getBlobClient(containerName, destinationPath);
 
-      await this.s3Client.send(command);
+      // Start copy operation
+      await destBlobClient.beginCopyFromURL(sourceBlobClient.url);
+
       this.logger.log(`Copied file from ${sourcePath} to ${destinationPath}`);
     } catch (error) {
       this.logger.error(
@@ -445,81 +641,100 @@ export class SpacesService {
   }
 
   /**
-   * Make a file public by setting its ACL
+   * Make a file public by setting container access policy
+   * Note: If the storage account doesn't allow public access, this will fail silently
+   * Files can still be accessed via SAS URLs which is more secure
    */
-  async makeFilePublic(bucketName: string, filePath: string): Promise<void> {
+  async makeFilePublic(
+    containerName: string,
+    filePath: string,
+  ): Promise<boolean> {
     try {
-      const command = new PutObjectAclCommand({
-        Bucket: bucketName,
-        Key: filePath,
-        ACL: 'public-read',
-      });
+      const containerClient = this.getContainerClient(containerName);
 
-      await this.s3Client.send(command);
+      // Try to set container access to 'blob' which allows public read access to blobs
+      // If public access is not permitted on the storage account, this will fail
+      await containerClient.setAccessPolicy('blob');
+
       this.logger.log(`Made file public: ${filePath}`);
+      return true;
     } catch (error) {
+      // If public access is not permitted, log a warning but don't throw
+      // Files can still be accessed via SAS URLs
+      if (error.code === 'PublicAccessNotPermitted') {
+        this.logger.warn(
+          `Cannot make file public (public access not permitted on storage account). File ${filePath} will be accessible via SAS URLs only.`,
+        );
+        return false;
+      }
       this.logger.error(`Failed to make file public ${filePath}:`, error);
       throw new Error(`Failed to make file public: ${error.message}`);
     }
   }
 
   /**
-   * Delete a specific file from bucket
+   * Delete a specific file from container
+   * This operation is idempotent - if the file doesn't exist, it's treated as success
    */
-  async deleteFile(bucketName: string, filePath: string): Promise<void> {
+  async deleteFile(containerName: string, filePath: string): Promise<void> {
     try {
-      const command = new DeleteObjectCommand({
-        Bucket: bucketName,
-        Key: filePath,
-      });
-
-      const result = await this.s3Client.send(command);
+      const blobClient = this.getBlobClient(containerName, filePath);
+      await blobClient.delete();
     } catch (error) {
+      // If the blob doesn't exist (404), treat it as success (idempotent delete)
+      // This matches S3/Digital Ocean Spaces behavior
+      if (error.statusCode === 404 || error.code === 'BlobNotFound') {
+        this.logger.log(
+          `File ${filePath} does not exist, treating delete as successful (idempotent)`,
+        );
+        return;
+      }
+
       this.logger.error(`Failed to delete file ${filePath}:`, error);
       console.error(`Failed to delete file ${filePath}:`, error);
       console.error('Error details:', {
         name: error.name,
         message: error.message,
-        code: error.$metadata?.httpStatusCode,
-        requestId: error.$metadata?.requestId,
+        statusCode: error.statusCode,
+        code: error.code,
       });
       throw new Error(`Failed to delete file: ${error.message}`);
     }
   }
 
   /**
-   * Initiate a multipart upload for large files
+   * Initiate a multipart upload for large files (using block blobs)
    */
   async initiateMultipartUpload(
     fileName: string,
     contentType: string,
-    bucketName?: string,
+    containerName?: string,
   ): Promise<{ uploadId: string; key: string }> {
     try {
-      const targetBucket =
-        bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
+      const targetContainer =
+        containerName ||
+        this.configService.get<string>('AZURE_STORAGE_DEFAULT_CONTAINER') ||
+        this.configService.get<string>('SPACES_BUCKET_NAME') ||
+        this.defaultContainerName;
+
+      // Ensure container exists before initiating upload
+      await this.ensureContainerExists(targetContainer);
+
       const key = `uploads/${Date.now()}-${fileName}`;
 
       this.logger.log(
-        `Initiating multipart upload for ${fileName} in bucket ${targetBucket}`,
+        `Initiating multipart upload for ${fileName} in container ${targetContainer}`,
       );
 
-      const command = new CreateMultipartUploadCommand({
-        Bucket: targetBucket,
-        Key: key,
-        ContentType: contentType,
-      });
+      // For Azure, we use a unique upload ID (timestamp-based)
+      const uploadId = `upload-${Date.now()}-${Math.random()
+        .toString(36)
+        .substring(7)}`;
 
-      const result = await this.s3Client.send(command);
-
-      if (!result.UploadId) {
-        throw new Error('Failed to get upload ID from AWS response');
-      }
-
-      this.logger.log(`Multipart upload initiated: ${result.UploadId}`);
+      this.logger.log(`Multipart upload initiated: ${uploadId}`);
 
       return {
-        uploadId: result.UploadId,
+        uploadId: uploadId,
         key: key,
       };
     } catch (error) {
@@ -532,34 +747,55 @@ export class SpacesService {
   }
 
   /**
-   * Generate pre-signed URL for uploading a part
+   * Generate pre-signed URL (SAS URL) for uploading a part
+   * For Azure, this generates a URL for the Put Block operation
    */
   async generatePresignedUrl(
     key: string,
     uploadId: string,
     partNumber: number,
-    bucketName?: string,
+    containerName?: string,
   ): Promise<string> {
     try {
-      const targetBucket =
-        bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
+      const targetContainer =
+        containerName ||
+        this.configService.get<string>('AZURE_STORAGE_DEFAULT_CONTAINER') ||
+        this.configService.get<string>('SPACES_BUCKET_NAME') ||
+        this.defaultContainerName;
 
-      const command = new UploadPartCommand({
-        Bucket: targetBucket,
-        Key: key,
-        UploadId: uploadId,
-        PartNumber: partNumber,
+      // Ensure container exists before generating presigned URL
+      await this.ensureContainerExists(targetContainer);
+
+      const blobClient = this.getBlobClient(targetContainer, key);
+
+      // For Azure Blob Storage, we need to use the Put Block operation for multipart uploads
+      // Generate a consistent block ID based on uploadId and partNumber
+      // Azure requires block IDs to be exactly 64 bytes when decoded and use standard base64
+      const blockIdString = `${uploadId}-part-${partNumber}`;
+      // Create a 64-byte buffer by padding with zeros if needed
+      const blockIdBuffer = Buffer.alloc(64);
+      Buffer.from(blockIdString).copy(blockIdBuffer);
+      // Use standard base64 encoding (Azure doesn't accept URL-safe base64 for block IDs)
+      const blockId = blockIdBuffer.toString('base64');
+
+      // Generate SAS URL for write access
+      let sasUrl = await blobClient.generateSasUrl({
+        permissions: BlobSASPermissions.parse('w'), // Write permission
+        expiresOn: new Date(Date.now() + 30 * 60 * 1000), // 30 minutes
       });
 
-      const url = await getSignedUrl(this.s3Client, command, {
-        expiresIn: 60 * 30,
-      }); // 30 minutes
+      // For Azure, append the block operation parameters
+      // Azure requires ?comp=block&blockid=<base64-block-id> for Put Block operation
+      if (sasUrl.includes('.blob.core.windows.net')) {
+        const separator = sasUrl.includes('?') ? '&' : '?';
+        sasUrl = `${sasUrl}${separator}comp=block&blockid=${blockId}`;
+      }
 
       this.logger.log(
-        `Generated pre-signed URL for part ${partNumber} of upload ${uploadId}`,
+        `Generated pre-signed URL for part ${partNumber} of upload ${uploadId} (blockId: ${blockId})`,
       );
 
-      return url;
+      return sasUrl;
     } catch (error) {
       this.logger.error(
         `Failed to generate pre-signed URL for part ${partNumber}:`,
@@ -570,42 +806,63 @@ export class SpacesService {
   }
 
   /**
-   * Complete a multipart upload
+   * Complete a multipart upload (commit block list)
    */
   async completeMultipartUpload(
     key: string,
     uploadId: string,
     parts: { PartNumber: number; ETag: string }[],
-    bucketName?: string,
+    containerName?: string,
   ): Promise<{ location: string; etag: string }> {
     try {
-      const targetBucket =
-        bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
+      const targetContainer =
+        containerName ||
+        this.configService.get<string>('AZURE_STORAGE_DEFAULT_CONTAINER') ||
+        this.configService.get<string>('SPACES_BUCKET_NAME') ||
+        this.defaultContainerName;
+
+      // Ensure container exists before completing upload
+      await this.ensureContainerExists(targetContainer);
 
       this.logger.log(
         `Completing multipart upload ${uploadId} with ${parts.length} parts`,
       );
 
-      const command = new CompleteMultipartUploadCommand({
-        Bucket: targetBucket,
-        Key: key,
-        UploadId: uploadId,
-        MultipartUpload: { Parts: parts },
-      });
+      const blockBlobClient = this.getBlobClient(
+        targetContainer,
+        key,
+      ).getBlockBlobClient();
 
-      const result = await this.s3Client.send(command);
+      // For Azure, we need to commit the block list using the block IDs
+      // Generate the same block IDs that were used during upload
+      const blockList = parts
+        .sort((a, b) => a.PartNumber - b.PartNumber) // Ensure parts are in order
+        .map((part) => {
+          // Generate the same block ID that was used in generatePresignedUrl
+          // Azure requires block IDs to be exactly 64 bytes when decoded and use standard base64
+          const blockIdString = `${uploadId}-part-${part.PartNumber}`;
+          // Create a 64-byte buffer by padding with zeros if needed
+          const blockIdBuffer = Buffer.alloc(64);
+          Buffer.from(blockIdString).copy(blockIdBuffer);
+          // Use standard base64 encoding (Azure doesn't accept URL-safe base64 for block IDs)
+          const blockId = blockIdBuffer.toString('base64');
+          return blockId;
+        });
 
-      if (!result.Location || !result.ETag) {
-        throw new Error('Failed to get location or ETag from AWS response');
-      }
+      // Commit the block list with the block IDs
+      await blockBlobClient.commitBlockList(blockList);
+
+      const location = this.generateBlobUrl(targetContainer, key);
+      const properties = await blockBlobClient.getProperties();
+      const etag = properties.etag || '';
 
       this.logger.log(
-        `Multipart upload completed successfully: ${result.Location}`,
+        `Multipart upload completed successfully: ${location}`,
       );
 
       return {
-        location: result.Location,
-        etag: result.ETag,
+        location: location,
+        etag: etag,
       };
     } catch (error) {
       this.logger.error(
@@ -617,26 +874,36 @@ export class SpacesService {
   }
 
   /**
-   * Abort a multipart upload
+   * Abort a multipart upload (delete uncommitted blocks)
    */
   async abortMultipartUpload(
     key: string,
     uploadId: string,
-    bucketName?: string,
+    containerName?: string,
   ): Promise<void> {
     try {
-      const targetBucket =
-        bucketName || this.configService.get<string>('SPACES_BUCKET_NAME');
+      const targetContainer =
+        containerName ||
+        this.configService.get<string>('AZURE_STORAGE_DEFAULT_CONTAINER') ||
+        this.configService.get<string>('SPACES_BUCKET_NAME') ||
+        this.defaultContainerName;
+
+      // Ensure container exists before aborting upload
+      await this.ensureContainerExists(targetContainer);
 
       this.logger.log(`Aborting multipart upload ${uploadId}`);
 
-      const command = new AbortMultipartUploadCommand({
-        Bucket: targetBucket,
-        Key: key,
-        UploadId: uploadId,
-      });
+      const blobClient = this.getBlobClient(targetContainer, key);
 
-      await this.s3Client.send(command);
+      // Delete the blob if it exists (this will remove all uncommitted blocks)
+      try {
+        await blobClient.delete();
+      } catch (error) {
+        // Ignore if blob doesn't exist
+        if (error.statusCode !== 404) {
+          throw error;
+        }
+      }
 
       this.logger.log(`Multipart upload ${uploadId} aborted successfully`);
     } catch (error) {
@@ -695,14 +962,30 @@ export class SpacesService {
     return isBinary;
   }
 
+  /**
+   * Generate download URL (SAS URL) for a blob
+   */
   async getDownloadUrl(
-    bucketName: string,
+    containerName: string,
     key: string,
     expiresInSeconds = 3600,
   ): Promise<string> {
-    const command = new GetObjectCommand({ Bucket: bucketName, Key: key });
-    return getSignedUrl(this.s3Client, command, {
-      expiresIn: expiresInSeconds,
-    });
+    try {
+      const blobClient = this.getBlobClient(containerName, key);
+
+      // Generate SAS URL for read access
+      const sasUrl = await blobClient.generateSasUrl({
+        permissions: BlobSASPermissions.parse('r'), // Read permission
+        expiresOn: new Date(Date.now() + expiresInSeconds * 1000),
+      });
+
+      return sasUrl;
+    } catch (error) {
+      this.logger.error(
+        `Failed to generate download URL for ${key}:`,
+        error,
+      );
+      throw new Error(`Failed to generate download URL: ${error.message}`);
+    }
   }
 }
