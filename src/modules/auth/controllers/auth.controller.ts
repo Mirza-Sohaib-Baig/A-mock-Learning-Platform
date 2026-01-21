@@ -17,8 +17,9 @@ import { RolesGuard } from 'src/common/guards/roles.guard';
 import { CreateUserDto } from 'src/modules/users/dto/create-user.dto';
 import { RolesService } from 'src/modules/roles/services/roles.service';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, IsNull } from 'typeorm';
 import { User } from 'src/modules/users/entities/user.entity';
+import { Role } from 'src/modules/roles/entities/role.entity';
 
 @Controller('auth')
 export class AuthController {
@@ -27,6 +28,8 @@ export class AuthController {
     private readonly rolesService: RolesService,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+    @InjectRepository(Role)
+    private readonly roleRepository: Repository<Role>,
   ) {}
   @Public()
   @Post('login')
@@ -90,6 +93,27 @@ export class AuthController {
         throw new UnauthorizedException('User not found');
       }
 
+      // Get the system role "Learner" to check if user is a learner
+      const systemLearnerRole = await this.roleRepository.findOne({
+        where: {
+          name: 'learner',
+          isSystemRole: true,
+          organizationId: IsNull(),
+        },
+      });
+
+      // Check if user is a learner
+      // Condition 1: User has the system role "Learner"
+      // Condition 2: User has a role with baseRoleId matching the system role "Learner" id
+      let isLearner = false;
+      if (systemLearnerRole) {
+        isLearner = (user.roles || []).some(
+          (role) =>
+            role.id === systemLearnerRole.id ||
+            role.baseRoleId === systemLearnerRole.id,
+        );
+      }
+
       // Format roles with permissions using the same structure as roles API
       // For whoami, we only want to show assigned permissions (no false values, no empty sections)
       // We skip merging with base role permissions to show only what's actually assigned
@@ -141,6 +165,7 @@ export class AuthController {
         username: req.user.username,
         roles: formattedRoles,
         userOrganizations: req.user.userOrganizations || [],
+        isLearner: isLearner,
         timestamp: new Date().toISOString(),
       };
     } catch (error) {
