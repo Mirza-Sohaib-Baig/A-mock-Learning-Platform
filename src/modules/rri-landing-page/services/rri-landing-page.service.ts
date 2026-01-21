@@ -542,7 +542,7 @@ export class RriLandingPageService {
 
       // Get email configuration
       const fromEmail = this.configService.get<string>('RRI_EMAIL_ADDRESS') || 'muhammad.shahwaiz@shispare.com';
-      const subject = 'Your RQ Resilience Assessment Results';
+      const subject = 'Your RRI Assessment Results';
 
       // Send email using nodemailer
       const mailOptions = {
