@@ -314,6 +314,25 @@ export class LearnerResourcesController {
     );
   }
 
+  @Get(':id/download-package')
+  @ApiOperation({
+    summary: 'Download complete resource package (PDF + Attachments as ZIP)',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Resource package downloaded successfully',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Resource not found',
+  })
+  async downloadResourcePackage(
+    @Param('id') id: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    return this.learnerResourcesService.downloadResourcePackage(id, res);
+  }
+
   @Get(':id/files/*filePath')
   @ApiOperation({
     summary: 'Get a file from a resource bucket',
@@ -536,24 +555,5 @@ export class LearnerResourcesController {
   })
   async incrementDownloadCount(@Param('id') id: string): Promise<void> {
     return this.learnerResourcesService.incrementDownloadCount(id);
-  }
-
-  @Get(':id/download-package')
-  @ApiOperation({
-    summary: 'Download complete resource package (PDF + Attachments as ZIP)',
-  })
-  @ApiResponse({
-    status: HttpStatus.OK,
-    description: 'Resource package downloaded successfully',
-  })
-  @ApiResponse({
-    status: HttpStatus.NOT_FOUND,
-    description: 'Resource not found',
-  })
-  async downloadResourcePackage(
-    @Param('id') id: string,
-    @Res() res: Response,
-  ): Promise<void> {
-    return this.learnerResourcesService.downloadResourcePackage(id, res);
   }
 }
