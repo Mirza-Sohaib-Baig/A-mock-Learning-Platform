@@ -144,7 +144,7 @@ async function seedRQResilienceAssessment() {
     // Step 1: Create the assessment
     console.log('📋 Creating RRI Resilience Assessment...');
     const assessment = assessmentRepository.create({
-      title: 'RRI Resilience Assessment',
+      title: 'RRI Assessment',
       description:
         'A comprehensive assessment of your resilience across 8 key domains. Rate each statement from 1 (Strongly Disagree) to 10 (Strongly Agree), with 5 being Neutral.',
       instructions:

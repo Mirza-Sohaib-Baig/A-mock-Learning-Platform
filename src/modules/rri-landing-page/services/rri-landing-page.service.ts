@@ -9,7 +9,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, MoreThan } from 'typeorm';
+import { Repository, MoreThan, ILike } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { readFile } from 'fs/promises';
@@ -26,7 +26,7 @@ import { RQResponseStatus } from '../../rq-resilience/enums/response-status.enum
 import { RQQuestionType } from '../../rq-resilience/enums/question-type.enum';
 import { LandingPageAssessmentDto } from '../dto/landing-page-assessment.dto';
 import { EmailAccessCode } from '../entities/email-access-code.entity';
-import { AssessmentQuestionsResponseDto } from '../dto/assessment-questions.dto';
+import { AssessmentQuestionsResponseDto, SectionWithQuestionsDto } from '../dto/assessment-questions.dto';
 import { SubmitAnswerDto } from '../../rq-resilience/dto/submit-answer.dto';
 
 @Injectable()
@@ -136,8 +136,48 @@ export class RriLandingPageService {
   async requestAccessCode(
     email: string,
     assessmentId?: string,
-  ): Promise<void> {
+    baseUrl?: string,
+  ): Promise<{ link?: string | null }> {
     try {
+      // Check if email exists in email_access_code table and has completed assessment
+      if (assessmentId && baseUrl) {
+        // Find all access codes for this email and assessment (case-insensitive using query builder)
+        const accessCodes = await this.emailAccessCodeRepository
+          .createQueryBuilder('eac')
+          .where('LOWER(TRIM(eac.email)) = LOWER(:email)', { email: email.trim() })
+          .andWhere('eac.assessment_id = :assessmentId', { assessmentId })
+          .orderBy('eac.created_at', 'DESC')
+          .getMany();
+
+        this.logger.log(`Checking for completed assessment - Email: ${email}, AssessmentId: ${assessmentId}, Found access codes: ${accessCodes?.length || 0}`);
+
+        if (accessCodes && accessCodes.length > 0) {
+          // Check each access code for completed response
+          for (const accessCode of accessCodes) {
+            // Find the response for this access code with COMPLETED status
+            const response = await this.externalResponseRepository.findOne({
+              where: {
+                externalUserId: accessCode.id,
+                assessmentId,
+                status: RQResponseStatus.COMPLETED,
+              },
+              order: {
+                submittedAt: 'DESC',
+              },
+            });
+
+            this.logger.log(`Access code ${accessCode.id} - Response found: ${response ? 'Yes' : 'No'}, Status: ${response?.status || 'N/A'}, ResponseId: ${response?.responseId || 'N/A'}`);
+
+            if (response) {
+              // Return the results link if any response is completed
+              const resultsLink = `${baseUrl}/rq-resilience/${assessmentId}/results?responseId=${response.responseId}`;
+              this.logger.log(`Returning results link for already completed assessment: ${email}, Link: ${resultsLink}`);
+              return { link: resultsLink }; // Exit early, return link
+            }
+          }
+        }
+      }
+
       // Rate limiting: Check if there's a recent request for this email (within last 1 minute)
       const oneMinuteAgo = new Date(Date.now() - 60 * 1000);
       const recentRequest = await this.emailAccessCodeRepository.findOne({
@@ -200,6 +240,7 @@ export class RriLandingPageService {
       await this.sendAccessCodeEmail(email, code);
 
       this.logger.log(`Access code generated and sent to ${email}`);
+      return { link: null };
     } catch (error) {
       if (
         error instanceof HttpException ||
@@ -473,6 +514,59 @@ export class RriLandingPageService {
     }
   }
 
+  private async sendResultsEmail(email: string, resultsLink: string): Promise<void> {
+    try {
+      if (!this.emailTransporter) {
+        // Try to reinitialize if transporter is null
+        this.initializeEmailTransporter();
+        if (!this.emailTransporter) {
+          throw new Error('Email transporter not initialized');
+        }
+      }
+
+      // Read email template
+      const templatePath = join(
+        process.cwd(),
+        'src',
+        'modules',
+        'rri-landing-page',
+        'templates',
+        'results-link-email.html',
+      );
+
+      let htmlContent = await readFile(templatePath, 'utf-8');
+
+      // Replace placeholders
+      htmlContent = htmlContent.replace(/\{\{email\}\}/g, email);
+      htmlContent = htmlContent.replace(/\{\{resultsLink\}\}/g, resultsLink);
+
+      // Get email configuration
+      const fromEmail = this.configService.get<string>('RRI_EMAIL_ADDRESS') || 'muhammad.shahwaiz@shispare.com';
+      const subject = 'Your RQ Resilience Assessment Results';
+
+      // Send email using nodemailer
+      const mailOptions = {
+        from: `"Stellar LMS" <${fromEmail}>`,
+        to: email,
+        subject: subject,
+        html: htmlContent,
+      };
+
+      this.logger.log(`Sending results email to ${email} via nodemailer`);
+      
+      const info = await this.emailTransporter.sendMail(mailOptions);
+
+      this.logger.log(`Results email sent successfully to ${email}`);
+      this.logger.log(`Message ID: ${info.messageId}`);
+    } catch (error) {
+      this.logger.error(
+        `Failed to send results email to ${email}: ${error.message}`,
+        error.stack,
+      );
+      throw new InternalServerErrorException(`Failed to send email: ${error.message}`);
+    }
+  }
+
   async getAssessmentWithQuestions(
     assessmentId: string,
   ): Promise<AssessmentQuestionsResponseDto> {
@@ -487,8 +581,6 @@ export class RriLandingPageService {
         },
         select: [
           'assessmentId',
-          'title',
-          'description',
           'instructions',
           'overview',
         ],
@@ -503,7 +595,7 @@ export class RriLandingPageService {
         where: {
           assessmentId,
         },
-        select: ['sectionId', 'title', 'description', 'order', 'isRequired'],
+        select: ['sectionId', 'order', 'isRequired'],
         order: {
           order: 'ASC',
         },
@@ -532,8 +624,6 @@ export class RriLandingPageService {
 
           return {
             sectionId: section.sectionId,
-            title: section.title,
-            description: section.description,
             order: section.order,
             isRequired: section.isRequired,
             questions: questions.map((question) => ({
@@ -545,7 +635,7 @@ export class RriLandingPageService {
               options: question.options,
               settings: question.settings,
             })),
-          };
+          } as SectionWithQuestionsDto;
         }),
       );
 
@@ -555,8 +645,6 @@ export class RriLandingPageService {
 
       return {
         assessmentId: assessment.assessmentId,
-        title: assessment.title,
-        description: assessment.description,
         instructions: assessment.instructions,
         overview: assessment.overview,
         sections: sectionsWithQuestions,
@@ -2371,6 +2459,7 @@ export class RriLandingPageService {
 
   async submitExternalAssessment(
     responseId: string,
+    baseUrl: string,
   ): Promise<{
     domainScores: Record<
       string,
@@ -2393,6 +2482,7 @@ export class RriLandingPageService {
           'assessment',
           'assessment.sections',
           'assessment.sections.questions',
+          'externalUser',
         ],
       });
 
@@ -2437,6 +2527,23 @@ export class RriLandingPageService {
 
       // Save the response but return only the scores
       await this.externalResponseRepository.save(response);
+
+      // Send email with results link
+      if (response.externalUser?.email) {
+        try {
+          const resultsLink = `${baseUrl}/rq-resilience/${response.assessmentId}/results?responseId=${responseId}`;
+          await this.sendResultsEmail(
+            response.externalUser.email,
+            resultsLink,
+          );
+        } catch (emailError) {
+          // Log email error but don't fail the submission
+          this.logger.error(
+            `Failed to send results email: ${emailError.message}`,
+            emailError.stack,
+          );
+        }
+      }
 
       // Return only domain scores and overall resilience index
       return {
