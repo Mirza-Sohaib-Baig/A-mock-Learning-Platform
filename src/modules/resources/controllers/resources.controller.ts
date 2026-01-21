@@ -66,6 +66,10 @@ export class ResourcesController {
     resourceId: string,
   ): Promise<{ url: string; key: string }> {
     const bucketName = process.env.RESOURCES_BUCKET_NAME || 'stellar-resources';
+    
+    // Ensure the resources container exists
+    await this.spacesService.ensureContainerExists(bucketName);
+    
     this.logger.log(
       `🪣 Using bucket: ${bucketName} (env var: ${process.env.RESOURCES_BUCKET_NAME})`,
     );
@@ -94,7 +98,7 @@ export class ResourcesController {
     }
 
     // Test public URL first (simpler approach)
-    const publicUrl = `https://${bucketName}.nyc3.digitaloceanspaces.com/${fileKey}`;
+    const publicUrl = this.spacesService.generateBlobUrl(bucketName, fileKey);
     this.logger.log(`🔍 Testing public URL: ${publicUrl}`);
 
     let signedUrl: string;
@@ -247,6 +251,9 @@ export class ResourcesController {
     }
 
     const bucketName = process.env.RESOURCES_BUCKET_NAME || 'stellar-resources';
+    
+    // Ensure the resources container exists
+    await this.spacesService.ensureContainerExists(bucketName);
     const fileName = `${file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
     const fileKey = `resources/${resourceId}/${fileName}`;
 
@@ -274,6 +281,9 @@ export class ResourcesController {
     this.logger.log(`Processing multipart uploaded ${format} file: ${fileKey}`);
 
     const bucketName = process.env.RESOURCES_BUCKET_NAME || 'stellar-resources';
+    
+    // Ensure the resources container exists
+    await this.spacesService.ensureContainerExists(bucketName);
 
     // Extract original filename from fileKey (e.g., "uploads/1764101786078-document.pdf" -> "document.pdf")
     const originalFileName =
@@ -288,16 +298,22 @@ export class ResourcesController {
       await this.spacesService.copyFile(bucketName, fileKey, finalFileKey);
       this.logger.log(`✅ File copied to final location: ${finalFileKey}`);
 
-      // Make the copied file public
-      await this.spacesService.makeFilePublic(bucketName, finalFileKey);
-      this.logger.log(`✅ File made public: ${finalFileKey}`);
+      // Try to make the copied file public, fallback to SAS URL if public access not available
+      const isPublic = await this.spacesService.makeFilePublic(bucketName, finalFileKey);
+      let url: string;
+      if (isPublic) {
+        this.logger.log(`✅ File made public: ${finalFileKey}`);
+        // Generate the public URL
+        url = this.spacesService.generateBlobUrl(bucketName, finalFileKey);
+      } else {
+        this.logger.log(`✅ Public access not available, generating SAS URL for: ${finalFileKey}`);
+        // Generate SAS URL valid for 1 year when public access is not available
+        url = await this.spacesService.getDownloadUrl(bucketName, finalFileKey, 31536000);
+      }
 
       // Delete the temporary upload file
       await this.spacesService.deleteFile(bucketName, fileKey);
       this.logger.log(`✅ Temporary file deleted: ${fileKey}`);
-
-      // Generate the public URL
-      const url = `https://${bucketName}.nyc3.digitaloceanspaces.com/${finalFileKey}`;
 
       return { url, key: finalFileKey };
     } catch (error) {

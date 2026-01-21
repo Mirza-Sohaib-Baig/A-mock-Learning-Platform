@@ -77,18 +77,29 @@ async function bootstrap() {
   );
 
   // Serve static files from uploads directory
+  // This must be before the JWT auth guard to allow public access
   app.use(
     '/api/uploads',
     express.static(join(process.cwd(), 'uploads'), {
       setHeaders: (res, path) => {
-        // Set proper headers for images
+        // Set proper headers for images (including banner images)
         if (
           path.endsWith('.jpg') ||
-          path.endsWith('.jpeg') ||
-          path.endsWith('.png') ||
-          path.endsWith('.gif')
+          path.endsWith('.jpeg')
         ) {
           res.setHeader('Content-Type', 'image/jpeg');
+          res.setHeader('Cache-Control', 'public, max-age=31536000');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+        } else if (path.endsWith('.png')) {
+          res.setHeader('Content-Type', 'image/png');
+          res.setHeader('Cache-Control', 'public, max-age=31536000');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+        } else if (path.endsWith('.gif')) {
+          res.setHeader('Content-Type', 'image/gif');
+          res.setHeader('Cache-Control', 'public, max-age=31536000');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+        } else if (path.endsWith('.webp')) {
+          res.setHeader('Content-Type', 'image/webp');
           res.setHeader('Cache-Control', 'public, max-age=31536000');
           res.setHeader('Access-Control-Allow-Origin', '*');
         }

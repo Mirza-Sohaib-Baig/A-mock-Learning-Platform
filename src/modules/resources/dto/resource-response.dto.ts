@@ -129,8 +129,8 @@ export class ResourceResponseDto {
 
   @ApiProperty({
     required: false,
-    description: 'Download URL for the resource file (signed URL valid for 1 hour)',
-    example: 'https://stellar-resources.nyc3.digitaloceanspaces.com/resources/abc123/document.pdf?X-Amz-Algorithm=...',
+    description: 'Download URL for the resource file (SAS URL valid for 1 hour)',
+    example: 'https://youraccount.blob.core.windows.net/stellar-resources/resources/abc123/document.pdf?sv=...',
   })
   downloadUrl?: string | null;
 
