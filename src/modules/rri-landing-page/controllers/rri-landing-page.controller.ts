@@ -8,8 +8,9 @@ import {
   HttpStatus,
   BadRequestException,
   Res,
+  Req,
 } from '@nestjs/common';
-import { Response } from 'express';
+import { Response, Request } from 'express';
 import {
   ApiTags,
   ApiOperation,
@@ -91,16 +92,37 @@ export class RriLandingPageController {
   })
   async requestAccessCode(
     @Body() requestAccessCodeDto: RequestAccessCodeDto,
+    @Req() req: Request,
   ): Promise<RequestAccessCodeResponseDto> {
     try {
-      await this.rriLandingPageService.requestAccessCode(
+      // Get frontend URL from request headers (Origin or Referer)
+      // Origin header is more reliable for CORS requests
+      let baseUrl = req.get('origin') || req.get('referer');
+      
+      // If no Origin/Referer, fallback to backend URL
+      if (!baseUrl) {
+        const protocol = req.protocol || 'http';
+        const host = req.get('host') || '';
+        baseUrl = `${protocol}://${host}`;
+      } else {
+        // Remove trailing slash and path from referer if present
+        if (baseUrl.includes('/rri-landing')) {
+          baseUrl = baseUrl.split('/rri-landing')[0];
+        }
+        // Remove trailing slash
+        baseUrl = baseUrl.replace(/\/$/, '');
+      }
+
+      const result = await this.rriLandingPageService.requestAccessCode(
         requestAccessCodeDto.email,
         requestAccessCodeDto.assessmentId,
+        baseUrl,
       );
 
       return {
         success: true,
         message: 'Access code has been sent to your email',
+        link: result.link || null,
       };
     } catch (error) {
       if (error.status) {
@@ -364,10 +386,19 @@ export class RriLandingPageController {
     status: 400,
     description: 'Validation failed or already submitted',
   })
-  async submitExternalAssessment(@Param('responseId') responseId: string) {
+  async submitExternalAssessment(
+    @Param('responseId') responseId: string,
+    @Req() req: Request,
+  ) {
     try {
+      // Get base URL from request
+      const protocol = req.protocol || 'http';
+      const host = req.get('host') || '';
+      const baseUrl = `${protocol}://${host}`;
+      
       return await this.rriLandingPageService.submitExternalAssessment(
         responseId,
+        baseUrl,
       );
     } catch (error) {
       if (error.status) {
