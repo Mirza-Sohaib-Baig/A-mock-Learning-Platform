@@ -230,23 +230,17 @@ export class RolesService {
 
   async findAll(
     params: {
-      page?: number;
-      limit?: number;
       search?: string;
       status?: boolean;
       name?: string;
       systemRoles?: boolean;
     },
     currentUser?: any,
-  ): Promise<{
-    items:
-      | RoleResponseDto[]
-      | Array<{ persona: string; allowedPermissions: any }>;
-    total: number;
-  }> {
+  ): Promise<
+    | RoleResponseDto[]
+    | Array<{ persona: string; allowedPermissions: any }>
+  > {
     const {
-      page = 1,
-      limit = 10,
       search = '',
       status,
       name,
@@ -290,11 +284,8 @@ export class RolesService {
         }),
       );
 
-      return { items, total: items.length };
+      return items;
     }
-
-    // Normal pagination flow
-    const skip = (page - 1) * limit;
 
     const queryBuilder = this.roleRepository
       .createQueryBuilder('role')
@@ -357,17 +348,15 @@ export class RolesService {
       queryBuilder.andWhere('role.name ILIKE :name', { name: `%${name}%` });
     }
 
-    const [roles, total] = await queryBuilder
-      .skip(skip)
-      .take(limit)
+    const roles = await queryBuilder
       .orderBy('role.createdAt', 'DESC')
-      .getManyAndCount();
+      .getMany();
 
     const formattedRoles = await Promise.all(
       roles.map((role) => this.formatRoleResponse(role)),
     );
 
-    return { items: formattedRoles, total };
+    return formattedRoles;
   }
 
   async findOne(id: string, currentUser?: any): Promise<RoleResponseDto> {
