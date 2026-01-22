@@ -142,6 +142,7 @@ export class OrganizationsService {
 
   async createOrganizationAdmin(
     createAdminDto: CreateOrganizationAdminDto,
+    frontendUrl?: string,
   ): Promise<{
     user: User;
     userOrganization: UserOrganization;
@@ -229,6 +230,7 @@ export class OrganizationsService {
         email: createAdminDto.email,
         password: createAdminDto.password,
         fullName: fullName,
+        frontendUrl: frontendUrl,
       });
 
       console.log('📧 Email sending result:', emailResult);

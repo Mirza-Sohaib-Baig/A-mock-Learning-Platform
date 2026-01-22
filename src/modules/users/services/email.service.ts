@@ -7,6 +7,7 @@ export interface EmailCredentials {
   email: string;
   password: string;
   fullName: string;
+  frontendUrl?: string;
 }
 
 type EmailProvider = 'sendgrid' | 'mailtrap' | 'brevo';
@@ -321,7 +322,11 @@ export class EmailService {
                             <p><strong>Email:</strong> ${credentials.email}</p>
                             <p><strong>Password:</strong> <code style="background-color: #e9ecef; padding: 4px 8px; border-radius: 4px; font-family: monospace;">${credentials.password}</code></p>
                         </div>
-                        
+                        ${credentials.frontendUrl ? `
+                        <div style="text-align: center; margin: 30px 0;">
+                            <a href="${credentials.frontendUrl}/signin" class="btn" style="display: inline-block; background-color: #667eea; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">Sign In to Your Account</a>
+                        </div>
+                        ` : ''}
                         <div class="warning">
                             <h4>⚠️ Important Security Notice:</h4>
                             <p>For your security, please change your password immediately after your first login. This temporary password should not be shared with anyone.</p>

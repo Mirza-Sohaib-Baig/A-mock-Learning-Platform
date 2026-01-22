@@ -10,6 +10,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  Request,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -142,8 +143,23 @@ export class OrganizationsController {
   })
   async createOrganizationAdmin(
     @Body() createAdminDto: CreateOrganizationAdminDto,
+    @Request() req: any,
   ) {
-    return this.organizationsService.createOrganizationAdmin(createAdminDto);
+    // Get frontend URL from request headers (Origin or Referer)
+    let frontendUrl = req.get('origin') || req.get('referer');
+    
+    // If no Origin/Referer, fallback to empty string
+    if (frontendUrl) {
+      // Remove trailing slash and path from referer if present
+      try {
+        const url = new URL(frontendUrl);
+        frontendUrl = `${url.protocol}//${url.host}`;
+      } catch (e) {
+        // If URL parsing fails, use as is
+      }
+    }
+    
+    return this.organizationsService.createOrganizationAdmin(createAdminDto, frontendUrl);
   }
 
   @Get('admins')

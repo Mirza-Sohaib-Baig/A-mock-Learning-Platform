@@ -86,6 +86,7 @@ export class UsersService {
   async createAdminUser(
     createUserAdminDto: CreateUserAdminDto,
     currentUser?: any,
+    frontendUrl?: string,
   ): Promise<{ user: User; password: string }> {
     try {
       // Check if email already exists
@@ -404,6 +405,7 @@ export class UsersService {
             email: createUserAdminDto.email,
             password,
             fullName: createUserAdminDto.fullName,
+            frontendUrl: frontendUrl,
           });
 
           console.log('📧 Email sending result:', emailResult);
