@@ -16,6 +16,7 @@ import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/common/guards/roles.guard';
 import { CreateUserDto } from 'src/modules/users/dto/create-user.dto';
 import { RolesService } from 'src/modules/roles/services/roles.service';
+import { OrganizationsService } from 'src/modules/organizations/services/organizations.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull } from 'typeorm';
 import { User } from 'src/modules/users/entities/user.entity';
@@ -26,6 +27,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly rolesService: RolesService,
+    private readonly organizationsService: OrganizationsService,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
     @InjectRepository(Role)
@@ -158,13 +160,38 @@ export class AuthController {
         }),
       );
 
+      // Fetch logos for each organization
+      const userOrganizationsWithLogos = await Promise.all(
+        (req.user.userOrganizations || []).map(async (userOrg: any) => {
+          try {
+            const logos = await this.organizationsService.getOrganizationLogosWithSasUrls(
+              userOrg.organizationId,
+            );
+            return {
+              ...userOrg,
+              logos,
+            };
+          } catch (error) {
+            // If logo fetch fails, return organization without logos
+            console.error(
+              `Failed to fetch logos for organization ${userOrg.organizationId}:`,
+              error,
+            );
+            return {
+              ...userOrg,
+              logos: {},
+            };
+          }
+        }),
+      );
+
       // Return response with structured roles
       return {
         userId: req.user.userId,
         email: req.user.email,
         username: req.user.username,
         roles: formattedRoles,
-        userOrganizations: req.user.userOrganizations || [],
+        userOrganizations: userOrganizationsWithLogos,
         isLearner: isLearner,
         timestamp: new Date().toISOString(),
       };

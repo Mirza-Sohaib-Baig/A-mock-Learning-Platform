@@ -925,8 +925,9 @@ export class UsersService {
       .where('LOWER(roles.name) IN (:...roles)', { roles: rolesToSearch })
       .andWhere('user.status = :status', { status: 1 }); // Only active users
 
-    // Filter by organization if organizationId is provided
+    // Filter by organization
     if (organizationId) {
+      // If organizationId is provided, filter by that specific organization
       queryBuilder
         .innerJoin(
           'user.userOrganizations',
@@ -934,7 +935,25 @@ export class UsersService {
           'userOrg.organizationId = :organizationId',
           { organizationId },
         );
+    } else if (!isSuperadmin) {
+      // If organizationId is not provided and user is not superadmin,
+      // filter by user's organizations
+      if (userOrgIds.length > 0) {
+        queryBuilder
+          .innerJoin(
+            'user.userOrganizations',
+            'userOrg',
+            'userOrg.organizationId IN (:...organizationIds)',
+            { organizationIds: userOrgIds },
+          );
+      } else {
+        // User has no organizations, return empty array
+        this.logger.log('User has no organizations, returning empty array');
+        return [];
+      }
     }
+    // If organizationId is not provided and user is superadmin,
+    // no organization filter is applied (returns all users with the role)
 
     queryBuilder
       .orderBy('user.firstName', 'ASC')

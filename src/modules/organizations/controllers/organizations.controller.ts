@@ -11,7 +11,11 @@ import {
   HttpCode,
   HttpStatus,
   Request,
+  UseInterceptors,
+  UploadedFiles,
+  BadRequestException,
 } from '@nestjs/common';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import {
   ApiTags,
   ApiOperation,
@@ -19,6 +23,7 @@ import {
   ApiBearerAuth,
   ApiQuery,
   ApiParam,
+  ApiConsumes,
 } from '@nestjs/swagger';
 import { OrganizationsService } from '../services/organizations.service';
 import { CreateOrganizationDto } from '../dto/create-organization.dto';
@@ -43,9 +48,17 @@ export class OrganizationsController {
   @Post()
   @Superadmin()
   @HttpCode(HttpStatus.CREATED)
+  @UseInterceptors(
+    FileFieldsInterceptor([
+      { name: 'logo', maxCount: 1 },
+      { name: 'logoWithName', maxCount: 1 },
+    ]),
+  )
+  @ApiConsumes('multipart/form-data')
   @ApiOperation({
     summary: 'Create a new organization',
-    description: 'Create a new organization (SuperAdmin only)',
+    description:
+      'Create a new organization with logo files (SuperAdmin only). Requires exactly 2 logo files: logo (64x64px) and logoWithName (256x60px).',
   })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -56,10 +69,36 @@ export class OrganizationsController {
     status: HttpStatus.CONFLICT,
     description: 'Organization with this name already exists',
   })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description:
+      'Invalid request: Both logo files are required, or invalid file types/dimensions',
+  })
   async create(
     @Body() createOrganizationDto: CreateOrganizationDto,
+    @UploadedFiles()
+    files: {
+      logo?: Express.Multer.File[];
+      logoWithName?: Express.Multer.File[];
+    },
   ): Promise<Organization> {
-    return this.organizationsService.create(createOrganizationDto);
+    // Validate that both files are provided
+    if (!files?.logo || files.logo.length === 0) {
+      throw new BadRequestException(
+        'Logo file is required (64x64 pixels)',
+      );
+    }
+    if (!files?.logoWithName || files.logoWithName.length === 0) {
+      throw new BadRequestException(
+        'Logo with name file is required (256x60 pixels)',
+      );
+    }
+
+    return this.organizationsService.create(
+      createOrganizationDto,
+      files.logo[0],
+      files.logoWithName[0],
+    );
   }
 
   @Get()

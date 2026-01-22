@@ -228,7 +228,7 @@ export class UsersController {
   @ApiOperation({
     summary: 'Get users by role for dropdown',
     description:
-      'Returns users with specified role, returning only userId and full name for dropdown purposes. Special case: When requesting "Student" role, also includes "Learner" role users. For "Coach" role: Returns coaches based on baseRoleId matching, filtered by organization for non-superadmin users. Can optionally filter by organizationId for other roles.',
+      'Returns users with specified role, returning only userId and full name for dropdown purposes. Special case: When requesting "Student" role, also includes "Learner" role users. For "Coach" role: Returns coaches based on baseRoleId matching, filtered by organization for non-superadmin users. For other roles (e.g., Instructor): If organizationId query parameter is provided, filters users by that organization. If not provided: superadmin sees all users, non-superadmin users see only users from their organizations.',
   })
   @ApiResponse({
     status: 200,
@@ -244,7 +244,7 @@ export class UsersController {
   @ApiQuery({
     name: 'organizationId',
     required: false,
-    description: 'Filter users by organization ID. Only users belonging to this organization will be returned.',
+    description: 'Filter users by organization ID. When provided, only users belonging to this organization will be returned (applies to both superadmin and regular users). When not provided: superadmin sees all users, non-superadmin users see only users from their organizations.',
     example: '1b6fcfea-af5c-4daa-8c71-e6e3194763d7',
   })
   async getUsersByRole(

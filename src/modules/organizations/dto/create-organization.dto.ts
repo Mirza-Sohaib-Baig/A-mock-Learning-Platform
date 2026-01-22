@@ -39,15 +39,6 @@ export class CreateOrganizationDto {
   email?: string;
 
   @ApiProperty({
-    example: 'https://example.com/logo.png',
-    description: 'Organization logo URL',
-    required: false,
-  })
-  @IsOptional()
-  @IsUrl()
-  logoUrl?: string;
-
-  @ApiProperty({
     example: 'Leading provider of innovative solutions',
     description: 'Organization description',
     required: false,
