@@ -50,6 +50,18 @@ export class SupportTicketsController {
       throw new UnauthorizedException('User not authenticated');
     }
 
+    // Validate file sizes (max 5MB per file)
+    const maxFileSize = 5 * 1024 * 1024; // 5MB
+    if (files?.files && files.files.length > 0) {
+      for (const file of files.files) {
+        if (file.size > maxFileSize) {
+          throw new BadRequestException(
+            `File "${file.originalname}" exceeds the maximum file size limit of 5MB.`,
+          );
+        }
+      }
+    }
+
     const ticket = await this.supportTicketsService.create(dto, userId);
 
     // Upload attachments if provided
@@ -166,6 +178,16 @@ export class SupportTicketsController {
 
     if (!files?.files || files.files.length === 0) {
       throw new BadRequestException('No files provided');
+    }
+
+    // Validate file sizes (max 5MB per file)
+    const maxFileSize = 5 * 1024 * 1024; // 5MB
+    for (const file of files.files) {
+      if (file.size > maxFileSize) {
+        throw new BadRequestException(
+          `File "${file.originalname}" exceeds the maximum file size limit of 5MB.`,
+        );
+      }
     }
 
     const attachments = await Promise.all(
