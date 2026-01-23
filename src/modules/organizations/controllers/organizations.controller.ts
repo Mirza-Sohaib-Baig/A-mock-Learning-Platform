@@ -58,7 +58,7 @@ export class OrganizationsController {
   @ApiOperation({
     summary: 'Create a new organization',
     description:
-      'Create a new organization with logo files (SuperAdmin only). Requires exactly 2 logo files: logo (64x64px) and logoWithName (256x60px).',
+      'Create a new organization with optional logo files (SuperAdmin only). If provided, logo files must be: logo (64x64px) and logoWithName (256x60px).',
   })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -72,7 +72,7 @@ export class OrganizationsController {
   @ApiResponse({
     status: HttpStatus.BAD_REQUEST,
     description:
-      'Invalid request: Both logo files are required, or invalid file types/dimensions',
+      'Invalid request: Invalid file types/dimensions (if logo files are provided)',
   })
   async create(
     @Body() createOrganizationDto: CreateOrganizationDto,
@@ -82,22 +82,10 @@ export class OrganizationsController {
       logoWithName?: Express.Multer.File[];
     },
   ): Promise<Organization> {
-    // Validate that both files are provided
-    if (!files?.logo || files.logo.length === 0) {
-      throw new BadRequestException(
-        'Logo file is required (64x64 pixels)',
-      );
-    }
-    if (!files?.logoWithName || files.logoWithName.length === 0) {
-      throw new BadRequestException(
-        'Logo with name file is required (256x60 pixels)',
-      );
-    }
-
     return this.organizationsService.create(
       createOrganizationDto,
-      files.logo[0],
-      files.logoWithName[0],
+      files?.logo?.[0],
+      files?.logoWithName?.[0],
     );
   }
 

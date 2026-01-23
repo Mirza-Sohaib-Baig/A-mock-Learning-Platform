@@ -147,14 +147,7 @@ export class OrganizationsService {
     logoWithNameFile?: Express.Multer.File,
   ): Promise<Organization> {
     try {
-      // Validate that both logo files are provided
-      if (!logoFile || !logoWithNameFile) {
-        throw new BadRequestException(
-          'Both logo files are required: logo (64x64) and logoWithName (256x60)',
-        );
-      }
-
-      // Validate file types
+      // Validate file types and sizes only if files are provided
       const allowedMimeTypes = [
         'image/png',
         'image/jpeg',
@@ -162,28 +155,32 @@ export class OrganizationsService {
         'image/gif',
         'image/webp',
       ];
-      if (!allowedMimeTypes.includes(logoFile.mimetype)) {
-        throw new BadRequestException(
-          'Invalid logo file type. Only PNG, JPG, JPEG, GIF, and WebP are allowed.',
-        );
-      }
-      if (!allowedMimeTypes.includes(logoWithNameFile.mimetype)) {
-        throw new BadRequestException(
-          'Invalid logoWithName file type. Only PNG, JPG, JPEG, GIF, and WebP are allowed.',
-        );
+      const maxFileSize = 5 * 1024 * 1024; // 5MB
+
+      if (logoFile) {
+        if (!allowedMimeTypes.includes(logoFile.mimetype)) {
+          throw new BadRequestException(
+            'Invalid logo file type. Only PNG, JPG, JPEG, GIF, and WebP are allowed.',
+          );
+        }
+        if (logoFile.size > maxFileSize) {
+          throw new BadRequestException(
+            'Logo file size exceeds 5MB limit.',
+          );
+        }
       }
 
-      // Validate file sizes (max 5MB)
-      const maxFileSize = 5 * 1024 * 1024; // 5MB
-      if (logoFile.size > maxFileSize) {
-        throw new BadRequestException(
-          'Logo file size exceeds 5MB limit.',
-        );
-      }
-      if (logoWithNameFile.size > maxFileSize) {
-        throw new BadRequestException(
-          'Logo with name file size exceeds 5MB limit.',
-        );
+      if (logoWithNameFile) {
+        if (!allowedMimeTypes.includes(logoWithNameFile.mimetype)) {
+          throw new BadRequestException(
+            'Invalid logoWithName file type. Only PNG, JPG, JPEG, GIF, and WebP are allowed.',
+          );
+        }
+        if (logoWithNameFile.size > maxFileSize) {
+          throw new BadRequestException(
+            'Logo with name file size exceeds 5MB limit.',
+          );
+        }
       }
 
       // Create organization first
@@ -194,56 +191,86 @@ export class OrganizationsService {
       const savedOrganization =
         await this.organizationRepository.save(organization);
 
-      try {
-        // Upload logo files
-        const [logoUpload, logoWithNameUpload] = await Promise.all([
-          this.uploadLogoFile(logoFile, savedOrganization.organizationId, LogoType.LOGO),
-          this.uploadLogoFile(
-            logoWithNameFile,
-            savedOrganization.organizationId,
-            LogoType.LOGO_WITH_NAME,
-          ),
-        ]);
+      // Upload logo files only if provided
+      if (logoFile || logoWithNameFile) {
+        try {
+          const uploadPromises: Promise<any>[] = [];
+          const logoRecords: any[] = [];
 
-        // Create logo records
-        const logoRecord = this.organizationLogoRepository.create({
-          organizationId: savedOrganization.organizationId,
-          logoType: LogoType.LOGO,
-          fileName: logoFile.originalname,
-          fileKey: logoUpload.fileKey,
-          fileSize: logoFile.size,
-          mimeType: logoFile.mimetype,
-          width: logoUpload.dimensions.width,
-          height: logoUpload.dimensions.height,
-          isActive: true,
-          uploadedAt: new Date(),
-        });
+          if (logoFile) {
+            uploadPromises.push(
+              this.uploadLogoFile(logoFile, savedOrganization.organizationId, LogoType.LOGO),
+            );
+          }
 
-        const logoWithNameRecord = this.organizationLogoRepository.create({
-          organizationId: savedOrganization.organizationId,
-          logoType: LogoType.LOGO_WITH_NAME,
-          fileName: logoWithNameFile.originalname,
-          fileKey: logoWithNameUpload.fileKey,
-          fileSize: logoWithNameFile.size,
-          mimeType: logoWithNameFile.mimetype,
-          width: logoWithNameUpload.dimensions.width,
-          height: logoWithNameUpload.dimensions.height,
-          isActive: true,
-          uploadedAt: new Date(),
-        });
+          if (logoWithNameFile) {
+            uploadPromises.push(
+              this.uploadLogoFile(
+                logoWithNameFile,
+                savedOrganization.organizationId,
+                LogoType.LOGO_WITH_NAME,
+              ),
+            );
+          }
 
-        await Promise.all([
-          this.organizationLogoRepository.save(logoRecord),
-          this.organizationLogoRepository.save(logoWithNameRecord),
-        ]);
+          const uploadResults = await Promise.all(uploadPromises);
 
+          let resultIndex = 0;
+
+          if (logoFile) {
+            const logoUpload = uploadResults[resultIndex++];
+            const logoRecord = this.organizationLogoRepository.create({
+              organizationId: savedOrganization.organizationId,
+              logoType: LogoType.LOGO,
+              fileName: logoFile.originalname,
+              fileKey: logoUpload.fileKey,
+              fileSize: logoFile.size,
+              mimeType: logoFile.mimetype,
+              width: logoUpload.dimensions.width,
+              height: logoUpload.dimensions.height,
+              isActive: true,
+              uploadedAt: new Date(),
+            });
+            logoRecords.push(logoRecord);
+          }
+
+          if (logoWithNameFile) {
+            const logoWithNameUpload = uploadResults[resultIndex++];
+            const logoWithNameRecord = this.organizationLogoRepository.create({
+              organizationId: savedOrganization.organizationId,
+              logoType: LogoType.LOGO_WITH_NAME,
+              fileName: logoWithNameFile.originalname,
+              fileKey: logoWithNameUpload.fileKey,
+              fileSize: logoWithNameFile.size,
+              mimeType: logoWithNameFile.mimetype,
+              width: logoWithNameUpload.dimensions.width,
+              height: logoWithNameUpload.dimensions.height,
+              isActive: true,
+              uploadedAt: new Date(),
+            });
+            logoRecords.push(logoWithNameRecord);
+          }
+
+          if (logoRecords.length > 0) {
+            await Promise.all(
+              logoRecords.map((record) =>
+                this.organizationLogoRepository.save(record),
+              ),
+            );
+          }
+
+          this.logger.log(
+            `Successfully created organization ${savedOrganization.organizationId}${logoFile || logoWithNameFile ? ' with logos' : ''}`,
+          );
+        } catch (logoError) {
+          // If logo upload fails, delete the organization
+          await this.organizationRepository.remove(savedOrganization);
+          throw logoError;
+        }
+      } else {
         this.logger.log(
-          `Successfully created organization ${savedOrganization.organizationId} with logos`,
+          `Successfully created organization ${savedOrganization.organizationId} without logos`,
         );
-      } catch (logoError) {
-        // If logo upload fails, delete the organization
-        await this.organizationRepository.remove(savedOrganization);
-        throw logoError;
       }
 
       return savedOrganization;
