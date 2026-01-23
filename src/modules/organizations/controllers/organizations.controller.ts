@@ -29,6 +29,7 @@ import { OrganizationsService } from '../services/organizations.service';
 import { CreateOrganizationDto } from '../dto/create-organization.dto';
 import { UpdateOrganizationDto } from '../dto/update-organization.dto';
 import { CreateOrganizationAdminDto } from '../dto/create-organization-admin.dto';
+import { OrganizationResponseDto } from '../dto/organization-response.dto';
 import {
   OrganizationAdminResponseDto,
   OrganizationAdminsListResponseDto,
@@ -301,13 +302,13 @@ export class OrganizationsController {
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Organization retrieved successfully',
-    type: Organization,
+    type: OrganizationResponseDto,
   })
   @ApiResponse({
     status: HttpStatus.NOT_FOUND,
     description: 'Organization not found',
   })
-  async findOne(@Param('id') id: string): Promise<Organization> {
+  async findOne(@Param('id') id: string): Promise<OrganizationResponseDto> {
     return this.organizationsService.findOne(id);
   }
 

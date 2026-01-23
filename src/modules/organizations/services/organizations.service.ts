@@ -21,6 +21,7 @@ import {
   OrganizationAdminResponseDto,
   OrganizationAdminsListResponseDto,
 } from '../dto/organization-admin-response.dto';
+import { OrganizationResponseDto } from '../dto/organization-response.dto';
 import { PermissionCacheService } from '../../../common/services/permission-cache.service';
 import { EmailService } from '../../users/services/email.service';
 import { SpacesService } from '../../courses/services/spaces.service';
@@ -294,7 +295,7 @@ export class OrganizationsService {
     limit: number = 10,
     search?: string,
   ): Promise<{
-    organizations: Organization[];
+    organizations: OrganizationResponseDto[];
     total: number;
     page: number;
     limit: number;
@@ -316,8 +317,52 @@ export class OrganizationsService {
       .take(limit)
       .getManyAndCount();
 
+    // Fetch logos with SAS URLs for each organization
+    const organizationsWithLogos: OrganizationResponseDto[] = await Promise.all(
+      organizations.map(async (org) => {
+        try {
+          const logos = await this.getOrganizationLogosWithSasUrls(
+            org.organizationId,
+          );
+          return {
+            organizationId: org.organizationId,
+            name: org.name,
+            address: org.address,
+            email: org.email,
+            config: org.config,
+            status: org.status,
+            description: org.description,
+            phoneNumber: org.phoneNumber,
+            website: org.website,
+            createdAt: org.createdAt,
+            updatedAt: org.updatedAt,
+            logos: Object.keys(logos).length > 0 ? logos : {},
+          } as OrganizationResponseDto;
+        } catch (error) {
+          this.logger.error(
+            `Failed to fetch logos for organization ${org.organizationId}:`,
+            error,
+          );
+          return {
+            organizationId: org.organizationId,
+            name: org.name,
+            address: org.address,
+            email: org.email,
+            config: org.config,
+            status: org.status,
+            description: org.description,
+            phoneNumber: org.phoneNumber,
+            website: org.website,
+            createdAt: org.createdAt,
+            updatedAt: org.updatedAt,
+            logos: {},
+          } as OrganizationResponseDto;
+        }
+      }),
+    );
+
     return {
-      organizations,
+      organizations: organizationsWithLogos,
       total,
       page,
       limit,
@@ -344,7 +389,10 @@ export class OrganizationsService {
     }));
   }
 
-  async findOne(id: string): Promise<Organization> {
+  /**
+   * Get organization entity by ID (for internal use)
+   */
+  private async findOneEntity(id: string): Promise<Organization> {
     const organization = await this.organizationRepository.findOne({
       where: { organizationId: id },
       relations: ['userOrganizations', 'userOrganizations.user'],
@@ -357,18 +405,65 @@ export class OrganizationsService {
     return organization;
   }
 
+  /**
+   * Get organization with logos for API response
+   */
+  async findOne(id: string): Promise<OrganizationResponseDto> {
+    const organization = await this.findOneEntity(id);
+
+    // Fetch logos with SAS URLs
+    try {
+      const logos = await this.getOrganizationLogosWithSasUrls(
+        organization.organizationId,
+      );
+      return {
+        organizationId: organization.organizationId,
+        name: organization.name,
+        address: organization.address,
+        email: organization.email,
+        config: organization.config,
+        status: organization.status,
+        description: organization.description,
+        phoneNumber: organization.phoneNumber,
+        website: organization.website,
+        createdAt: organization.createdAt,
+        updatedAt: organization.updatedAt,
+        logos: Object.keys(logos).length > 0 ? logos : {},
+      } as OrganizationResponseDto;
+    } catch (error) {
+      this.logger.error(
+        `Failed to fetch logos for organization ${organization.organizationId}:`,
+        error,
+      );
+      return {
+        organizationId: organization.organizationId,
+        name: organization.name,
+        address: organization.address,
+        email: organization.email,
+        config: organization.config,
+        status: organization.status,
+        description: organization.description,
+        phoneNumber: organization.phoneNumber,
+        website: organization.website,
+        createdAt: organization.createdAt,
+        updatedAt: organization.updatedAt,
+        logos: {},
+      } as OrganizationResponseDto;
+    }
+  }
+
   async update(
     id: string,
     updateOrganizationDto: UpdateOrganizationDto,
   ): Promise<Organization> {
-    const organization = await this.findOne(id);
+    const organization = await this.findOneEntity(id);
 
     Object.assign(organization, updateOrganizationDto);
     return await this.organizationRepository.save(organization);
   }
 
   async remove(id: string): Promise<void> {
-    const organization = await this.findOne(id);
+    const organization = await this.findOneEntity(id);
     await this.organizationRepository.remove(organization);
   }
 
@@ -381,7 +476,7 @@ export class OrganizationsService {
     password: string;
   }> {
     // Check if organization exists
-    const organization = await this.findOne(createAdminDto.organizationId);
+    const organization = await this.findOneEntity(createAdminDto.organizationId);
 
     // Check if user already exists
     const existingUser = await this.userRepository.findOne({
@@ -582,7 +677,7 @@ export class OrganizationsService {
   }
 
   async getOrganizationById(id: string): Promise<Organization> {
-    return this.findOne(id);
+    return this.findOneEntity(id);
   }
 
   async updateOrganizationAdmin(
@@ -757,6 +852,10 @@ export class OrganizationsService {
       },
     });
 
+    this.logger.debug(
+      `Found ${logos.length} logo(s) for organization ${organizationId}`,
+    );
+
     const result: { logo?: string; logoWithName?: string } = {};
 
     for (const logo of logos) {
@@ -770,8 +869,14 @@ export class OrganizationsService {
 
         if (logo.logoType === LogoType.LOGO) {
           result.logo = sasUrl;
+          this.logger.debug(
+            `Generated SAS URL for logo (64x64) of organization ${organizationId}`,
+          );
         } else if (logo.logoType === LogoType.LOGO_WITH_NAME) {
           result.logoWithName = sasUrl;
+          this.logger.debug(
+            `Generated SAS URL for logoWithName (256x60) of organization ${organizationId}`,
+          );
         }
       } catch (error) {
         this.logger.error(
