@@ -140,7 +140,7 @@ export class EmailService {
       const msg = {
         to: credentials.email,
         from: `"Stellar LMS" <${fromEmail}>`,
-        subject: 'Welcome to Our LMS Platform - Your Account Credentials',
+        subject: 'Welcome to Stellar Learn - Your Account Credentials',
         html: this.generateCredentialsEmail(credentials),
       };
 
@@ -174,7 +174,7 @@ export class EmailService {
       const mailOptions = {
         from: `"Stellar LMS" <${fromEmail}>`,
         to: credentials.email,
-        subject: 'Welcome to Our LMS Platform - Your Account Credentials',
+        subject: 'Welcome to Stellar Learn - Your Account Credentials',
         html: this.generateCredentialsEmail(credentials),
       };
 
@@ -206,7 +206,7 @@ export class EmailService {
       const mailOptions = {
         from: `"Stellar LMS" <${fromEmail}>`,
         to: credentials.email,
-        subject: 'Welcome to Our LMS Platform - Your Account Credentials',
+        subject: 'Welcome to Stellar Learn - Your Account Credentials',
         html: this.generateCredentialsEmail(credentials),
       };
 
@@ -228,7 +228,7 @@ export class EmailService {
             <html>
             <head>
                 <meta charset="utf-8">
-                <title>Welcome to Our Stellar Platform</title>
+                <title>Welcome to Our Stellar Learn</title>
                 <style>
                     body { 
                         font-family: Arial, sans-serif; 
@@ -309,7 +309,7 @@ export class EmailService {
             <body>
                 <div class="container">
                     <div class="header">
-                        <h1>🎉 Welcome to Our LMS Platform!</h1>
+                        <h1>🎉 Welcome to Stellar Learn!</h1>
                     </div>
                     
                     <div class="content">
