@@ -10,7 +10,12 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  Request,
+  UseInterceptors,
+  UploadedFiles,
+  BadRequestException,
 } from '@nestjs/common';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import {
   ApiTags,
   ApiOperation,
@@ -18,11 +23,13 @@ import {
   ApiBearerAuth,
   ApiQuery,
   ApiParam,
+  ApiConsumes,
 } from '@nestjs/swagger';
 import { OrganizationsService } from '../services/organizations.service';
 import { CreateOrganizationDto } from '../dto/create-organization.dto';
 import { UpdateOrganizationDto } from '../dto/update-organization.dto';
 import { CreateOrganizationAdminDto } from '../dto/create-organization-admin.dto';
+import { OrganizationResponseDto } from '../dto/organization-response.dto';
 import {
   OrganizationAdminResponseDto,
   OrganizationAdminsListResponseDto,
@@ -42,9 +49,17 @@ export class OrganizationsController {
   @Post()
   @Superadmin()
   @HttpCode(HttpStatus.CREATED)
+  @UseInterceptors(
+    FileFieldsInterceptor([
+      { name: 'logo', maxCount: 1 },
+      { name: 'logoWithName', maxCount: 1 },
+    ]),
+  )
+  @ApiConsumes('multipart/form-data')
   @ApiOperation({
     summary: 'Create a new organization',
-    description: 'Create a new organization (SuperAdmin only)',
+    description:
+      'Create a new organization with optional logo files (SuperAdmin only). If provided, logo files must be: logo (64x64px) and logoWithName (256x60px).',
   })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -55,10 +70,24 @@ export class OrganizationsController {
     status: HttpStatus.CONFLICT,
     description: 'Organization with this name already exists',
   })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description:
+      'Invalid request: Invalid file types/dimensions (if logo files are provided)',
+  })
   async create(
     @Body() createOrganizationDto: CreateOrganizationDto,
+    @UploadedFiles()
+    files: {
+      logo?: Express.Multer.File[];
+      logoWithName?: Express.Multer.File[];
+    },
   ): Promise<Organization> {
-    return this.organizationsService.create(createOrganizationDto);
+    return this.organizationsService.create(
+      createOrganizationDto,
+      files?.logo?.[0],
+      files?.logoWithName?.[0],
+    );
   }
 
   @Get()
@@ -142,8 +171,23 @@ export class OrganizationsController {
   })
   async createOrganizationAdmin(
     @Body() createAdminDto: CreateOrganizationAdminDto,
+    @Request() req: any,
   ) {
-    return this.organizationsService.createOrganizationAdmin(createAdminDto);
+    // Get frontend URL from request headers (Origin or Referer)
+    let frontendUrl = req.get('origin') || req.get('referer');
+    
+    // If no Origin/Referer, fallback to empty string
+    if (frontendUrl) {
+      // Remove trailing slash and path from referer if present
+      try {
+        const url = new URL(frontendUrl);
+        frontendUrl = `${url.protocol}//${url.host}`;
+      } catch (e) {
+        // If URL parsing fails, use as is
+      }
+    }
+    
+    return this.organizationsService.createOrganizationAdmin(createAdminDto, frontendUrl);
   }
 
   @Get('admins')
@@ -258,13 +302,13 @@ export class OrganizationsController {
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Organization retrieved successfully',
-    type: Organization,
+    type: OrganizationResponseDto,
   })
   @ApiResponse({
     status: HttpStatus.NOT_FOUND,
     description: 'Organization not found',
   })
-  async findOne(@Param('id') id: string): Promise<Organization> {
+  async findOne(@Param('id') id: string): Promise<OrganizationResponseDto> {
     return this.organizationsService.findOne(id);
   }
 

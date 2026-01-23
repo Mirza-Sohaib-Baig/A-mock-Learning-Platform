@@ -4,10 +4,13 @@ import {
   ConflictException,
   BadRequestException,
   InternalServerErrorException,
+  Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
 import { Organization } from '../entities/organization.entity';
+import { OrganizationLogo, LogoType } from '../entities/organization-logo.entity';
 import { UserOrganization } from '../entities/user-organization.entity';
 import { User } from '../../users/entities/user.entity';
 import { Role } from '../../roles/entities/role.entity';
@@ -18,15 +21,24 @@ import {
   OrganizationAdminResponseDto,
   OrganizationAdminsListResponseDto,
 } from '../dto/organization-admin-response.dto';
+import { OrganizationResponseDto } from '../dto/organization-response.dto';
 import { PermissionCacheService } from '../../../common/services/permission-cache.service';
 import { EmailService } from '../../users/services/email.service';
+import { SpacesService } from '../../courses/services/spaces.service';
 import * as bcrypt from 'bcrypt';
+import sharp from 'sharp';
+import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
 export class OrganizationsService {
+  private readonly logger = new Logger(OrganizationsService.name);
+  private readonly logosContainerName: string;
+
   constructor(
     @InjectRepository(Organization)
     private organizationRepository: Repository<Organization>,
+    @InjectRepository(OrganizationLogo)
+    private organizationLogoRepository: Repository<OrganizationLogo>,
     @InjectRepository(UserOrganization)
     private userOrganizationRepository: Repository<UserOrganization>,
     @InjectRepository(User)
@@ -35,17 +47,234 @@ export class OrganizationsService {
     private roleRepository: Repository<Role>,
     private permissionCacheService: PermissionCacheService,
     private readonly emailService: EmailService,
-  ) {}
+    private readonly spacesService: SpacesService,
+    private readonly configService: ConfigService,
+  ) {
+    this.logosContainerName =
+      this.configService.get<string>(
+        'AZURE_STORAGE_ORGANIZATION_LOGOS_CONTAINER',
+      ) || 'organization-logos';
+  }
+
+  /**
+   * Validate logo dimensions using Sharp
+   */
+  private async validateLogoDimensions(
+    file: Express.Multer.File,
+    logoType: LogoType,
+  ): Promise<{ width: number; height: number }> {
+    try {
+      const metadata = await sharp(file.buffer).metadata();
+
+      if (!metadata.width || !metadata.height) {
+        throw new BadRequestException(
+          'Unable to read image dimensions. Please ensure the file is a valid image.',
+        );
+      }
+
+      const { width, height } = metadata;
+
+      // Validate dimensions based on logo type
+      if (logoType === LogoType.LOGO) {
+        if (width > 64 || height > 64) {
+          throw new BadRequestException(
+            `Logo dimensions must be exactly 64x64 pixels. Received: ${width}x${height}px`,
+          );
+        }
+        if (width !== 64 || height !== 64) {
+          throw new BadRequestException(
+            `Logo dimensions must be exactly 64x64 pixels. Received: ${width}x${height}px`,
+          );
+        }
+      } else if (logoType === LogoType.LOGO_WITH_NAME) {
+        if (width > 256 || height > 60) {
+          throw new BadRequestException(
+            `Logo with name dimensions must be exactly 256x60 pixels. Received: ${width}x${height}px`,
+          );
+        }
+        if (width !== 256 || height !== 60) {
+          throw new BadRequestException(
+            `Logo with name dimensions must be exactly 256x60 pixels. Received: ${width}x${height}px`,
+          );
+        }
+      }
+
+      return { width, height };
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+      this.logger.error('Error validating logo dimensions:', error);
+      throw new BadRequestException(
+        'Failed to validate image dimensions. Please ensure the file is a valid image.',
+      );
+    }
+  }
+
+  /**
+   * Upload logo file to Azure Blob Storage
+   */
+  private async uploadLogoFile(
+    file: Express.Multer.File,
+    organizationId: string,
+    logoType: LogoType,
+  ): Promise<{ fileKey: string; dimensions: { width: number; height: number } }> {
+    // Validate dimensions
+    const dimensions = await this.validateLogoDimensions(file, logoType);
+
+    // Ensure container exists
+    await this.spacesService.ensureContainerExists(this.logosContainerName);
+
+    // Generate unique filename
+    const fileExtension = file.originalname.split('.').pop() || 'png';
+    const logoId = uuidv4();
+    const fileKey = `organizations/${organizationId}/${logoType}/${logoId}.${fileExtension}`;
+
+    // Upload to Azure Blob Storage (makePublic=false since we use SAS URLs)
+    await this.spacesService.uploadFileFromBuffer(
+      this.logosContainerName,
+      fileKey,
+      file.buffer,
+      file.mimetype,
+      false, // Don't make public, use SAS URLs
+    );
+
+    return { fileKey, dimensions };
+  }
 
   async create(
     createOrganizationDto: CreateOrganizationDto,
+    logoFile?: Express.Multer.File,
+    logoWithNameFile?: Express.Multer.File,
   ): Promise<Organization> {
     try {
+      // Validate file types and sizes only if files are provided
+      const allowedMimeTypes = [
+        'image/png',
+        'image/jpeg',
+        'image/jpg',
+        'image/gif',
+        'image/webp',
+      ];
+      const maxFileSize = 5 * 1024 * 1024; // 5MB
+
+      if (logoFile) {
+        if (!allowedMimeTypes.includes(logoFile.mimetype)) {
+          throw new BadRequestException(
+            'Invalid logo file type. Only PNG, JPG, JPEG, GIF, and WebP are allowed.',
+          );
+        }
+        if (logoFile.size > maxFileSize) {
+          throw new BadRequestException(
+            'Logo file size exceeds 5MB limit.',
+          );
+        }
+      }
+
+      if (logoWithNameFile) {
+        if (!allowedMimeTypes.includes(logoWithNameFile.mimetype)) {
+          throw new BadRequestException(
+            'Invalid logoWithName file type. Only PNG, JPG, JPEG, GIF, and WebP are allowed.',
+          );
+        }
+        if (logoWithNameFile.size > maxFileSize) {
+          throw new BadRequestException(
+            'Logo with name file size exceeds 5MB limit.',
+          );
+        }
+      }
+
+      // Create organization first
       const organization = this.organizationRepository.create({
         ...createOrganizationDto,
         status: 'active',
       });
-      return await this.organizationRepository.save(organization);
+      const savedOrganization =
+        await this.organizationRepository.save(organization);
+
+      // Upload logo files only if provided
+      if (logoFile || logoWithNameFile) {
+        try {
+          const uploadPromises: Promise<any>[] = [];
+          const logoRecords: any[] = [];
+
+          if (logoFile) {
+            uploadPromises.push(
+              this.uploadLogoFile(logoFile, savedOrganization.organizationId, LogoType.LOGO),
+            );
+          }
+
+          if (logoWithNameFile) {
+            uploadPromises.push(
+              this.uploadLogoFile(
+                logoWithNameFile,
+                savedOrganization.organizationId,
+                LogoType.LOGO_WITH_NAME,
+              ),
+            );
+          }
+
+          const uploadResults = await Promise.all(uploadPromises);
+
+          let resultIndex = 0;
+
+          if (logoFile) {
+            const logoUpload = uploadResults[resultIndex++];
+            const logoRecord = this.organizationLogoRepository.create({
+              organizationId: savedOrganization.organizationId,
+              logoType: LogoType.LOGO,
+              fileName: logoFile.originalname,
+              fileKey: logoUpload.fileKey,
+              fileSize: logoFile.size,
+              mimeType: logoFile.mimetype,
+              width: logoUpload.dimensions.width,
+              height: logoUpload.dimensions.height,
+              isActive: true,
+              uploadedAt: new Date(),
+            });
+            logoRecords.push(logoRecord);
+          }
+
+          if (logoWithNameFile) {
+            const logoWithNameUpload = uploadResults[resultIndex++];
+            const logoWithNameRecord = this.organizationLogoRepository.create({
+              organizationId: savedOrganization.organizationId,
+              logoType: LogoType.LOGO_WITH_NAME,
+              fileName: logoWithNameFile.originalname,
+              fileKey: logoWithNameUpload.fileKey,
+              fileSize: logoWithNameFile.size,
+              mimeType: logoWithNameFile.mimetype,
+              width: logoWithNameUpload.dimensions.width,
+              height: logoWithNameUpload.dimensions.height,
+              isActive: true,
+              uploadedAt: new Date(),
+            });
+            logoRecords.push(logoWithNameRecord);
+          }
+
+          if (logoRecords.length > 0) {
+            await Promise.all(
+              logoRecords.map((record) =>
+                this.organizationLogoRepository.save(record),
+              ),
+            );
+          }
+
+          this.logger.log(
+            `Successfully created organization ${savedOrganization.organizationId}${logoFile || logoWithNameFile ? ' with logos' : ''}`,
+          );
+        } catch (logoError) {
+          // If logo upload fails, delete the organization
+          await this.organizationRepository.remove(savedOrganization);
+          throw logoError;
+        }
+      } else {
+        this.logger.log(
+          `Successfully created organization ${savedOrganization.organizationId} without logos`,
+        );
+      }
+
+      return savedOrganization;
     } catch (error) {
       if (error.code === '23505') {
         // Unique constraint violation
@@ -53,6 +282,10 @@ export class OrganizationsService {
           'Organization with this name already exists',
         );
       }
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+      this.logger.error('Error creating organization:', error);
       throw error;
     }
   }
@@ -62,7 +295,7 @@ export class OrganizationsService {
     limit: number = 10,
     search?: string,
   ): Promise<{
-    organizations: Organization[];
+    organizations: OrganizationResponseDto[];
     total: number;
     page: number;
     limit: number;
@@ -84,8 +317,52 @@ export class OrganizationsService {
       .take(limit)
       .getManyAndCount();
 
+    // Fetch logos with SAS URLs for each organization
+    const organizationsWithLogos: OrganizationResponseDto[] = await Promise.all(
+      organizations.map(async (org) => {
+        try {
+          const logos = await this.getOrganizationLogosWithSasUrls(
+            org.organizationId,
+          );
+          return {
+            organizationId: org.organizationId,
+            name: org.name,
+            address: org.address,
+            email: org.email,
+            config: org.config,
+            status: org.status,
+            description: org.description,
+            phoneNumber: org.phoneNumber,
+            website: org.website,
+            createdAt: org.createdAt,
+            updatedAt: org.updatedAt,
+            logos: Object.keys(logos).length > 0 ? logos : {},
+          } as OrganizationResponseDto;
+        } catch (error) {
+          this.logger.error(
+            `Failed to fetch logos for organization ${org.organizationId}:`,
+            error,
+          );
+          return {
+            organizationId: org.organizationId,
+            name: org.name,
+            address: org.address,
+            email: org.email,
+            config: org.config,
+            status: org.status,
+            description: org.description,
+            phoneNumber: org.phoneNumber,
+            website: org.website,
+            createdAt: org.createdAt,
+            updatedAt: org.updatedAt,
+            logos: {},
+          } as OrganizationResponseDto;
+        }
+      }),
+    );
+
     return {
-      organizations,
+      organizations: organizationsWithLogos,
       total,
       page,
       limit,
@@ -112,7 +389,10 @@ export class OrganizationsService {
     }));
   }
 
-  async findOne(id: string): Promise<Organization> {
+  /**
+   * Get organization entity by ID (for internal use)
+   */
+  private async findOneEntity(id: string): Promise<Organization> {
     const organization = await this.organizationRepository.findOne({
       where: { organizationId: id },
       relations: ['userOrganizations', 'userOrganizations.user'],
@@ -125,30 +405,78 @@ export class OrganizationsService {
     return organization;
   }
 
+  /**
+   * Get organization with logos for API response
+   */
+  async findOne(id: string): Promise<OrganizationResponseDto> {
+    const organization = await this.findOneEntity(id);
+
+    // Fetch logos with SAS URLs
+    try {
+      const logos = await this.getOrganizationLogosWithSasUrls(
+        organization.organizationId,
+      );
+      return {
+        organizationId: organization.organizationId,
+        name: organization.name,
+        address: organization.address,
+        email: organization.email,
+        config: organization.config,
+        status: organization.status,
+        description: organization.description,
+        phoneNumber: organization.phoneNumber,
+        website: organization.website,
+        createdAt: organization.createdAt,
+        updatedAt: organization.updatedAt,
+        logos: Object.keys(logos).length > 0 ? logos : {},
+      } as OrganizationResponseDto;
+    } catch (error) {
+      this.logger.error(
+        `Failed to fetch logos for organization ${organization.organizationId}:`,
+        error,
+      );
+      return {
+        organizationId: organization.organizationId,
+        name: organization.name,
+        address: organization.address,
+        email: organization.email,
+        config: organization.config,
+        status: organization.status,
+        description: organization.description,
+        phoneNumber: organization.phoneNumber,
+        website: organization.website,
+        createdAt: organization.createdAt,
+        updatedAt: organization.updatedAt,
+        logos: {},
+      } as OrganizationResponseDto;
+    }
+  }
+
   async update(
     id: string,
     updateOrganizationDto: UpdateOrganizationDto,
   ): Promise<Organization> {
-    const organization = await this.findOne(id);
+    const organization = await this.findOneEntity(id);
 
     Object.assign(organization, updateOrganizationDto);
     return await this.organizationRepository.save(organization);
   }
 
   async remove(id: string): Promise<void> {
-    const organization = await this.findOne(id);
+    const organization = await this.findOneEntity(id);
     await this.organizationRepository.remove(organization);
   }
 
   async createOrganizationAdmin(
     createAdminDto: CreateOrganizationAdminDto,
+    frontendUrl?: string,
   ): Promise<{
     user: User;
     userOrganization: UserOrganization;
     password: string;
   }> {
     // Check if organization exists
-    const organization = await this.findOne(createAdminDto.organizationId);
+    const organization = await this.findOneEntity(createAdminDto.organizationId);
 
     // Check if user already exists
     const existingUser = await this.userRepository.findOne({
@@ -229,6 +557,7 @@ export class OrganizationsService {
         email: createAdminDto.email,
         password: createAdminDto.password,
         fullName: fullName,
+        frontendUrl: frontendUrl,
       });
 
       console.log('📧 Email sending result:', emailResult);
@@ -348,7 +677,7 @@ export class OrganizationsService {
   }
 
   async getOrganizationById(id: string): Promise<Organization> {
-    return this.findOne(id);
+    return this.findOneEntity(id);
   }
 
   async updateOrganizationAdmin(
@@ -507,5 +836,57 @@ export class OrganizationsService {
     }
 
     await this.userOrganizationRepository.remove(userOrganization);
+  }
+
+  /**
+   * Get organization logos with SAS URLs
+   * Generates fresh SAS URLs valid for 1 year
+   */
+  async getOrganizationLogosWithSasUrls(
+    organizationId: string,
+  ): Promise<{ logo?: string; logoWithName?: string }> {
+    const logos = await this.organizationLogoRepository.find({
+      where: {
+        organizationId,
+        isActive: true,
+      },
+    });
+
+    this.logger.debug(
+      `Found ${logos.length} logo(s) for organization ${organizationId}`,
+    );
+
+    const result: { logo?: string; logoWithName?: string } = {};
+
+    for (const logo of logos) {
+      try {
+        // Generate SAS URL valid for 1 year (31536000 seconds)
+        const sasUrl = await this.spacesService.getDownloadUrl(
+          this.logosContainerName,
+          logo.fileKey,
+          31536000,
+        );
+
+        if (logo.logoType === LogoType.LOGO) {
+          result.logo = sasUrl;
+          this.logger.debug(
+            `Generated SAS URL for logo (64x64) of organization ${organizationId}`,
+          );
+        } else if (logo.logoType === LogoType.LOGO_WITH_NAME) {
+          result.logoWithName = sasUrl;
+          this.logger.debug(
+            `Generated SAS URL for logoWithName (256x60) of organization ${organizationId}`,
+          );
+        }
+      } catch (error) {
+        this.logger.error(
+          `Failed to generate SAS URL for logo ${logo.logoId}:`,
+          error,
+        );
+        // Continue with other logos even if one fails
+      }
+    }
+
+    return result;
   }
 }

@@ -12,6 +12,14 @@ export class RequestAccessCodeResponseDto {
     description: 'Success message',
   })
   message: string;
+
+  @ApiProperty({
+    example: 'http://localhost:3000/rq-resilience/22517aa6-c5bb-4b67-8ce2-53b3f7ce9313/results?responseId=abc123',
+    description: 'Results link if assessment is already completed',
+    required: false,
+    nullable: true,
+  })
+  link?: string | null;
 }
 
 export class SectionDto {

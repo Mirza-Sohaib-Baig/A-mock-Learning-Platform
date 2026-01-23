@@ -73,10 +73,14 @@ stages:
                 echo "OPENAI_TEMPERATURE=$(OPENAI_TEMPERATURE)" >> .env
                 echo "SENDGRID_API_KEY=$(SENDGRID_API_KEY)" >> .env
                 echo "SENDGRID_FROM_EMAIL=$(SENDGRID_FROM_EMAIL)" >> .env
-                echo "SPACES_ACCESS_KEY_ID=$(SPACES_ACCESS_KEY_ID)" >> .env
-                echo "SPACES_BUCKET_COURSE_IMG=$(SPACES_BUCKET_COURSE_IMG)" >> .env
-                echo "SPACES_ENDPOINT=$(SPACES_ENDPOINT)" >> .env
-                echo "SPACES_SECRET_ACCESS_KEY=$(SPACES_SECRET_ACCESS_KEY)" >> .env
+                echo "AZURE_STORAGE_CONNECTION_STRING=$(AZURE_STORAGE_CONNECTION_STRING)" >> .env
+                echo "AZURE_STORAGE_ACCOUNT_NAME=$(AZURE_STORAGE_ACCOUNT_NAME)" >> .env
+                echo "AZURE_STORAGE_ACCOUNT_KEY=$(AZURE_STORAGE_ACCOUNT_KEY)" >> .env
+                echo "AZURE_STORAGE_DEFAULT_CONTAINER=$(AZURE_STORAGE_DEFAULT_CONTAINER)" >> .env
+                echo "AZURE_STORAGE_RESOURCES_CONTAINER=$(AZURE_STORAGE_RESOURCES_CONTAINER)" >> .env
+                # Legacy variables for backward compatibility (if needed)
+                echo "SPACES_BUCKET_NAME=$(AZURE_STORAGE_DEFAULT_CONTAINER)" >> .env
+                echo "RESOURCES_BUCKET_NAME=$(AZURE_STORAGE_RESOURCES_CONTAINER)" >> .env
                 echo "ZOOM_ACCOUNT_ID=$(ZOOM_ACCOUNT_ID)" >> .env
                 echo "ZOOM_CLIENT_ID=$(ZOOM_CLIENT_ID)" >> .env
                 echo "ZOOM_CLIENT_SECRET=$(ZOOM_CLIENT_SECRET)" >> .env

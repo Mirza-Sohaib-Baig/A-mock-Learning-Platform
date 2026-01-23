@@ -123,17 +123,18 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       );
       try {
         const bucketName =
-          this.configService.get<string>('SPACES_BUCKET_NAME') ||
-          this.configService.get<string>('EVENTS_BUCKET_NAME');
+          this.configService.get<string>('AZURE_STORAGE_EVENTS_CONTAINER') ||
+          this.configService.get<string>('EVENTS_BUCKET_NAME') ||
+          this.configService.get<string>('SPACES_BUCKET_NAME');
 
         this.logger.log(`Bucket name: ${bucketName || 'NOT CONFIGURED'}`);
 
         if (!bucketName) {
           this.logger.error(
-            'No bucket name configured for event images. Please set SPACES_BUCKET_NAME or EVENTS_BUCKET_NAME environment variable.',
+            'No bucket name configured for event images. Please set AZURE_STORAGE_EVENTS_CONTAINER, EVENTS_BUCKET_NAME, or SPACES_BUCKET_NAME environment variable.',
           );
           throw new BadRequestException(
-            'Image upload failed: No bucket name configured. Please set SPACES_BUCKET_NAME or EVENTS_BUCKET_NAME environment variable.',
+            'Image upload failed: No bucket name configured. Please set AZURE_STORAGE_EVENTS_CONTAINER, EVENTS_BUCKET_NAME, or SPACES_BUCKET_NAME environment variable.',
           );
         }
 
@@ -141,6 +142,9 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
           this.logger.error('Image file buffer is missing');
           throw new BadRequestException('Image file buffer is missing');
         }
+
+        // Ensure container exists before uploading with public access for event banners
+        await this.spacesService.ensureContainerExists(bucketName, true);
 
         // Generate unique file path
         const fileExtension = imageFile.originalname.split('.').pop() || 'jpg';
@@ -613,17 +617,18 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       );
       try {
         const bucketName =
-          this.configService.get<string>('SPACES_BUCKET_NAME') ||
-          this.configService.get<string>('EVENTS_BUCKET_NAME');
+          this.configService.get<string>('AZURE_STORAGE_EVENTS_CONTAINER') ||
+          this.configService.get<string>('EVENTS_BUCKET_NAME') ||
+          this.configService.get<string>('SPACES_BUCKET_NAME');
 
         this.logger.log(`Bucket name: ${bucketName || 'NOT CONFIGURED'}`);
 
         if (!bucketName) {
           this.logger.error(
-            'No bucket name configured for event images. Please set SPACES_BUCKET_NAME or EVENTS_BUCKET_NAME environment variable.',
+            'No bucket name configured for event images. Please set AZURE_STORAGE_EVENTS_CONTAINER, EVENTS_BUCKET_NAME, or SPACES_BUCKET_NAME environment variable.',
           );
           throw new BadRequestException(
-            'Image upload failed: No bucket name configured. Please set SPACES_BUCKET_NAME or EVENTS_BUCKET_NAME environment variable.',
+            'Image upload failed: No bucket name configured. Please set AZURE_STORAGE_EVENTS_CONTAINER, EVENTS_BUCKET_NAME, or SPACES_BUCKET_NAME environment variable.',
           );
         }
 
@@ -631,6 +636,9 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
           this.logger.error('Image file buffer is missing');
           throw new BadRequestException('Image file buffer is missing');
         }
+
+        // Ensure container exists before uploading with public access for event banners
+        await this.spacesService.ensureContainerExists(bucketName, true);
 
         // Generate unique file path
         const fileExtension = imageFile.originalname.split('.').pop() || 'jpg';

@@ -58,7 +58,7 @@ export class RolesController {
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(USER_PERMISSIONS.ROLE_VIEW)
   @ApiOperation({
-    summary: 'Get all roles with filtering and pagination',
+    summary: 'Get all roles with filtering',
     description:
       'Supports filtering by status, name, and search terms. Returns only roles accessible to the current user. Superadmins see all roles. Organizational admins see roles from their organization(s) plus all system base/global roles (admin, instructor, coach, learner).',
   })
@@ -66,18 +66,6 @@ export class RolesController {
     status: 200,
     description: 'List of roles',
     type: [RoleResponseDto],
-  })
-  @ApiQuery({
-    name: 'page',
-    required: false,
-    type: Number,
-    description: 'Page number (default: 1)',
-  })
-  @ApiQuery({
-    name: 'limit',
-    required: false,
-    type: Number,
-    description: 'Items per page (default: 10)',
   })
   @ApiQuery({
     name: 'search',
@@ -105,23 +93,17 @@ export class RolesController {
       'If true, returns only the 4 base system roles (admin, instructor, coach, learner) with their allowed permissions only',
   })
   async findAll(
-    @Query('page') page = 1,
-    @Query('limit') limit = 10,
     @Query('search') search = '',
     @Query('status') status?: string,
     @Query('name') name?: string,
     @Query('system_roles') systemRoles?: string,
     @Request() req?: any,
-  ): Promise<{
-    items:
-      | RoleResponseDto[]
-      | Array<{ persona: string; allowedPermissions: any }>;
-    total: number;
-  }> {
+  ): Promise<
+    | RoleResponseDto[]
+    | Array<{ persona: string; allowedPermissions: any }>
+  > {
     return this.rolesService.findAll(
       {
-        page: Number(page),
-        limit: Number(limit),
         search,
         status: status !== undefined ? status === 'true' : undefined,
         name,

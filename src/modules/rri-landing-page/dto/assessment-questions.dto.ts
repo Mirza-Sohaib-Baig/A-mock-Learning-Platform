@@ -56,15 +56,18 @@ export class SectionWithQuestionsDto {
   @ApiProperty({
     example: 'Section Title',
     description: 'Section title',
+    required: false,
+    nullable: true,
   })
-  title: string;
+  title?: string | null;
 
   @ApiProperty({
     example: 'Section description',
     description: 'Section description',
+    required: false,
     nullable: true,
   })
-  description: string | null;
+  description?: string | null;
 
   @ApiProperty({
     example: 1,
@@ -95,15 +98,18 @@ export class AssessmentQuestionsResponseDto {
   @ApiProperty({
     example: 'RRI Resilience Assessment',
     description: 'Assessment title',
+    required: false,
+    nullable: true,
   })
-  title: string;
+  title?: string | null;
 
   @ApiProperty({
     example: 'A comprehensive assessment of your resilience...',
     description: 'Assessment description',
+    required: false,
     nullable: true,
   })
-  description: string | null;
+  description?: string | null;
 
   @ApiProperty({
     example: 'Instructions for taking the assessment...',

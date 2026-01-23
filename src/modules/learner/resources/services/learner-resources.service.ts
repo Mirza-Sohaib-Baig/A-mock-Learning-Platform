@@ -266,8 +266,9 @@ export class LearnerResourcesService {
     // Extract file key from filePath
     // filePath can be:
     // 1. A full DigitalOcean Spaces URL: https://bucket.nyc3.digitaloceanspaces.com/path/to/file.json
-    // 2. A relative path: resources/resourceId/file.json
-    // 3. Just the filename: file.json (we'll use resource.fileKey as base)
+    // 2. A path with bucket prefix: stellar-resources/resources/resourceId/file.json
+    // 3. A relative path: resources/resourceId/file.json
+    // 4. Just the filename: file.json (we'll use resource.fileKey as base)
     let fileKey = filePath;
 
     // If filePath is a full URL, extract the path
@@ -284,7 +285,18 @@ export class LearnerResourcesService {
           `Failed to parse URL ${filePath}, using as-is: ${urlError.message}`,
         );
       }
-    } else if (!fileKey.startsWith('resources/')) {
+    }
+
+    // Remove bucket name prefix if present (e.g., "stellar-resources/resources/..." -> "resources/...")
+    if (fileKey.startsWith(`${bucketName}/`)) {
+      fileKey = fileKey.substring(bucketName.length + 1); // Remove "bucketName/"
+      this.logger.log(
+        `Removed bucket prefix from file path: ${filePath} -> ${fileKey}`,
+      );
+    }
+
+    // If the path doesn't start with 'resources/', construct it
+    if (!fileKey.startsWith('resources/')) {
       // If it's a relative path that doesn't start with 'resources/',
       // try to construct it from resource.fileKey or use the resourceId
       if (resource.fileKey) {
@@ -293,10 +305,10 @@ export class LearnerResourcesService {
           0,
           resource.fileKey.lastIndexOf('/') + 1,
         );
-        fileKey = resourceDir + filePath;
+        fileKey = resourceDir + fileKey;
       } else {
         // Fallback: construct path from resourceId
-        fileKey = `resources/${resourceId}/${filePath}`;
+        fileKey = `resources/${resourceId}/${fileKey}`;
       }
     }
 

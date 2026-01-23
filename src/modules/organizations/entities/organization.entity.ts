@@ -11,6 +11,7 @@ import {
 import { v4 as uuidv4 } from 'uuid';
 import { UserOrganization } from './user-organization.entity';
 import { Course } from '../../courses/entities/course.entity';
+import { OrganizationLogo } from './organization-logo.entity';
 
 @Entity('organization')
 export class Organization {
@@ -60,6 +61,9 @@ export class Organization {
 
   @OneToMany(() => Course, (course) => course.organization)
   courses: Course[];
+
+  @OneToMany(() => OrganizationLogo, (logo) => logo.organization)
+  logos: OrganizationLogo[];
 
   @BeforeInsert()
   generateId() {

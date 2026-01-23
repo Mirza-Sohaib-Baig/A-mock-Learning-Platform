@@ -9,7 +9,9 @@ import { AuthController } from './controllers/auth.controller';
 import { JwtStrategy } from '../../common/strategies/jwt.strategy';
 import { RolesModule } from '../roles/roles.module';
 import { RbacModule } from '../rbac/rbac.module';
+import { OrganizationsModule } from '../organizations/organizations.module';
 import { User } from '../users/entities/user.entity';
+import { Role } from '../roles/entities/role.entity';
 
 @Module({
   imports: [
@@ -18,7 +20,8 @@ import { User } from '../users/entities/user.entity';
     ConfigModule,
     RolesModule,
     RbacModule,
-    TypeOrmModule.forFeature([User]),
+    OrganizationsModule, // Import to use OrganizationsService for logos
+    TypeOrmModule.forFeature([User, Role]),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({

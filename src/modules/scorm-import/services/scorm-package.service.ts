@@ -491,9 +491,9 @@ export class ScormPackageService {
         'Creating course structure...',
       );
 
-      // Generate bucket name for course
-      const bucketName = `scorm-course-${scormImport.importId.replace(/-/g, '')}`;
-      const bucketUrl = `https://${bucketName}.nyc3.digitaloceanspaces.com`;
+      // Generate container name for course (Azure-compliant)
+      const bucketName = `scorm-course-${scormImport.importId.replace(/-/g, '').toLowerCase().substring(0, 50)}`;
+      const bucketUrl = this.spacesService.generateContainerUrl(bucketName);
 
       // Create course record first to get courseId
       const courseId = await this.createCourseFromScorm(

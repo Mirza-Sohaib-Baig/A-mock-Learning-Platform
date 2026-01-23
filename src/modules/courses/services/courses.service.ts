@@ -152,14 +152,14 @@ export class CoursesService {
     const savedCourse = await this.courseRepository.save(course);
 
     try {
-      // Create DigitalOcean Spaces bucket for the course
+      // Create Azure Blob Storage container for the course
       const bucketName = await this.spacesService.createCourseBucket(
         savedCourse.courseId,
         savedCourse.title || 'Untitled Course',
       );
 
-      // Update the course with bucket URL
-      const bucketUrl = `https://${bucketName}.nyc3.digitaloceanspaces.com`;
+      // Update the course with container URL
+      const bucketUrl = this.spacesService.generateContainerUrl(bucketName);
 
       await this.courseRepository.update(savedCourse.courseId, {
         bucketUrl,
