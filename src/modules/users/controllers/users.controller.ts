@@ -222,8 +222,7 @@ export class UsersController {
   }
 
   @Get('by-role/:role')
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequirePermissions(USER_PERMISSIONS.ACCOUNT_VIEW)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Get users by role for dropdown',

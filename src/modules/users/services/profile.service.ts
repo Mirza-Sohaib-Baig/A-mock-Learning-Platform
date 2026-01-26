@@ -1451,15 +1451,73 @@ export class ProfileService {
   /**
    * Generate PDF from account data
    */
-  private async generateAccountDataPDF(
+  private   async generateAccountDataPDF(
     accountData: AccountDataExportDto,
   ): Promise<Buffer> {
     const htmlContent = this.generateAccountDataHTML(accountData);
+    const fs = require('fs');
 
-    const browser = await puppeteer.launch({
+    let launchOptions: any = {
       headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox'],
-    });
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu',
+      ],
+    };
+
+    // Try to find Chrome/Chromium executable
+    let executablePath: string | null = null;
+    try {
+      const bundledPath = puppeteer.executablePath();
+      if (bundledPath && fs.existsSync(bundledPath)) {
+        executablePath = bundledPath;
+      }
+    } catch (error) {
+      // Bundled Chromium not found, will try system Chrome
+    }
+
+    if (!executablePath) {
+      const possiblePaths = [
+        process.env.CHROME_PATH,
+        'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+        'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+        process.env.PROGRAMFILES
+          ? `${process.env.PROGRAMFILES}\\Google\\Chrome\\Application\\chrome.exe`
+          : null,
+        process.env['PROGRAMFILES(X86)']
+          ? `${process.env['PROGRAMFILES(X86)']}\\Google\\Chrome\\Application\\chrome.exe`
+          : null,
+      ].filter(Boolean);
+
+      for (const path of possiblePaths) {
+        if (path && fs.existsSync(path)) {
+          executablePath = path;
+          break;
+        }
+      }
+    }
+
+    if (executablePath && fs.existsSync(executablePath)) {
+      launchOptions.executablePath = executablePath;
+    }
+
+    let browser;
+    try {
+      browser = await puppeteer.launch(launchOptions);
+    } catch (launchError: any) {
+      if (
+        launchError.message &&
+        launchError.message.includes('Browser was not found')
+      ) {
+        // If executable path was specified but not found, try without it
+        delete launchOptions.executablePath;
+        browser = await puppeteer.launch(launchOptions);
+      } else {
+        throw launchError;
+      }
+    }
 
     try {
       const page = await browser.newPage();
