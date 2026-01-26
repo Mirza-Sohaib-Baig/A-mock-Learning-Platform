@@ -812,136 +812,222 @@ export class CoursesService {
     let contentType: string;
 
     if (uploadFileDto.fileType === 'video') {
-      // content is now the Spaces key (e.g., "uploads/..mkv")
-      const key = uploadFileDto.content;
-      const fileName =
-        actualFilePath.split('/').pop()?.replace('.json', '.mp4') ||
-        'video.mp4';
+      // Check if content is JSON metadata (for updating existing videos) or a Spaces key (for new uploads)
+      let isExistingVideo = false;
+      let existingVideoMetadata: any = null;
 
-      // Validate that the file exists before generating signed URL
-      const fileExists = await this.spacesService.fileExists(bucketName, key);
-      if (!fileExists) {
-        this.logger.error(`Video file not found at key: ${key}`);
-        throw new Error(
-          `Video file not found. Please ensure the file was uploaded successfully.`,
-        );
-      }
-
-      // Generate presigned GET URL for MUX to pull from Spaces
-      const signedUrl = await this.spacesService.getDownloadUrl(
-        bucketName,
-        key,
-        3600,
-      );
-
-      // Validate signed URL is accessible before sending to Mux
-      // Note: Signed URLs generated with GetObjectCommand may not support HEAD,
-      // so we try HEAD first, then fall back to GET with Range header
-      this.logger.log(`Validating signed URL accessibility for ${fileName}...`);
       try {
-        let testResponse: Response;
-        let contentType: string | null;
-        let contentLength: string | null;
-
-        // Try HEAD first (more efficient)
-        testResponse = await fetch(signedUrl, { method: 'HEAD' });
-
-        // If HEAD returns 403/405 (Method Not Allowed), fall back to GET with Range header
-        if (
-          !testResponse.ok &&
-          (testResponse.status === 403 || testResponse.status === 405)
-        ) {
+        // Try to parse content as JSON to see if it's video metadata
+        const parsedContent = JSON.parse(uploadFileDto.content);
+        if (parsedContent.playbackId && parsedContent.assetId) {
+          // This is existing video metadata, not a Spaces key
+          isExistingVideo = true;
+          existingVideoMetadata = parsedContent;
           this.logger.log(
-            `HEAD request not supported (${testResponse.status}), trying GET with Range header...`,
-          );
-          testResponse = await fetch(signedUrl, {
-            method: 'GET',
-            headers: { Range: 'bytes=0-1023' }, // Fetch first 1KB only
-          });
-          contentType = testResponse.headers.get('content-type');
-          contentLength =
-            testResponse.headers.get('content-length') ||
-            testResponse.headers.get('content-range')?.split('/')[1] ||
-            null;
-        } else {
-          // HEAD succeeded, use its headers
-          contentType = testResponse.headers.get('content-type');
-          contentLength = testResponse.headers.get('content-length');
-        }
-
-        if (!testResponse.ok && testResponse.status !== 206) {
-          // 206 is Partial Content, which is OK for Range requests
-          this.logger.error(
-            `Signed URL validation failed: ${testResponse.status} ${testResponse.statusText}`,
-          );
-          throw new Error(
-            `Signed URL is not accessible: ${testResponse.status} ${testResponse.statusText}`,
+            `Detected existing video update - playbackId: ${parsedContent.playbackId}`,
           );
         }
-
-        this.logger.log(
-          `Signed URL validated - Content-Type: ${contentType}, Content-Length: ${contentLength}`,
-        );
-
-        if (contentLength === '0') {
-          throw new Error('Video file appears to be empty');
-        }
-
-        if (!contentType?.startsWith('video/')) {
-          this.logger.warn(
-            `Warning: Content-Type is not video: ${contentType}`,
-          );
-        }
-      } catch (urlError) {
-        this.logger.error(`Failed to validate signed URL: ${urlError.message}`);
-        throw new Error(
-          `Cannot access video file: ${urlError.message}. Please ensure the file was uploaded correctly.`,
-        );
+      } catch (e) {
+        // Content is not JSON, treat it as a Spaces key (new video upload)
+        isExistingVideo = false;
       }
 
-      try {
-        const muxData = await this.muxService.createAssetFromUrl(
-          signedUrl,
-          fileName,
-        );
+      if (isExistingVideo && existingVideoMetadata) {
+        // Handle updating existing video: just update the JSON metadata file with new path/name
+        const fileName =
+          actualFilePath.split('/').pop()?.replace('.json', '.mp4') ||
+          existingVideoMetadata.fileName ||
+          'video.mp4';
 
-        // ✅ SUCCESS: Video is now on MUX - clean up Digital Ocean
-        await this.spacesService.deleteFile(bucketName, key);
-        this.logger.log(`Cleaned up temporary video file: ${key}`);
+        // Extract old path from metadata if it exists
+        const oldPath = existingVideoMetadata.path;
+        
+        // Delete old file if path has changed
+        if (oldPath && oldPath !== actualFilePath) {
+          try {
+            this.logger.log(`Deleting old video metadata file at: ${oldPath}`);
+            await this.spacesService.deleteFile(bucketName, oldPath);
+            this.logger.log(`Successfully deleted old file: ${oldPath}`);
+          } catch (deleteError) {
+            // Log warning but don't fail the update if old file deletion fails
+            this.logger.warn(
+              `Failed to delete old file ${oldPath}: ${deleteError.message}. Continuing with update...`,
+            );
+          }
+        }
 
-        // Create video metadata JSON
-        const videoMetadata = {
-          playbackId: muxData.playbackId,
-          assetId: muxData.assetId,
-          status: muxData.status,
-          duration: muxData.duration,
-          aspectRatio: muxData.aspectRatio,
-          mp4Url: muxData.mp4Url,
-          uploadedAt: new Date().toISOString(),
+        // Update video metadata with new fileName but keep existing Mux data
+        const updatedVideoMetadata = {
+          ...existingVideoMetadata,
           fileName: fileName,
+          // Remove the old path from metadata since we're moving to a new path
+          path: actualFilePath,
+          // Keep existing uploadedAt or update if needed
         };
 
-        // Upload metadata JSON to DigitalOcean
+        // Upload updated metadata JSON to DigitalOcean
         const { url, size } = await this.spacesService.uploadFile(
           bucketName,
           actualFilePath,
-          JSON.stringify(videoMetadata, null, 2),
+          JSON.stringify(updatedVideoMetadata, null, 2),
           'application/json',
         );
 
         fileUrl = url;
         fileSize = size;
         contentType = 'application/json';
-      } catch (e: any) {
-        this.logger.error('MUX upload failed:', {
+        this.logger.log(
+          `Updated existing video metadata at path: ${actualFilePath}`,
+        );
+      } else {
+        // Handle new video upload: content might be a Spaces key string or JSON with path
+        let key: string;
+        try {
+          // Try to parse as JSON - if it has a path field, extract it
+          const parsedContent = JSON.parse(uploadFileDto.content);
+          if (parsedContent.path && typeof parsedContent.path === 'string') {
+            // Content is JSON with a path field - extract the Spaces key
+            key = parsedContent.path;
+            this.logger.log(
+              `Extracted Spaces key from JSON content: ${key}`,
+            );
+          } else {
+            // JSON but no path field, use content as-is (shouldn't happen)
+            key = uploadFileDto.content;
+          }
+        } catch (e) {
+          // Content is not JSON, treat it as a Spaces key directly
+          key = uploadFileDto.content;
+        }
+
+        const fileName =
+          actualFilePath.split('/').pop()?.replace('.json', '.mp4') ||
+          'video.mp4';
+
+        // Validate that the file exists before generating signed URL
+        const fileExists = await this.spacesService.fileExists(bucketName, key);
+        if (!fileExists) {
+          this.logger.error(`Video file not found at key: ${key}`);
+          throw new Error(
+            `Video file not found. Please ensure the file was uploaded successfully.`,
+          );
+        }
+
+        // Generate presigned GET URL for MUX to pull from Spaces
+        const signedUrl = await this.spacesService.getDownloadUrl(
+          bucketName,
+          key,
+          3600,
+        );
+
+        // Validate signed URL is accessible before sending to Mux
+        // Note: Signed URLs generated with GetObjectCommand may not support HEAD,
+        // so we try HEAD first, then fall back to GET with Range header
+        this.logger.log(`Validating signed URL accessibility for ${fileName}...`);
+        try {
+          let testResponse: Response;
+          let contentType: string | null;
+          let contentLength: string | null;
+
+          // Try HEAD first (more efficient)
+          testResponse = await fetch(signedUrl, { method: 'HEAD' });
+
+          // If HEAD returns 403/405 (Method Not Allowed), fall back to GET with Range header
+          if (
+            !testResponse.ok &&
+            (testResponse.status === 403 || testResponse.status === 405)
+          ) {
+            this.logger.log(
+              `HEAD request not supported (${testResponse.status}), trying GET with Range header...`,
+            );
+            testResponse = await fetch(signedUrl, {
+              method: 'GET',
+              headers: { Range: 'bytes=0-1023' }, // Fetch first 1KB only
+            });
+            contentType = testResponse.headers.get('content-type');
+            contentLength =
+              testResponse.headers.get('content-length') ||
+              testResponse.headers.get('content-range')?.split('/')[1] ||
+              null;
+          } else {
+            // HEAD succeeded, use its headers
+            contentType = testResponse.headers.get('content-type');
+            contentLength = testResponse.headers.get('content-length');
+          }
+
+          if (!testResponse.ok && testResponse.status !== 206) {
+            // 206 is Partial Content, which is OK for Range requests
+            this.logger.error(
+              `Signed URL validation failed: ${testResponse.status} ${testResponse.statusText}`,
+            );
+            throw new Error(
+              `Signed URL is not accessible: ${testResponse.status} ${testResponse.statusText}`,
+            );
+          }
+
+          this.logger.log(
+            `Signed URL validated - Content-Type: ${contentType}, Content-Length: ${contentLength}`,
+          );
+
+          if (contentLength === '0') {
+            throw new Error('Video file appears to be empty');
+          }
+
+          if (!contentType?.startsWith('video/')) {
+            this.logger.warn(
+              `Warning: Content-Type is not video: ${contentType}`,
+            );
+          }
+        } catch (urlError) {
+          this.logger.error(`Failed to validate signed URL: ${urlError.message}`);
+          throw new Error(
+            `Cannot access video file: ${urlError.message}. Please ensure the file was uploaded correctly.`,
+          );
+        }
+
+        try {
+          const muxData = await this.muxService.createAssetFromUrl(
+            signedUrl,
+            fileName,
+          );
+
+          // ✅ SUCCESS: Video is now on MUX - clean up Digital Ocean
+          await this.spacesService.deleteFile(bucketName, key);
+          this.logger.log(`Cleaned up temporary video file: ${key}`);
+
+          // Create video metadata JSON
+          const videoMetadata = {
+            playbackId: muxData.playbackId,
+            assetId: muxData.assetId,
+            status: muxData.status,
+            duration: muxData.duration,
+            aspectRatio: muxData.aspectRatio,
+            mp4Url: muxData.mp4Url,
+            uploadedAt: new Date().toISOString(),
+            fileName: fileName,
+          };
+
+          // Upload metadata JSON to DigitalOcean
+          const { url, size } = await this.spacesService.uploadFile(
+            bucketName,
+            actualFilePath,
+            JSON.stringify(videoMetadata, null, 2),
+            'application/json',
+          );
+
+          fileUrl = url;
+          fileSize = size;
+          contentType = 'application/json';
+        } catch (e: any) {
+          this.logger.error('MUX upload failed:', {
           message: e?.message,
           status: e?.status || e?.statusCode,
           code: e?.code,
         });
         
-        // Keep the file on Digital Ocean for debugging
-        this.logger.log(`Keeping temporary video file for debugging: ${key}`);
-        
+          // Keep the file on Digital Ocean for debugging
+          this.logger.log(`Keeping temporary video file for debugging: ${key}`);
+          
         // Preserve original error message and details
         const originalMessage = e?.message || 'Unknown error';
         const errorWithDetails = new Error(`Failed to upload video: ${originalMessage}`);
@@ -956,6 +1042,7 @@ export class CoursesService {
         };
         
         throw errorWithDetails;
+        }
       }
     } else {
       // Handle regular file upload
