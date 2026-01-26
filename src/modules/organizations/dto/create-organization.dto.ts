@@ -5,6 +5,7 @@ import {
   IsNotEmpty,
   MaxLength,
   IsUrl,
+  ValidateIf,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
@@ -34,6 +35,7 @@ export class CreateOrganizationDto {
     required: false,
   })
   @IsOptional()
+  @ValidateIf((o) => o.email !== '')
   @IsEmail()
   @MaxLength(255)
   email?: string;
