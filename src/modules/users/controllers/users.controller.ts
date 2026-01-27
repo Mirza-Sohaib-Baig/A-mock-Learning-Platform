@@ -448,8 +448,25 @@ export class UsersController {
   @ApiResponse({ status: 404, description: 'User not found' })
   async resetPassword(
     @Param('id') userId: string,
+    @Request() req: any,
   ): Promise<{ user: User; password: string }> {
-    return this.usersService.resetPassword(userId);
+    // Get frontend URL from request headers (Origin or Referer)
+    let frontendUrl = req.get('origin') || req.get('referer');
+    
+    // If no Origin/Referer, fallback to empty string
+    if (frontendUrl) {
+      // Remove trailing slash and path from referer if present
+      try {
+        const url = new URL(frontendUrl);
+        frontendUrl = `${url.protocol}//${url.host}`;
+      } catch (error) {
+        // If URL parsing fails, use as is
+      }
+    } else {
+      frontendUrl = '';
+    }
+    
+    return this.usersService.resetPassword(userId, frontendUrl);
   }
 
   @Get('by-email/:email')

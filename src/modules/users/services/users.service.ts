@@ -1344,6 +1344,7 @@ export class UsersService {
 
   async resetPassword(
     userId: string,
+    frontendUrl?: string,
   ): Promise<{ user: User; password: string }> {
     try {
       const user = await this.findOne(userId);
@@ -1363,6 +1364,7 @@ export class UsersService {
         email: user.email,
         password: newPassword,
         fullName: fullName,
+        frontendUrl: frontendUrl,
       });
 
       if (!emailSent) {
