@@ -14,13 +14,20 @@ import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateUserAdminDto {
   @ApiProperty({
-    example: 'John Doe',
-    description:
-      'Full name of the user (will be split into first and last name)',
+    example: 'John',
+    description: 'First name of the user',
   })
   @IsNotEmpty()
   @IsString()
-  fullName: string;
+  firstName: string;
+
+  @ApiProperty({
+    example: 'Doe',
+    description: 'Last name of the user',
+  })
+  @IsNotEmpty()
+  @IsString()
+  lastName: string;
 
   @ApiProperty({
     example: 'john.doe@example.com',

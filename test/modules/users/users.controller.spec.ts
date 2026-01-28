@@ -39,7 +39,8 @@ const mockCreateUserDto = {
 };
 
 const mockCreateUserAdminDto = {
-  fullName: 'John Doe',
+  firstName: 'John',
+  lastName: 'Doe',
   email: 'john.doe@example.com',
   phoneNumber: '+1234567890',
   department: 'Engineering',
