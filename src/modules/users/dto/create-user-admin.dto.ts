@@ -7,6 +7,7 @@ import {
   IsUUID,
   IsArray,
   IsIn,
+  MinLength,
   ValidateIf,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
@@ -28,6 +29,17 @@ export class CreateUserAdminDto {
   @IsNotEmpty()
   @IsEmail()
   email: string;
+
+  @ApiProperty({
+    example: 'SecurePass123',
+    description: 'User password (required, min 8 characters)',
+    required: true,
+    minLength: 8,
+  })
+  @IsNotEmpty({ message: 'Password is required' })
+  @IsString()
+  @MinLength(8, { message: 'Password must be at least 8 characters long' })
+  password: string;
 
   @ApiProperty({
     example: '+1234567890',
@@ -77,14 +89,18 @@ export class CreateUserAdminDto {
   roleIds?: string[];
 
   @ApiProperty({
-    example: 'premium',
+    example: 'core',
     description: 'Assigned tier (subscription product name)',
     enum: ['free', 'core', 'advance'],
+    required: false,
   })
-  @IsNotEmpty()
+  @IsOptional()
+  @ValidateIf((o) => o.assignedTier != null && o.assignedTier !== '')
   @IsString()
-  @IsIn(['free', 'core', 'advance'])
-  assignedTier: string;
+  @IsIn(['free', 'core', 'advance'], {
+    message: 'assignedTier must be one of: free, core, advance',
+  })
+  assignedTier?: string;
 
   @ApiProperty({
     example: '550e8400-e29b-41d4-a716-446655440000',
