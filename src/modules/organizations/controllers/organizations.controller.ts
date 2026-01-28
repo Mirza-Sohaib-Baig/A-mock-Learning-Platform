@@ -315,9 +315,17 @@ export class OrganizationsController {
   @Patch(':id')
   @Superadmin()
   @HttpCode(HttpStatus.OK)
+  @UseInterceptors(
+    FileFieldsInterceptor([
+      { name: 'logo', maxCount: 1 },
+      { name: 'logoWithName', maxCount: 1 },
+    ]),
+  )
+  @ApiConsumes('multipart/form-data')
   @ApiOperation({
     summary: 'Update organization',
-    description: 'Update organization details (SuperAdmin only)',
+    description:
+      'Update organization details (SuperAdmin only). Optionally provide logo (64x64px) and/or logoWithName (256x60px) to update logos.',
   })
   @ApiParam({ name: 'id', description: 'Organization ID' })
   @ApiResponse({
@@ -329,11 +337,26 @@ export class OrganizationsController {
     status: HttpStatus.NOT_FOUND,
     description: 'Organization not found',
   })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description:
+      'Invalid request: Invalid file types/dimensions (if logo files are provided)',
+  })
   async update(
     @Param('id') id: string,
     @Body() updateOrganizationDto: UpdateOrganizationDto,
+    @UploadedFiles()
+    files?: {
+      logo?: Express.Multer.File[];
+      logoWithName?: Express.Multer.File[];
+    },
   ): Promise<Organization> {
-    return this.organizationsService.update(id, updateOrganizationDto);
+    return this.organizationsService.update(
+      id,
+      updateOrganizationDto,
+      files?.logo?.[0],
+      files?.logoWithName?.[0],
+    );
   }
 
   @Delete(':id')

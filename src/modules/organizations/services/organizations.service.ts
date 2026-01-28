@@ -455,11 +455,159 @@ export class OrganizationsService {
   async update(
     id: string,
     updateOrganizationDto: UpdateOrganizationDto,
+    logoFile?: Express.Multer.File,
+    logoWithNameFile?: Express.Multer.File,
   ): Promise<Organization> {
     const organization = await this.findOneEntity(id);
 
     Object.assign(organization, updateOrganizationDto);
-    return await this.organizationRepository.save(organization);
+    const savedOrganization =
+      await this.organizationRepository.save(organization);
+
+    // Upload and upsert logos if provided
+    if (logoFile || logoWithNameFile) {
+      const allowedMimeTypes = [
+        'image/png',
+        'image/jpeg',
+        'image/jpg',
+        'image/gif',
+        'image/webp',
+      ];
+      const maxFileSize = 5 * 1024 * 1024; // 5MB
+
+      if (logoFile) {
+        if (!allowedMimeTypes.includes(logoFile.mimetype)) {
+          throw new BadRequestException(
+            'Invalid logo file type. Only PNG, JPG, JPEG, GIF, and WebP are allowed.',
+          );
+        }
+        if (logoFile.size > maxFileSize) {
+          throw new BadRequestException('Logo file size exceeds 5MB limit.');
+        }
+      }
+
+      if (logoWithNameFile) {
+        if (!allowedMimeTypes.includes(logoWithNameFile.mimetype)) {
+          throw new BadRequestException(
+            'Invalid logoWithName file type. Only PNG, JPG, JPEG, GIF, and WebP are allowed.',
+          );
+        }
+        if (logoWithNameFile.size > maxFileSize) {
+          throw new BadRequestException(
+            'Logo with name file size exceeds 5MB limit.',
+          );
+        }
+      }
+
+      try {
+        const uploadPromises: Promise<{
+          fileKey: string;
+          dimensions: { width: number; height: number };
+        }>[] = [];
+        if (logoFile) {
+          uploadPromises.push(
+            this.uploadLogoFile(logoFile, id, LogoType.LOGO),
+          );
+        }
+        if (logoWithNameFile) {
+          uploadPromises.push(
+            this.uploadLogoFile(
+              logoWithNameFile,
+              id,
+              LogoType.LOGO_WITH_NAME,
+            ),
+          );
+        }
+
+        const uploadResults = await Promise.all(uploadPromises);
+        let resultIndex = 0;
+
+        if (logoFile) {
+          const logoUpload = uploadResults[resultIndex++];
+          await this.upsertOrganizationLogo(id, LogoType.LOGO, {
+            fileName: logoFile.originalname,
+            fileKey: logoUpload.fileKey,
+            fileSize: logoFile.size,
+            mimeType: logoFile.mimetype,
+            width: logoUpload.dimensions.width,
+            height: logoUpload.dimensions.height,
+          });
+        }
+
+        if (logoWithNameFile) {
+          const logoWithNameUpload = uploadResults[resultIndex++];
+          await this.upsertOrganizationLogo(id, LogoType.LOGO_WITH_NAME, {
+            fileName: logoWithNameFile.originalname,
+            fileKey: logoWithNameUpload.fileKey,
+            fileSize: logoWithNameFile.size,
+            mimeType: logoWithNameFile.mimetype,
+            width: logoWithNameUpload.dimensions.width,
+            height: logoWithNameUpload.dimensions.height,
+          });
+        }
+
+        this.logger.log(
+          `Successfully updated logos for organization ${id}`,
+        );
+      } catch (logoError) {
+        if (logoError instanceof BadRequestException) {
+          throw logoError;
+        }
+        this.logger.error(
+          `Failed to update logos for organization ${id}:`,
+          logoError,
+        );
+        throw logoError;
+      }
+    }
+
+    return savedOrganization;
+  }
+
+  /**
+   * Upsert a single organization logo (update existing or create new by organizationId + logoType)
+   */
+  private async upsertOrganizationLogo(
+    organizationId: string,
+    logoType: LogoType,
+    data: {
+      fileName: string;
+      fileKey: string;
+      fileSize: number;
+      mimeType: string;
+      width: number;
+      height: number;
+    },
+  ): Promise<void> {
+    const existing = await this.organizationLogoRepository.findOne({
+      where: { organizationId, logoType },
+    });
+
+    if (existing) {
+      existing.fileName = data.fileName;
+      existing.fileKey = data.fileKey;
+      existing.fileSize = data.fileSize;
+      existing.mimeType = data.mimeType;
+      existing.width = data.width;
+      existing.height = data.height;
+      existing.uploadedAt = new Date();
+      existing.isActive = true;
+      await this.organizationLogoRepository.save(existing);
+    } else {
+      const record = this.organizationLogoRepository.create({
+        organizationId,
+        logoType,
+        fileName: data.fileName,
+        fileKey: data.fileKey,
+        fileSize: data.fileSize,
+        mimeType: data.mimeType,
+        width: data.width,
+        height: data.height,
+        isActive: true,
+        uploadedAt: new Date(),
+      });
+      await this.organizationLogoRepository.save(record);
+    }
   }
 
   async remove(id: string): Promise<void> {
