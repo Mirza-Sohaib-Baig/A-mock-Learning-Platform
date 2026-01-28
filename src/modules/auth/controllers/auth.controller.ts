@@ -190,6 +190,8 @@ export class AuthController {
         userId: req.user.userId,
         email: req.user.email,
         username: req.user.username,
+        firstName: user.firstName,
+        lastName: user.lastName,
         roles: formattedRoles,
         userOrganizations: userOrganizationsWithLogos,
         isLearner: isLearner,
