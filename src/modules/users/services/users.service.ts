@@ -238,8 +238,8 @@ export class UsersService {
           counter++;
         }
 
-        // Generate random password
-        password = this.userUtilsService.generatePassword();
+        // Use provided password (validated by DTO: required, min 8 chars)
+        password = createUserAdminDto.password;
 
         // Create user object
         const userData = {
@@ -253,7 +253,9 @@ export class UsersService {
           joinDate: createUserAdminDto.joinDate
             ? new Date(createUserAdminDto.joinDate)
             : new Date(),
-          subscriptionProductNames: [createUserAdminDto.assignedTier],
+          subscriptionProductNames: createUserAdminDto.assignedTier
+            ? [createUserAdminDto.assignedTier]
+            : [],
           roles: roles, // Multiple roles support
         };
 

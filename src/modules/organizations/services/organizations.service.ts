@@ -623,6 +623,17 @@ export class OrganizationsService {
     userOrganization: UserOrganization;
     password: string;
   }> {
+    // Enforce password rules (same as create user): required, min 8 characters
+    const password = createAdminDto.password;
+    if (!password || typeof password !== 'string') {
+      throw new BadRequestException('Password is required');
+    }
+    if (password.length < 8) {
+      throw new BadRequestException(
+        'Password must be at least 8 characters long',
+      );
+    }
+
     // Check if organization exists
     const organization = await this.findOneEntity(createAdminDto.organizationId);
 
