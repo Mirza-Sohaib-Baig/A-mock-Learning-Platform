@@ -178,14 +178,11 @@ export class UsersService {
         savedUser = reloadedUser;
         
         // Update user details if provided
-        if (createUserAdminDto.fullName) {
-          const { firstName, lastName } = this.userUtilsService.splitFullName(
-            createUserAdminDto.fullName,
-          );
-          if (firstName) {
-            savedUser.firstName = firstName;
-            savedUser.lastName = lastName || '';
-          }
+        if (createUserAdminDto.firstName) {
+          savedUser.firstName = createUserAdminDto.firstName;
+        }
+        if (createUserAdminDto.lastName !== undefined) {
+          savedUser.lastName = createUserAdminDto.lastName || '';
         }
         
         if (createUserAdminDto.phoneNumber) {
@@ -213,14 +210,12 @@ export class UsersService {
         );
       } else {
         // Create new user
-        // Split full name into first and last name
-        const { firstName, lastName } = this.userUtilsService.splitFullName(
-          createUserAdminDto.fullName,
-        );
+        const firstName = createUserAdminDto.firstName;
+        const lastName = createUserAdminDto.lastName || '';
 
         if (!firstName) {
           throw new BadRequestException(
-            'Full name must contain at least a first name',
+            'First name is required',
           );
         }
 
@@ -238,8 +233,8 @@ export class UsersService {
           counter++;
         }
 
-        // Generate random password
-        password = this.userUtilsService.generatePassword();
+        // Use provided password (validated by DTO: required, min 8 chars)
+        password = createUserAdminDto.password;
 
         // Create user object
         const userData = {
@@ -253,7 +248,9 @@ export class UsersService {
           joinDate: createUserAdminDto.joinDate
             ? new Date(createUserAdminDto.joinDate)
             : new Date(),
-          subscriptionProductNames: [createUserAdminDto.assignedTier],
+          subscriptionProductNames: createUserAdminDto.assignedTier
+            ? [createUserAdminDto.assignedTier]
+            : [],
           roles: roles, // Multiple roles support
         };
 
@@ -399,12 +396,13 @@ export class UsersService {
             createUserAdminDto.email,
           );
           console.log('📧 Generated password:', password);
-          console.log('📧 Full name:', createUserAdminDto.fullName);
+          const fullName = `${createUserAdminDto.firstName} ${createUserAdminDto.lastName || ''}`.trim();
+          console.log('📧 Full name:', fullName);
 
           const emailResult = await this.emailService.sendUserCredentials({
             email: createUserAdminDto.email,
             password,
-            fullName: createUserAdminDto.fullName,
+            fullName: fullName,
             frontendUrl: frontendUrl,
           });
 

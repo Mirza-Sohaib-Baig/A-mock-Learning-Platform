@@ -173,6 +173,19 @@ export class OrganizationsController {
     @Body() createAdminDto: CreateOrganizationAdminDto,
     @Request() req: any,
   ) {
+    // Enforce password rules from raw body (same as create user) - required, min 8 chars
+    const rawBody = req.body ?? {};
+    const pwd = rawBody.password;
+    const pwdStr = pwd != null ? String(pwd) : '';
+    if (pwdStr.length === 0) {
+      throw new BadRequestException('Password is required');
+    }
+    if (pwdStr.length < 8) {
+      throw new BadRequestException(
+        'Password must be at least 8 characters long',
+      );
+    }
+
     // Get frontend URL from request headers (Origin or Referer)
     let frontendUrl = req.get('origin') || req.get('referer');
     

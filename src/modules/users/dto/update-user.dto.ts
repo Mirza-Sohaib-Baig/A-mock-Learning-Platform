@@ -7,6 +7,8 @@ import {
   IsNumber,
   IsIn,
   Validate,
+  MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type, Transform } from 'class-transformer';
@@ -52,11 +54,14 @@ export class UpdateUserDto {
 
   @ApiProperty({
     example: 'newpassword123',
-    description: 'Password',
+    description: 'Password (min 8 characters when provided)',
     required: false,
+    minLength: 8,
   })
   @IsOptional()
   @IsString()
+  @ValidateIf((o) => o.password !== undefined && o.password !== '')
+  @MinLength(8, { message: 'Password must be at least 8 characters long' })
   password?: string;
 
   @ApiProperty({

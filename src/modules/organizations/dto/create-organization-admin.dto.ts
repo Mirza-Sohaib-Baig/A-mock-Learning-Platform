@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsUUID,
   IsBoolean,
+  MinLength,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
@@ -32,9 +33,15 @@ export class CreateOrganizationAdminDto {
   @IsString()
   username: string;
 
-  @ApiProperty({ example: 'password123', description: 'Admin password' })
-  @IsNotEmpty()
+  @ApiProperty({
+    example: 'password123',
+    description: 'Admin password (required, min 8 characters)',
+    required: true,
+    minLength: 8,
+  })
+  @IsNotEmpty({ message: 'Password is required' })
   @IsString()
+  @MinLength(8, { message: 'Password must be at least 8 characters long' })
   password: string;
 
   @ApiProperty({
