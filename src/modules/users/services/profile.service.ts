@@ -1509,9 +1509,12 @@ export class ProfileService {
     } catch (launchError: any) {
       if (
         launchError.message &&
-        launchError.message.includes('Browser was not found')
+        (launchError.message.includes('Browser was not found') ||
+         launchError.message.includes('Could not find Chrome') ||
+         launchError.message.includes('Could not find'))
       ) {
         // If executable path was specified but not found, try without it
+        // Let Puppeteer download Chromium automatically or use system Chrome
         delete launchOptions.executablePath;
         browser = await puppeteer.launch(launchOptions);
       } else {
