@@ -39,10 +39,15 @@ export class CreateUserDto {
   @IsString()
   imageUrl?: string;
 
-  @ApiProperty({ example: 'password123', description: 'User password' })
-  @IsNotEmpty()
+  @ApiProperty({
+    example: 'password123',
+    description: 'User password (required, min 8 characters)',
+    required: true,
+    minLength: 8,
+  })
+  @IsNotEmpty({ message: 'Password is required' })
   @IsString()
-  @MinLength(8)
+  @MinLength(8, { message: 'Password must be at least 8 characters long' })
   password: string;
 
   @ApiProperty({
