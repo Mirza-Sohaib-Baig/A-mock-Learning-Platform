@@ -1018,11 +1018,30 @@ export class CoursesService {
           fileUrl = url;
           fileSize = size;
           contentType = 'application/json';
-        } catch (e) {
-          this.logger.error('MUX upload failed:', e);
-          // ❌ FAILED: Keep the file on Digital Ocean for debugging
+        } catch (e: any) {
+          this.logger.error('MUX upload failed:', {
+          message: e?.message,
+          status: e?.status || e?.statusCode,
+          code: e?.code,
+        });
+        
+          // Keep the file on Digital Ocean for debugging
           this.logger.log(`Keeping temporary video file for debugging: ${key}`);
-          throw new Error(`Failed to upload video: ${e.message}`);
+          
+        // Preserve original error message and details
+        const originalMessage = e?.message || 'Unknown error';
+        const errorWithDetails = new Error(`Failed to upload video: ${originalMessage}`);
+        
+        // Attach additional error properties for better debugging
+        (errorWithDetails as any).originalError = {
+          message: e?.message,
+          name: e?.name,
+          status: e?.status || e?.statusCode,
+          code: e?.code,
+          response: e?.response,
+        };
+        
+        throw errorWithDetails;
         }
       }
     } else {

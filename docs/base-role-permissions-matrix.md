@@ -56,7 +56,9 @@ The system has **5 base roles** (personas):
 - `users.roles.delete` - Delete roles
 - `users.roles.list` - List roles
 
-**Note**: Organizational Admin has **NO Profile permissions**. Profile module must not be referenced in any Organizational Admin flows, UI, APIs, or permission mappings.
+#### Profile (Sub-module)
+
+- `users.profile.view` - View profile (own/others as needed for admin flows)
 
 ### Courses Module
 
@@ -146,7 +148,7 @@ The system has **5 base roles** (personas):
 
 - `dashboard.admin.view` → Routes to `/dashboard/admin`
 
-**Removed/Deprecated**: Profile, RRI, Coaching, Learner standalone, Pricing, Question Library, System (except superadmin), AI
+**Removed/Deprecated**: RRI, Coaching, Learner standalone, Pricing, Question Library, System (except superadmin), AI (Admin has `users.profile.view` only for Profile)
 
 ---
 
@@ -429,7 +431,7 @@ The following modules and permission sets **do not exist anywhere in the system*
 
 **Removed Sub-modules / Concepts**:
 
-- Profile module for Organizational Admin (module exists system-wide, but Organizational Admin has **no permissions** on Profile)
+- Profile module for Organizational Admin: Admin has `users.profile.view` only (view profile for admin flows)
 - Practicum as a standalone module
 - Quizzes as a standalone module
 - Assignments as a standalone creation module (creation handled via Course → Content)
