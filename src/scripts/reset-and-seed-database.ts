@@ -572,6 +572,8 @@ async function resetAndSeedDatabase() {
       USER_PERMISSIONS.ROLE_VIEW,
       USER_PERMISSIONS.ROLE_EDIT,
       USER_PERMISSIONS.ROLE_DELETE,
+      // User management - Profile (view own/others as needed for admin)
+      USER_PERMISSIONS.PROFILE_VIEW,
       // Course management
       COURSE_PERMISSIONS.COURSE_CREATE,
       COURSE_PERMISSIONS.COURSE_VIEW,
