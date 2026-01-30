@@ -11,7 +11,8 @@
  * IMPORTANT: This script is SAFE to run on existing databases.
  * - If roles exist, it will UPDATE their permissions (not destroy them)
  * - Existing user-role assignments are preserved
- * - Only the permissions on system roles are updated to match the latest definitions
+ * - For each base role: existing permission assignments are DELETED, then only the
+ *   hardcoded permissions defined below are INSERTED (no leftover/stale permissions)
  * 
  * Run with: npm run seed:personas
  */
@@ -314,6 +315,10 @@ async function seedPersonas() {
       await roleRepository.save(superadminRole);
     }
 
+    // Clear all existing permissions for this base role, then assign only the hardcoded set
+    superadminRole.permissions = [];
+    await roleRepository.save(superadminRole);
+
     // Assign all permissions to superadmin role (god mode - no restrictions)
     const superadminPermissions = await getPermissions([
       // System permissions
@@ -425,6 +430,10 @@ async function seedPersonas() {
       await roleRepository.save(adminRole);
     }
 
+    // Clear all existing permissions for this base role, then assign only the hardcoded set
+    adminRole.permissions = [];
+    await roleRepository.save(adminRole);
+
     // Assign admin permissions
     const adminPermissions = await getPermissions([
       // User management - Account
@@ -437,6 +446,8 @@ async function seedPersonas() {
       USER_PERMISSIONS.ROLE_VIEW,
       USER_PERMISSIONS.ROLE_EDIT,
       USER_PERMISSIONS.ROLE_DELETE,
+      // User management - Profile (view own/others as needed for admin)
+      USER_PERMISSIONS.PROFILE_VIEW,
       // Course management
       COURSE_PERMISSIONS.COURSE_CREATE,
       COURSE_PERMISSIONS.COURSE_VIEW,
@@ -515,6 +526,10 @@ async function seedPersonas() {
       instructorRole.organizationId = null;
       await roleRepository.save(instructorRole);
     }
+
+    // Clear all existing permissions for this base role, then assign only the hardcoded set
+    instructorRole.permissions = [];
+    await roleRepository.save(instructorRole);
 
     // Assign instructor permissions
     const instructorPermissions = await getPermissions([
@@ -596,6 +611,10 @@ async function seedPersonas() {
       await roleRepository.save(coachRole);
     }
 
+    // Clear all existing permissions for this base role, then assign only the hardcoded set
+    coachRole.permissions = [];
+    await roleRepository.save(coachRole);
+
     // Assign coach permissions
     const coachPermissions = await getPermissions([
       // Profile (own only)
@@ -657,6 +676,10 @@ async function seedPersonas() {
       learnerRole.organizationId = null;
       await roleRepository.save(learnerRole);
     }
+
+    // Clear all existing permissions for this base role, then assign only the hardcoded set
+    learnerRole.permissions = [];
+    await roleRepository.save(learnerRole);
 
     // Assign learner permissions
     const learnerPermissions = await getPermissions([

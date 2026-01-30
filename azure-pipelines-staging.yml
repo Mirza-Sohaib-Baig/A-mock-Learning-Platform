@@ -89,6 +89,12 @@ stages:
                 echo "MICROSOFT_CLIENT_SECRET=$(MICROSOFT_CLIENT_SECRET)" >> .env
                 echo "MICROSOFT_ORGANIZER_EMAIL=$(MICROSOFT_ORGANIZER_EMAIL)" >> .env
                 echo "EVENTS_BUCKET_NAME=$(EVENTS_BUCKET_NAME)" >> .env
+                echo "AZURE_STORAGE_CONNECTION_STRING=$(AZURE_STORAGE_CONNECTION_STRING)" >> .env
+                echo "AZURE_STORAGE_CONTAINER_NAME=$(AZURE_STORAGE_CONTAINER_NAME)" >> .env
+                echo "AZURE_STORAGE_RESOURCES_CONTAINER=$(AZURE_STORAGE_RESOURCES_CONTAINER)" >> .env
+                echo "AZURE_STORAGE_EVENTS_CONTAINER=$(AZURE_STORAGE_EVENTS_CONTAINER)" >> .env
+                echo "CHROME_PATH=$(/usr/bin/google-chrome)" >> .env
+                
           - task: ArchiveFiles@2
             inputs:
               rootFolderOrFile: '$(System.DefaultWorkingDirectory)'
