@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
@@ -63,6 +64,8 @@ import puppeteer from 'puppeteer';
 
 @Injectable()
 export class ProfileService {
+  private readonly logger = new Logger(ProfileService.name);
+
   constructor(
     @InjectRepository(UserProfile)
     private userProfileRepository: Repository<UserProfile>,
@@ -1451,7 +1454,7 @@ export class ProfileService {
   /**
    * Generate PDF from account data
    */
-  private   async generateAccountDataPDF(
+  private async generateAccountDataPDF(
     accountData: AccountDataExportDto,
   ): Promise<Buffer> {
     const htmlContent = this.generateAccountDataHTML(accountData);
@@ -1481,6 +1484,16 @@ export class ProfileService {
     if (!executablePath) {
       const possiblePaths = [
         process.env.CHROME_PATH,
+        // Linux paths (Azure/Linux servers)
+        '/usr/bin/google-chrome',
+        '/usr/bin/google-chrome-stable',
+        '/usr/bin/chromium-browser',
+        '/usr/bin/chromium',
+        '/snap/bin/chromium',
+        '/usr/local/bin/google-chrome',
+        '/usr/local/bin/chromium',
+        '/opt/google/chrome/chrome',
+        // Windows paths (local dev)
         'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
         'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
         process.env.PROGRAMFILES
@@ -1491,22 +1504,37 @@ export class ProfileService {
           : null,
       ].filter(Boolean);
 
+      this.logger.log(
+        `Puppeteer CHROME_PATH env: ${process.env.CHROME_PATH || '(not set)'}`,
+      );
+
       for (const path of possiblePaths) {
         if (path && fs.existsSync(path)) {
           executablePath = path;
           break;
         }
       }
+
+      if (!executablePath) {
+        this.logger.warn(
+          `Chrome not found in any known path. Checked: ${possiblePaths.join(', ')}`,
+        );
+      }
     }
 
     if (executablePath && fs.existsSync(executablePath)) {
       launchOptions.executablePath = executablePath;
+      this.logger.log(`Using Chrome executable: ${executablePath}`);
     }
 
     let browser;
     try {
       browser = await puppeteer.launch(launchOptions);
     } catch (launchError: any) {
+      this.logger.error(
+        `Puppeteer launch failed: ${launchError?.message || launchError}`,
+      );
+      this.logger.error(`Launch options: ${JSON.stringify(launchOptions)}`);
       if (
         launchError.message &&
         (launchError.message.includes('Browser was not found') ||
