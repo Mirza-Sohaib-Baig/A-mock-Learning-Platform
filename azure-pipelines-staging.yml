@@ -94,6 +94,7 @@ stages:
                 echo "AZURE_STORAGE_RESOURCES_CONTAINER=$(AZURE_STORAGE_RESOURCES_CONTAINER)" >> .env
                 echo "AZURE_STORAGE_EVENTS_CONTAINER=$(AZURE_STORAGE_EVENTS_CONTAINER)" >> .env
                 echo "CHROME_PATH=$(/usr/bin/google-chrome)" >> .env
+                echo "PUPPETEER_SKIP_DOWNLOAD=$(false)" >> .env
                 
           - task: ArchiveFiles@2
             inputs:
