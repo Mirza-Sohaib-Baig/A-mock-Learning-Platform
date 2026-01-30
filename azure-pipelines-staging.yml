@@ -94,6 +94,7 @@ stages:
                 echo "AZURE_STORAGE_CONTAINER_NAME=$(AZURE_STORAGE_CONTAINER_NAME)" >> .env
                 echo "AZURE_STORAGE_RESOURCES_CONTAINER=$(AZURE_STORAGE_RESOURCES_CONTAINER)" >> .env
                 echo "AZURE_STORAGE_EVENTS_CONTAINER=$(AZURE_STORAGE_EVENTS_CONTAINER)" >> .env
+                # PUPPETEER things
                 echo "PUPPETEER_SKIP_DOWNLOAD=false" >> .env
                 echo "NODE_TLS_REJECT_UNAUTHORIZED=0" >> .env
                 echo "PUPPETEER_CACHE_DIR=./node_modules/.cache/puppeteer" >> .env
