@@ -10,6 +10,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  HttpException,
   UseInterceptors,
   UploadedFile,
   Res,
@@ -673,16 +674,21 @@ export class ProfileController {
   // ===== ACCOUNT DATA EXPORT =====
 
   @Get('download-data')
-  @ApiOperation({ summary: 'Download user account data as PDF' })
+  @ApiOperation({ summary: 'Download user account data as PDF (Base64)' })
   @ApiResponse({
     status: 200,
-    description: 'Account data PDF generated successfully',
-    headers: {
-      'Content-Type': {
-        description: 'application/pdf',
-      },
-      'Content-Disposition': {
-        description: 'attachment; filename="account-data.pdf"',
+    description: 'Account data PDF as base64 string',
+    schema: {
+      type: 'object',
+      properties: {
+        pdfBase64: {
+          type: 'string',
+          description: 'Base64 encoded PDF file',
+        },
+        filename: {
+          type: 'string',
+          description: 'Suggested filename for download',
+        },
       },
     },
   })
@@ -691,27 +697,30 @@ export class ProfileController {
     status: 500,
     description: 'Internal server error during PDF generation',
   })
-  async downloadAccountData(@Request() req, @Res() res: Response) {
+  async downloadAccountData(@Request() req) {
     try {
       const pdfBuffer = await this.profileService.downloadAccountData(
         req.user.userId,
       );
 
-      // Set headers for PDF download
-      res.set({
-        'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="account-data-${req.user.username}-${new Date().toISOString().split('T')[0]}.pdf"`,
-        'Content-Length': pdfBuffer.length.toString(),
-      });
+      // Convert buffer to base64
+      const pdfBase64 = pdfBuffer.toString('base64');
+      const filename = `account-data-${req.user.username}-${new Date().toISOString().split('T')[0]}.pdf`;
 
-      // Send the PDF buffer
-      res.send(pdfBuffer);
+      // Return JSON response with base64 string
+      return {
+        pdfBase64,
+        filename,
+      };
     } catch (error) {
       console.error('Error generating account data PDF:', error);
-      res.status(500).json({
-        error: 'Failed to generate account data PDF',
-        message: error.message,
-      });
+      throw new HttpException(
+        {
+          error: 'Failed to generate account data PDF',
+          message: error.message,
+        },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 }
