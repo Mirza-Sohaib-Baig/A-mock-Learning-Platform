@@ -6,9 +6,9 @@
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
-    "postinstall": "npx puppeteer browsers install chrome", 
-    "build": "nest build",
-    "vercel-build": "nest build",
+    "postinstall": "cross-env PUPPETEER_SKIP_DOWNLOAD=false NODE_TLS_REJECT_UNAUTHORIZED=0 npx puppeteer browsers install chrome",
+    "build": "cross-env PUPPETEER_SKIP_DOWNLOAD=false nest build",
+    "vercel-build": "cross-env PUPPETEER_SKIP_DOWNLOAD=false nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "dev": "nest start --watch",
@@ -109,6 +109,7 @@
     "@types/node": "^22.10.7",
     "@types/supertest": "^6.0.2",
     "@types/xml2js": "^0.4.14",
+    "cross-env": "^7.0.3",
     "eslint": "^9.18.0",
     "eslint-config-prettier": "^10.0.1",
     "eslint-plugin-prettier": "^5.2.2",
@@ -141,5 +142,8 @@
     ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
+  },
+  "puppeteer": {
+    "skipDownload": false
   }
 }
