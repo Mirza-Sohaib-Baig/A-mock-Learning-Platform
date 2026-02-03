@@ -60,7 +60,7 @@ import {
   EmploymentHistoryDto,
   ExamResultDto,
 } from '../dto/account-data-export.dto';
-import puppeteer from 'puppeteer';
+import PDFDocument from 'pdfkit';
 
 @Injectable()
 export class ProfileService {
@@ -1457,118 +1457,587 @@ export class ProfileService {
   private async generateAccountDataPDF(
     accountData: AccountDataExportDto,
   ): Promise<Buffer> {
-    const htmlContent = this.generateAccountDataHTML(accountData);
-    const fs = require('fs');
-
-    let launchOptions: any = {
-      headless: true,
-      args: [
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-        '--disable-dev-shm-usage',
-        '--disable-gpu',
-      ],
-    };
-
-    // Try to find Chrome/Chromium executable
-    let executablePath: string | null = null;
-    try {
-      const bundledPath = puppeteer.executablePath();
-      if (bundledPath && fs.existsSync(bundledPath)) {
-        executablePath = bundledPath;
-      }
-    } catch (error) {
-      // Bundled Chromium not found, will try system Chrome
-    }
-
-    if (!executablePath) {
-      const possiblePaths = [
-        process.env.CHROME_PATH,
-        // Linux paths (Azure/Linux servers)
-        '/usr/bin/google-chrome',
-        '/usr/bin/google-chrome-stable',
-        '/usr/bin/chromium-browser',
-        '/usr/bin/chromium',
-        '/snap/bin/chromium',
-        '/usr/local/bin/google-chrome',
-        '/usr/local/bin/chromium',
-        '/opt/google/chrome/chrome',
-        // Windows paths (local dev)
-        'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-        'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-        process.env.PROGRAMFILES
-          ? `${process.env.PROGRAMFILES}\\Google\\Chrome\\Application\\chrome.exe`
-          : null,
-        process.env['PROGRAMFILES(X86)']
-          ? `${process.env['PROGRAMFILES(X86)']}\\Google\\Chrome\\Application\\chrome.exe`
-          : null,
-      ].filter(Boolean);
-
-      this.logger.log(
-        `Puppeteer CHROME_PATH env: ${process.env.CHROME_PATH || '(not set)'}`,
-      );
-
-      for (const path of possiblePaths) {
-        if (path && fs.existsSync(path)) {
-          executablePath = path;
-          break;
-        }
-      }
-
-      if (!executablePath) {
-        this.logger.warn(
-          `Chrome not found in any known path. Checked: ${possiblePaths.join(', ')}`,
-        );
-      }
-    }
-
-    if (executablePath && fs.existsSync(executablePath)) {
-      launchOptions.executablePath = executablePath;
-      this.logger.log(`Using Chrome executable: ${executablePath}`);
-    }
-
-    let browser;
-    try {
-      browser = await puppeteer.launch(launchOptions);
-    } catch (launchError: any) {
-      this.logger.error(
-        `Puppeteer launch failed: ${launchError?.message || launchError}`,
-      );
-      this.logger.error(`Launch options: ${JSON.stringify(launchOptions)}`);
-      if (
-        launchError.message &&
-        (launchError.message.includes('Browser was not found') ||
-         launchError.message.includes('Could not find Chrome') ||
-         launchError.message.includes('Could not find'))
-      ) {
-        // If executable path was specified but not found, try without it
-        // Let Puppeteer download Chromium automatically or use system Chrome
-        delete launchOptions.executablePath;
-        browser = await puppeteer.launch(launchOptions);
-      } else {
-        throw launchError;
-      }
-    }
-
-    try {
-      const page = await browser.newPage();
-      await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
-
-      const pdfBuffer = await page.pdf({
-        format: 'A4',
-        margin: {
-          top: '20px',
-          right: '20px',
-          bottom: '20px',
-          left: '20px',
-        },
-        printBackground: true,
+    return new Promise((resolve, reject) => {
+      const doc = new PDFDocument({
+        size: 'A4',
+        margins: { top: 20, bottom: 20, left: 20, right: 20 },
       });
 
-      return Buffer.from(pdfBuffer);
-    } finally {
-      await browser.close();
-    }
+      const buffers: Buffer[] = [];
+      doc.on('data', buffers.push.bind(buffers));
+      doc.on('end', () => {
+        const pdfBuffer = Buffer.concat(buffers);
+        resolve(pdfBuffer);
+      });
+      doc.on('error', reject);
+
+      const formatDate = (date: Date | null | undefined) => {
+        return date
+          ? new Date(date).toLocaleDateString('en-US', {
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric',
+            })
+          : 'N/A';
+      };
+
+      // Helper to ensure hex color format
+      const hexColor = (hex: string): string => {
+        return hex.startsWith('#') ? hex : `#${hex}`;
+      };
+
+      // Colors
+      const primaryColor = '#4A90E2';
+      const lightBlue = '#E3F2FD';
+      const lightGray = '#F8F9FA';
+      const borderGray = '#E0E0E0';
+      const textGray = '#666666';
+      const successGreen = '#4CAF50';
+      const warningOrange = '#FF9800';
+      const errorRed = '#F44336';
+      const gradientStart = '#667eea';
+
+      let yPosition = 20;
+
+      // Helper to add new page if needed
+      const checkPageBreak = (requiredHeight: number) => {
+        if (yPosition + requiredHeight > doc.page.height - 40) {
+          doc.addPage();
+          yPosition = 20;
+        }
+      };
+
+      // Header
+      doc.fontSize(32)
+         .fillColor(hexColor(primaryColor))
+         .text('Learning Portfolio', 20, yPosition, { align: 'center', width: doc.page.width - 40 });
+      yPosition += 40;
+
+      doc.fontSize(14)
+         .fillColor('#333333')
+         .text(
+           `${accountData.userInfo.firstName} ${accountData.userInfo.lastName}`,
+           20,
+           yPosition,
+           { align: 'center', width: doc.page.width - 40 },
+         );
+      yPosition += 20;
+
+      doc.fontSize(12)
+         .fillColor(hexColor(textGray))
+         .text(`Generated on ${formatDate(accountData.exportedAt)}`, 20, yPosition, {
+           align: 'center',
+           width: doc.page.width - 40,
+         });
+      yPosition += 30;
+
+      // Header border
+      doc.moveTo(20, yPosition)
+         .lineTo(doc.page.width - 20, yPosition)
+         .lineWidth(3)
+         .strokeColor(hexColor(primaryColor))
+         .stroke();
+      yPosition += 30;
+
+      // Summary Statistics Section
+      checkPageBreak(120);
+      doc.fontSize(20)
+         .fillColor(hexColor(primaryColor))
+         .text('Learning Summary', 20, yPosition);
+      yPosition += 30;
+
+      // Summary cards (2x2 grid)
+      const cardWidth = (doc.page.width - 60) / 2;
+      const cardHeight = 80;
+      const cardSpacing = 20;
+
+      // Card 1: Courses Completed
+      const cardColor = hexColor(gradientStart);
+      doc.rect(20, yPosition, cardWidth, cardHeight)
+         .fillColor(cardColor)
+         .fill();
+      doc.fontSize(32)
+         .fillColor('white')
+         .text(accountData.totalCoursesCompleted.toString(), 30, yPosition + 20);
+      doc.fontSize(12)
+         .fillColor('white')
+         .text('Courses Completed', 30, yPosition + 55);
+
+      // Card 2: Learning Hours
+      doc.rect(20 + cardWidth + cardSpacing, yPosition, cardWidth, cardHeight)
+         .fillColor(cardColor)
+         .fill();
+      doc.fontSize(32)
+         .fillColor('white')
+         .text((accountData.totalLearningHours || 0).toString(), 30 + cardWidth + cardSpacing, yPosition + 20);
+      doc.fontSize(12)
+         .fillColor('white')
+         .text('Learning Hours', 30 + cardWidth + cardSpacing, yPosition + 55);
+
+      yPosition += cardHeight + 20;
+
+      // Card 3: Profile Complete
+      doc.rect(20, yPosition, cardWidth, cardHeight)
+         .fillColor(cardColor)
+         .fill();
+      doc.fontSize(32)
+         .fillColor('white')
+         .text(`${accountData.profile.completionPercentage}%`, 30, yPosition + 20);
+      doc.fontSize(12)
+         .fillColor('white')
+         .text('Profile Complete', 30, yPosition + 55);
+
+      // Card 4: Exams Passed
+      const examsPassed = accountData.examResults.filter((exam) => exam.passed).length;
+      doc.rect(20 + cardWidth + cardSpacing, yPosition, cardWidth, cardHeight)
+         .fillColor(cardColor)
+         .fill();
+      doc.fontSize(32)
+         .fillColor('white')
+         .text(examsPassed.toString(), 30 + cardWidth + cardSpacing, yPosition + 20);
+      doc.fontSize(12)
+         .fillColor('white')
+         .text('Exams Passed', 30 + cardWidth + cardSpacing, yPosition + 55);
+
+      yPosition += cardHeight + 40;
+
+      // Profile Information Section
+      checkPageBreak(150);
+      doc.fontSize(20)
+         .fillColor(hexColor(primaryColor))
+         .text('Profile Information', 20, yPosition);
+      yPosition += 25;
+      doc.moveTo(20, yPosition)
+         .lineTo(doc.page.width - 20, yPosition)
+         .lineWidth(2)
+         .strokeColor(hexColor(lightBlue))
+         .stroke();
+      yPosition += 20;
+
+      // Info grid (2 columns)
+      const infoItems = [
+        { label: 'Username', value: accountData.userInfo.username },
+        { label: 'Email', value: accountData.userInfo.email },
+        {
+          label: 'Career Stage',
+          value: accountData.profile.careerStage || 'Not specified',
+        },
+        {
+          label: 'Member Since',
+          value: formatDate(accountData.userInfo.dateCreated),
+        },
+      ];
+
+      let infoY = yPosition;
+      infoItems.forEach((item, index) => {
+        const col = index % 2;
+        const row = Math.floor(index / 2);
+        const x = 20 + col * (cardWidth + cardSpacing);
+        const y = infoY + row * 60;
+
+        // Info item box
+        doc.rect(x, y, cardWidth, 50)
+           .fillColor(hexColor(lightGray))
+           .fill()
+           .rect(x, y, 4, 50)
+           .fillColor(hexColor(primaryColor))
+           .fill();
+
+        doc.fontSize(10)
+           .fillColor(hexColor(primaryColor))
+           .text(item.label + ':', x + 10, y + 10);
+        doc.fontSize(11)
+           .fillColor('#333333')
+           .text(item.value, x + 10, y + 25, {
+             width: cardWidth - 20,
+             ellipsis: true,
+           });
+      });
+
+      yPosition = infoY + 120;
+
+      // Bio
+      if (accountData.profile.bio) {
+        checkPageBreak(50);
+        doc.rect(20, yPosition, doc.page.width - 40, 50)
+           .fillColor(hexColor(lightGray))
+           .fill()
+           .rect(20, yPosition, 4, 50)
+           .fillColor(hexColor(primaryColor))
+           .fill();
+        doc.fontSize(10)
+           .fillColor(hexColor(primaryColor))
+           .text('Bio:', 30, yPosition + 10);
+        doc.fontSize(11)
+           .fillColor('#333333')
+           .text(accountData.profile.bio, 30, yPosition + 25, {
+             width: doc.page.width - 60,
+             ellipsis: true,
+           });
+        yPosition += 70;
+      }
+
+      // Skills & Interests
+      if (
+        accountData.profile.skillsAndInterests &&
+        accountData.profile.skillsAndInterests.length > 0
+      ) {
+        checkPageBreak(50);
+        doc.rect(20, yPosition, doc.page.width - 40, 50)
+           .fillColor(hexColor(lightGray))
+           .fill()
+           .rect(20, yPosition, 4, 50)
+           .fillColor(hexColor(primaryColor))
+           .fill();
+        doc.fontSize(10)
+           .fillColor(hexColor(primaryColor))
+           .text('Skills & Interests:', 30, yPosition + 10);
+        doc.fontSize(11)
+           .fillColor('#333333')
+           .text(accountData.profile.skillsAndInterests.join(', '), 30, yPosition + 25, {
+             width: doc.page.width - 60,
+             ellipsis: true,
+           });
+        yPosition += 70;
+      }
+
+      yPosition += 20;
+
+      // Courses Section
+      if (accountData.courses && accountData.courses.length > 0) {
+        checkPageBreak(100);
+        doc.fontSize(20)
+           .fillColor(hexColor(primaryColor))
+           .text('Course Progress', 20, yPosition);
+        yPosition += 30;
+
+        accountData.courses.forEach((course) => {
+          checkPageBreak(100);
+          // Course item box
+          doc.rect(20, yPosition, doc.page.width - 40, 90)
+             .fillColor(hexColor(lightGray))
+             .fill()
+             .rect(20, yPosition, doc.page.width - 40, 90)
+             .strokeColor(hexColor(borderGray))
+             .stroke();
+
+          // Course title
+          doc.fontSize(14)
+             .fillColor(hexColor(primaryColor))
+             .text(course.title, 30, yPosition + 10, {
+               width: doc.page.width - 60,
+               ellipsis: true,
+             });
+
+          // Status badge
+          const statusColor = course.isCompleted ? successGreen : warningOrange;
+          const statusText = course.isCompleted ? 'Completed' : 'In Progress';
+          doc.rect(30, yPosition + 30, 80, 20)
+             .fillColor(hexColor(statusColor))
+             .fill();
+          doc.fontSize(10)
+             .fillColor('white')
+             .text(statusText, 35, yPosition + 35);
+
+          if (course.level) {
+            doc.fontSize(10)
+               .fillColor(hexColor(textGray))
+               .text(`Level: ${course.level}`, 120, yPosition + 35);
+          }
+
+          // Progress bar background
+          doc.rect(30, yPosition + 55, doc.page.width - 80, 15)
+             .fillColor(hexColor(borderGray))
+             .fill();
+
+          // Progress bar fill
+          const progressWidth = ((doc.page.width - 80) * course.progressPercentage) / 100;
+          doc.rect(30, yPosition + 55, progressWidth, 15)
+             .fillColor(hexColor(successGreen))
+             .fill();
+
+          // Progress percentage text
+          doc.fontSize(10)
+             .fillColor('white')
+             .text(
+               `${course.progressPercentage}%`,
+               30 + progressWidth / 2 - 15,
+               yPosition + 57,
+               { width: 30, align: 'center' },
+             );
+
+          // Dates
+          doc.fontSize(9)
+             .fillColor(hexColor(textGray))
+             .text(
+               `Enrolled: ${formatDate(course.enrolledAt)}${course.completedAt ? ` | Completed: ${formatDate(course.completedAt)}` : ''}`,
+               30,
+               yPosition + 75,
+               { width: doc.page.width - 60 },
+             );
+
+          yPosition += 110;
+        });
+        yPosition += 20;
+      }
+
+      // Career Objectives Section
+      if (
+        accountData.careerObjectives &&
+        accountData.careerObjectives.length > 0
+      ) {
+        checkPageBreak(100);
+        doc.fontSize(20)
+           .fillColor(hexColor(primaryColor))
+           .text('Career Objectives', 20, yPosition);
+        yPosition += 30;
+
+        accountData.careerObjectives.forEach((objective) => {
+          checkPageBreak(100);
+          doc.rect(20, yPosition, doc.page.width - 40, 90)
+             .fillColor(hexColor(lightGray))
+             .fill()
+             .rect(20, yPosition, doc.page.width - 40, 90)
+             .strokeColor(hexColor(borderGray))
+             .stroke();
+
+          doc.fontSize(14)
+             .fillColor(hexColor(primaryColor))
+             .text(objective.title, 30, yPosition + 10, {
+               width: doc.page.width - 60,
+               ellipsis: true,
+             });
+
+          if (objective.description) {
+            doc.fontSize(10)
+               .fillColor(hexColor(textGray))
+               .text(objective.description, 30, yPosition + 30, {
+                 width: doc.page.width - 60,
+                 ellipsis: true,
+               });
+          }
+
+          // Progress bar
+          const progressWidth = ((doc.page.width - 80) * objective.progressPercentage) / 100;
+          doc.rect(30, yPosition + 55, doc.page.width - 80, 15)
+             .fillColor(hexColor(borderGray))
+             .fill();
+          doc.rect(30, yPosition + 55, progressWidth, 15)
+             .fillColor(hexColor(successGreen))
+             .fill();
+          doc.fontSize(10)
+             .fillColor('white')
+             .text(
+               `${objective.progressPercentage}%`,
+               30 + progressWidth / 2 - 15,
+               yPosition + 57,
+               { width: 30, align: 'center' },
+             );
+
+          const statusColor = objective.isCompleted ? successGreen : warningOrange;
+          doc.rect(30, yPosition + 75, 80, 15)
+             .fillColor(hexColor(statusColor))
+             .fill();
+          doc.fontSize(9)
+             .fillColor('white')
+             .text(
+               objective.isCompleted ? 'Completed' : 'In Progress',
+               35,
+               yPosition + 78,
+             );
+          doc.fontSize(9)
+             .fillColor(hexColor(textGray))
+             .text(`Created: ${formatDate(objective.createdAt)}`, 120, yPosition + 78);
+
+          yPosition += 110;
+        });
+        yPosition += 20;
+      }
+
+      // Learning Goals Section
+      if (accountData.learningGoals && accountData.learningGoals.length > 0) {
+        checkPageBreak(100);
+        doc.fontSize(20)
+           .fillColor(hexColor(primaryColor))
+           .text('Learning Goals', 20, yPosition);
+        yPosition += 30;
+
+        accountData.learningGoals.forEach((goal) => {
+          checkPageBreak(80);
+          doc.rect(20, yPosition, doc.page.width - 40, 70)
+             .fillColor(hexColor(lightGray))
+             .fill()
+             .rect(20, yPosition, doc.page.width - 40, 70)
+             .strokeColor(hexColor(borderGray))
+             .stroke();
+
+          doc.fontSize(14)
+             .fillColor(hexColor(primaryColor))
+             .text(goal.title, 30, yPosition + 10, {
+               width: doc.page.width - 60,
+               ellipsis: true,
+             });
+
+          if (goal.description) {
+            doc.fontSize(10)
+               .fillColor(hexColor(textGray))
+               .text(goal.description, 30, yPosition + 30, {
+                 width: doc.page.width - 60,
+                 ellipsis: true,
+               });
+          }
+
+          const statusColor = goal.isCompleted ? successGreen : warningOrange;
+          doc.rect(30, yPosition + 50, 80, 15)
+             .fillColor(hexColor(statusColor))
+             .fill();
+          doc.fontSize(9)
+             .fillColor('white')
+             .text(goal.isCompleted ? 'Completed' : 'In Progress', 35, yPosition + 53);
+          doc.fontSize(9)
+             .fillColor(hexColor(textGray))
+             .text(
+               `Created: ${formatDate(goal.createdAt)}${goal.targetDate ? ` | Target: ${formatDate(goal.targetDate)}` : ''}`,
+               120,
+               yPosition + 53,
+               { width: doc.page.width - 140 },
+             );
+
+          yPosition += 90;
+        });
+        yPosition += 20;
+      }
+
+      // Employment History Section
+      if (
+        accountData.employmentHistory &&
+        accountData.employmentHistory.length > 0
+      ) {
+        checkPageBreak(100);
+        doc.fontSize(20)
+           .fillColor(hexColor(primaryColor))
+           .text('Employment History', 20, yPosition);
+        yPosition += 30;
+
+        accountData.employmentHistory.forEach((job) => {
+          checkPageBreak(80);
+          doc.rect(20, yPosition, doc.page.width - 40, 70)
+             .fillColor(hexColor(lightGray))
+             .fill()
+             .rect(20, yPosition, doc.page.width - 40, 70)
+             .strokeColor(hexColor(borderGray))
+             .stroke();
+
+          doc.fontSize(14)
+             .fillColor(hexColor(primaryColor))
+             .text(`${job.jobTitle} at ${job.companyName}`, 30, yPosition + 10, {
+               width: doc.page.width - 60,
+               ellipsis: true,
+             });
+
+          doc.fontSize(10)
+             .fillColor(hexColor(textGray))
+             .text(
+               `${formatDate(job.startDate)} - ${job.isCurrent ? 'Present' : formatDate(job.endDate)}`,
+               30,
+               yPosition + 30,
+             );
+
+          if (job.isCurrent) {
+            doc.rect(200, yPosition + 28, 60, 15)
+               .fillColor(hexColor(warningOrange))
+               .fill();
+            doc.fontSize(9)
+               .fillColor('white')
+               .text('Current', 205, yPosition + 31);
+          }
+
+          if (job.description) {
+            doc.fontSize(10)
+               .fillColor(hexColor(textGray))
+               .text(job.description, 30, yPosition + 50, {
+                 width: doc.page.width - 60,
+                 ellipsis: true,
+               });
+          }
+
+          yPosition += 90;
+        });
+        yPosition += 20;
+      }
+
+      // Exam Results Section
+      if (accountData.examResults && accountData.examResults.length > 0) {
+        checkPageBreak(100);
+        doc.fontSize(20)
+           .fillColor(hexColor(primaryColor))
+           .text('Exam Results', 20, yPosition);
+        yPosition += 30;
+
+        accountData.examResults.forEach((exam) => {
+          checkPageBreak(80);
+          doc.rect(20, yPosition, doc.page.width - 40, 70)
+             .fillColor(hexColor(lightGray))
+             .fill()
+             .rect(20, yPosition, doc.page.width - 40, 70)
+             .strokeColor(hexColor(borderGray))
+             .stroke();
+
+          doc.fontSize(14)
+             .fillColor(hexColor(primaryColor))
+             .text(exam.examTitle, 30, yPosition + 10, {
+               width: doc.page.width - 60,
+               ellipsis: true,
+             });
+
+          doc.fontSize(10)
+             .fillColor(hexColor(textGray))
+             .text(`Course: ${exam.courseTitle}`, 30, yPosition + 30, {
+               width: doc.page.width - 60,
+               ellipsis: true,
+             });
+
+          doc.fontSize(11)
+             .fillColor('#333333')
+             .text(`Score: ${exam.score} (${exam.percentage}%)`, 30, yPosition + 45);
+
+          const statusColor = exam.passed ? successGreen : errorRed;
+          doc.rect(200, yPosition + 43, 60, 15)
+             .fillColor(hexColor(statusColor))
+             .fill();
+          doc.fontSize(9)
+             .fillColor('white')
+             .text(exam.passed ? 'Passed' : 'Failed', 205, yPosition + 46);
+
+          doc.fontSize(9)
+             .fillColor(hexColor(textGray))
+             .text(`Date Taken: ${formatDate(exam.dateTaken)}`, 30, yPosition + 60);
+
+          yPosition += 90;
+        });
+        yPosition += 20;
+      }
+
+      // Footer
+      checkPageBreak(40);
+      doc.moveTo(20, yPosition)
+         .lineTo(doc.page.width - 20, yPosition)
+         .lineWidth(1)
+         .strokeColor(hexColor(borderGray))
+         .stroke();
+      yPosition += 20;
+
+      doc.fontSize(10)
+         .fillColor(hexColor(textGray))
+         .text(
+           `This document was generated on ${formatDate(accountData.exportedAt)} from your Stellar LMS account.`,
+           20,
+           yPosition,
+           { align: 'center', width: doc.page.width - 40 },
+         );
+
+      doc.end();
+    });
   }
 
   /**
