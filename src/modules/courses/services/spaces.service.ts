@@ -58,6 +58,82 @@ export class SpacesService {
   }
 
   /**
+   * Get the course images container name (for course cover/thumbnail images)
+   */
+  getCourseImagesContainerName(): string {
+    return (
+      this.configService.get<string>('AZURE_STORAGE_COURSE_IMAGES_CONTAINER') ||
+      'course-images'
+    );
+  }
+
+  /**
+   * Ensure the course images container exists
+   */
+  async ensureCourseImagesContainerExists(): Promise<void> {
+    const containerName = this.getCourseImagesContainerName();
+    await this.ensureContainerExists(containerName, false);
+  }
+
+  /**
+   * Upload a course cover image to the course images container.
+   * Blob path is {courseId}/course-cover.{ext}. Returns the blob path for storing in DB.
+   */
+  async uploadCourseImage(
+    courseId: string,
+    buffer: Buffer,
+    contentType: string,
+    originalFilename?: string,
+  ): Promise<string> {
+    const containerName = this.getCourseImagesContainerName();
+    await this.ensureCourseImagesContainerExists();
+
+    const ext = this.getImageExtensionFromFilenameOrContentType(
+      originalFilename,
+      contentType,
+    );
+    const blobPath = `${courseId}/course-cover.${ext}`;
+
+    const { url } = await this.uploadFileFromBuffer(
+      containerName,
+      blobPath,
+      buffer,
+      contentType,
+      false,
+    );
+    this.logger.log(
+      `Uploaded course image for ${courseId} to ${containerName}/${blobPath}`,
+    );
+    // Return blob path (not URL) so we can generate SAS when returning API response
+    return blobPath;
+  }
+
+  /**
+   * Get image file extension from filename or content type
+   */
+  private getImageExtensionFromFilenameOrContentType(
+    originalFilename?: string,
+    contentType?: string,
+  ): string {
+    if (originalFilename) {
+      const ext = originalFilename
+        .toLowerCase()
+        .substring(originalFilename.lastIndexOf('.') + 1);
+      if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
+        return ext === 'jpeg' ? 'jpg' : ext;
+      }
+    }
+    const mimeToExt: Record<string, string> = {
+      'image/jpeg': 'jpg',
+      'image/jpg': 'jpg',
+      'image/png': 'png',
+      'image/gif': 'gif',
+      'image/webp': 'webp',
+    };
+    return mimeToExt[contentType?.toLowerCase() || ''] || 'jpg';
+  }
+
+  /**
    * Get container client for a given container name
    */
   private getContainerClient(containerName: string): ContainerClient {

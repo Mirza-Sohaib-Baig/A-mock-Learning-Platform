@@ -8,7 +8,31 @@ import {
   IsBoolean,
   IsArray,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
+
+/** Parse multipart form string values (multipart sends all fields as strings) */
+function parseJsonOrReturn(value: unknown): unknown {
+  if (value === undefined || value === null) return value;
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  if (trimmed === '') return value;
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return value;
+  }
+}
+
+function parseNumber(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value === 'number' && !Number.isNaN(value)) return value;
+  if (typeof value === 'string') {
+    const n = Number(value);
+    return Number.isNaN(n) ? undefined : n;
+  }
+  return undefined;
+}
 
 export class CreateCourseDto {
   @ApiProperty({
@@ -34,6 +58,7 @@ export class CreateCourseDto {
     required: false,
   })
   @IsOptional()
+  @Transform(({ value }) => parseNumber(value))
   @IsNumber()
   duration?: number;
 
@@ -99,6 +124,7 @@ export class CreateCourseDto {
     type: [String],
   })
   @IsOptional()
+  @Transform(({ value }) => parseJsonOrReturn(value))
   @IsArray()
   @IsUUID('4', { each: true })
   coachIds?: string[];
@@ -111,6 +137,7 @@ export class CreateCourseDto {
     type: [String],
   })
   @IsOptional()
+  @Transform(({ value }) => parseJsonOrReturn(value))
   @IsArray()
   @IsUUID('4', { each: true })
   coaches?: string[];
@@ -121,6 +148,12 @@ export class CreateCourseDto {
     required: false,
   })
   @IsOptional()
+  @Transform(({ value }) => {
+    if (value === undefined || value === null || value === '') return undefined;
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'string') return value === 'true';
+    return value;
+  })
   @IsBoolean()
   isInstructorLed?: boolean;
 
@@ -208,6 +241,7 @@ export class CreateCourseDto {
     required: false,
   })
   @IsOptional()
+  @Transform(({ value }) => parseJsonOrReturn(value))
   @IsObject()
   manifest?: any;
 }

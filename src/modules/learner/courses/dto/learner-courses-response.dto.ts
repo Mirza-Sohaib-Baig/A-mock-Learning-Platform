@@ -11,8 +11,8 @@ export class LearnerCourseResponseDto {
   @ApiProperty({ description: 'Course description' })
   description: string;
 
-  @ApiProperty({ description: 'Course image URL' })
-  imageUrl: string;
+  @ApiProperty({ description: 'Course image URL (full SAS or blob URL when set)' })
+  imageUrl: string | null;
 
   @ApiProperty({ description: 'Course duration in minutes' })
   duration: number;
