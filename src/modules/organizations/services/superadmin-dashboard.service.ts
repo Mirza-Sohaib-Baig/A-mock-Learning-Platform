@@ -1,0 +1,401 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Organization } from '../entities/organization.entity';
+import { User } from '../../users/entities/user.entity';
+import { Course } from '../../courses/entities/course.entity';
+import { CourseEnrollment } from '../../courses/entities/course-enrollment.entity';
+import { UserOrganization } from '../entities/user-organization.entity';
+import { Role } from '../../roles/entities/role.entity';
+import {
+  SuperadminDashboardResponseDto,
+  TotalCustomersDto,
+  TotalUsersDto,
+  TotalEnrolledCoursesDto,
+  EnrolledCourseDto,
+  CoursePopularityVisualizationDto,
+  CoursePopularityDataDto,
+  SuperadminDashboardQueryDto,
+  OrganizationListItemDto,
+} from '../dto/superadmin-dashboard.dto';
+
+@Injectable()
+export class SuperadminDashboardService {
+  private readonly logger = new Logger(SuperadminDashboardService.name);
+
+  constructor(
+    @InjectRepository(Organization)
+    private organizationRepository: Repository<Organization>,
+    @InjectRepository(User)
+    private userRepository: Repository<User>,
+    @InjectRepository(Course)
+    private courseRepository: Repository<Course>,
+    @InjectRepository(CourseEnrollment)
+    private enrollmentRepository: Repository<CourseEnrollment>,
+    @InjectRepository(UserOrganization)
+    private userOrganizationRepository: Repository<UserOrganization>,
+    @InjectRepository(Role)
+    private roleRepository: Repository<Role>,
+  ) {}
+
+  /**
+   * Get superadmin dashboard data
+   * @param query - Query parameters including optional organizationId filter
+   * @returns Dashboard data with all statistics
+   */
+  async getDashboardData(
+    query?: SuperadminDashboardQueryDto,
+  ): Promise<SuperadminDashboardResponseDto> {
+    try {
+      const organizationId = query?.organizationId;
+
+      // Get all statistics in parallel
+      const [totalCustomers, totalUsers, totalEnrolledCourses, coursePopularity] =
+        await Promise.all([
+          this.getTotalCustomers(organizationId),
+          this.getTotalUsers(organizationId),
+          this.getTotalEnrolledCourses(organizationId),
+          query?.includeVisualization
+            ? this.getCoursePopularityVisualization(query)
+            : Promise.resolve({
+                courses: [],
+                filterPeriod: undefined,
+              }),
+        ]);
+
+      return {
+        totalCustomers,
+        totalUsers,
+        totalEnrolledCourses,
+        coursePopularityVisualization: coursePopularity,
+      };
+    } catch (error) {
+      this.logger.error('Error in getDashboardData:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get total customers (organizations) statistics
+   */
+  private async getTotalCustomers(
+    organizationId?: string,
+  ): Promise<TotalCustomersDto> {
+    try {
+      let query = this.organizationRepository.createQueryBuilder('organization');
+
+      if (organizationId) {
+        query = query.where('organization.organizationId = :organizationId', {
+          organizationId,
+        });
+      }
+
+      const total = await query.getCount();
+
+      // Count active organizations
+      let activeQuery = this.organizationRepository
+        .createQueryBuilder('organization')
+        .where("organization.status = 'active'");
+
+      if (organizationId) {
+        activeQuery = activeQuery.andWhere(
+          'organization.organizationId = :organizationId',
+          { organizationId },
+        );
+      }
+
+      const active = await activeQuery.getCount();
+
+      // Count inactive organizations
+      let inactiveQuery = this.organizationRepository
+        .createQueryBuilder('organization')
+        .where("organization.status != 'active' OR organization.status IS NULL");
+
+      if (organizationId) {
+        inactiveQuery = inactiveQuery.andWhere(
+          'organization.organizationId = :organizationId',
+          { organizationId },
+        );
+      }
+
+      const inactive = await inactiveQuery.getCount();
+
+      return {
+        total,
+        active,
+        inactive,
+      };
+    } catch (error) {
+      this.logger.error('Error in getTotalCustomers:', error);
+      return {
+        total: 0,
+        active: 0,
+        inactive: 0,
+      };
+    }
+  }
+
+  /**
+   * Get total users statistics
+   */
+  private async getTotalUsers(organizationId?: string): Promise<TotalUsersDto> {
+    try {
+      let query = this.userRepository.createQueryBuilder('user');
+
+      if (organizationId) {
+        query = query
+          .innerJoin('user.userOrganizations', 'userOrg')
+          .where('userOrg.organizationId = :organizationId', { organizationId });
+      }
+
+      const total = await query.getCount();
+
+      // Count active users (status = 1)
+      let activeQuery = this.userRepository
+        .createQueryBuilder('user')
+        .where('user.status = :status', { status: 1 });
+
+      if (organizationId) {
+        activeQuery = activeQuery
+          .innerJoin('user.userOrganizations', 'userOrg')
+          .andWhere('userOrg.organizationId = :organizationId', {
+            organizationId,
+          });
+      }
+
+      const active = await activeQuery.getCount();
+
+      // Count inactive users (status != 1)
+      let inactiveQuery = this.userRepository
+        .createQueryBuilder('user')
+        .where('user.status != :status OR user.status IS NULL', { status: 1 });
+
+      if (organizationId) {
+        inactiveQuery = inactiveQuery
+          .innerJoin('user.userOrganizations', 'userOrg')
+          .andWhere('userOrg.organizationId = :organizationId', {
+            organizationId,
+          });
+      }
+
+      const inactive = await inactiveQuery.getCount();
+
+      return {
+        total,
+        active,
+        inactive,
+      };
+    } catch (error) {
+      this.logger.error('Error in getTotalUsers:', error);
+      return {
+        total: 0,
+        active: 0,
+        inactive: 0,
+      };
+    }
+  }
+
+  /**
+   * Get total enrolled courses statistics
+   * Returns top 5 courses with most learners enrolled (includes courses with 0 enrollments)
+   */
+  private async getTotalEnrolledCourses(
+    organizationId?: string,
+  ): Promise<TotalEnrolledCoursesDto> {
+    try {
+      // Get total enrollments count
+      let totalQuery = this.enrollmentRepository
+        .createQueryBuilder('enrollment')
+        .leftJoin('enrollment.course', 'course');
+
+      if (organizationId) {
+        totalQuery = totalQuery.where('course.organizationId = :organizationId', {
+          organizationId,
+        });
+      }
+
+      const totalEnrollments = await totalQuery.getCount();
+
+      // Get all courses first, then count learners (users with learner role) for each
+      // This ensures courses with 0 enrollments are also included
+      const learnersCountExpression =
+        'COUNT(DISTINCT CASE WHEN (role.name = :learnerRoleName OR role.persona = :learnerPersona) AND enrollment.enrollmentStatus != :suspendedStatus THEN user.userId END)';
+
+      let coursesQuery = this.courseRepository
+        .createQueryBuilder('course')
+        .leftJoin('course.organization', 'organization')
+        .leftJoin('course.enrollments', 'enrollment')
+        .leftJoin('enrollment.user', 'user')
+        .leftJoin('user.roles', 'role')
+        .select('course.courseId', 'courseId')
+        .addSelect('course.title', 'title')
+        .addSelect('course.organizationId', 'organizationId')
+        .addSelect('organization.name', 'organizationName')
+        .addSelect(learnersCountExpression, 'learnersCount')
+        .groupBy('course.courseId')
+        .addGroupBy('course.title')
+        .addGroupBy('course.organizationId')
+        .addGroupBy('organization.name')
+        .addOrderBy('5', 'DESC') // Order by 5th column (learnersCount)
+        .limit(5)
+        .setParameter('learnerRoleName', 'learner')
+        .setParameter('learnerPersona', 'learner')
+        .setParameter('suspendedStatus', 'suspended');
+
+      if (organizationId) {
+        coursesQuery = coursesQuery.where(
+          'course.organizationId = :organizationId',
+          { organizationId },
+        );
+      }
+
+      const topCoursesRaw = await coursesQuery.getRawMany();
+
+      const topCourses: EnrolledCourseDto[] = topCoursesRaw.map((course) => ({
+        courseId: course.courseId,
+        title: course.title || 'Untitled Course',
+        learnersCount: parseInt(course.learnersCount) || 0,
+        organizationId: course.organizationId || null,
+        organizationName: course.organizationName || null,
+      }));
+
+      return {
+        totalEnrollments,
+        topCourses,
+      };
+    } catch (error) {
+      this.logger.error('Error in getTotalEnrolledCourses:', error);
+      return {
+        totalEnrollments: 0,
+        topCourses: [],
+      };
+    }
+  }
+
+  /**
+   * Get course popularity visualization data
+   * Returns top 5 courses with most learners enrolled (includes courses with 0 enrollments)
+   */
+  private async getCoursePopularityVisualization(
+    query?: SuperadminDashboardQueryDto,
+  ): Promise<CoursePopularityVisualizationDto> {
+    try {
+      // Start from courses table to include all courses, even with 0 enrollments
+      // Build date filter condition for the CASE statement
+      let dateFilterCondition = '1=1'; // Default: no date filter
+      let filterPeriod: string | undefined = 'All time';
+      let hasDateFilter = false;
+
+      if (query?.month) {
+        const [year, month] = query.month.split('-');
+        dateFilterCondition = `(enrollment.enrollmentDate >= :startDate AND enrollment.enrollmentDate <= :endDate)`;
+        filterPeriod = `Month: ${query.month}`;
+        hasDateFilter = true;
+      } else if (query?.year) {
+        dateFilterCondition = `(enrollment.enrollmentDate >= :startDate AND enrollment.enrollmentDate <= :endDate)`;
+        filterPeriod = `Year: ${query.year}`;
+        hasDateFilter = true;
+      } else if (query?.startDate && query?.endDate) {
+        dateFilterCondition = `(enrollment.enrollmentDate >= :startDate AND enrollment.enrollmentDate <= :endDate)`;
+        filterPeriod = `${query.startDate} to ${query.endDate}`;
+        hasDateFilter = true;
+      }
+
+      const learnersEnrolledExpression = `COUNT(DISTINCT CASE WHEN (role.name = :learnerRoleName OR role.persona = :learnerPersona) AND enrollment.enrollmentStatus != :suspendedStatus AND ${dateFilterCondition} THEN user.userId END)`;
+
+      let coursesQuery = this.courseRepository
+        .createQueryBuilder('course')
+        .leftJoin('course.organization', 'organization')
+        .leftJoin('course.enrollments', 'enrollment')
+        .leftJoin('enrollment.user', 'user')
+        .leftJoin('user.roles', 'role')
+        .select('course.courseId', 'courseId')
+        .addSelect('course.title', 'courseName')
+        .addSelect('course.organizationId', 'organizationId')
+        .addSelect('organization.name', 'organizationName')
+        .addSelect(learnersEnrolledExpression, 'learnersEnrolled')
+        .groupBy('course.courseId')
+        .addGroupBy('course.title')
+        .addGroupBy('course.organizationId')
+        .addGroupBy('organization.name')
+        .addOrderBy('5', 'DESC') // Order by 5th column (learnersEnrolled)
+        .limit(5)
+        .setParameter('learnerRoleName', 'learner')
+        .setParameter('learnerPersona', 'learner')
+        .setParameter('suspendedStatus', 'suspended');
+
+      // Apply organization filter
+      if (query?.organizationId) {
+        coursesQuery = coursesQuery.where(
+          'course.organizationId = :organizationId',
+          { organizationId: query.organizationId },
+        );
+      }
+
+      // Set date parameters if date filter is applied
+      if (hasDateFilter) {
+        if (query?.month) {
+          const [year, month] = query.month.split('-');
+          const startDate = new Date(parseInt(year), parseInt(month) - 1, 1);
+          const endDate = new Date(parseInt(year), parseInt(month), 0);
+          coursesQuery = coursesQuery
+            .setParameter('startDate', startDate)
+            .setParameter('endDate', endDate);
+        } else if (query?.year) {
+          const startDate = new Date(parseInt(query.year), 0, 1);
+          const endDate = new Date(parseInt(query.year), 11, 31);
+          coursesQuery = coursesQuery
+            .setParameter('startDate', startDate)
+            .setParameter('endDate', endDate);
+        } else if (query?.startDate && query?.endDate) {
+          coursesQuery = coursesQuery
+            .setParameter('startDate', new Date(query.startDate))
+            .setParameter('endDate', new Date(query.endDate));
+        }
+      }
+
+      const results = await coursesQuery.getRawMany();
+
+      const courses: CoursePopularityDataDto[] = results.map((result) => ({
+        courseId: result.courseId,
+        courseName: result.courseName || 'Unknown Course',
+        learnersEnrolled: parseInt(result.learnersEnrolled) || 0,
+        organizationId: result.organizationId || null,
+        organizationName: result.organizationName || null,
+      }));
+
+      return {
+        courses,
+        filterPeriod,
+      };
+    } catch (error) {
+      this.logger.error('Error in getCoursePopularityVisualization:', error);
+      return {
+        courses: [],
+        filterPeriod: 'Error retrieving data',
+      };
+    }
+  }
+
+  /**
+   * Get all organizations list for dropdown
+   */
+  async getOrganizationsList(): Promise<OrganizationListItemDto[]> {
+    try {
+      const organizations = await this.organizationRepository.find({
+        select: ['organizationId', 'name', 'status'],
+        order: { name: 'ASC' },
+      });
+
+      return organizations.map((org) => ({
+        organizationId: org.organizationId,
+        name: org.name,
+        status: org.status || 'unknown',
+      }));
+    } catch (error) {
+      this.logger.error('Error in getOrganizationsList:', error);
+      return [];
+    }
+  }
+}
+

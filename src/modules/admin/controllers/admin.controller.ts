@@ -30,6 +30,11 @@ import {
   AdminDashboardV2ResponseDto,
   CoursePopularityFilterDto,
 } from '../dto/admin-dashboard.dto';
+import {
+  AdminDashboardV3ResponseDto,
+  AdminDashboardV3QueryDto,
+  OrganizationListItemDto,
+} from '../dto/admin-dashboard-v3.dto';
 
 @ApiTags('Admin')
 @Controller('admin')
@@ -326,5 +331,68 @@ export class AdminController {
   ) {
     const user = req.user;
     return this.adminService.getCoursePopularity(filter, user);
+  }
+
+  @Get('dashboard/v3')
+  @RequirePermissions(DASHBOARD_PERMISSIONS.DASHBOARD_ADMIN_VIEW)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get admin dashboard V3 data',
+    description:
+      'Retrieve comprehensive dashboard statistics for admin including total learners, courses, enrolled courses, instructors, coaches, and case management. By default returns data for admin user organization. Can be filtered by organizationId.',
+  })
+  @ApiQuery({
+    name: 'organizationId',
+    required: false,
+    description: 'Filter by organization ID (optional). If not provided, uses admin user organization.',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Dashboard data retrieved successfully',
+    type: AdminDashboardV3ResponseDto,
+  })
+  @ApiResponse({
+    status: HttpStatus.FORBIDDEN,
+    description:
+      'Insufficient permissions - dashboard.admin.view permission required',
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'Authentication required',
+  })
+  async getDashboardV3(
+    @Query() query: AdminDashboardV3QueryDto,
+    @Request() req,
+  ): Promise<AdminDashboardV3ResponseDto> {
+    const user = req.user;
+    return this.adminService.getDashboardDataV3(user, query);
+  }
+
+  @Get('organizations')
+  @RequirePermissions(DASHBOARD_PERMISSIONS.DASHBOARD_ADMIN_VIEW)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get organizations list for dropdown',
+    description:
+      'Retrieve a list of organizations that the admin user has access to, for use in dropdowns.',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Organizations list retrieved successfully',
+    type: [OrganizationListItemDto],
+  })
+  @ApiResponse({
+    status: HttpStatus.FORBIDDEN,
+    description:
+      'Insufficient permissions - dashboard.admin.view permission required',
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'Authentication required',
+  })
+  async getOrganizationsList(@Request() req): Promise<OrganizationListItemDto[]> {
+    const user = req.user;
+    return this.adminService.getOrganizationsListForAdmin(user);
   }
 }
