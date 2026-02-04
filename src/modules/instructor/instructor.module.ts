@@ -1,0 +1,28 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { InstructorDashboardController } from './controllers/instructor-dashboard.controller';
+import { InstructorDashboardService } from './services/instructor-dashboard.service';
+import { Course } from '../courses/entities/course.entity';
+import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
+import { UnifiedCourseProgress } from '../scorm-progress/entities/unified-course-progress.entity';
+import { Event } from '../events/entities/event.entity';
+import { User } from '../users/entities/user.entity';
+import { RbacModule } from '../rbac/rbac.module';
+
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([
+      Course,
+      CourseEnrollment,
+      UnifiedCourseProgress,
+      Event,
+      User,
+    ]),
+    RbacModule,
+  ],
+  controllers: [InstructorDashboardController],
+  providers: [InstructorDashboardService],
+  exports: [InstructorDashboardService],
+})
+export class InstructorModule {}
+

@@ -32,6 +32,7 @@ import { SupportModule } from './modules/support/support.module';
 import { MeetingsModule } from './modules/meetings/meetings.module';
 import { CaseManagementModule } from './modules/case-management/case-management.module';
 import { CommonModule } from './common/common.module';
+import { InstructorModule } from './modules/instructor/instructor.module';
 
 @Module({
   imports: [
@@ -76,6 +77,7 @@ import { CommonModule } from './common/common.module';
     SupportModule, // Added SupportModule
     MeetingsModule, // Added MeetingsModule
     CaseManagementModule, // Added CaseManagementModule
+    InstructorModule, // Added InstructorModule
   ],
   controllers: [AppController],
   providers: [AppService],

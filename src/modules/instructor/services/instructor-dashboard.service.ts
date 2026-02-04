@@ -1,0 +1,298 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Course } from '../../courses/entities/course.entity';
+import { CourseEnrollment, EnrollmentStatus } from '../../courses/entities/course-enrollment.entity';
+import { UnifiedCourseProgress, UnifiedCompletionStatus } from '../../scorm-progress/entities/unified-course-progress.entity';
+import { Event, HostRole } from '../../events/entities/event.entity';
+import {
+  InstructorDashboardResponseDto,
+  TotalStudentsTaughtDto,
+  TotalAssignedCoursesDto,
+  AssignedEventsDto,
+  AssignedEventDto,
+  ActiveLearnersDto,
+  AssignedCourseDto,
+} from '../dto/instructor-dashboard.dto';
+import { User } from '../../users/entities/user.entity';
+import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
+
+@Injectable()
+export class InstructorDashboardService {
+  private readonly logger = new Logger(InstructorDashboardService.name);
+
+  constructor(
+    @InjectRepository(Course)
+    private courseRepository: Repository<Course>,
+    @InjectRepository(CourseEnrollment)
+    private enrollmentRepository: Repository<CourseEnrollment>,
+    @InjectRepository(UnifiedCourseProgress)
+    private unifiedProgressRepository: Repository<UnifiedCourseProgress>,
+    @InjectRepository(Event)
+    private eventRepository: Repository<Event>,
+    @InjectRepository(User)
+    private userRepository: Repository<User>,
+  ) {}
+
+  /**
+   * Get instructor dashboard data
+   */
+  async getDashboardData(
+    user: any,
+  ): Promise<InstructorDashboardResponseDto> {
+    try {
+      const instructorId = user.userId;
+      const organizationIds = TenantFilterUtils.getUserOrganizationIds(user);
+
+      if (organizationIds.length === 0) {
+        this.logger.warn(
+          `Instructor ${instructorId} has no organization access`,
+        );
+        return this.getEmptyDashboard();
+      }
+
+      // Get all metrics in parallel
+      const [totalStudentsTaught, totalAssignedCourses, activeLearners, assignedEvents] =
+        await Promise.all([
+          this.getTotalStudentsTaught(instructorId, organizationIds),
+          this.getTotalAssignedCourses(instructorId, organizationIds),
+          this.getActiveLearners(instructorId, organizationIds),
+          this.getAssignedEvents(instructorId, organizationIds),
+        ]);
+
+      return {
+        totalStudentsTaught,
+        totalAssignedCourses,
+        activeLearners,
+        assignedEvents,
+      };
+    } catch (error) {
+      this.logger.error('Error in getDashboardData:', error);
+      return this.getEmptyDashboard();
+    }
+  }
+
+  /**
+   * Get total students taught (unique learners who completed courses assigned to instructor)
+   */
+  private async getTotalStudentsTaught(
+    instructorId: string,
+    organizationIds: string[],
+  ): Promise<TotalStudentsTaughtDto> {
+    try {
+      // Get all courses assigned to this instructor
+      const assignedCourses = await this.courseRepository
+        .createQueryBuilder('course')
+        .leftJoin('course.instructor', 'instructor')
+        .where('instructor.userId = :instructorId', { instructorId })
+        .andWhere('course.organizationId IN (:...organizationIds)', {
+          organizationIds,
+        })
+        .select('course.courseId')
+        .getMany();
+
+      if (assignedCourses.length === 0) {
+        return { total: 0 };
+      }
+
+      const courseIds = assignedCourses.map((c) => c.courseId);
+
+      // Count unique learners who completed these courses
+      // Using both CourseEnrollment and UnifiedCourseProgress for completeness
+      const [completedEnrollments, completedProgress] = await Promise.all([
+        // Count from CourseEnrollment
+        this.enrollmentRepository
+          .createQueryBuilder('enrollment')
+          .where('enrollment.courseId IN (:...courseIds)', { courseIds })
+          .andWhere('enrollment.enrollmentStatus = :status', {
+            status: EnrollmentStatus.COMPLETED,
+          })
+          .select('DISTINCT enrollment.userId')
+          .getRawMany(),
+        // Count from UnifiedCourseProgress
+        this.unifiedProgressRepository
+          .createQueryBuilder('progress')
+          .where('progress.courseId IN (:...courseIds)', { courseIds })
+          .andWhere('progress.overallCompletionStatus = :status', {
+            status: UnifiedCompletionStatus.COMPLETED,
+          })
+          .select('DISTINCT progress.userId')
+          .getRawMany(),
+      ]);
+
+      // Combine and get unique user IDs
+      const allUserIds = new Set<string>();
+      completedEnrollments.forEach((e) => {
+        if (e.enrollment_userId) allUserIds.add(e.enrollment_userId);
+      });
+      completedProgress.forEach((p) => {
+        if (p.progress_userId) allUserIds.add(p.progress_userId);
+      });
+
+      return {
+        total: allUserIds.size,
+      };
+    } catch (error) {
+      this.logger.error('Error in getTotalStudentsTaught:', error);
+      return { total: 0 };
+    }
+  }
+
+  /**
+   * Get total assigned courses with details
+   */
+  private async getTotalAssignedCourses(
+    instructorId: string,
+    organizationIds: string[],
+  ): Promise<TotalAssignedCoursesDto> {
+    try {
+      const courses = await this.courseRepository
+        .createQueryBuilder('course')
+        .leftJoin('course.instructor', 'instructor')
+        .where('instructor.userId = :instructorId', { instructorId })
+        .andWhere('course.organizationId IN (:...organizationIds)', {
+          organizationIds,
+        })
+        .select([
+          'course.courseId',
+          'course.title',
+          'course.description',
+        ])
+        .getMany();
+
+      const coursesDto: AssignedCourseDto[] = courses.map((course) => ({
+        courseId: course.courseId,
+        title: course.title || null,
+        description: course.description || null,
+      }));
+
+      return {
+        total: courses.length,
+        courses: coursesDto,
+      };
+    } catch (error) {
+      this.logger.error('Error in getTotalAssignedCourses:', error);
+      return {
+        total: 0,
+        courses: [],
+      };
+    }
+  }
+
+  /**
+   * Get active learners (students currently enrolled and active in instructor's courses)
+   */
+  private async getActiveLearners(
+    instructorId: string,
+    organizationIds: string[],
+  ): Promise<ActiveLearnersDto> {
+    try {
+      // Get all courses assigned to this instructor
+      const assignedCourses = await this.courseRepository
+        .createQueryBuilder('course')
+        .leftJoin('course.instructor', 'instructor')
+        .where('instructor.userId = :instructorId', { instructorId })
+        .andWhere('course.organizationId IN (:...organizationIds)', {
+          organizationIds,
+        })
+        .select('course.courseId')
+        .getMany();
+
+      if (assignedCourses.length === 0) {
+        return { total: 0 };
+      }
+
+      const courseIds = assignedCourses.map((c) => c.courseId);
+
+      // Calculate date 30 days ago for active check
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+      // Get unique active learners enrolled in instructor's courses
+      // Active = enrolled (not dropped/suspended) AND lastActive within last 30 days
+      const activeLearners = await this.enrollmentRepository
+        .createQueryBuilder('enrollment')
+        .innerJoin('enrollment.user', 'user')
+        .where('enrollment.courseId IN (:...courseIds)', { courseIds })
+        .andWhere('enrollment.enrollmentStatus IN (:...statuses)', {
+          statuses: [EnrollmentStatus.ENROLLED, EnrollmentStatus.COMPLETED],
+        })
+        .andWhere('user.lastActive >= :date', { date: thirtyDaysAgo })
+        .select('DISTINCT enrollment.userId')
+        .getRawMany();
+
+      return {
+        total: activeLearners.length,
+      };
+    } catch (error) {
+      this.logger.error('Error in getActiveLearners:', error);
+      return { total: 0 };
+    }
+  }
+
+  /**
+   * Get assigned events
+   */
+  private async getAssignedEvents(
+    instructorId: string,
+    organizationIds: string[],
+  ): Promise<AssignedEventsDto> {
+    try {
+      const events = await this.eventRepository
+        .createQueryBuilder('event')
+        .where('event.hostId = :instructorId', { instructorId })
+        .andWhere('event.hostRole = :hostRole', {
+          hostRole: HostRole.INSTRUCTOR,
+        })
+        .andWhere('event.organizationId IN (:...organizationIds)', {
+          organizationIds,
+        })
+        .orderBy('event.startTime', 'DESC')
+        .getMany();
+
+      const eventsDto: AssignedEventDto[] = events.map((event) => ({
+        id: event.id,
+        title: event.title,
+        description: event.description || null,
+        type: event.type,
+        startTime: event.startTime,
+        endTime: event.endTime,
+        status: event.status,
+        format: event.format,
+        visibility: event.visibility,
+        meetingLink: event.meetingLink || null,
+        imageUrl: event.imageUrl || null,
+      }));
+
+      return {
+        total: events.length,
+        events: eventsDto,
+      };
+    } catch (error) {
+      this.logger.error('Error in getAssignedEvents:', error);
+      return {
+        total: 0,
+        events: [],
+      };
+    }
+  }
+
+  /**
+   * Get empty dashboard response
+   */
+  private getEmptyDashboard(): InstructorDashboardResponseDto {
+    return {
+      totalStudentsTaught: { total: 0 },
+      totalAssignedCourses: {
+        total: 0,
+        courses: [],
+      },
+      activeLearners: { total: 0 },
+      assignedEvents: {
+        total: 0,
+        events: [],
+      },
+    };
+  }
+}
+
