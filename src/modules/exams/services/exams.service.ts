@@ -377,9 +377,19 @@ export class ExamsService {
       }
 
       if (examCategory) {
-        queryBuilder.andWhere('exam.examCategory = :examCategory', {
-          examCategory,
-        });
+        // Support comma-separated values (e.g. "pre_assessment,post_assessment")
+        const categories = typeof examCategory === 'string'
+          ? examCategory.split(',').map((c) => c.trim()).filter(Boolean)
+          : [examCategory];
+        if (categories.length > 1) {
+          queryBuilder.andWhere('exam.examCategory IN (:...examCategories)', {
+            examCategories: categories,
+          });
+        } else if (categories.length === 1) {
+          queryBuilder.andWhere('exam.examCategory = :examCategory', {
+            examCategory: categories[0],
+          });
+        }
       }
 
       if (examSubtype) {
@@ -4351,11 +4361,15 @@ export class ExamsService {
             (examDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
           );
 
-          // Calculate permissions based on timing and status
+          // Allow start from 15 min before slot until end of exam (slot start + duration).
+          // Previously canStart required now < examDate, so short exams (e.g. 1 min) could never be started at/after the slot time.
+          const examDurationMs = (booking.exam.duration || 0) * 60 * 1000;
+          const windowStart = examDate.getTime() - 15 * 60 * 1000; // 15 min before
+          const windowEnd = examDate.getTime() + examDurationMs; // end of exam
           const canStart =
-            daysUntilExam <= 1 && // Can start if exam is within 24 hours
-            examDate.getTime() - now.getTime() <= 15 * 60 * 1000 && // And within 15 minutes of start time
-            examDate.getTime() > now.getTime(); // But not past start time
+            daysUntilExam <= 1 && // Within 24 hours of exam
+            now.getTime() >= windowStart && // At or after 15 min before start
+            now.getTime() <= windowEnd; // At or before end of exam (allows starting during the exam window)
 
           const canCancel = daysUntilExam > 1; // Can cancel if more than 24 hours away
           const canReschedule = daysUntilExam > 1; // Can reschedule if more than 24 hours away
