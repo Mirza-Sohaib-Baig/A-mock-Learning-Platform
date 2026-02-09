@@ -98,6 +98,35 @@ Authorization: Bearer <token>
       }
     ]
   },
+  "instructorStatistics": {
+    "total": 15,
+    "instructors": [
+      {
+        "instructorId": "instructor-uuid-1",
+        "instructorName": "John Smith",
+        "organizationName": "Tech Corp",
+        "totalStudentsTaught": 125,
+        "totalAssignedCourses": 8,
+        "activeLearners": 45
+      },
+      {
+        "instructorId": "instructor-uuid-2",
+        "instructorName": "Jane Doe",
+        "organizationName": "Dev Academy",
+        "totalStudentsTaught": 98,
+        "totalAssignedCourses": 6,
+        "activeLearners": 32
+      },
+      {
+        "instructorId": "instructor-uuid-3",
+        "instructorName": "Robert Johnson",
+        "organizationName": "AI Institute",
+        "totalStudentsTaught": 156,
+        "totalAssignedCourses": 10,
+        "activeLearners": 58
+      }
+    ]
+  },
   "coursePopularityVisualization": {
     "courses": [
       {
@@ -150,6 +179,22 @@ Authorization: Bearer <token>
   - `organizationName` (string | null): Organization name if applicable
 - `filterPeriod` (string): Description of the filter period applied (e.g., "All time", "Month: 2024-01", "Year: 2024", "2024-01-01 to 2024-12-31")
 
+#### instructorStatistics
+- `total` (number): Total number of instructors
+- `instructors` (array): List of instructor statistics with their names
+  - `instructorId` (string): Unique instructor user ID
+  - `instructorName` (string): Instructor's full name (firstName + lastName)
+  - `organizationName` (string | null): Organization name. 
+    - When `organizationId` filter is provided: Shows the filtered organization's name
+    - When no filter: Shows the organization name where the instructor has the most assigned courses. If instructor has no courses, this will be `null`.
+  - `totalStudentsTaught` (number): Total number of unique students who have completed courses assigned to this instructor. This count includes students who have completed courses through either:
+    - Course enrollment with status `completed`
+    - Unified course progress with completion status `completed`
+  - `totalAssignedCourses` (number): Total number of courses assigned to this instructor (where `instructor_id` matches the instructor's user ID)
+  - `activeLearners` (number): Total number of active learners currently enrolled in this instructor's courses. Active learners are:
+    - Currently enrolled (enrollment status is `enrolled` or `completed`)
+    - Active within the last 30 days (based on `lastActive` field)
+
 **Status Codes:**
 
 - `200 OK`: Dashboard data retrieved successfully
@@ -159,11 +204,16 @@ Authorization: Bearer <token>
 **Notes:**
 
 - By default, the API returns complete data for all organizations
-- When `organizationId` is provided, all statistics are filtered to that specific organization
+- When `organizationId` is provided, all statistics (including instructor statistics) are filtered to that specific organization
 - The `topCourses` array is sorted by `learnersCount` in descending order (highest first)
 - Only users with "learner" role are counted in `learnersCount`
 - Course popularity visualization data is only included when `includeVisualization=true`
 - Date filters (month, year, startDate, endDate) only apply to course popularity visualization data
+- **Instructor Statistics**: 
+  - By default, returns statistics for all instructors across all organizations
+  - When `organizationId` is provided, only instructors belonging to that organization are included
+  - Each instructor's statistics are calculated based on courses assigned to them within the filtered organization(s)
+  - Active learners are determined by enrollment status (`enrolled` or `completed`) and `lastActive` date within the last 30 days
 
 ---
 

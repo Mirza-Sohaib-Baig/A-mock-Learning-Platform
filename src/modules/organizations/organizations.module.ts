@@ -11,6 +11,7 @@ import { User } from '../users/entities/user.entity';
 import { Role } from '../roles/entities/role.entity';
 import { Course } from '../courses/entities/course.entity';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
+import { UnifiedCourseProgress } from '../scorm-progress/entities/unified-course-progress.entity';
 import { RbacModule } from '../rbac/rbac.module';
 import { UsersModule } from '../users/users.module';
 import { CoursesModule } from '../courses/courses.module';
@@ -25,6 +26,7 @@ import { CoursesModule } from '../courses/courses.module';
       Role,
       Course,
       CourseEnrollment,
+      UnifiedCourseProgress,
     ]),
     RbacModule,
     UsersModule,

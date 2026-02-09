@@ -24,11 +24,12 @@ export class CourseRepository {
   ): Promise<{ items: CourseWithEnrollmentCount[]; total: number }> {
     const { search, page = 1, limit = 10, sortOrder = SortOrder.DESC } = params;
 
-    // First, get the courses with instructor information
+    // First, get the courses with instructor and organization information
     const baseQuery = this.repository
       .createQueryBuilder('course')
       .leftJoinAndSelect('course.instructor', 'instructor')
-      .leftJoinAndSelect('course.creator', 'creator');
+      .leftJoinAndSelect('course.creator', 'creator')
+      .leftJoinAndSelect('course.organization', 'organization');
 
     // Apply tenant-based filtering (organization isolation)
     if (user) {
@@ -94,10 +95,11 @@ export class CourseRepository {
       {} as Record<string, number>,
     );
 
-    // Map the enrollment counts to the course entities
+    // Map the enrollment counts and organization name to the course entities
     const items: CourseWithEnrollmentCount[] = courses.map((course) => ({
       ...course,
       enrolledStudentsCount: enrollmentCountMap[course.courseId] || 0,
+      organizationName: course.organization?.name || null,
     }));
 
     return { items, total };

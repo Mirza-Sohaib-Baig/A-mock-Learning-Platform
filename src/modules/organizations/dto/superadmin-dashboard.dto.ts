@@ -79,6 +79,48 @@ export class CoursePopularityVisualizationDto {
   filterPeriod?: string;
 }
 
+export class InstructorStatisticsDto {
+  @ApiProperty({ description: 'Instructor user ID' })
+  instructorId: string;
+
+  @ApiProperty({ description: 'Instructor full name' })
+  instructorName: string;
+
+  @ApiProperty({
+    description: 'Organization name (if filtered by organizationId)',
+    required: false,
+  })
+  organizationName?: string | null;
+
+  @ApiProperty({
+    description:
+      'Total number of unique students who have completed courses assigned to this instructor',
+  })
+  totalStudentsTaught: number;
+
+  @ApiProperty({
+    description: 'Total number of courses assigned to this instructor',
+  })
+  totalAssignedCourses: number;
+
+  @ApiProperty({
+    description:
+      'Total number of active learners currently enrolled in this instructor\'s courses',
+  })
+  activeLearners: number;
+}
+
+export class InstructorStatisticsListDto {
+  @ApiProperty({
+    description: 'List of instructor statistics with their names',
+    type: [InstructorStatisticsDto],
+  })
+  instructors: InstructorStatisticsDto[];
+
+  @ApiProperty({ description: 'Total number of instructors' })
+  total: number;
+}
+
 export class SuperadminDashboardResponseDto {
   @ApiProperty({ description: 'Total customers (organizations) statistics' })
   totalCustomers: TotalCustomersDto;
@@ -93,6 +135,11 @@ export class SuperadminDashboardResponseDto {
     description: 'Course popularity data for visualization',
   })
   coursePopularityVisualization: CoursePopularityVisualizationDto;
+
+  @ApiProperty({
+    description: 'Instructor statistics with names',
+  })
+  instructorStatistics: InstructorStatisticsListDto;
 }
 
 export class SuperadminDashboardQueryDto {

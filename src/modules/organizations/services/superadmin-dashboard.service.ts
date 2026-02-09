@@ -1,10 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { Organization } from '../entities/organization.entity';
 import { User } from '../../users/entities/user.entity';
 import { Course } from '../../courses/entities/course.entity';
-import { CourseEnrollment } from '../../courses/entities/course-enrollment.entity';
+import { CourseEnrollment, EnrollmentStatus } from '../../courses/entities/course-enrollment.entity';
+import { UnifiedCourseProgress, UnifiedCompletionStatus } from '../../scorm-progress/entities/unified-course-progress.entity';
 import { UserOrganization } from '../entities/user-organization.entity';
 import { Role } from '../../roles/entities/role.entity';
 import {
@@ -17,6 +18,8 @@ import {
   CoursePopularityDataDto,
   SuperadminDashboardQueryDto,
   OrganizationListItemDto,
+  InstructorStatisticsDto,
+  InstructorStatisticsListDto,
 } from '../dto/superadmin-dashboard.dto';
 
 @Injectable()
@@ -32,6 +35,8 @@ export class SuperadminDashboardService {
     private courseRepository: Repository<Course>,
     @InjectRepository(CourseEnrollment)
     private enrollmentRepository: Repository<CourseEnrollment>,
+    @InjectRepository(UnifiedCourseProgress)
+    private unifiedProgressRepository: Repository<UnifiedCourseProgress>,
     @InjectRepository(UserOrganization)
     private userOrganizationRepository: Repository<UserOrganization>,
     @InjectRepository(Role)
@@ -50,7 +55,7 @@ export class SuperadminDashboardService {
       const organizationId = query?.organizationId;
 
       // Get all statistics in parallel
-      const [totalCustomers, totalUsers, totalEnrolledCourses, coursePopularity] =
+      const [totalCustomers, totalUsers, totalEnrolledCourses, coursePopularity, instructorStatistics] =
         await Promise.all([
           this.getTotalCustomers(organizationId),
           this.getTotalUsers(organizationId),
@@ -61,6 +66,7 @@ export class SuperadminDashboardService {
                 courses: [],
                 filterPeriod: undefined,
               }),
+          this.getInstructorStatistics(organizationId),
         ]);
 
       return {
@@ -68,6 +74,7 @@ export class SuperadminDashboardService {
         totalUsers,
         totalEnrolledCourses,
         coursePopularityVisualization: coursePopularity,
+        instructorStatistics,
       };
     } catch (error) {
       this.logger.error('Error in getDashboardData:', error);
@@ -373,6 +380,178 @@ export class SuperadminDashboardService {
       return {
         courses: [],
         filterPeriod: 'Error retrieving data',
+      };
+    }
+  }
+
+  /**
+   * Get instructor statistics with names
+   * Returns statistics for all instructors (or filtered by organizationId)
+   */
+  private async getInstructorStatistics(
+    organizationId?: string,
+  ): Promise<InstructorStatisticsListDto> {
+    try {
+      // Get all instructors (users with instructor role)
+      let instructorsQuery = this.userRepository
+        .createQueryBuilder('user')
+        .innerJoin('user.roles', 'role')
+        .where('(role.name = :instructorRoleName OR role.persona = :instructorPersona)')
+        .setParameter('instructorRoleName', 'instructor')
+        .setParameter('instructorPersona', 'instructor');
+
+      // Filter by organization if provided
+      if (organizationId) {
+        instructorsQuery = instructorsQuery
+          .innerJoin('user.userOrganizations', 'userOrg')
+          .andWhere('userOrg.organizationId = :organizationId', {
+            organizationId,
+          });
+      }
+
+      const instructors = await instructorsQuery
+        .select(['user.userId', 'user.firstName', 'user.lastName'])
+        .distinct(true)
+        .getMany();
+
+      if (instructors.length === 0) {
+        return {
+          instructors: [],
+          total: 0,
+        };
+      }
+
+      // Get statistics for each instructor
+      const instructorStatsPromises = instructors.map(async (instructor) => {
+        const instructorId = instructor.userId;
+        const instructorName = `${instructor.firstName || ''} ${instructor.lastName || ''}`.trim() || 'Unknown Instructor';
+
+        // Get organization IDs for this instructor from user_org table
+        const userOrgs = await this.userOrganizationRepository.find({
+          where: { userId: instructorId },
+          select: ['organizationId'],
+        });
+        const instructorOrgIds = userOrgs.map((uo) => uo.organizationId);
+
+        // Filter by organizationId if provided
+        const orgIds = organizationId
+          ? instructorOrgIds.filter((id) => id === organizationId)
+          : instructorOrgIds;
+
+        // Get organization name
+        let organizationName: string | null = null;
+        if (organizationId) {
+          // If filtered by organizationId, get that organization's name
+          const org = await this.organizationRepository.findOne({
+            where: { organizationId },
+            select: ['name'],
+          });
+          organizationName = org?.name || null;
+        } else if (orgIds.length > 0) {
+          // If no filter, get first organization name from user_org
+          const firstOrg = await this.organizationRepository.findOne({
+            where: { organizationId: orgIds[0] },
+            select: ['name'],
+          });
+          organizationName = firstOrg?.name || null;
+        }
+
+        // Get all courses assigned to this instructor
+        let assignedCoursesQuery = this.courseRepository
+          .createQueryBuilder('course')
+          .leftJoin('course.instructor', 'instructor')
+          .where('instructor.userId = :instructorId', { instructorId });
+
+        // Filter by organizationIds if available
+        if (orgIds.length > 0) {
+          assignedCoursesQuery = assignedCoursesQuery.andWhere(
+            'course.organizationId IN (:...orgIds)',
+            { orgIds },
+          );
+        }
+
+        const assignedCourses = await assignedCoursesQuery
+          .select('course.courseId')
+          .getMany();
+
+        const courseIds = assignedCourses.map((c) => c.courseId);
+
+        // Calculate totalStudentsTaught
+        let totalStudentsTaught = 0;
+        if (courseIds.length > 0) {
+          const [completedEnrollments, completedProgress] = await Promise.all([
+            this.enrollmentRepository
+              .createQueryBuilder('enrollment')
+              .where('enrollment.courseId IN (:...courseIds)', { courseIds })
+              .andWhere('enrollment.enrollmentStatus = :status', {
+                status: EnrollmentStatus.COMPLETED,
+              })
+              .select('DISTINCT enrollment.userId')
+              .getRawMany(),
+            this.unifiedProgressRepository
+              .createQueryBuilder('progress')
+              .where('progress.courseId IN (:...courseIds)', { courseIds })
+              .andWhere('progress.overallCompletionStatus = :status', {
+                status: UnifiedCompletionStatus.COMPLETED,
+              })
+              .select('DISTINCT progress.userId')
+              .getRawMany(),
+          ]);
+
+          const allUserIds = new Set<string>();
+          completedEnrollments.forEach((e) => {
+            if (e.enrollment_userId) allUserIds.add(e.enrollment_userId);
+          });
+          completedProgress.forEach((p) => {
+            if (p.progress_userId) allUserIds.add(p.progress_userId);
+          });
+          totalStudentsTaught = allUserIds.size;
+        }
+
+        // Calculate totalAssignedCourses
+        const totalAssignedCourses = assignedCourses.length;
+
+        // Calculate activeLearners
+        let activeLearners = 0;
+        if (courseIds.length > 0) {
+          const thirtyDaysAgo = new Date();
+          thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+          const activeLearnersRaw = await this.enrollmentRepository
+            .createQueryBuilder('enrollment')
+            .innerJoin('enrollment.user', 'user')
+            .where('enrollment.courseId IN (:...courseIds)', { courseIds })
+            .andWhere('enrollment.enrollmentStatus IN (:...statuses)', {
+              statuses: [EnrollmentStatus.ENROLLED, EnrollmentStatus.COMPLETED],
+            })
+            .andWhere('user.lastActive >= :date', { date: thirtyDaysAgo })
+            .select('DISTINCT enrollment.userId')
+            .getRawMany();
+
+          activeLearners = activeLearnersRaw.length;
+        }
+
+        return {
+          instructorId,
+          instructorName,
+          organizationName,
+          totalStudentsTaught,
+          totalAssignedCourses,
+          activeLearners,
+        };
+      });
+
+      const instructorStats = await Promise.all(instructorStatsPromises);
+
+      return {
+        instructors: instructorStats,
+        total: instructorStats.length,
+      };
+    } catch (error) {
+      this.logger.error('Error in getInstructorStatistics:', error);
+      return {
+        instructors: [],
+        total: 0,
       };
     }
   }
