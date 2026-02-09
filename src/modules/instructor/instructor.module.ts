@@ -7,6 +7,7 @@ import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
 import { UnifiedCourseProgress } from '../scorm-progress/entities/unified-course-progress.entity';
 import { Event } from '../events/entities/event.entity';
 import { User } from '../users/entities/user.entity';
+import { UserOrganization } from '../organizations/entities/user-organization.entity';
 import { RbacModule } from '../rbac/rbac.module';
 
 @Module({
@@ -17,6 +18,7 @@ import { RbacModule } from '../rbac/rbac.module';
       UnifiedCourseProgress,
       Event,
       User,
+      UserOrganization,
     ]),
     RbacModule,
   ],

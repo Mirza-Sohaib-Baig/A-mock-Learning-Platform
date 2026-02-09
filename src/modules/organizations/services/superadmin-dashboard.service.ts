@@ -210,13 +210,16 @@ export class SuperadminDashboardService {
     organizationId?: string,
   ): Promise<TotalEnrolledCoursesDto> {
     try {
-      // Get total enrollments count
+      // Get total enrollments count (only enrolled status, excluding completed and suspended)
       let totalQuery = this.enrollmentRepository
         .createQueryBuilder('enrollment')
-        .leftJoin('enrollment.course', 'course');
+        .leftJoin('enrollment.course', 'course')
+        .where('enrollment.enrollmentStatus = :enrolledStatus', {
+          enrolledStatus: EnrollmentStatus.ENROLLED,
+        });
 
       if (organizationId) {
-        totalQuery = totalQuery.where('course.organizationId = :organizationId', {
+        totalQuery = totalQuery.andWhere('course.organizationId = :organizationId', {
           organizationId,
         });
       }
@@ -225,8 +228,9 @@ export class SuperadminDashboardService {
 
       // Get all courses first, then count learners (users with learner role) for each
       // This ensures courses with 0 enrollments are also included
+      // Only count enrolled status (exclude completed and suspended)
       const learnersCountExpression =
-        'COUNT(DISTINCT CASE WHEN (role.name = :learnerRoleName OR role.persona = :learnerPersona) AND enrollment.enrollmentStatus != :suspendedStatus THEN user.userId END)';
+        'COUNT(DISTINCT CASE WHEN (role.name = :learnerRoleName OR role.persona = :learnerPersona) AND enrollment.enrollmentStatus = :enrolledStatus THEN user.userId END)';
 
       let coursesQuery = this.courseRepository
         .createQueryBuilder('course')
@@ -247,7 +251,7 @@ export class SuperadminDashboardService {
         .limit(5)
         .setParameter('learnerRoleName', 'learner')
         .setParameter('learnerPersona', 'learner')
-        .setParameter('suspendedStatus', 'suspended');
+        .setParameter('enrolledStatus', EnrollmentStatus.ENROLLED);
 
       if (organizationId) {
         coursesQuery = coursesQuery.where(
@@ -486,7 +490,7 @@ export class SuperadminDashboardService {
               .andWhere('enrollment.enrollmentStatus = :status', {
                 status: EnrollmentStatus.COMPLETED,
               })
-              .select('DISTINCT enrollment.userId')
+              .select('DISTINCT enrollment.userId', 'userId')
               .getRawMany(),
             this.unifiedProgressRepository
               .createQueryBuilder('progress')
@@ -494,16 +498,18 @@ export class SuperadminDashboardService {
               .andWhere('progress.overallCompletionStatus = :status', {
                 status: UnifiedCompletionStatus.COMPLETED,
               })
-              .select('DISTINCT progress.userId')
+              .select('DISTINCT progress.userId', 'userId')
               .getRawMany(),
           ]);
 
           const allUserIds = new Set<string>();
           completedEnrollments.forEach((e) => {
-            if (e.enrollment_userId) allUserIds.add(e.enrollment_userId);
+            const userId = e.userId || e.enrollment_userId;
+            if (userId) allUserIds.add(userId);
           });
           completedProgress.forEach((p) => {
-            if (p.progress_userId) allUserIds.add(p.progress_userId);
+            const userId = p.userId || p.progress_userId;
+            if (userId) allUserIds.add(userId);
           });
           totalStudentsTaught = allUserIds.size;
         }

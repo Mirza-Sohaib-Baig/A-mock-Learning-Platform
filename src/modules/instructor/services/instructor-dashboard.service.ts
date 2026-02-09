@@ -15,7 +15,7 @@ import {
   AssignedCourseDto,
 } from '../dto/instructor-dashboard.dto';
 import { User } from '../../users/entities/user.entity';
-import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
+import { UserOrganization } from '../../organizations/entities/user-organization.entity';
 
 @Injectable()
 export class InstructorDashboardService {
@@ -32,6 +32,8 @@ export class InstructorDashboardService {
     private eventRepository: Repository<Event>,
     @InjectRepository(User)
     private userRepository: Repository<User>,
+    @InjectRepository(UserOrganization)
+    private userOrganizationRepository: Repository<UserOrganization>,
   ) {}
 
   /**
@@ -42,7 +44,13 @@ export class InstructorDashboardService {
   ): Promise<InstructorDashboardResponseDto> {
     try {
       const instructorId = user.userId;
-      const organizationIds = TenantFilterUtils.getUserOrganizationIds(user);
+      
+      // Directly user_org table se organizations nikal lo
+      const userOrgs = await this.userOrganizationRepository.find({
+        where: { userId: instructorId },
+        select: ['organizationId'],
+      });
+      const organizationIds = userOrgs.map((uo) => uo.organizationId);
 
       if (organizationIds.length === 0) {
         this.logger.warn(
@@ -107,7 +115,7 @@ export class InstructorDashboardService {
           .andWhere('enrollment.enrollmentStatus = :status', {
             status: EnrollmentStatus.COMPLETED,
           })
-          .select('DISTINCT enrollment.userId')
+          .select('DISTINCT enrollment.userId', 'userId')
           .getRawMany(),
         // Count from UnifiedCourseProgress
         this.unifiedProgressRepository
@@ -116,17 +124,19 @@ export class InstructorDashboardService {
           .andWhere('progress.overallCompletionStatus = :status', {
             status: UnifiedCompletionStatus.COMPLETED,
           })
-          .select('DISTINCT progress.userId')
+          .select('DISTINCT progress.userId', 'userId')
           .getRawMany(),
       ]);
 
       // Combine and get unique user IDs
       const allUserIds = new Set<string>();
       completedEnrollments.forEach((e) => {
-        if (e.enrollment_userId) allUserIds.add(e.enrollment_userId);
+        const userId = e.userId || e.enrollment_userId;
+        if (userId) allUserIds.add(userId);
       });
       completedProgress.forEach((p) => {
-        if (p.progress_userId) allUserIds.add(p.progress_userId);
+        const userId = p.userId || p.progress_userId;
+        if (userId) allUserIds.add(userId);
       });
 
       return {
