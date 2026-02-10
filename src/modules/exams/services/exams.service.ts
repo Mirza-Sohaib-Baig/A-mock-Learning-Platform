@@ -2718,9 +2718,9 @@ export class ExamsService {
 
           timeslots.push(timeslotData);
 
-          // Move to next slot (including break time)
+          // Move to next slot (including break time; default 0 = no break)
           currentTime = new Date(
-            slotEnd.getTime() + (generationDto.breakTime || 15) * 60 * 1000,
+            slotEnd.getTime() + (generationDto.breakTime ?? 0) * 60 * 1000,
           );
         }
       }

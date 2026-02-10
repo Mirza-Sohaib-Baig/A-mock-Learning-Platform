@@ -133,8 +133,8 @@ export class BulkTimeslotGenerationDto {
   slotDuration: number;
 
   @ApiProperty({
-    description: 'Break time between slots in minutes',
-    example: 15,
+    description: 'Break time between slots in minutes (0 = no break)',
+    example: 0,
     minimum: 0,
     maximum: 60,
     required: false,
@@ -143,7 +143,7 @@ export class BulkTimeslotGenerationDto {
   @Min(0)
   @Max(60)
   @IsOptional()
-  breakTime?: number = 15;
+  breakTime?: number = 0;
 
   @ApiProperty({
     description: 'Maximum capacity for each generated timeslot',
