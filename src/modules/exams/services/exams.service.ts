@@ -815,8 +815,48 @@ export class ExamsService {
         );
       }
 
-      Object.assign(question, updateQuestionDto);
-      return await this.questionRepository.save(question);
+      // Persist question content (options, questionText, etc.) to the question library
+      const libraryFields = [
+        'questionText',
+        'questionType',
+        'difficultyLevel',
+        'category',
+        'points',
+        'options',
+        'correctAnswer',
+        'explanation',
+        'isRequired',
+      ] as const;
+      const libraryUpdate: Record<string, unknown> = {};
+      for (const key of libraryFields) {
+        if (updateQuestionDto[key] !== undefined) {
+          libraryUpdate[key] = updateQuestionDto[key];
+        }
+      }
+      if (Object.keys(libraryUpdate).length > 0) {
+        await this.questionLibraryService.update(
+          question.questionLibraryId,
+          libraryUpdate,
+        );
+      }
+
+      // Persist exam-question-only fields (order, points on the exam link)
+      const examQuestionUpdate: Partial<ExamQuestion> = {};
+      if (updateQuestionDto.order !== undefined) {
+        examQuestionUpdate.order = updateQuestionDto.order;
+      }
+      if (updateQuestionDto.points !== undefined) {
+        examQuestionUpdate.points = updateQuestionDto.points;
+      }
+      Object.assign(question, examQuestionUpdate);
+      const saved = await this.questionRepository.save(question);
+
+      // Return with questionLibrary loaded so response includes updated options/content
+      const withLibrary = await this.questionRepository.findOne({
+        where: { questionId: saved.questionId },
+        relations: ['questionLibrary'],
+      });
+      return withLibrary ?? saved;
     } catch (error) {
       this.logger.error(
         `Failed to update question: ${error.message}`,

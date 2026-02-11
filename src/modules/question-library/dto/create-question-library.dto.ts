@@ -74,7 +74,8 @@ export class CreateQuestionLibraryDto {
   points?: number;
 
   @ApiPropertyOptional({
-    description: 'Options for multiple choice, true/false, matching questions',
+    description:
+      'Options for choice-based questions. For ranking questions, any number of options is allowed (e.g. 2 for True/False, 3–5+ for multi-option). Use object with keys A, B, C, D, E, … and option text as values.',
   })
   @IsOptional()
   @IsObject()
