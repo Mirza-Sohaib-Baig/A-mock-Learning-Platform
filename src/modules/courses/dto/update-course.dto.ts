@@ -7,8 +7,32 @@ import {
   IsArray,
   IsBoolean,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 import { CreateScheduledCourseDto } from './create-scheduled-course.dto';
+
+/** Parse multipart form string values (multipart sends all fields as strings) */
+function parseJsonOrReturn(value: unknown): unknown {
+  if (value === undefined || value === null) return value;
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  if (trimmed === '') return value;
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return value;
+  }
+}
+
+function parseNumber(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value === 'number' && !Number.isNaN(value)) return value;
+  if (typeof value === 'string') {
+    const n = Number(value);
+    return Number.isNaN(n) ? undefined : n;
+  }
+  return undefined;
+}
 
 export class UpdateCourseDto {
   @ApiProperty({
@@ -71,6 +95,7 @@ export class UpdateCourseDto {
     required: false,
   })
   @IsOptional()
+  @Transform(({ value }) => parseNumber(value))
   @IsNumber()
   duration?: number;
 
@@ -118,6 +143,7 @@ export class UpdateCourseDto {
     type: [String],
   })
   @IsOptional()
+  @Transform(({ value }) => parseJsonOrReturn(value))
   @IsArray()
   @IsUUID('4', { each: true })
   studentIds?: string[];
@@ -130,6 +156,7 @@ export class UpdateCourseDto {
     type: [String],
   })
   @IsOptional()
+  @Transform(({ value }) => parseJsonOrReturn(value))
   @IsArray()
   @IsUUID('4', { each: true })
   students?: string[];
@@ -142,6 +169,7 @@ export class UpdateCourseDto {
     type: [String],
   })
   @IsOptional()
+  @Transform(({ value }) => parseJsonOrReturn(value))
   @IsArray()
   @IsUUID('4', { each: true })
   coachIds?: string[];
@@ -154,6 +182,7 @@ export class UpdateCourseDto {
     type: [String],
   })
   @IsOptional()
+  @Transform(({ value }) => parseJsonOrReturn(value))
   @IsArray()
   @IsUUID('4', { each: true })
   coaches?: string[];
@@ -196,6 +225,7 @@ export class UpdateCourseDto {
     required: false,
   })
   @IsOptional()
+  @Transform(({ value }) => parseJsonOrReturn(value))
   @IsObject()
   manifest?: any;
 
@@ -205,6 +235,12 @@ export class UpdateCourseDto {
     required: false,
   })
   @IsOptional()
+  @Transform(({ value }) => {
+    if (value === undefined || value === null || value === '') return undefined;
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'string') return value === 'true';
+    return value;
+  })
   @IsBoolean()
   isInstructorLed?: boolean;
 

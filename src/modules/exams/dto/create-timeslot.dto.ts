@@ -122,19 +122,19 @@ export class BulkTimeslotGenerationDto {
   endTime: string;
 
   @ApiProperty({
-    description: 'Duration of each timeslot in minutes',
+    description: 'Duration of each timeslot in minutes (can match exam duration, e.g. 1 for 1-min exams)',
     example: 120,
-    minimum: 30,
+    minimum: 1,
     maximum: 480,
   })
   @IsNumber()
-  @Min(30)
+  @Min(1)
   @Max(480)
   slotDuration: number;
 
   @ApiProperty({
-    description: 'Break time between slots in minutes',
-    example: 15,
+    description: 'Break time between slots in minutes (0 = no break)',
+    example: 0,
     minimum: 0,
     maximum: 60,
     required: false,
@@ -143,7 +143,7 @@ export class BulkTimeslotGenerationDto {
   @Min(0)
   @Max(60)
   @IsOptional()
-  breakTime?: number = 15;
+  breakTime?: number = 0;
 
   @ApiProperty({
     description: 'Maximum capacity for each generated timeslot',

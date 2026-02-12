@@ -10,13 +10,19 @@ import {
   UseGuards,
   Query,
   Request,
+  UseInterceptors,
+  UploadedFile,
+  BadRequestException,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiTags,
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
   ApiQuery,
+  ApiConsumes,
+  ApiBody,
 } from '@nestjs/swagger';
 import { CoursesService } from '../services/courses.service';
 import { CreateCourseDto } from '../dto/create-course.dto';
@@ -46,10 +52,40 @@ export class CoursesController {
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(COURSE_PERMISSIONS.COURSE_CREATE)
   @ApiBearerAuth()
+  @UseInterceptors(
+    FileInterceptor('image', {
+      limits: { fileSize: 1024 * 1024 * 5 }, // 5MB
+      fileFilter: (_req, file, callback) => {
+        if (!file) {
+          callback(null, true);
+          return;
+        }
+        const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
+        const allowedExt = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
+        if (allowed.includes(file.mimetype)) {
+          callback(null, true);
+          return;
+        }
+        const ext = file.originalname.toLowerCase().substring(file.originalname.lastIndexOf('.'));
+        if (allowedExt.includes(ext)) {
+          callback(null, true);
+          return;
+        }
+        callback(
+          new BadRequestException(
+            'Invalid file type. Only JPG, JPEG, PNG, WebP, and GIF images are allowed.',
+          ) as any,
+          false,
+        );
+      },
+    }),
+  )
   @ApiOperation({ summary: 'Create a new course' })
+  @ApiConsumes('application/json', 'multipart/form-data')
+  @ApiBody({ type: CreateCourseDto, description: 'Course data (JSON or form fields). Optional file field: image' })
   @ApiResponse({
     status: 201,
-    description: 'Course created successfully',
+    description: 'Course created successfully. imageUrl in response is a SAS URL when an image was uploaded.',
     type: Course,
   })
   @ApiResponse({ status: 400, description: 'Bad request' })
@@ -57,12 +93,25 @@ export class CoursesController {
     status: 409,
     description: 'Course with this title already exists',
   })
-  create(
+  async create(
     @Body() createCourseDto: CreateCourseDto,
     @Request() req,
+    @UploadedFile() imageFile?: Express.Multer.File,
   ): Promise<Course> {
     const user: User = req.user;
-    return this.coursesService.create(createCourseDto, user.userId, user);
+    if (typeof createCourseDto.manifest === 'string') {
+      try {
+        createCourseDto.manifest = JSON.parse(createCourseDto.manifest);
+      } catch {
+        throw new BadRequestException('Invalid manifest JSON');
+      }
+    }
+    if (imageFile && !imageFile.mimetype?.startsWith('image/')) {
+      throw new BadRequestException(
+        'Invalid file type. Only JPG, JPEG, PNG, WebP, and GIF images are allowed.',
+      );
+    }
+    return this.coursesService.create(createCourseDto, user.userId, user, imageFile);
   }
 
   @Get()
@@ -271,10 +320,40 @@ export class CoursesController {
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(COURSE_PERMISSIONS.COURSE_EDIT)
   @ApiBearerAuth()
+  @UseInterceptors(
+    FileInterceptor('image', {
+      limits: { fileSize: 1024 * 1024 * 5 }, // 5MB
+      fileFilter: (_req, file, callback) => {
+        if (!file) {
+          callback(null, true);
+          return;
+        }
+        const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
+        const allowedExt = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
+        if (allowed.includes(file.mimetype)) {
+          callback(null, true);
+          return;
+        }
+        const ext = file.originalname.toLowerCase().substring(file.originalname.lastIndexOf('.'));
+        if (allowedExt.includes(ext)) {
+          callback(null, true);
+          return;
+        }
+        callback(
+          new BadRequestException(
+            'Invalid file type. Only JPG, JPEG, PNG, WebP, and GIF images are allowed.',
+          ) as any,
+          false,
+        );
+      },
+    }),
+  )
   @ApiOperation({ summary: 'Update a course' })
+  @ApiConsumes('application/json', 'multipart/form-data')
+  @ApiBody({ type: UpdateCourseDto, description: 'Course data. Optional file field: image' })
   @ApiResponse({
     status: 200,
-    description: 'Course updated successfully',
+    description: 'Course updated successfully. imageUrl in response is a SAS URL when an image was uploaded.',
     type: Course,
   })
   @ApiResponse({ status: 404, description: 'Course not found' })
@@ -282,22 +361,65 @@ export class CoursesController {
     status: 409,
     description: 'Course with this title already exists',
   })
-  update(
+  async update(
     @Param('id') id: string,
     @Body() updateCourseDto: UpdateCourseDto,
+    @UploadedFile() imageFile?: Express.Multer.File,
   ): Promise<Course> {
-    return this.coursesService.update(id, updateCourseDto);
+    if (typeof updateCourseDto?.manifest === 'string') {
+      try {
+        updateCourseDto.manifest = JSON.parse(updateCourseDto.manifest);
+      } catch {
+        throw new BadRequestException('Invalid manifest JSON');
+      }
+    }
+    if (imageFile && !imageFile.mimetype?.startsWith('image/')) {
+      throw new BadRequestException(
+        'Invalid file type. Only JPG, JPEG, PNG, WebP, and GIF images are allowed.',
+      );
+    }
+    return this.coursesService.update(id, updateCourseDto, imageFile);
   }
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermissions(COURSE_PERMISSIONS.COURSE_EDIT)
   @ApiBearerAuth()
+  @UseInterceptors(
+    FileInterceptor('image', {
+      limits: { fileSize: 1024 * 1024 * 5 }, // 5MB
+      fileFilter: (_req, file, callback) => {
+        if (!file) {
+          callback(null, true);
+          return;
+        }
+        const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
+        const allowedExt = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
+        if (allowed.includes(file.mimetype)) {
+          callback(null, true);
+          return;
+        }
+        const ext = file.originalname.toLowerCase().substring(file.originalname.lastIndexOf('.'));
+        if (allowedExt.includes(ext)) {
+          callback(null, true);
+          return;
+        }
+        callback(
+          new BadRequestException(
+            'Invalid file type. Only JPG, JPEG, PNG, WebP, and GIF images are allowed.',
+          ) as any,
+          false,
+        );
+      },
+    }),
+  )
   @ApiOperation({
     summary: 'Partially update a course',
     description:
-      'Update specific fields of a course. Only send the fields you want to change.',
+      'Update specific fields of a course. Only send the fields you want to change. Optional file field: image.',
   })
+  @ApiConsumes('application/json', 'multipart/form-data')
+  @ApiBody({ type: UpdateCourseDto })
   @ApiResponse({
     status: 200,
     description: 'Course partially updated successfully',
@@ -308,11 +430,24 @@ export class CoursesController {
     status: 409,
     description: 'Course with this title already exists',
   })
-  patch(
+  async patch(
     @Param('id') id: string,
     @Body() updateCourseDto: UpdateCourseDto,
+    @UploadedFile() imageFile?: Express.Multer.File,
   ): Promise<Course> {
-    return this.coursesService.update(id, updateCourseDto);
+    if (typeof updateCourseDto?.manifest === 'string') {
+      try {
+        updateCourseDto.manifest = JSON.parse(updateCourseDto.manifest);
+      } catch {
+        throw new BadRequestException('Invalid manifest JSON');
+      }
+    }
+    if (imageFile && !imageFile.mimetype?.startsWith('image/')) {
+      throw new BadRequestException(
+        'Invalid file type. Only JPG, JPEG, PNG, WebP, and GIF images are allowed.',
+      );
+    }
+    return this.coursesService.update(id, updateCourseDto, imageFile);
   }
 
   @Delete(':id')
