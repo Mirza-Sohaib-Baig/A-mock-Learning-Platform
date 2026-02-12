@@ -12,6 +12,7 @@ import {
 } from '../../courses/entities/course-enrollment.entity';
 import { Course } from '../../courses/entities/course.entity';
 import { User } from '../../users/entities/user.entity';
+import { ExamsService } from '../../exams/services/exams.service';
 import {
   UnifiedCompletionStatus,
   UnifiedCourseProgress,
@@ -56,6 +57,7 @@ export class UnifiedProgressService {
     private readonly userRepository: Repository<User>,
     @InjectRepository(CourseEnrollment)
     private readonly enrollmentRepository: Repository<CourseEnrollment>,
+    private readonly examsService: ExamsService,
   ) {}
 
   /**
@@ -287,6 +289,11 @@ export class UnifiedProgressService {
       `Updated lesson progress for user ${userId}, module ${finalModuleSlug}, lesson ${updateData.lessonSlug} - Progress: ${calculatedProgressPercentage}%, Status: ${calculatedCompletionStatus}`,
     );
 
+    await this.syncEnrollmentCompletion(
+      userId,
+      updateData.courseId,
+      savedProgress,
+    );
     return savedProgress;
   }
 
@@ -368,6 +375,7 @@ export class UnifiedProgressService {
       `Tracked video progress for user ${userId}, lesson ${lessonSlug}: ${progressEvent.progressPercentage}%`,
     );
 
+    await this.syncEnrollmentCompletion(userId, courseId, savedProgress);
     return savedProgress;
   }
 
@@ -919,6 +927,51 @@ export class UnifiedProgressService {
     );
 
     return savedProgress;
+  }
+
+  /**
+   * Sync course enrollment to COMPLETED only when:
+   * - All lessons in each module are completed, AND
+   * - If the course has a post-assessment, the learner has completed it.
+   * Otherwise enrollment stays enrolled (in progress).
+   */
+  private async syncEnrollmentCompletion(
+    userId: string,
+    courseId: string,
+    progress: UnifiedCourseProgress,
+  ): Promise<void> {
+    if (progress.overallCompletionStatus !== UnifiedCompletionStatus.COMPLETED) {
+      return;
+    }
+
+    const enrollment = await this.enrollmentRepository.findOne({
+      where: { userId, courseId },
+    });
+    if (!enrollment || enrollment.enrollmentStatus === EnrollmentStatus.COMPLETED) {
+      return;
+    }
+
+    const postAssessment =
+      await this.examsService.getPostAssessmentForCourse(courseId);
+    const hasPostAssessment = !!postAssessment;
+
+    if (hasPostAssessment) {
+      const postAssessmentCompleted =
+        await this.examsService.hasCompletedPostAssessment(userId, courseId);
+      if (!postAssessmentCompleted) {
+        return; // Stay enrolled (in progress) until post-assessment is done
+      }
+    }
+
+    enrollment.enrollmentStatus = EnrollmentStatus.COMPLETED;
+    if (!enrollment.completionDate) {
+      enrollment.completionDate = new Date();
+    }
+    enrollment.progressPercentage = 100;
+    await this.enrollmentRepository.save(enrollment);
+    this.logger.log(
+      `Enrollment marked completed for user ${userId}, course ${courseId}`,
+    );
   }
 
   /**
