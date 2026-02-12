@@ -577,21 +577,30 @@ export class LearnerDashboardService {
       .orderBy('ce.enrollmentDate', 'DESC')
       .getMany();
 
-    return enrollments.map((enrollment) => ({
-      courseId: enrollment.course.courseId,
-      title: enrollment.course.title || 'Untitled Course',
-      imageUrl: enrollment.course.imageUrl || undefined,
-      progressPercentage: enrollment.progressPercentage,
-      enrollmentDate: enrollment.enrollmentDate,
-      status: enrollment.enrollmentStatus,
-      instructorName:
-        enrollment.course.instructor?.firstName &&
-        enrollment.course.instructor?.lastName
-          ? `${enrollment.course.instructor.firstName} ${enrollment.course.instructor.lastName}`
-          : enrollment.course.instructor?.email,
-      level: enrollment.course.level || undefined,
-      duration: enrollment.course.duration || undefined,
-    }));
+    return enrollments.map((enrollment) => {
+      const modules = enrollment.course.manifest?.modules ?? [];
+      const lessonsCount = modules.reduce(
+        (sum: number, m: any) => sum + (m.lessons?.length ?? 0),
+        0,
+      );
+      return {
+        courseId: enrollment.course.courseId,
+        title: enrollment.course.title || 'Untitled Course',
+        imageUrl: enrollment.course.imageUrl || undefined,
+        progressPercentage: enrollment.progressPercentage,
+        enrollmentDate: enrollment.enrollmentDate,
+        status: enrollment.enrollmentStatus,
+        instructorName:
+          enrollment.course.instructor?.firstName &&
+          enrollment.course.instructor?.lastName
+            ? `${enrollment.course.instructor.firstName} ${enrollment.course.instructor.lastName}`
+            : enrollment.course.instructor?.email,
+        level: enrollment.course.level || undefined,
+        duration: enrollment.course.duration || undefined,
+        modulesCount: modules.length,
+        lessonsCount,
+      };
+    });
   }
 
   async getAssignments(

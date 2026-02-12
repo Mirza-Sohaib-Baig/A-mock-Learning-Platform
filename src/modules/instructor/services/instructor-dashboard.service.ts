@@ -167,14 +167,28 @@ export class InstructorDashboardService {
           'course.courseId',
           'course.title',
           'course.description',
+          'course.duration',
+          'course.imageUrl',
+          'course.manifest',
         ])
         .getMany();
 
-      const coursesDto: AssignedCourseDto[] = courses.map((course) => ({
-        courseId: course.courseId,
-        title: course.title || null,
-        description: course.description || null,
-      }));
+      const coursesDto: AssignedCourseDto[] = courses.map((course) => {
+        const modules = course.manifest?.modules ?? [];
+        const lessonsCount = modules.reduce(
+          (sum: number, m: any) => sum + (m.lessons?.length ?? 0),
+          0,
+        );
+        return {
+          courseId: course.courseId,
+          title: course.title || null,
+          description: course.description || null,
+          duration: course.duration ?? null,
+          imageUrl: course.imageUrl ?? null,
+          modulesCount: modules.length,
+          lessonsCount,
+        };
+      });
 
       return {
         total: courses.length,

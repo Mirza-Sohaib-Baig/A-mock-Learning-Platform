@@ -52,6 +52,18 @@ export class AssignedCourseDto {
 
   @ApiProperty({ description: 'Course description', required: false })
   description?: string | null;
+
+  @ApiProperty({ description: 'Course duration', required: false })
+  duration?: number | null;
+
+  @ApiProperty({ description: 'Course image URL', required: false })
+  imageUrl?: string | null;
+
+  @ApiProperty({ description: 'Number of modules in the course', required: false })
+  modulesCount?: number;
+
+  @ApiProperty({ description: 'Number of lessons in the course', required: false })
+  lessonsCount?: number;
 }
 
 export class TotalAssignedCoursesDto {
