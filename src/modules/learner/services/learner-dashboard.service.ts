@@ -389,13 +389,18 @@ export class LearnerDashboardService {
         const seconds = lesson.timeSpent || 0;
         if (!seconds) continue;
 
+        // Include lessons without lastAccessed: use 'now' so they count in current windows (in-progress)
         const lastAccessedRaw = lesson.lastAccessed;
-        if (!lastAccessedRaw) continue;
-
-        const lastAccessed =
-          lastAccessedRaw instanceof Date
-            ? lastAccessedRaw
-            : new Date(lastAccessedRaw as string);
+        let lastAccessed: Date;
+        if (lastAccessedRaw != null && lastAccessedRaw !== '') {
+          lastAccessed =
+            lastAccessedRaw instanceof Date
+              ? lastAccessedRaw
+              : new Date(lastAccessedRaw as string);
+          if (Number.isNaN(lastAccessed.getTime())) lastAccessed = now;
+        } else {
+          lastAccessed = now;
+        }
 
         // Trend buckets (last 7 calendar days, UTC)
         if (lastAccessed >= trendStart && lastAccessed <= now) {
