@@ -26,6 +26,11 @@ import {
   AssignmentsFilterDto,
   TrackCourseTimeDto,
 } from '../dto/learner-dashboard-filter.dto';
+import {
+  LearnerDashboardMetricsDto,
+  TimeSpentBreakdownDto,
+} from '../dto/learner-dashboard-metrics.dto';
+import { UnifiedCourseProgress } from '../../scorm-progress/entities/unified-course-progress.entity';
 
 @Injectable()
 export class LearnerDashboardService {
@@ -40,6 +45,8 @@ export class LearnerDashboardService {
     private readonly courseProgressRepository: Repository<CourseProgress>,
     @InjectRepository(LearnerActivity)
     private readonly learnerActivityRepository: Repository<LearnerActivity>,
+    @InjectRepository(UnifiedCourseProgress)
+    private readonly unifiedProgressRepository: Repository<UnifiedCourseProgress>,
   ) {}
 
   async getDashboardData(userId: string): Promise<LearnerDashboardResponseDto> {
@@ -210,6 +217,171 @@ export class LearnerDashboardService {
       certificatesEarned,
       completedCourses,
       totalLearningHours,
+    };
+  }
+
+  /**
+   * Learner dashboard metrics requested by frontend (single payload for top cards)
+   */
+  async getLearnerDashboardMetrics(userId: string): Promise<LearnerDashboardMetricsDto> {
+    // Verify user exists
+    const user = await this.userRepository.findOne({ where: { userId } });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const [
+      ongoingEnrolledCourses,
+      activeEnrolledCourses,
+      completedCourses,
+      unifiedTime,
+    ] = await Promise.all([
+      // Ongoing enrolled courses: exclude dropped/suspended, include enrolled + completed
+      this.courseEnrollmentRepository.count({
+        where: {
+          userId,
+          enrollmentStatus: In([EnrollmentStatus.ENROLLED, EnrollmentStatus.COMPLETED]),
+        },
+      }),
+      // Active enrolled courses: enrolled only (exclude completed/dropped/suspended)
+      this.courseEnrollmentRepository.count({
+        where: {
+          userId,
+          enrollmentStatus: EnrollmentStatus.ENROLLED,
+        },
+      }),
+      this.courseEnrollmentRepository.count({
+        where: {
+          userId,
+          enrollmentStatus: EnrollmentStatus.COMPLETED,
+        },
+      }),
+      this.getUnifiedTimeAggregates(userId),
+    ]);
+
+    // Certificates: no dedicated table in this codebase yet, so derive 1-per-completed-course
+    const certificatesEarned = completedCourses;
+
+    return {
+      ongoingEnrolledCourses,
+      activeEnrolledCourses,
+      certificatesEarned,
+      completedCourses,
+      recentActivityHours: unifiedTime.recentHours,
+      timeSpent: {
+        totalHours: unifiedTime.totalHours,
+        daily: unifiedTime.daily,
+        weekly: unifiedTime.weekly,
+        monthly: unifiedTime.monthly,
+      },
+    };
+  }
+
+  private async getTimeSpentBreakdown(userId: string): Promise<TimeSpentBreakdownDto> {
+    const unifiedTime = await this.getUnifiedTimeAggregates(userId);
+    return {
+      totalHours: unifiedTime.totalHours,
+      daily: unifiedTime.daily,
+      weekly: unifiedTime.weekly,
+      monthly: unifiedTime.monthly,
+    };
+  }
+  /**
+   * Aggregate time information from course_progress_unified for a learner.
+   * - totalHours: sum of total_time_spent (seconds) across all courses, converted to hours
+   * - recentHours: sum of lesson timeSpent for lessons accessed in the last 7 days
+   * - daily/weekly/monthly: buckets based on lesson lastAccessed timestamps
+   */
+  private async getUnifiedTimeAggregates(userId: string): Promise<{
+    totalHours: number;
+    recentHours: number;
+    daily: number;
+    weekly: number;
+    monthly: number;
+  }> {
+    const progresses = await this.unifiedProgressRepository.find({
+      where: { userId },
+    });
+
+    if (!progresses.length) {
+      return {
+        totalHours: 0,
+        recentHours: 0,
+        daily: 0,
+        weekly: 0,
+        monthly: 0,
+      };
+    }
+
+    const now = new Date();
+    const recentCutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000); // last 7 days
+    const dailyCutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000); // last 30 days
+    const weeklyCutoff = new Date(now.getTime() - 12 * 7 * 24 * 60 * 60 * 1000); // last 12 weeks
+    const monthlyCutoff = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000); // last 12 months
+
+    let totalSeconds = 0;
+    let recentSeconds = 0;
+
+    let dailySeconds = 0;
+    let weeklySeconds = 0;
+    let monthlySeconds = 0;
+
+    for (const progress of progresses) {
+      // Sum course-level total time (seconds)
+      totalSeconds += progress.totalTimeSpent || 0;
+
+      const lessonProgress: any = (progress as any).lessonProgress || {};
+      const lessons = Object.values(lessonProgress) as Array<{
+        timeSpent?: number;
+        lastAccessed?: Date | string;
+      }>;
+
+      for (const lesson of lessons) {
+        const seconds = lesson.timeSpent || 0;
+        if (!seconds) continue;
+
+        const lastAccessedRaw = lesson.lastAccessed;
+        if (!lastAccessedRaw) continue;
+
+        const lastAccessed =
+          lastAccessedRaw instanceof Date
+            ? lastAccessedRaw
+            : new Date(lastAccessedRaw as string);
+
+        // Recent hours (last 7 days)
+        if (lastAccessed >= recentCutoff && lastAccessed <= now) {
+          recentSeconds += seconds;
+        }
+
+        // Daily window (last 30 days)
+        if (lastAccessed >= dailyCutoff && lastAccessed <= now) {
+          dailySeconds += seconds;
+        }
+
+        // Weekly window (last 12 weeks)
+        if (lastAccessed >= weeklyCutoff && lastAccessed <= now) {
+          weeklySeconds += seconds;
+        }
+
+        // Monthly window (last 12 months)
+        if (lastAccessed >= monthlyCutoff && lastAccessed <= now) {
+          monthlySeconds += seconds;
+        }
+      }
+    }
+
+    const totalHours = Math.round((totalSeconds / 3600) * 1000) / 1000;
+    const recentHours = Math.round((recentSeconds / 3600) * 1000) / 1000;
+    const daily = Math.round((dailySeconds / 3600) * 1000) / 1000;
+    const weekly = Math.round((weeklySeconds / 3600) * 1000) / 1000;
+    const monthly = Math.round((monthlySeconds / 3600) * 1000) / 1000;
+
+    return {
+      totalHours,
+      recentHours,
+      daily,
+      weekly,
+      monthly,
     };
   }
 
