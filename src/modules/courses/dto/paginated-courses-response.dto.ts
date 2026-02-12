@@ -1,9 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Course } from '../entities/course.entity';
 
-// Extended Course type that includes enrollment count
+// Extended Course type that includes enrollment count and organization name
 export interface CourseWithEnrollmentCount extends Course {
   enrolledStudentsCount: number;
+  organizationName?: string | null;
 }
 
 export class PaginatedCoursesResponseDto {

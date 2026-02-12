@@ -76,10 +76,41 @@ export class CoursesService {
     private readonly dataSource: DataSource,
   ) {}
 
+  /**
+   * Resolve course imageUrl to a full SAS URL when it's a blob path in our course-images container.
+   * If imageUrl is an external URL (starts with http), return as-is.
+   * For blob paths: returns full SAS URL; on SAS failure falls back to full blob URL (same format as bucketUrl).
+   */
+  private async resolveCourseImageUrl(
+    imageUrl: string | null | undefined,
+  ): Promise<string | null> {
+    if (!imageUrl) return null;
+    if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
+      return imageUrl;
+    }
+    const containerName =
+      this.spacesService.getCourseImagesContainerName();
+    try {
+      // SAS valid for 1 year for course images
+      return await this.spacesService.getDownloadUrl(
+        containerName,
+        imageUrl,
+        31536000,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Failed to generate SAS for course image ${imageUrl}, using blob URL: ${error?.message}`,
+      );
+      // Fallback: return full blob URL (same format as bucketUrl) so frontend always gets a full URL
+      return this.spacesService.generateBlobUrl(containerName, imageUrl);
+    }
+  }
+
   async create(
     createCourseDto: CreateCourseDto,
     createdByUserId?: string,
     user?: any,
+    imageFile?: Express.Multer.File,
   ): Promise<Course> {
     // Extract instructorId, organizationId, and coachIds from DTO
     const {
@@ -161,9 +192,22 @@ export class CoursesService {
       // Update the course with container URL
       const bucketUrl = this.spacesService.generateContainerUrl(bucketName);
 
-      await this.courseRepository.update(savedCourse.courseId, {
+      const updatePayload: { bucketUrl: string; imageUrl?: string } = {
         bucketUrl,
-      });
+      };
+
+      // Upload course image if provided
+      if (imageFile?.buffer && imageFile.mimetype) {
+        const imagePath = await this.spacesService.uploadCourseImage(
+          savedCourse.courseId,
+          imageFile.buffer,
+          imageFile.mimetype,
+          imageFile.originalname,
+        );
+        updatePayload.imageUrl = imagePath;
+      }
+
+      await this.courseRepository.update(savedCourse.courseId, updatePayload);
 
       // Handle coach assignments if provided
       if (finalCoachIds && finalCoachIds.length > 0) {
@@ -267,8 +311,19 @@ export class CoursesService {
       user, // Pass full user object for tenant filtering
     );
 
+    // Resolve imageUrl to full SAS URL for each course (exclude from spread so raw path never appears)
+    const itemsWithResolvedImageUrl = await Promise.all(
+      items.map(async (item) => {
+        const { imageUrl: _omit, ...rest } = item;
+        return {
+          ...rest,
+          imageUrl: await this.resolveCourseImageUrl(item.imageUrl) ?? null,
+        };
+      }),
+    );
+
     return {
-      items,
+      items: itemsWithResolvedImageUrl,
       total,
       page,
       limit,
@@ -295,8 +350,19 @@ export class CoursesService {
       user, // Pass full user object for tenant filtering
     );
 
+    // Resolve imageUrl to full SAS URL for each course (exclude from spread so raw path never appears)
+    const itemsWithResolvedImageUrl = await Promise.all(
+      items.map(async (item) => {
+        const { imageUrl: _omit, ...rest } = item;
+        return {
+          ...rest,
+          imageUrl: await this.resolveCourseImageUrl(item.imageUrl) ?? null,
+        };
+      }),
+    );
+
     return {
-      items,
+      items: itemsWithResolvedImageUrl,
       total,
       page,
       limit,
@@ -428,9 +494,16 @@ export class CoursesService {
       email: assignment.coach?.email,
     })).filter((coach) => coach.userId); // Filter out any null coaches
 
-    // Add enrolled students array, coaches, and scheduled courses to the course response
+    // Resolve imageUrl to full SAS URL (or blob URL fallback) when it's a blob path in our course-images container
+    const resolvedImageUrl = await this.resolveCourseImageUrl(
+      course.imageUrl,
+    );
+
+    // Build response: exclude imageUrl from spread then set resolved value so serialization never sees raw path
+    const { imageUrl: _omit, ...courseRest } = course;
     const courseWithEnrolledStudents = {
-      ...course,
+      ...courseRest,
+      imageUrl: resolvedImageUrl ?? null,
       manifest: manifestWithLocks,
       enrolledStudents: enrollments.map((enrollment) => ({
         userId: enrollment.userId,
@@ -451,8 +524,20 @@ export class CoursesService {
   async update(
     courseId: string,
     updateCourseDto: UpdateCourseDto,
+    imageFile?: Express.Multer.File,
   ): Promise<Course> {
     const course = await this.findOne(courseId);
+
+    // Upload course image if provided
+    if (imageFile?.buffer && imageFile.mimetype) {
+      const imagePath = await this.spacesService.uploadCourseImage(
+        courseId,
+        imageFile.buffer,
+        imageFile.mimetype,
+        imageFile.originalname,
+      );
+      (updateCourseDto as any).imageUrl = imagePath;
+    }
 
     // Extract instructorId, studentIds, coachIds, and scheduledCourseData from DTO
     const {

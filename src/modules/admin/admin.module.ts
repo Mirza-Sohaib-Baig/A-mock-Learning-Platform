@@ -10,6 +10,9 @@ import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
 import { ExamInstance } from '../exams/entities/exam-instance.entity';
 import { CourseQuizAttempt } from '../course-quizzes/entities/course-quiz-attempt.entity';
 import { UnifiedCourseProgress } from '../scorm-progress/entities/unified-course-progress.entity';
+import { Case } from '../case-management/entities/case.entity';
+import { Organization } from '../organizations/entities/organization.entity';
+import { Role } from '../roles/entities/role.entity';
 import { RbacModule } from '../rbac/rbac.module';
 
 @Module({
@@ -23,6 +26,9 @@ import { RbacModule } from '../rbac/rbac.module';
       ExamInstance,
       CourseQuizAttempt,
       UnifiedCourseProgress,
+      Case,
+      Organization,
+      Role,
     ]),
     RbacModule,
   ],
