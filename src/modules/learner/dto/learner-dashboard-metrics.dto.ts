@@ -23,6 +23,51 @@ export class TimeSpentBreakdownDto {
   monthly: number;
 }
 
+export class RecentActivityTrendPointDto {
+  @ApiProperty({ description: 'UTC date bucket (YYYY-MM-DD)', example: '2026-02-06' })
+  date: string;
+
+  @ApiProperty({
+    description: 'Total learning hours for that date bucket',
+    example: 0.5,
+  })
+  hours: number;
+}
+
+export class RecentActivityTrendDto {
+  @ApiProperty({
+    description: 'Trend range window',
+    example: 'last7Days',
+  })
+  range: string;
+
+  @ApiProperty({
+    description: 'Daily buckets for recent activity trend (for bar chart)',
+    type: [RecentActivityTrendPointDto],
+  })
+  data: RecentActivityTrendPointDto[];
+
+  @ApiProperty({
+    description: 'Sum of all buckets in the trend window (hours)',
+    example: 3.25,
+  })
+  totalHours: number;
+}
+
+export class TimeSpentByCourseItemDto {
+  @ApiProperty({ description: 'Course ID', example: '550e8400-e29b-41d4-a716-446655440000' })
+  courseId: string;
+
+  @ApiProperty({ description: 'Course title', example: 'Introduction to TypeScript' })
+  courseTitle: string;
+
+  @ApiProperty({
+    description: 'Total time spent in this course (hours), from total_time_spent',
+    example: 5.25,
+  })
+  hours: number;
+}
+
 export class LearnerDashboardMetricsDto {
   @ApiProperty({
     description:
@@ -53,10 +98,24 @@ export class LearnerDashboardMetricsDto {
 
   @ApiProperty({
     description:
-      'RecentActivityHours: Learning hours spent across all courses in the last 24 hours.',
+      'RecentActivityHours: Sum of total_time_spent (hours) for courses whose last_accessed is in the last 7 days.',
     example: 1.25,
   })
   recentActivityHours: number;
+
+  @ApiProperty({
+    description:
+      'RecentActivityTrend: Bar-chart ready daily buckets for recent learning activity (default: last 7 days).',
+    type: RecentActivityTrendDto,
+  })
+  recentActivityTrend: RecentActivityTrendDto;
+
+  @ApiProperty({
+    description:
+      'TimeSpentByCourse: Per-course time spent (hours) from total_time_spent, for bar chart UI.',
+    type: [TimeSpentByCourseItemDto],
+  })
+  timeSpentByCourse: TimeSpentByCourseItemDto[];
 
   @ApiProperty({
     description:

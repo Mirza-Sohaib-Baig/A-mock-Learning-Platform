@@ -29,6 +29,7 @@ import {
 import {
   LearnerDashboardMetricsDto,
   TimeSpentBreakdownDto,
+  TimeSpentByCourseItemDto,
 } from '../dto/learner-dashboard-metrics.dto';
 import { UnifiedCourseProgress } from '../../scorm-progress/entities/unified-course-progress.entity';
 
@@ -235,6 +236,7 @@ export class LearnerDashboardService {
       activeEnrolledCourses,
       completedCourses,
       unifiedTime,
+      progressesWithCourse,
     ] = await Promise.all([
       // Ongoing enrolled courses: exclude dropped/suspended, include enrolled + completed
       this.courseEnrollmentRepository.count({
@@ -257,10 +259,23 @@ export class LearnerDashboardService {
         },
       }),
       this.getUnifiedTimeAggregates(userId),
+      this.unifiedProgressRepository.find({
+        where: { userId },
+        relations: ['course'],
+      }),
     ]);
 
     // Certificates: no dedicated table in this codebase yet, so derive 1-per-completed-course
     const certificatesEarned = completedCourses;
+
+    const round3 = (n: number) => Math.round(n * 1000) / 1000;
+    const timeSpentByCourse: TimeSpentByCourseItemDto[] = progressesWithCourse.map(
+      (p) => ({
+        courseId: p.course?.courseId ?? '',
+        courseTitle: p.course?.title ?? 'Untitled Course',
+        hours: round3((p.totalTimeSpent || 0) / 3600),
+      }),
+    );
 
     return {
       ongoingEnrolledCourses,
@@ -268,6 +283,12 @@ export class LearnerDashboardService {
       certificatesEarned,
       completedCourses,
       recentActivityHours: unifiedTime.recentHours,
+      recentActivityTrend: {
+        range: 'last7Days',
+        data: unifiedTime.recentTrend,
+        totalHours: unifiedTime.recentTrendTotalHours,
+      },
+      timeSpentByCourse,
       timeSpent: {
         totalHours: unifiedTime.totalHours,
         daily: unifiedTime.daily,
@@ -289,7 +310,7 @@ export class LearnerDashboardService {
   /**
    * Aggregate time information from course_progress_unified for a learner.
    * - totalHours: sum of total_time_spent (seconds) across all courses, converted to hours
-   * - recentHours: sum of lesson timeSpent for lessons accessed in the last 7 days
+   * - recentHours: sum of total_time_spent for courses whose last_accessed is in the last 7 days
    * - daily/weekly/monthly: buckets based on lesson lastAccessed timestamps
    */
   private async getUnifiedTimeAggregates(userId: string): Promise<{
@@ -298,6 +319,8 @@ export class LearnerDashboardService {
     daily: number;
     weekly: number;
     monthly: number;
+    recentTrend: Array<{ date: string; hours: number }>;
+    recentTrendTotalHours: number;
   }> {
     const progresses = await this.unifiedProgressRepository.find({
       where: { userId },
@@ -310,14 +333,30 @@ export class LearnerDashboardService {
         daily: 0,
         weekly: 0,
         monthly: 0,
+        recentTrend: [],
+        recentTrendTotalHours: 0,
       };
     }
 
+    const round3 = (n: number) => Math.round(n * 1000) / 1000;
     const now = new Date();
-    const recentCutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000); // last 7 days
     const dailyCutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000); // last 30 days
     const weeklyCutoff = new Date(now.getTime() - 12 * 7 * 24 * 60 * 60 * 1000); // last 12 weeks
     const monthlyCutoff = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000); // last 12 months
+
+    // Recent activity trend (bar chart): last 7 calendar days (UTC buckets)
+    const trendDays = 7;
+    const msPerDay = 24 * 60 * 60 * 1000;
+    const startOfTodayUtc = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
+    const trendStart = new Date(startOfTodayUtc.getTime() - (trendDays - 1) * msPerDay);
+    const recentCutoff = trendStart; // align recentActivityHours with trend window
+    const trendSecondsByDate = new Map<string, number>();
+    for (let i = 0; i < trendDays; i++) {
+      const d = new Date(trendStart.getTime() + i * msPerDay);
+      trendSecondsByDate.set(d.toISOString().slice(0, 10), 0);
+    }
 
     let totalSeconds = 0;
     let recentSeconds = 0;
@@ -329,6 +368,16 @@ export class LearnerDashboardService {
     for (const progress of progresses) {
       // Sum course-level total time (seconds)
       totalSeconds += progress.totalTimeSpent || 0;
+
+      // Recent hours: use total_time_spent for courses accessed in last 7 days (course-level last_accessed)
+      const courseLastAccessed = progress.lastAccessed
+        ? progress.lastAccessed instanceof Date
+          ? progress.lastAccessed
+          : new Date(progress.lastAccessed as string)
+        : null;
+      if (courseLastAccessed && courseLastAccessed >= recentCutoff && courseLastAccessed <= now) {
+        recentSeconds += progress.totalTimeSpent || 0;
+      }
 
       const lessonProgress: any = (progress as any).lessonProgress || {};
       const lessons = Object.values(lessonProgress) as Array<{
@@ -348,9 +397,15 @@ export class LearnerDashboardService {
             ? lastAccessedRaw
             : new Date(lastAccessedRaw as string);
 
-        // Recent hours (last 7 days)
-        if (lastAccessed >= recentCutoff && lastAccessed <= now) {
-          recentSeconds += seconds;
+        // Trend buckets (last 7 calendar days, UTC)
+        if (lastAccessed >= trendStart && lastAccessed <= now) {
+          const dateKey = lastAccessed.toISOString().slice(0, 10);
+          if (trendSecondsByDate.has(dateKey)) {
+            trendSecondsByDate.set(
+              dateKey,
+              (trendSecondsByDate.get(dateKey) || 0) + seconds,
+            );
+          }
         }
 
         // Daily window (last 30 days)
@@ -370,11 +425,21 @@ export class LearnerDashboardService {
       }
     }
 
-    const totalHours = Math.round((totalSeconds / 3600) * 1000) / 1000;
-    const recentHours = Math.round((recentSeconds / 3600) * 1000) / 1000;
-    const daily = Math.round((dailySeconds / 3600) * 1000) / 1000;
-    const weekly = Math.round((weeklySeconds / 3600) * 1000) / 1000;
-    const monthly = Math.round((monthlySeconds / 3600) * 1000) / 1000;
+    const totalHours = round3(totalSeconds / 3600);
+    const recentHours = round3(recentSeconds / 3600);
+    const daily = round3(dailySeconds / 3600);
+    const weekly = round3(weeklySeconds / 3600);
+    const monthly = round3(monthlySeconds / 3600);
+
+    const recentTrend = Array.from(trendSecondsByDate.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, seconds]) => ({
+        date,
+        hours: round3(seconds / 3600),
+      }));
+    const recentTrendTotalHours = round3(
+      recentTrend.reduce((sum, p) => sum + p.hours, 0),
+    );
 
     return {
       totalHours,
@@ -382,6 +447,8 @@ export class LearnerDashboardService {
       daily,
       weekly,
       monthly,
+      recentTrend,
+      recentTrendTotalHours,
     };
   }
 

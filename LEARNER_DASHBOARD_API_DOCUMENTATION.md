@@ -67,7 +67,9 @@ This is the **single API** for the metrics you requested:
 - **ActiveEnrolledCourses**
 - **CertificateEarned**
 - **Completed Courses**
-- **Recent Activity (in hrs)** (last 24 hours)
+- **Recent Activity (in hrs)** (last 7 days; uses `total_time_spent` + `last_accessed`)
+- **Recent Activity Trend** (daily buckets for bar chart)
+- **Time Spent By Course** (per-course hours for bar chart UI)
 - **Time Spent (in hrs)** (all-time + daily/weekly/monthly breakdowns)
 
 **Endpoint:** `GET /learner/dashboard/metrics`
@@ -88,6 +90,23 @@ Authorization: Bearer <token>
   "certificatesEarned": 3,
   "completedCourses": 3,
   "recentActivityHours": 1.25,
+  "recentActivityTrend": {
+    "range": "last7Days",
+    "data": [
+      { "date": "2026-02-06", "hours": 0 },
+      { "date": "2026-02-07", "hours": 0.25 },
+      { "date": "2026-02-08", "hours": 0 },
+      { "date": "2026-02-09", "hours": 0.5 },
+      { "date": "2026-02-10", "hours": 0 },
+      { "date": "2026-02-11", "hours": 0.25 },
+      { "date": "2026-02-12", "hours": 0 }
+    ],
+    "totalHours": 1.25
+  },
+  "timeSpentByCourse": [
+    { "courseId": "550e8400-e29b-41d4-a716-446655440000", "courseTitle": "Introduction to TypeScript", "hours": 5.25 },
+    { "courseId": "660e8400-e29b-41d4-a716-446655440001", "courseTitle": "Advanced React", "hours": 3.5 }
+  ],
   "timeSpent": {
     "totalHours": 42.75,
     "daily": 10.5,
@@ -111,9 +130,16 @@ Authorization: Bearer <token>
   - **Currently derived as 1 certificate per completed course**
   - Note: there is no dedicated certificate table/entity in the current codebase, so this is the best-available mapping
 - **recentActivityHours**
-  - Sum of `learner_activities.durationMinutes` for the last **24 hours**, converted to hours
+  - Sum of **`total_time_spent`** (converted to hours) for courses whose **`last_accessed`** is within the last **7 days**
+  - Source: `course_progress_unified.total_time_spent` + `course_progress_unified.last_accessed`
+- **recentActivityTrend**
+  - Bar-chart ready daily buckets for the **last 7 days** (UTC `YYYY-MM-DD`), from lesson-level activity
+  - `totalHours` is the sum of the `data[].hours` buckets (may differ from `recentActivityHours` which is course-level)
+- **timeSpentByCourse**
+  - Per-course time spent (hours) from **`total_time_spent`**, for bar chart UI
+  - Each item: `courseId`, `courseTitle`, `hours`
 - **timeSpent**
-  - `totalHours`: all-time total (sum of `learner_activities.durationMinutes`), converted to hours
+  - `totalHours`: all-time total (sum of `course_progress_unified.totalTimeSpent` in seconds across courses), converted to hours
   - `daily`: default last **30 days**
   - `weekly`: default last **12 weeks**
   - `monthly`: default last **12 months**

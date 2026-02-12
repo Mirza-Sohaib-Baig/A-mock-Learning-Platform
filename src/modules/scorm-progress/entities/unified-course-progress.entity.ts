@@ -464,10 +464,13 @@ export class UnifiedCourseProgress {
 
     // Use totalLessons from course manifest, not just started lessons
     const totalLessons = this.totalLessons || lessons.length;
+    if (totalLessons <= 0) return 0;
 
     const progress = Math.round((completedLessons / totalLessons) * 100);
-    // Ensure we never return NaN
-    return isNaN(progress) ? 0 : progress;
+    // Clamp to 0-100 to satisfy CHK_unified_progress_percentage
+    if (Number.isNaN(progress) || progress < 0) return 0;
+    if (progress > 100) return 100;
+    return progress;
   }
 
   updateOverallProgress() {

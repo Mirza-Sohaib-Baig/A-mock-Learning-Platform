@@ -91,7 +91,7 @@ export class LearnerDashboardController {
   @ApiOperation({
     summary: 'Get learner dashboard metrics (top cards)',
     description:
-      'Returns learner-specific dashboard metrics: ongoing enrolled courses, active enrolled courses, certificates earned, completed courses, recent activity hours (last 24h), and time spent (all-time + daily/weekly/monthly breakdowns).',
+      'Returns learner-specific dashboard metrics: ongoing enrolled courses, active enrolled courses, certificates earned, completed courses, recent activity hours (last 7 days), recent activity trend (daily buckets for bar chart), and time spent (all-time + daily/weekly/monthly breakdowns).',
   })
   @ApiResponse({
     status: HttpStatus.OK,
