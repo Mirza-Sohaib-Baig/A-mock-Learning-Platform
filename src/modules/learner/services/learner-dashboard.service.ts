@@ -31,7 +31,10 @@ import {
   TimeSpentBreakdownDto,
   TimeSpentByCourseItemDto,
 } from '../dto/learner-dashboard-metrics.dto';
-import { UnifiedCourseProgress } from '../../scorm-progress/entities/unified-course-progress.entity';
+import {
+  UnifiedCourseProgress,
+  UnifiedCompletionStatus,
+} from '../../scorm-progress/entities/unified-course-progress.entity';
 import { CoursesService } from '../../courses/services/courses.service';
 
 @Injectable()
@@ -272,11 +275,37 @@ export class LearnerDashboardService {
 
     const round3 = (n: number) => Math.round(n * 1000) / 1000;
     const timeSpentByCourse: TimeSpentByCourseItemDto[] = progressesWithCourse.map(
-      (p) => ({
-        courseId: p.course?.courseId ?? '',
-        courseTitle: p.course?.title ?? 'Untitled Course',
-        hours: round3((p.totalTimeSpent || 0) / 3600),
-      }),
+      (p) => {
+        const isComplete =
+          Number(p.overallProgressPercentage) >= 100 ||
+          p.overallCompletionStatus === UnifiedCompletionStatus.COMPLETED;
+        const spentSeconds = p.totalTimeSpent || 0;
+        const estimatedSeconds = p.estimatedTotalTime ?? 0;
+        // When complete, show full hours: use max of time spent and estimated total so "poray" hours dikhain
+        const hoursWhenComplete =
+          estimatedSeconds > 0
+            ? Math.max(spentSeconds, estimatedSeconds) / 3600
+            : spentSeconds / 3600;
+        const hours = isComplete ? hoursWhenComplete : spentSeconds / 3600;
+        const status: 'complete' | 'in_progress' | 'not_started' = isComplete
+          ? 'complete'
+          : p.overallCompletionStatus === UnifiedCompletionStatus.NOT_STARTED
+            ? 'not_started'
+            : 'in_progress';
+        const durationMinutes = p.course?.duration ?? null;
+        const courseDurationHours =
+          durationMinutes != null && durationMinutes > 0
+            ? round3(durationMinutes / 60)
+            : null;
+        return {
+          courseId: p.course?.courseId ?? '',
+          courseTitle: p.course?.title ?? 'Untitled Course',
+          hours: round3(hours),
+          status,
+          courseDurationMinutes: durationMinutes,
+          courseDurationHours,
+        };
+      },
     );
 
     return {

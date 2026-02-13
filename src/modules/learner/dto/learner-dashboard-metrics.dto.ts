@@ -62,10 +62,31 @@ export class TimeSpentByCourseItemDto {
   courseTitle: string;
 
   @ApiProperty({
-    description: 'Total time spent in this course (hours), from total_time_spent',
+    description: 'Total time spent in this course (hours). When complete, shows full hours (max of time spent and estimated total if available).',
     example: 5.25,
   })
   hours: number;
+
+  @ApiProperty({
+    description: 'Completion status: complete when overall_progress_percentage is 100% or course is completed',
+    enum: ['complete', 'in_progress', 'not_started'],
+    example: 'in_progress',
+  })
+  status: 'complete' | 'in_progress' | 'not_started';
+
+  @ApiProperty({
+    description: 'Course stated duration (as entered for the course) in minutes',
+    example: 300,
+    nullable: true,
+  })
+  courseDurationMinutes: number | null;
+
+  @ApiProperty({
+    description: 'Course stated duration in hours (courseDurationMinutes / 60)',
+    example: 5,
+    nullable: true,
+  })
+  courseDurationHours: number | null;
 }
 
 export class LearnerDashboardMetricsDto {
