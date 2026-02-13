@@ -117,9 +117,20 @@ export class EmailService {
     this.logger.log('Mailtrap initialized successfully');
   }
 
+  /**
+   * Send user credentials email. Uses same SMTP as RRI landing (request-code) when
+   * RRI_EMAIL_ADDRESS and RRI_EMAIL_PASSWORD are set, so emails are actually delivered.
+   * Falls back to default provider (SendGrid/Brevo/Mailtrap) if RRI SMTP is not configured.
+   */
   async sendUserCredentials(credentials: EmailCredentials): Promise<boolean> {
     try {
       this.logger.log(`Starting email send process for: ${credentials.email}`);
+
+      const fromEmail = this.configService.get<string>('RRI_EMAIL_ADDRESS');
+      const password = this.configService.get<string>('RRI_EMAIL_PASSWORD');
+      if (fromEmail && password) {
+        return await this.sendUserCredentialsViaRriSmtp(credentials, fromEmail);
+      }
 
       if (this.emailProvider === 'sendgrid') {
         return await this.sendViaSendGrid(credentials);
@@ -133,6 +144,56 @@ export class EmailService {
       }
     } catch (error) {
       this.logger.error(`Failed to send email to ${credentials.email}:`, error);
+      return false;
+    }
+  }
+
+  /**
+   * Send credentials email using the same SMTP config as RRI landing (request-code).
+   * Uses RRI_EMAIL_ADDRESS, RRI_EMAIL_PASSWORD, RRI_SMTP_HOST, RRI_SMTP_PORT.
+   */
+  private async sendUserCredentialsViaRriSmtp(
+    credentials: EmailCredentials,
+    fromEmail: string,
+  ): Promise<boolean> {
+    try {
+      const smtpHost =
+        this.configService.get<string>('RRI_SMTP_HOST') || 'smtp.gmail.com';
+      const smtpPort =
+        this.configService.get<number>('RRI_SMTP_PORT') || 587;
+      const password = this.configService.get<string>('RRI_EMAIL_PASSWORD');
+      if (!password) {
+        this.logger.warn('RRI_EMAIL_PASSWORD not set, cannot send via RRI SMTP');
+        return false;
+      }
+      const transporter = nodemailer.createTransport({
+        host: smtpHost,
+        port: smtpPort,
+        secure: false,
+        auth: { user: fromEmail, pass: password },
+        tls: { rejectUnauthorized: false },
+      });
+      const subject = 'Welcome to Stellar Learn - Your Account Credentials';
+      const html = this.generateCredentialsEmail(credentials);
+      const mailOptions = {
+        from: `"Stellar Learn" <${fromEmail}>`,
+        to: credentials.email,
+        subject,
+        html,
+      };
+      this.logger.log(
+        `Sending credentials email to ${credentials.email} via RRI SMTP (${smtpHost}:${smtpPort})`,
+      );
+      const info = await transporter.sendMail(mailOptions);
+      this.logger.log(
+        `Credentials email sent to ${credentials.email}, Message ID: ${info.messageId}`,
+      );
+      return true;
+    } catch (error) {
+      this.logger.error(
+        `Failed to send credentials email via RRI SMTP: ${error?.message}`,
+        error?.stack,
+      );
       return false;
     }
   }
@@ -325,30 +386,6 @@ export class EmailService {
                         <p>Hello <strong>${credentials.fullName}</strong>,</p>
                         
                         <p>Welcome to Stellar LMS! Your account has been successfully created and you're now ready to start your learning journey.</p>
-                        
-                        <div class="credentials">
-                            <h3>🔐 Your Login Credentials:</h3>
-                            <p><strong>Email:</strong> ${credentials.email}</p>
-                            <p><strong>Password:</strong> <code style="background-color: #e9ecef; padding: 4px 8px; border-radius: 4px; font-family: monospace;">${credentials.password}</code></p>
-                        </div>
-                        ${credentials.frontendUrl ? `
-                        <div style="text-align: center; margin: 30px 0;">
-                            <a href="${credentials.frontendUrl}/signin" class="btn" style="display: inline-block; background-color: #667eea; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">Sign In to Your Account</a>
-                        </div>
-                        ` : ''}
-                        <div class="warning">
-                            <h4>⚠️ Important Security Notice:</h4>
-                            <p>For your security, please change your password immediately after your first login. This temporary password should not be shared with anyone.</p>
-                        </div>
-                        
-                        <p>You can now access the platform using these credentials. If you have any questions or need assistance, please don't hesitate to contact our support team.</p>
-                        
-                        <p>Best regards,<br><strong>The Stellar LMS Team</strong></p>
-                    </div>
-                    
-                    <div class="footer">
-                        <p>This is an automated message. Please do not reply to this email.</p>
-                        <p>If you didn't expect this email, please contact our support team immediately.</p>
                     </div>
                 </div>
             </body>
