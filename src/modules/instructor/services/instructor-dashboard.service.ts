@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { Course } from '../../courses/entities/course.entity';
 import { CourseEnrollment, EnrollmentStatus } from '../../courses/entities/course-enrollment.entity';
 import { UnifiedCourseProgress, UnifiedCompletionStatus } from '../../scorm-progress/entities/unified-course-progress.entity';
@@ -13,7 +13,10 @@ import {
   AssignedEventDto,
   ActiveLearnersDto,
   AssignedCourseDto,
+  InstructorLearnerItemDto,
+  InstructorLearnersResponseDto,
 } from '../dto/instructor-dashboard.dto';
+import { CourseCoachAssignment } from '../../courses/entities/course-coach-assignment.entity';
 import { User } from '../../users/entities/user.entity';
 import { UserOrganization } from '../../organizations/entities/user-organization.entity';
 import { CoursesService } from '../../courses/services/courses.service';
@@ -27,6 +30,8 @@ export class InstructorDashboardService {
     private courseRepository: Repository<Course>,
     @InjectRepository(CourseEnrollment)
     private enrollmentRepository: Repository<CourseEnrollment>,
+    @InjectRepository(CourseCoachAssignment)
+    private coachAssignmentRepository: Repository<CourseCoachAssignment>,
     @InjectRepository(UnifiedCourseProgress)
     private unifiedProgressRepository: Repository<UnifiedCourseProgress>,
     @InjectRepository(Event)
@@ -306,6 +311,106 @@ export class InstructorDashboardService {
         events: [],
       };
     }
+  }
+
+  /**
+   * Get all learners for instructor/coach (courses where user is instructor or coach).
+   * Returns Name, Email, enrolled courses, lastActive, status (active/inactive).
+   */
+  async getLearners(
+    user: any,
+    statusFilter: 'active' | 'inactive' | 'all' = 'all',
+  ): Promise<InstructorLearnersResponseDto> {
+    const instructorOrCoachId = user.userId;
+
+    const userOrgs = await this.userOrganizationRepository.find({
+      where: { userId: instructorOrCoachId },
+      select: ['organizationId'],
+    });
+    const organizationIds = userOrgs.map((uo) => uo.organizationId);
+    if (organizationIds.length === 0) {
+      return { learners: [] };
+    }
+
+    // Course IDs where user is instructor
+    const instructorCourses = await this.courseRepository
+      .createQueryBuilder('course')
+      .leftJoin('course.instructor', 'instructor')
+      .where('instructor.userId = :id', { id: instructorOrCoachId })
+      .andWhere('course.organizationId IN (:...organizationIds)', {
+        organizationIds,
+      })
+      .select('course.courseId')
+      .getMany();
+
+    // Course IDs where user is coach
+    const coachCourses = await this.coachAssignmentRepository
+      .createQueryBuilder('ca')
+      .innerJoin('ca.course', 'course')
+      .where('ca.coachId = :id', { id: instructorOrCoachId })
+      .andWhere('course.organizationId IN (:...organizationIds)', {
+        organizationIds,
+      })
+      .select('course.courseId')
+      .getMany();
+
+    const courseIds = [
+      ...new Set([
+        ...instructorCourses.map((c) => c.courseId),
+        ...coachCourses.map((c) => c.courseId),
+      ]),
+    ];
+    if (courseIds.length === 0) {
+      return { learners: [] };
+    }
+
+    // All enrollments (enrolled + completed; exclude dropped/suspended) with user and course
+    const enrollments = await this.enrollmentRepository.find({
+      where: {
+        courseId: In(courseIds),
+        enrollmentStatus: In([
+          EnrollmentStatus.ENROLLED,
+          EnrollmentStatus.COMPLETED,
+        ]),
+      },
+      relations: ['user', 'course'],
+    });
+
+    // Optional status filter by account status (1=active, 0=inactive)
+    let filtered = enrollments;
+    if (statusFilter === 'active') {
+      filtered = enrollments.filter((e) => e.user?.status === 1);
+    } else if (statusFilter === 'inactive') {
+      filtered = enrollments.filter((e) => e.user?.status === 0);
+    }
+
+    // Group by userId: collect course titles per learner
+    const byUser = new Map<
+      string,
+      { user: User; courseTitles: Set<string> }
+    >();
+    for (const e of filtered) {
+      if (!e.user) continue;
+      const uid = e.user.userId;
+      if (!byUser.has(uid)) {
+        byUser.set(uid, { user: e.user, courseTitles: new Set() });
+      }
+      const entry = byUser.get(uid)!;
+      if (e.course?.title) entry.courseTitles.add(e.course.title);
+    }
+
+    const learners: InstructorLearnerItemDto[] = Array.from(byUser.entries()).map(
+      ([userId, { user: u, courseTitles }]) => ({
+        userId,
+        name: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email || '—',
+        email: u.email ?? '',
+        enrolledCourses: Array.from(courseTitles).sort(),
+        lastActive: u.lastActive ?? null,
+        status: u.status === 1 ? 'active' : 'inactive',
+      }),
+    );
+
+    return { learners };
   }
 
   /**

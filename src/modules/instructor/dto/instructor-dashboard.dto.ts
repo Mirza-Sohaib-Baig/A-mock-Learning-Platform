@@ -114,3 +114,55 @@ export class InstructorDashboardResponseDto {
   assignedEvents: AssignedEventsDto;
 }
 
+/** Query params for GET instructor/learners */
+export class InstructorLearnersQueryDto {
+  @ApiProperty({
+    description: 'Filter by learner status: active, inactive, or all (default)',
+    enum: ['active', 'inactive', 'all'],
+    required: false,
+    default: 'all',
+  })
+  status?: 'active' | 'inactive' | 'all';
+}
+
+/** Single learner in instructor/coach learners list */
+export class InstructorLearnerItemDto {
+  @ApiProperty({ description: 'User ID' })
+  userId: string;
+
+  @ApiProperty({ description: 'Full name (firstName + lastName)' })
+  name: string;
+
+  @ApiProperty({ description: 'Email' })
+  email: string;
+
+  @ApiProperty({
+    description: 'Course titles the learner is enrolled in (under this instructor/coach)',
+    type: [String],
+    example: ['Introduction to TypeScript', 'Advanced React'],
+  })
+  enrolledCourses: string[];
+
+  @ApiProperty({
+    description: 'Last activity timestamp',
+    nullable: true,
+    example: '2026-02-12T10:30:00Z',
+  })
+  lastActive: Date | null;
+
+  @ApiProperty({
+    description: 'Account status: active (1) or inactive (0)',
+    enum: ['active', 'inactive'],
+    example: 'active',
+  })
+  status: 'active' | 'inactive';
+}
+
+export class InstructorLearnersResponseDto {
+  @ApiProperty({
+    description: 'List of learners (enrolled in courses where current user is instructor or coach)',
+    type: [InstructorLearnerItemDto],
+  })
+  learners: InstructorLearnerItemDto[];
+}
+
