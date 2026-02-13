@@ -25,6 +25,7 @@ import { ScormImportModule } from './modules/scorm-import/scorm-import.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
 import { RQResilienceModule } from './modules/rq-resilience/rq-resilience.module';
 import { RriLandingPageModule } from './modules/rri-landing-page/rri-landing-page.module';
+import { LandingModule } from './modules/landing/landing.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { ReportsModule } from './modules/reports/reports.module';
 import { EventsModule } from './modules/events/events.module';
@@ -73,6 +74,7 @@ import { CoachModule } from './modules/coach/coach.module';
     OrganizationsModule, // Added OrganizationsModule
     RQResilienceModule, // Added RQResilienceModule
     RriLandingPageModule, // Added RriLandingPageModule
+    LandingModule, // Main Stellar-Learn landing page (contact form)
     ReportsModule, // Added ReportsModule
     EventsModule, // Added EventsModule
     SupportModule, // Added SupportModule
