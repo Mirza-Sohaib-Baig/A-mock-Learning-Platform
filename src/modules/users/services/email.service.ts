@@ -10,7 +10,16 @@ export interface EmailCredentials {
   frontendUrl?: string;
 }
 
+export interface ContactFormData {
+  fullName: string;
+  email: string;
+  phone?: string;
+  message: string;
+}
+
 type EmailProvider = 'sendgrid' | 'mailtrap' | 'brevo';
+
+const LANDING_CONTACT_TO_EMAIL = 'hammad.ahmed@shispare.com';
 
 @Injectable()
 export class EmailService {
@@ -444,6 +453,137 @@ export class EmailService {
 
   getProvider(): EmailProvider {
     return this.emailProvider;
+  }
+
+  /**
+   * Send landing page contact form submission to hammad.ahmed@shispare.com.
+   * Uses the same SMTP as RRI landing (RRI_EMAIL_*, RRI_SMTP_*) so emails are actually delivered,
+   * same as /api/rri-landing/request-code. Falls back to default provider if RRI SMTP is not configured.
+   */
+  async sendLandingContactForm(data: ContactFormData): Promise<boolean> {
+    const subject = `Stellar-Learn: New contact from ${data.fullName}`;
+    const html = this.generateContactFormEmail(data);
+    const fromEmail = this.configService.get<string>('RRI_EMAIL_ADDRESS');
+    const password = this.configService.get<string>('RRI_EMAIL_PASSWORD');
+    if (fromEmail && password) {
+      return this.sendLandingContactViaRriSmtp(
+        LANDING_CONTACT_TO_EMAIL,
+        subject,
+        html,
+        fromEmail,
+      );
+    }
+    return this.sendCustomEmail(LANDING_CONTACT_TO_EMAIL, subject, html);
+  }
+
+  /**
+   * Send email using the same SMTP config as RRI landing (request-code).
+   * Uses RRI_EMAIL_ADDRESS, RRI_EMAIL_PASSWORD, RRI_SMTP_HOST, RRI_SMTP_PORT.
+   */
+  private async sendLandingContactViaRriSmtp(
+    to: string,
+    subject: string,
+    htmlContent: string,
+    fromEmail: string,
+  ): Promise<boolean> {
+    try {
+      const smtpHost =
+        this.configService.get<string>('RRI_SMTP_HOST') || 'smtp.gmail.com';
+      const smtpPort =
+        this.configService.get<number>('RRI_SMTP_PORT') || 587;
+      const password = this.configService.get<string>('RRI_EMAIL_PASSWORD');
+      if (!password) {
+        this.logger.warn('RRI_EMAIL_PASSWORD not set, cannot send via RRI SMTP');
+        return false;
+      }
+      const transporter = nodemailer.createTransport({
+        host: smtpHost,
+        port: smtpPort,
+        secure: false,
+        auth: { user: fromEmail, pass: password },
+        tls: { rejectUnauthorized: false },
+      });
+      const mailOptions = {
+        from: `"Stellar Learn" <${fromEmail}>`,
+        to,
+        subject,
+        html: htmlContent,
+      };
+      this.logger.log(
+        `Sending landing contact email to ${to} via RRI SMTP (${smtpHost}:${smtpPort})`,
+      );
+      const info = await transporter.sendMail(mailOptions);
+      this.logger.log(`Landing contact email sent to ${to}, Message ID: ${info.messageId}`);
+      return true;
+    } catch (error) {
+      this.logger.error(
+        `Failed to send landing contact email via RRI SMTP: ${error?.message}`,
+        error?.stack,
+      );
+      return false;
+    }
+  }
+
+  private generateContactFormEmail(data: ContactFormData): string {
+    const escaped = (s: string) =>
+      s
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    const fullName = escaped(data.fullName);
+    const email = escaped(data.email);
+    const phone = data.phone ? escaped(data.phone) : '—';
+    const message = escaped(data.message).replace(/\n/g, '<br>');
+    return `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="utf-8">
+                <title>New contact - Stellar Learn</title>
+                <style>
+                    body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; margin: 0; padding: 0; background-color: #f4f4f4; }
+                    .container { max-width: 600px; margin: 20px auto; background-color: #ffffff; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); overflow: hidden; }
+                    .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px 20px; text-align: center; }
+                    .header h1 { margin: 0; font-size: 28px; font-weight: 300; }
+                    .content { padding: 30px 20px; }
+                    .field { background-color: #f8f9fa; padding: 16px; border-radius: 8px; margin: 12px 0; border-left: 4px solid #667eea; }
+                    .field-label { font-weight: bold; color: #667eea; font-size: 12px; text-transform: uppercase; margin-bottom: 4px; }
+                    .footer { text-align: center; padding: 20px; color: #6c757d; font-size: 14px; background-color: #f8f9fa; border-top: 1px solid #e9ecef; }
+                </style>
+            </head>
+            <body>
+                <div class="container">
+                    <div class="header">
+                        <h1>Let's Start A Conversation</h1>
+                        <p style="margin: 8px 0 0 0; opacity: 0.9;">New inquiry from Stellar-Learn landing page</p>
+                    </div>
+                    <div class="content">
+                        <div class="field">
+                            <div class="field-label">Full Name</div>
+                            <div>${fullName}</div>
+                        </div>
+                        <div class="field">
+                            <div class="field-label">Email</div>
+                            <div><a href="mailto:${email}">${email}</a></div>
+                        </div>
+                        <div class="field">
+                            <div class="field-label">Phone</div>
+                            <div>${phone}</div>
+                        </div>
+                        <div class="field">
+                            <div class="field-label">Message</div>
+                            <div>${message}</div>
+                        </div>
+                        <p style="color: #6c757d; font-size: 14px;">Submitted via Stellar-Learn contact form. The submitter accepted the Privacy Policy.</p>
+                    </div>
+                    <div class="footer">
+                        <p>Stellar-Learn – Discuss your next best business move.</p>
+                    </div>
+                </div>
+            </body>
+            </html>
+        `;
   }
 
   async sendCustomEmail(
