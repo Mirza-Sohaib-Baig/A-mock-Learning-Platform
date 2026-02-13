@@ -80,8 +80,9 @@ export class CoursesService {
    * Resolve course imageUrl to a full SAS URL when it's a blob path in our course-images container.
    * If imageUrl is an external URL (starts with http), return as-is.
    * For blob paths: returns full SAS URL; on SAS failure falls back to full blob URL (same format as bucketUrl).
+   * Public so other modules (e.g. instructor/learner dashboard) can use the same resolution.
    */
-  private async resolveCourseImageUrl(
+  async resolveCourseImageUrl(
     imageUrl: string | null | undefined,
   ): Promise<string | null> {
     if (!imageUrl) return null;

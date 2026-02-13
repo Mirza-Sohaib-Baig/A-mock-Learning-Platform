@@ -16,6 +16,7 @@ import {
 } from '../dto/instructor-dashboard.dto';
 import { User } from '../../users/entities/user.entity';
 import { UserOrganization } from '../../organizations/entities/user-organization.entity';
+import { CoursesService } from '../../courses/services/courses.service';
 
 @Injectable()
 export class InstructorDashboardService {
@@ -34,6 +35,7 @@ export class InstructorDashboardService {
     private userRepository: Repository<User>,
     @InjectRepository(UserOrganization)
     private userOrganizationRepository: Repository<UserOrganization>,
+    private coursesService: CoursesService,
   ) {}
 
   /**
@@ -173,22 +175,27 @@ export class InstructorDashboardService {
         ])
         .getMany();
 
-      const coursesDto: AssignedCourseDto[] = courses.map((course) => {
-        const modules = course.manifest?.modules ?? [];
-        const lessonsCount = modules.reduce(
-          (sum: number, m: any) => sum + (m.lessons?.length ?? 0),
-          0,
-        );
-        return {
-          courseId: course.courseId,
-          title: course.title || null,
-          description: course.description || null,
-          duration: course.duration ?? null,
-          imageUrl: course.imageUrl ?? null,
-          modulesCount: modules.length,
-          lessonsCount,
-        };
-      });
+      const coursesDto: AssignedCourseDto[] = await Promise.all(
+        courses.map(async (course) => {
+          const modules = course.manifest?.modules ?? [];
+          const lessonsCount = modules.reduce(
+            (sum: number, m: any) => sum + (m.lessons?.length ?? 0),
+            0,
+          );
+          const imageUrl =
+            (await this.coursesService.resolveCourseImageUrl(course.imageUrl)) ??
+            null;
+          return {
+            courseId: course.courseId,
+            title: course.title || null,
+            description: course.description || null,
+            duration: course.duration ?? null,
+            imageUrl,
+            modulesCount: modules.length,
+            lessonsCount,
+          };
+        }),
+      );
 
       return {
         total: courses.length,

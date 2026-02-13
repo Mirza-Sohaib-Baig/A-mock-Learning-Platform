@@ -32,6 +32,7 @@ import {
   TimeSpentByCourseItemDto,
 } from '../dto/learner-dashboard-metrics.dto';
 import { UnifiedCourseProgress } from '../../scorm-progress/entities/unified-course-progress.entity';
+import { CoursesService } from '../../courses/services/courses.service';
 
 @Injectable()
 export class LearnerDashboardService {
@@ -48,6 +49,7 @@ export class LearnerDashboardService {
     private readonly learnerActivityRepository: Repository<LearnerActivity>,
     @InjectRepository(UnifiedCourseProgress)
     private readonly unifiedProgressRepository: Repository<UnifiedCourseProgress>,
+    private readonly coursesService: CoursesService,
   ) {}
 
   async getDashboardData(userId: string): Promise<LearnerDashboardResponseDto> {
@@ -577,30 +579,37 @@ export class LearnerDashboardService {
       .orderBy('ce.enrollmentDate', 'DESC')
       .getMany();
 
-    return enrollments.map((enrollment) => {
-      const modules = enrollment.course.manifest?.modules ?? [];
-      const lessonsCount = modules.reduce(
-        (sum: number, m: any) => sum + (m.lessons?.length ?? 0),
-        0,
-      );
-      return {
-        courseId: enrollment.course.courseId,
-        title: enrollment.course.title || 'Untitled Course',
-        imageUrl: enrollment.course.imageUrl || undefined,
-        progressPercentage: enrollment.progressPercentage,
-        enrollmentDate: enrollment.enrollmentDate,
-        status: enrollment.enrollmentStatus,
-        instructorName:
-          enrollment.course.instructor?.firstName &&
-          enrollment.course.instructor?.lastName
-            ? `${enrollment.course.instructor.firstName} ${enrollment.course.instructor.lastName}`
-            : enrollment.course.instructor?.email,
-        level: enrollment.course.level || undefined,
-        duration: enrollment.course.duration || undefined,
-        modulesCount: modules.length,
-        lessonsCount,
-      };
-    });
+    const result = await Promise.all(
+      enrollments.map(async (enrollment) => {
+        const modules = enrollment.course.manifest?.modules ?? [];
+        const lessonsCount = modules.reduce(
+          (sum: number, m: any) => sum + (m.lessons?.length ?? 0),
+          0,
+        );
+        const imageUrl =
+          (await this.coursesService.resolveCourseImageUrl(
+            enrollment.course.imageUrl,
+          )) ?? undefined;
+        return {
+          courseId: enrollment.course.courseId,
+          title: enrollment.course.title || 'Untitled Course',
+          imageUrl,
+          progressPercentage: enrollment.progressPercentage,
+          enrollmentDate: enrollment.enrollmentDate,
+          status: enrollment.enrollmentStatus,
+          instructorName:
+            enrollment.course.instructor?.firstName &&
+            enrollment.course.instructor?.lastName
+              ? `${enrollment.course.instructor.firstName} ${enrollment.course.instructor.lastName}`
+              : enrollment.course.instructor?.email,
+          level: enrollment.course.level || undefined,
+          duration: enrollment.course.duration || undefined,
+          modulesCount: modules.length,
+          lessonsCount,
+        };
+      }),
+    );
+    return result;
   }
 
   async getAssignments(
