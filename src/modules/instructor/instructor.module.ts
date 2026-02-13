@@ -9,6 +9,7 @@ import { Event } from '../events/entities/event.entity';
 import { User } from '../users/entities/user.entity';
 import { UserOrganization } from '../organizations/entities/user-organization.entity';
 import { RbacModule } from '../rbac/rbac.module';
+import { CoursesModule } from '../courses/courses.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { RbacModule } from '../rbac/rbac.module';
       UserOrganization,
     ]),
     RbacModule,
+    CoursesModule,
   ],
   controllers: [InstructorDashboardController],
   providers: [InstructorDashboardService],
