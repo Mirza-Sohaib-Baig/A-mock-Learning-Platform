@@ -104,8 +104,8 @@ Authorization: Bearer <token>
     "totalHours": 1.25
   },
   "timeSpentByCourse": [
-    { "courseId": "550e8400-e29b-41d4-a716-446655440000", "courseTitle": "Introduction to TypeScript", "hours": 5.25 },
-    { "courseId": "660e8400-e29b-41d4-a716-446655440001", "courseTitle": "Advanced React", "hours": 3.5 }
+    { "courseId": "550e8400-e29b-41d4-a716-446655440000", "courseTitle": "Introduction to TypeScript", "hours": 5.25, "status": "complete", "courseDurationMinutes": 300, "courseDurationHours": 5 },
+    { "courseId": "660e8400-e29b-41d4-a716-446655440001", "courseTitle": "Advanced React", "hours": 3.5, "status": "in_progress", "courseDurationMinutes": 210, "courseDurationHours": 3.5 }
   ],
   "timeSpent": {
     "totalHours": 42.75,
@@ -137,7 +137,10 @@ Authorization: Bearer <token>
   - `totalHours` is the sum of the `data[].hours` buckets (may differ from `recentActivityHours` which is course-level)
 - **timeSpentByCourse**
   - Per-course time spent (hours) from **`total_time_spent`**, for bar chart UI
-  - Each item: `courseId`, `courseTitle`, `hours`
+  - Each item: `courseId`, `courseTitle`, `hours`, `status`, `courseDurationMinutes`, `courseDurationHours`
+  - **courseDurationMinutes** / **courseDurationHours**: course ki jo duration likhi hai (from `course.duration`, stored in minutes)
+  - When **`overall_progress_percentage`** is 100% or course is completed: **`status`** is `"complete"`, and **`hours`** shows full hours (max of time spent and `estimated_total_time` when available)
+  - `status`: `"complete"` | `"in_progress"` | `"not_started"`
 - **timeSpent**
   - `totalHours`: all-time total (sum of `course_progress_unified.totalTimeSpent` in seconds across courses), converted to hours
   - `daily`: default last **30 days**
