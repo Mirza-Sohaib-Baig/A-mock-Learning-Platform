@@ -7,6 +7,8 @@ import {
   Get,
   Req,
   UseGuards,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { AuthService } from '../services/auth.service';
@@ -17,10 +19,12 @@ import { RolesGuard } from 'src/common/guards/roles.guard';
 import { CreateUserDto } from 'src/modules/users/dto/create-user.dto';
 import { RolesService } from 'src/modules/roles/services/roles.service';
 import { OrganizationsService } from 'src/modules/organizations/services/organizations.service';
+import { CreateOrganizationWithAdminDto } from 'src/modules/organizations/dto/create-organization-with-admin.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull } from 'typeorm';
 import { User } from 'src/modules/users/entities/user.entity';
 import { Role } from 'src/modules/roles/entities/role.entity';
+import { ApiOperation, ApiResponse } from '@nestjs/swagger';
 
 @Controller('auth')
 export class AuthController {
@@ -50,6 +54,37 @@ export class AuthController {
   @Post('student-signup')
   async studentSignup(@Body() signupDto: CreateUserDto) {
     return this.authService.studentSignup(signupDto);
+  }
+
+  /**
+   * Public endpoint: create an organization and an admin user in one request.
+   * No authentication required (e.g. for beta signup or self-service registration).
+   */
+  @Public()
+  @Post('register-organization')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Create organization with admin user (public)',
+    description:
+      'Creates a new organization and an admin user in one call. Does not require authentication. Used for beta signup or self-service org registration.',
+  })
+  @ApiResponse({ status: HttpStatus.CREATED, description: 'Organization and admin user created' })
+  @ApiResponse({ status: HttpStatus.CONFLICT, description: 'Organization name, email, or username already exists' })
+  @ApiResponse({ status: HttpStatus.BAD_REQUEST, description: 'Validation error or invalid input' })
+  async registerOrganization(
+    @Body() dto: CreateOrganizationWithAdminDto,
+    @Req() req: { get: (name: string) => string | undefined },
+  ) {
+    let frontendUrl = req.get?.('origin') || req.get?.('referer');
+    if (frontendUrl) {
+      try {
+        const url = new URL(frontendUrl);
+        frontendUrl = `${url.protocol}//${url.host}`;
+      } catch {
+        frontendUrl = undefined;
+      }
+    }
+    return this.organizationsService.createOrganizationWithAdmin(dto, frontendUrl);
   }
 
   // Redirect to Google for OAuth
