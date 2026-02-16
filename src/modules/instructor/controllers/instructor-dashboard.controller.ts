@@ -23,6 +23,8 @@ import {
   InstructorDashboardResponseDto,
   InstructorLearnersQueryDto,
   InstructorLearnersResponseDto,
+  InstructorMyLearnerQueryDto,
+  InstructorMyLearnerResponseDto,
 } from '../dto/instructor-dashboard.dto';
 
 @ApiTags('Instructor')
@@ -88,6 +90,66 @@ export class InstructorDashboardController {
   ): Promise<InstructorLearnersResponseDto> {
     const status = query.status ?? 'all';
     return this.instructorDashboardService.getLearners(req.user, status);
+  }
+
+  @Get('my-learner')
+  @RequirePermissions(DASHBOARD_PERMISSIONS.DASHBOARD_INSTRUCTOR_VIEW)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get My Learner dashboard (single learner KPIs)',
+    description:
+      'Returns attendance rate, assessment scores, and activity (active hours) for a specific learner. Data is scoped to the learner\'s active organization and can be filtered by course and date range (e.g. Last 7 days, Current Month).',
+  })
+  @ApiQuery({
+    name: 'userId',
+    required: true,
+    description: 'Learner user ID',
+  })
+  @ApiQuery({
+    name: 'courseId',
+    required: false,
+    description: 'Filter by course ID',
+  })
+  @ApiQuery({
+    name: 'dateRange',
+    required: false,
+    enum: ['last7Days', 'currentMonth', 'custom'],
+    description: 'Date range preset',
+  })
+  @ApiQuery({
+    name: 'startDate',
+    required: false,
+    description: 'Start date (when dateRange=custom)',
+  })
+  @ApiQuery({
+    name: 'endDate',
+    required: false,
+    description: 'End date (when dateRange=custom)',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'My Learner dashboard data',
+    type: InstructorMyLearnerResponseDto,
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'Invalid query (e.g. missing userId or custom range without dates)',
+  })
+  @ApiResponse({
+    status: HttpStatus.FORBIDDEN,
+    description: 'Learner not in your courses or no permission',
+  })
+  async getMyLearner(
+    @Request() req,
+    @Query() query: InstructorMyLearnerQueryDto,
+  ): Promise<InstructorMyLearnerResponseDto> {
+    return this.instructorDashboardService.getMyLearnerDashboard(req.user, {
+      userId: query.userId,
+      courseId: query.courseId,
+      dateRange: query.dateRange,
+      startDate: query.startDate,
+      endDate: query.endDate,
+    });
   }
 }
 

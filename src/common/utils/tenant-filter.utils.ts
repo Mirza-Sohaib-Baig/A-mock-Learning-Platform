@@ -141,6 +141,54 @@ export class TenantFilterUtils {
   }
 
   /**
+   * Get the single "active" organization ID for scoping data (e.g. learner courses).
+   * - Superadmin with no header: returns null (no filter).
+   * - Superadmin with headerOrgId: returns that id to scope to one org.
+   * - Non-superadmin: returns headerOrgId if valid and user has access, else first user org.
+   * - User with no orgs: returns null (caller should treat as no access).
+   */
+  static getActiveOrganizationId(
+    user: any,
+    headerOrgId?: string | null,
+  ): string | null {
+    if (!user) return null;
+    const orgIds = this.getUserOrganizationIds(user);
+    if (this.isSuperadmin(user)) {
+      if (headerOrgId && String(headerOrgId).trim()) return headerOrgId.trim();
+      return null; // no filter for superadmin
+    }
+    if (headerOrgId && orgIds.includes(String(headerOrgId).trim())) {
+      return headerOrgId.trim();
+    }
+    if (orgIds.length > 0) return orgIds[0];
+    return null;
+  }
+
+  /**
+   * Apply organization filter for a single active org (for learner-style APIs).
+   * If activeOrgId is null and user is superadmin, no condition is added.
+   * If activeOrgId is null and user is not superadmin, adds impossible condition (no results).
+   * If activeOrgId is set, adds condition: organizationField = activeOrgId.
+   */
+  static applyActiveOrganizationCondition(
+    queryBuilder: any,
+    user: any,
+    activeOrgId: string | null | undefined,
+    organizationField: string = 'organizationId',
+  ): any {
+    if (!user) return queryBuilder;
+    if (this.isSuperadmin(user) && activeOrgId == null) {
+      return queryBuilder; // superadmin, no scope
+    }
+    if (activeOrgId == null || activeOrgId === '') {
+      return queryBuilder.andWhere('1 = 0');
+    }
+    return queryBuilder.andWhere(`${organizationField} = :activeOrgId`, {
+      activeOrgId,
+    });
+  }
+
+  /**
    * Check if user can access specific organization data
    */
   static canAccessOrganizationData(user: any, organizationId: string): boolean {

@@ -166,3 +166,144 @@ export class InstructorLearnersResponseDto {
   learners: InstructorLearnerItemDto[];
 }
 
+// --- Instructor My Learner Dashboard (single learner KPIs) ---
+
+export class InstructorMyLearnerQueryDto {
+  @ApiProperty({
+    description: 'Learner user ID (required)',
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+  })
+  userId: string;
+
+  @ApiProperty({
+    description: 'Filter by specific course ID (optional)',
+    required: false,
+    example: 'b2c3d4e5-f6a7-8901-bcde-f12345678901',
+  })
+  courseId?: string;
+
+  @ApiProperty({
+    description: 'Date range preset: last7Days, currentMonth, or custom',
+    enum: ['last7Days', 'currentMonth', 'custom'],
+    required: false,
+    default: 'currentMonth',
+  })
+  dateRange?: 'last7Days' | 'currentMonth' | 'custom';
+
+  @ApiProperty({
+    description: 'Start date (required when dateRange=custom), ISO date string',
+    required: false,
+    example: '2026-02-01',
+  })
+  startDate?: string;
+
+  @ApiProperty({
+    description: 'End date (required when dateRange=custom), ISO date string',
+    required: false,
+    example: '2026-02-28',
+  })
+  endDate?: string;
+}
+
+export class AttendanceRateDto {
+  @ApiProperty({ description: 'Total scheduled sessions held in the period' })
+  totalScheduledSessions: number;
+
+  @ApiProperty({
+    description: 'Sessions attended by the learner (requires attendance tracking when implemented)',
+  })
+  attendedSessions: number;
+
+  @ApiProperty({
+    description: 'Attendance rate percentage (0-100)',
+    example: 85.5,
+  })
+  attendanceRatePercentage: number;
+}
+
+export class AssessmentScoresDto {
+  @ApiProperty({
+    description: 'Average score for completed quizzes (percentage)',
+    nullable: true,
+  })
+  averageQuizScore: number | null;
+
+  @ApiProperty({
+    description: 'Average score for completed assignments (percentage)',
+    nullable: true,
+  })
+  averageAssignmentScore: number | null;
+
+  @ApiProperty({
+    description: 'Class/course average for quizzes (for comparison)',
+    nullable: true,
+  })
+  classAverageQuizScore: number | null;
+
+  @ApiProperty({
+    description: 'Class/course average for assignments (for comparison)',
+    nullable: true,
+  })
+  classAverageAssignmentScore: number | null;
+
+  @ApiProperty({
+    description: 'Individual vs class: above, at, or below class average (quiz)',
+    enum: ['above', 'at', 'below', 'no_data'],
+    nullable: true,
+  })
+  quizPerformanceVsClass?: 'above' | 'at' | 'below' | 'no_data';
+
+  @ApiProperty({
+    description: 'Individual vs class: above, at, or below class average (assignment)',
+    enum: ['above', 'at', 'below', 'no_data'],
+    nullable: true,
+  })
+  assignmentPerformanceVsClass?: 'above' | 'at' | 'below' | 'no_data';
+}
+
+export class ActivityTrackingDto {
+  @ApiProperty({
+    description: 'Total active hours (time spent in classroom/course modules) in the selected period',
+    example: 12.5,
+  })
+  activeHours: number;
+
+  @ApiProperty({
+    description: 'Breakdown by course (when not filtering by single course)',
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        courseId: { type: 'string' },
+        courseTitle: { type: 'string' },
+        hours: { type: 'number' },
+      },
+    },
+    required: false,
+  })
+  byCourse?: Array<{ courseId: string; courseTitle: string; hours: number }>;
+}
+
+export class InstructorMyLearnerResponseDto {
+  @ApiProperty({ description: 'Learner user ID' })
+  userId: string;
+
+  @ApiProperty({
+    description: 'Date range applied (computed from query)',
+    example: { start: '2026-02-01', end: '2026-02-28' },
+  })
+  dateRange: { start: string; end: string };
+
+  @ApiProperty({ description: 'Course filter applied (if any)' })
+  courseIdFilter: string | null;
+
+  @ApiProperty({ description: 'Attendance rate KPI' })
+  attendanceRate: AttendanceRateDto;
+
+  @ApiProperty({ description: 'Assessment scores KPI' })
+  assessmentScores: AssessmentScoresDto;
+
+  @ApiProperty({ description: 'Activity tracking (active hours) KPI' })
+  activityTracking: ActivityTrackingDto;
+}
+
