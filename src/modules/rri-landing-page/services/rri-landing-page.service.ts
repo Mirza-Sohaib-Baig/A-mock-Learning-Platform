@@ -56,7 +56,7 @@ export class RriLandingPageService {
   private initializeEmailTransporter() {
     try {
       // Get email configuration from environment variables
-      const email = this.configService.get<string>('RRI_EMAIL_ADDRESS') || 'muhammad.shahwaiz@shispare.com';
+      const email = this.configService.get<string>('RRI_EMAIL_ADDRESS') || 'info@stellar-learn.com';
       const password = this.configService.get<string>('RRI_EMAIL_PASSWORD') || 'esyk ljme hydu slgy';
       const smtpHost = this.configService.get<string>('RRI_SMTP_HOST') || 'smtp.gmail.com';
       const smtpPort = this.configService.get<number>('RRI_SMTP_PORT') || 587;
@@ -488,7 +488,7 @@ export class RriLandingPageService {
       }
 
       // Get email configuration
-      const fromEmail = this.configService.get<string>('RRI_EMAIL_ADDRESS') || 'muhammad.shahwaiz@shispare.com';
+      const fromEmail = this.configService.get<string>('RRI_EMAIL_ADDRESS') || 'info@stellar-learn.com';
       const subject = 'Your RRI Assessment Access Code';
 
       // Send email using nodemailer - images are loaded via URLs in the template
@@ -541,7 +541,7 @@ export class RriLandingPageService {
       htmlContent = htmlContent.replace(/\{\{resultsLink\}\}/g, resultsLink);
 
       // Get email configuration
-      const fromEmail = this.configService.get<string>('RRI_EMAIL_ADDRESS') || 'muhammad.shahwaiz@shispare.com';
+      const fromEmail = this.configService.get<string>('RRI_EMAIL_ADDRESS') || 'info@stellar-learn.com';
       const subject = 'Your RRI Assessment Results';
 
       // Send email using nodemailer
