@@ -1,6 +1,6 @@
 import { Injectable, Logger, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, Between } from 'typeorm';
+import { Repository, In, Between, Not, IsNull } from 'typeorm';
 import { Course } from '../../courses/entities/course.entity';
 import { CourseEnrollment, EnrollmentStatus } from '../../courses/entities/course-enrollment.entity';
 import { UnifiedCourseProgress, UnifiedCompletionStatus } from '../../scorm-progress/entities/unified-course-progress.entity';
@@ -19,6 +19,8 @@ import {
   AttendanceRateDto,
   AssessmentScoresDto,
   ActivityTrackingDto,
+  QuizItemDto,
+  AssignmentItemDto,
 } from '../dto/instructor-dashboard.dto';
 import { CourseCoachAssignment } from '../../courses/entities/course-coach-assignment.entity';
 import { User } from '../../users/entities/user.entity';
@@ -28,7 +30,9 @@ import { CourseSession, SessionStatus } from '../../courses/entities/course-sess
 import { ScheduledCourse } from '../../courses/entities/scheduled-course.entity';
 import { ExamInstance, ExamInstanceStatus } from '../../exams/entities/exam-instance.entity';
 import { Exam, ExamSubtype } from '../../exams/entities/exam.entity';
-import { LearnerActivity } from '../../learner/entities/learner-activity.entity';
+import { LearnerDashboardService } from '../../learner/services/learner-dashboard.service';
+import { ScormQuizAttempt, ScormQuizAttemptStatus } from '../../course-quizzes/entities/scorm-quiz-attempt.entity';
+import { AssignmentInstance } from '../../assignments/entities/assignment-instance.entity';
 
 @Injectable()
 export class InstructorDashboardService {
@@ -57,9 +61,12 @@ export class InstructorDashboardService {
     private examInstanceRepository: Repository<ExamInstance>,
     @InjectRepository(Exam)
     private examRepository: Repository<Exam>,
-    @InjectRepository(LearnerActivity)
-    private learnerActivityRepository: Repository<LearnerActivity>,
+    @InjectRepository(ScormQuizAttempt)
+    private scormQuizAttemptRepository: Repository<ScormQuizAttempt>,
+    @InjectRepository(AssignmentInstance)
+    private assignmentInstanceRepository: Repository<AssignmentInstance>,
     private coursesService: CoursesService,
+    private learnerDashboardService: LearnerDashboardService,
   ) {}
 
   /**
@@ -383,7 +390,7 @@ export class InstructorDashboardService {
       return { learners: [] };
     }
 
-    // All enrollments (enrolled + completed; exclude dropped/suspended) with user and course
+    // All enrollments (enrolled + completed; exclude dropped/suspended) with user, user.roles, and course
     const enrollments = await this.enrollmentRepository.find({
       where: {
         courseId: In(courseIds),
@@ -392,15 +399,21 @@ export class InstructorDashboardService {
           EnrollmentStatus.COMPLETED,
         ]),
       },
-      relations: ['user', 'course'],
+      relations: ['user', 'user.roles', 'course'],
     });
 
+    // Only users with learner role (role.name or role.persona = 'learner')
+    const isLearner = (u: User | null): boolean =>
+      !!u?.roles?.some(
+        (r) => r?.name === 'learner' || r?.persona === 'learner',
+      );
+    let filtered = enrollments.filter((e) => isLearner(e.user));
+
     // Optional status filter by account status (1=active, 0=inactive)
-    let filtered = enrollments;
     if (statusFilter === 'active') {
-      filtered = enrollments.filter((e) => e.user?.status === 1);
+      filtered = filtered.filter((e) => e.user?.status === 1);
     } else if (statusFilter === 'inactive') {
-      filtered = enrollments.filter((e) => e.user?.status === 0);
+      filtered = filtered.filter((e) => e.user?.status === 0);
     }
 
     // Group by userId: collect course titles per learner
@@ -441,13 +454,15 @@ export class InstructorDashboardService {
     query: {
       userId: string;
       courseId?: string;
-      dateRange?: 'last7Days' | 'currentMonth' | 'custom';
+      dateRange?: 'all' | 'last7Days' | 'currentMonth' | 'custom';
       startDate?: string;
       endDate?: string;
     },
   ): Promise<InstructorMyLearnerResponseDto> {
-    const instructorId = instructorUser.userId;
     const learnerId = query.userId;
+    this.logger.log(
+      `getMyLearnerDashboard called with userId=${JSON.stringify(learnerId)} type=${typeof learnerId}`,
+    );
 
     const { start: rangeStart, end: rangeEnd } = this.resolveDateRange(
       query.dateRange ?? 'currentMonth',
@@ -459,62 +474,72 @@ export class InstructorDashboardService {
       end: rangeEnd.toISOString().slice(0, 10),
     };
 
-    // Learner's active organization(s): only orgs where learner has status 'active' (or null treated as active)
+    // Learner's orgs: only "active" status (case-insensitive)
     const learnerOrgs = await this.userOrganizationRepository.find({
       where: { userId: learnerId },
       select: ['organizationId', 'status'],
     });
     const learnerActiveOrgIds = learnerOrgs
-      .filter((uo) => uo.status === 'active' || uo.status == null)
+      .filter(
+        (uo) =>
+          uo.status != null &&
+          typeof uo.status === 'string' &&
+          uo.status.toLowerCase() === 'active',
+      )
       .map((uo) => uo.organizationId);
+    this.logger.log(
+      `Learner orgs: total=${learnerOrgs.length} activeIds=${learnerActiveOrgIds.length} rawStatuses=${JSON.stringify(learnerOrgs.map((u) => u.status))} activeOrgIds=${JSON.stringify(learnerActiveOrgIds)}`,
+    );
     if (learnerActiveOrgIds.length === 0) {
-      throw new BadRequestException('Learner has no active organization.');
+      throw new BadRequestException(
+        'Learner has no active organization. Only user_org rows with status "Active" are considered.',
+      );
     }
 
-    // Instructor/coach course IDs (same as getLearners)
-    const instructorCourses = await this.courseRepository
-      .createQueryBuilder('course')
-      .leftJoin('course.instructor', 'instructor')
-      .where('instructor.userId = :id', { id: instructorId })
-      .select('course.courseId')
-      .getMany();
-    const coachCourses = await this.coachAssignmentRepository
-      .createQueryBuilder('ca')
-      .innerJoin('ca.course', 'course')
-      .where('ca.coachId = :id', { id: instructorId })
-      .select('course.courseId')
-      .getMany();
-    const allowedCourseIds = [
-      ...new Set([
-        ...instructorCourses.map((c) => c.courseId),
-        ...coachCourses.map((c) => c.courseId),
-      ]),
-    ];
-    if (allowedCourseIds.length === 0) {
-      throw new ForbiddenException('You do not have any assigned courses');
-    }
-
-    // Enrollments for this learner in allowed courses, scoped to learner's active org
-    const enrollments = await this.enrollmentRepository
+    // Learner's enrollments: any course in learner's active org (no instructor/coach filter).
+    // Use LOWER(enrollment_status) so 'Enrolled'/'enrolled' and 'Completed'/'completed' both match.
+    let enrollments = await this.enrollmentRepository
       .createQueryBuilder('enrollment')
       .innerJoin('enrollment.course', 'course')
       .where('enrollment.userId = :learnerId', { learnerId })
-      .andWhere('enrollment.courseId IN (:...allowedCourseIds)', {
-        allowedCourseIds,
-      })
       .andWhere(
-        learnerActiveOrgIds.length > 0
-          ? 'course.organizationId IN (:...learnerActiveOrgIds)'
-          : '1=1',
-        learnerActiveOrgIds.length > 0 ? { learnerActiveOrgIds } : {},
+        '(course.organizationId IS NULL OR course.organizationId IN (:...learnerActiveOrgIds))',
+        { learnerActiveOrgIds },
       )
+      .andWhere('LOWER(enrollment.enrollment_status) IN (:...statuses)', {
+        statuses: ['enrolled', 'completed'],
+      })
       .select(['enrollment.courseId', 'course.courseId', 'course.title'])
       .getMany();
 
+    this.logger.log(
+      `Enrollments (with org filter): count=${enrollments.length} courseIds=${JSON.stringify(enrollments.map((e) => e.courseId))}`,
+    );
+
+    // If no enrollments under learner's active org, fallback: use all their enrollments (enrolled/completed)
+    // so that data is returned when learner has org and enrollments but course org mismatch.
+    if (enrollments.length === 0) {
+      enrollments = await this.enrollmentRepository
+        .createQueryBuilder('enrollment')
+        .innerJoin('enrollment.course', 'course')
+        .where('enrollment.userId = :learnerId', { learnerId })
+        .andWhere('LOWER(enrollment.enrollment_status) IN (:...statuses)', {
+          statuses: ['enrolled', 'completed'],
+        })
+        .select(['enrollment.courseId', 'course.courseId', 'course.title'])
+        .getMany();
+      this.logger.log(
+        `Enrollments (fallback, no org filter): count=${enrollments.length} courseIds=${JSON.stringify(enrollments.map((e) => e.courseId))}`,
+      );
+    }
+
     const learnerCourseIds = enrollments.map((e) => e.courseId);
+    this.logger.log(
+      `Final learnerCourseIds count=${learnerCourseIds.length} ids=${JSON.stringify(learnerCourseIds)}`,
+    );
     if (learnerCourseIds.length === 0) {
       throw new ForbiddenException(
-        'Learner is not enrolled in any of your courses, or learner has no active organization',
+        'Learner has no enrollments in courses under their active organization.',
       );
     }
 
@@ -522,13 +547,13 @@ export class InstructorDashboardService {
     if (query.courseId) {
       if (!learnerCourseIds.includes(query.courseId)) {
         throw new BadRequestException(
-          'Learner is not enrolled in the specified course, or course is not in your assigned courses',
+          'Learner is not enrolled in the specified course.',
         );
       }
       effectiveCourseIds = [query.courseId];
     }
 
-    const [attendanceRate, assessmentScores, activityTracking] =
+    const [attendanceRate, assessmentScores, activityTracking, enrolledCourses] =
       await Promise.all([
         this.getMyLearnerAttendance(learnerId, effectiveCourseIds, rangeStart, rangeEnd),
         this.getMyLearnerAssessmentScores(learnerId, effectiveCourseIds),
@@ -539,6 +564,7 @@ export class InstructorDashboardService {
           rangeEnd,
           !query.courseId,
         ),
+        this.learnerDashboardService.getEnrolledCourses(learnerId),
       ]);
 
     return {
@@ -548,15 +574,22 @@ export class InstructorDashboardService {
       attendanceRate,
       assessmentScores,
       activityTracking,
+      enrolledCourses: enrolledCourses ?? [],
     };
   }
 
   private resolveDateRange(
-    dateRange: 'last7Days' | 'currentMonth' | 'custom',
+    dateRange: 'all' | 'last7Days' | 'currentMonth' | 'custom',
     startDate?: string,
     endDate?: string,
   ): { start: Date; end: Date } {
     const now = new Date();
+    if (dateRange === 'all') {
+      return {
+        start: new Date(2000, 0, 1),
+        end: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999),
+      };
+    }
     if (dateRange === 'custom') {
       if (!startDate || !endDate) {
         throw new BadRequestException(
@@ -580,122 +613,105 @@ export class InstructorDashboardService {
   }
 
   private async getMyLearnerAttendance(
-    learnerId: string,
-    courseIds: string[],
-    rangeStart: Date,
-    rangeEnd: Date,
+    _learnerId: string,
+    _courseIds: string[],
+    _rangeStart: Date,
+    _rangeEnd: Date,
   ): Promise<AttendanceRateDto> {
-    if (courseIds.length === 0) {
-      return {
-        totalScheduledSessions: 0,
-        attendedSessions: 0,
-        attendanceRatePercentage: 0,
-      };
-    }
-    const scheduledCourseIds = await this.scheduledCourseRepository
-      .createQueryBuilder('sc')
-      .where('sc.courseId IN (:...courseIds)', { courseIds })
-      .select('sc.scheduledCourseId')
-      .getMany()
-      .then((rows) => rows.map((r) => r.scheduledCourseId));
-
-    if (scheduledCourseIds.length === 0) {
-      return {
-        totalScheduledSessions: 0,
-        attendedSessions: 0,
-        attendanceRatePercentage: 0,
-      };
-    }
-
-    const totalScheduledSessions = await this.courseSessionRepository.count({
-      where: {
-        scheduledCourseId: In(scheduledCourseIds),
-        status: SessionStatus.COMPLETED,
-        sessionDate: Between(rangeStart, rangeEnd),
-      },
-    });
-
-    const attendedSessions = 0;
-    const attendanceRatePercentage =
-      totalScheduledSessions > 0
-        ? Math.round((attendedSessions / totalScheduledSessions) * 1000) / 10
-        : 0;
-
+    // For now always return 0 until attendance tracking is implemented
     return {
-      totalScheduledSessions,
-      attendedSessions,
-      attendanceRatePercentage,
+      totalScheduledSessions: 0,
+      attendedSessions: 0,
+      attendanceRatePercentage: 0,
     };
   }
 
+  /**
+   * Assessment from scorm_quiz_attempts (quizzes) and assignment_instance (assignments).
+   * Class averages = other learners in same courses (same courseIds).
+   */
   private async getMyLearnerAssessmentScores(
     learnerId: string,
     courseIds: string[],
   ): Promise<AssessmentScoresDto> {
-    const gradedStatuses = [ExamInstanceStatus.SUBMITTED, ExamInstanceStatus.GRADED];
+    const toIso = (d: Date | string | null | undefined): string | null =>
+      d == null ? null : new Date(d).toISOString();
 
-    const instances = await this.examInstanceRepository
-      .createQueryBuilder('instance')
-      .innerJoinAndSelect('instance.exam', 'exam')
-      .where('instance.userId = :learnerId', { learnerId })
-      .andWhere('exam.courseId IN (:...courseIds)', { courseIds })
-      .andWhere('instance.status IN (:...gradedStatuses)', {
-        gradedStatuses,
-      })
-      .andWhere('(instance.percentage IS NOT NULL OR instance.score IS NOT NULL)')
-      .getMany();
+    // Learner's quizzes: scorm_quiz_attempts, status=completed, score not null
+    const learnerQuizAttempts = await this.scormQuizAttemptRepository.find({
+      where: {
+        userId: learnerId,
+        courseId: In(courseIds),
+        status: ScormQuizAttemptStatus.COMPLETED,
+        score: Not(IsNull()),
+      },
+      order: { completedAt: 'DESC' },
+    });
+    // timeSpentHours from scorm_quiz_attempts.timeSpent (minutes) → hours; null → 0.0
+    const toHours = (minutes: number | null | undefined): number =>
+      minutes != null ? Math.round((Number(minutes) / 60) * 1000) / 1000 : 0.0;
+    const allQuizItems: QuizItemDto[] = learnerQuizAttempts.map((a) => ({
+      score: Number(a.score),
+      completedAt: toIso(a.completedAt),
+      lastAccessed: toIso(a.completedAt ?? a.updatedAt),
+      timeSpentHours: toHours(a.timeSpent),
+      lessonSlug: a.lessonSlug ?? null,
+      courseId: a.courseId,
+    }));
 
-    const quizScores: number[] = [];
-    const assignmentScores: number[] = [];
+    // Learner's assignments: assignment_instance, submitted/graded, score not null
+    const learnerAssignments = await this.assignmentInstanceRepository.find({
+      where: {
+        userId: learnerId,
+        courseId: In(courseIds),
+        submissionStatus: In(['submitted', 'graded']),
+        score: Not(IsNull()),
+      },
+      order: { updatedAt: 'DESC' },
+    });
+    const allAssignmentItems: AssignmentItemDto[] = learnerAssignments.map(
+      (a) => ({
+        score: Number(a.score),
+        completedAt: toIso(a.updatedAt ?? a.timestamp ?? a.createdAt),
+        lastAccessed: toIso(a.updatedAt),
+        timeSpentHours: 0.0,
+        lessonSlug: a.assignmentPath ?? null,
+        courseId: a.courseId,
+      }),
+    );
 
-    for (const inst of instances) {
-      const pct = inst.percentage != null ? Number(inst.percentage) : null;
-      const score = inst.score != null ? Number(inst.score) : null;
-      const value = pct ?? score;
-      if (value == null) continue;
-      const subtype = inst.exam?.examSubtype;
-      if (subtype === ExamSubtype.QUIZ) {
-        quizScores.push(value);
-      } else if (subtype === ExamSubtype.ASSIGNMENT) {
-        assignmentScores.push(value);
-      }
-    }
+    const avgFromItems = (items: { score: number }[]) =>
+      items.length === 0
+        ? null
+        : items.reduce((a, b) => a + b.score, 0) / items.length;
+    const averageQuizScore = avgFromItems(allQuizItems);
+    const averageAssignmentScore = avgFromItems(allAssignmentItems);
 
-    const avg = (arr: number[]) =>
-      arr.length === 0 ? null : arr.reduce((a, b) => a + b, 0) / arr.length;
-    const averageQuizScore = avg(quizScores);
-    const averageAssignmentScore = avg(assignmentScores);
-
-    let classAverageQuizScore: number | null = null;
-    let classAverageAssignmentScore: number | null = null;
-
-    const allExamIds = [...new Set(instances.map((i) => i.examId))];
-    if (allExamIds.length > 0) {
-      const classInstances = await this.examInstanceRepository
-        .createQueryBuilder('instance')
-        .innerJoinAndSelect('instance.exam', 'exam')
-        .where('instance.examId IN (:...allExamIds)', { allExamIds })
-        .andWhere('instance.userId != :learnerId', { learnerId })
-        .andWhere('instance.status IN (:...gradedStatuses)', {
-          gradedStatuses: [ExamInstanceStatus.SUBMITTED, ExamInstanceStatus.GRADED],
-        })
-        .andWhere('(instance.percentage IS NOT NULL OR instance.score IS NOT NULL)')
-        .getMany();
-
-      const otherQuiz: number[] = [];
-      const otherAssignment: number[] = [];
-      for (const inst of classInstances) {
-        const pct = inst.percentage != null ? Number(inst.percentage) : null;
-        const score = inst.score != null ? Number(inst.score) : null;
-        const value = pct ?? score;
-        if (value == null) continue;
-        const subtype = inst.exam?.examSubtype;
-        if (subtype === ExamSubtype.QUIZ) otherQuiz.push(value);
-        else if (subtype === ExamSubtype.ASSIGNMENT) otherAssignment.push(value);
-      }
-      classAverageQuizScore = avg(otherQuiz);
-      classAverageAssignmentScore = avg(otherAssignment);
-    }
+    // Class = other users in same courses: same tables, userId != learnerId
+    const otherQuizAttempts = await this.scormQuizAttemptRepository.find({
+      where: {
+        courseId: In(courseIds),
+        userId: Not(learnerId),
+        status: ScormQuizAttemptStatus.COMPLETED,
+        score: Not(IsNull()),
+      },
+    });
+    const otherAssignmentInstances = await this.assignmentInstanceRepository.find(
+      {
+        where: {
+          courseId: In(courseIds),
+          userId: Not(learnerId),
+          submissionStatus: In(['submitted', 'graded']),
+          score: Not(IsNull()),
+        },
+      },
+    );
+    const classAverageQuizScore = avgFromItems(
+      otherQuizAttempts.map((a) => ({ score: Number(a.score) })),
+    );
+    const classAverageAssignmentScore = avgFromItems(
+      otherAssignmentInstances.map((a) => ({ score: Number(a.score) })),
+    );
 
     const compare = (
       individual: number | null,
@@ -717,56 +733,63 @@ export class InstructorDashboardService {
         averageAssignmentScore,
         classAverageAssignmentScore,
       ),
+      quizzes: allQuizItems,
+      assignments: allAssignmentItems,
     };
   }
 
+  /**
+   * Activity hours from course_progress_unified only: total_time_spent (seconds) → hours.
+   * Total = sum of all totalTimeSpent / 3600; per course = each course's totalTimeSpent / 3600.
+   */
   private async getMyLearnerActivityTracking(
     learnerId: string,
     courseIds: string[],
-    rangeStart: Date,
-    rangeEnd: Date,
+    _rangeStart: Date,
+    _rangeEnd: Date,
     includeByCourse: boolean,
   ): Promise<ActivityTrackingDto> {
     const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
-    const activities = await this.learnerActivityRepository
-      .createQueryBuilder('la')
-      .where('la.userId = :learnerId', { learnerId })
-      .andWhere('la.courseId IN (:...courseIds)', { courseIds })
-      .andWhere('la.activityDate BETWEEN :rangeStart AND :rangeEnd', {
-        rangeStart,
-        rangeEnd,
-      })
-      .select('la.courseId', 'courseId')
-      .addSelect('SUM(la.durationMinutes)', 'totalMinutes')
-      .groupBy('la.courseId')
-      .getRawMany();
-
-    let totalMinutes = 0;
-    const byCourse: Array<{ courseId: string; courseTitle: string; hours: number }> = [];
-    const courseIdToTitle = new Map<string, string>();
-
-    if (includeByCourse && activities.length > 0) {
-      const courses = await this.courseRepository.find({
-        where: { courseId: In(courseIds) },
-        select: ['courseId', 'title'],
-      });
-      courses.forEach((c) => courseIdToTitle.set(c.courseId, c.title || 'Untitled Course'));
+    if (courseIds.length === 0) {
+      return {
+        activeHours: 0,
+        ...(includeByCourse ? { byCourse: [] } : {}),
+      };
     }
 
-    for (const row of activities) {
-      const mins = Number(row.totalMinutes ?? row.totalminutes ?? 0);
-      totalMinutes += mins;
-      if (includeByCourse && row.courseId) {
+    const progresses = await this.unifiedProgressRepository.find({
+      where: {
+        userId: learnerId,
+        courseId: In(courseIds),
+      },
+      select: ['courseId', 'totalTimeSpent'],
+    });
+
+    let totalSeconds = 0;
+    const byCourse: Array<{ courseId: string; courseTitle: string; hours: number }> = [];
+    for (const p of progresses) {
+      const sec = Number(p.totalTimeSpent ?? 0);
+      totalSeconds += sec;
+      if (includeByCourse && p.courseId) {
         byCourse.push({
-          courseId: row.courseId,
-          courseTitle: courseIdToTitle.get(row.courseId) ?? 'Untitled Course',
-          hours: round3(mins / 60),
+          courseId: p.courseId,
+          courseTitle: '',
+          hours: round3(sec / 3600),
         });
       }
     }
 
-    const activeHours = round3(totalMinutes / 60);
+    if (includeByCourse && byCourse.length > 0) {
+      const courses = await this.courseRepository.find({
+        where: { courseId: In(courseIds) },
+        select: ['courseId', 'title'],
+      });
+      const courseIdToTitle = new Map(courses.map((c) => [c.courseId, c.title || 'Untitled Course']));
+      byCourse.forEach((b) => { b.courseTitle = courseIdToTitle.get(b.courseId) ?? 'Untitled Course'; });
+    }
+
+    const activeHours = round3(totalSeconds / 3600);
 
     return {
       activeHours,

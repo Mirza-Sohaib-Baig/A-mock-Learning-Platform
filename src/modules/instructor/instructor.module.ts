@@ -10,12 +10,15 @@ import { ScheduledCourse } from '../courses/entities/scheduled-course.entity';
 import { UnifiedCourseProgress } from '../scorm-progress/entities/unified-course-progress.entity';
 import { Event } from '../events/entities/event.entity';
 import { User } from '../users/entities/user.entity';
+import { Role } from '../roles/entities/role.entity';
 import { UserOrganization } from '../organizations/entities/user-organization.entity';
 import { ExamInstance } from '../exams/entities/exam-instance.entity';
 import { Exam } from '../exams/entities/exam.entity';
-import { LearnerActivity } from '../learner/entities/learner-activity.entity';
+import { ScormQuizAttempt } from '../course-quizzes/entities/scorm-quiz-attempt.entity';
+import { AssignmentInstance } from '../assignments/entities/assignment-instance.entity';
 import { RbacModule } from '../rbac/rbac.module';
 import { CoursesModule } from '../courses/courses.module';
+import { LearnerDashboardModule } from '../learner/learner-dashboard.module';
 
 @Module({
   imports: [
@@ -28,13 +31,16 @@ import { CoursesModule } from '../courses/courses.module';
       UnifiedCourseProgress,
       Event,
       User,
+      Role,
       UserOrganization,
       ExamInstance,
       Exam,
-      LearnerActivity,
+      ScormQuizAttempt,
+      AssignmentInstance,
     ]),
     RbacModule,
     CoursesModule,
+    LearnerDashboardModule,
   ],
   controllers: [InstructorDashboardController],
   providers: [InstructorDashboardService],

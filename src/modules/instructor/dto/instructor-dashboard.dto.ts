@@ -1,4 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { IsString, IsOptional, IsIn, IsUUID } from 'class-validator';
+import { EnrolledCourseDto } from '../../learner/dto/learner-dashboard-response.dto';
 
 export class AssignedEventDto {
   @ApiProperty({ description: 'Event ID' })
@@ -173,6 +175,8 @@ export class InstructorMyLearnerQueryDto {
     description: 'Learner user ID (required)',
     example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
   })
+  @IsString()
+  @IsUUID()
   userId: string;
 
   @ApiProperty({
@@ -180,21 +184,27 @@ export class InstructorMyLearnerQueryDto {
     required: false,
     example: 'b2c3d4e5-f6a7-8901-bcde-f12345678901',
   })
+  @IsOptional()
+  @IsUUID()
   courseId?: string;
 
   @ApiProperty({
-    description: 'Date range preset: last7Days, currentMonth, or custom',
-    enum: ['last7Days', 'currentMonth', 'custom'],
+    description: 'Date range preset: all (no filter), last7Days, currentMonth, or custom',
+    enum: ['all', 'last7Days', 'currentMonth', 'custom'],
     required: false,
     default: 'currentMonth',
   })
-  dateRange?: 'last7Days' | 'currentMonth' | 'custom';
+  @IsOptional()
+  @IsIn(['all', 'last7Days', 'currentMonth', 'custom'])
+  dateRange?: 'all' | 'last7Days' | 'currentMonth' | 'custom';
 
   @ApiProperty({
     description: 'Start date (required when dateRange=custom), ISO date string',
     required: false,
     example: '2026-02-01',
   })
+  @IsOptional()
+  @IsString()
   startDate?: string;
 
   @ApiProperty({
@@ -202,6 +212,8 @@ export class InstructorMyLearnerQueryDto {
     required: false,
     example: '2026-02-28',
   })
+  @IsOptional()
+  @IsString()
   endDate?: string;
 }
 
@@ -219,6 +231,64 @@ export class AttendanceRateDto {
     example: 85.5,
   })
   attendanceRatePercentage: number;
+}
+
+export class QuizItemDto {
+  @ApiProperty({ description: 'Score (percentage or raw)' })
+  score: number;
+
+  @ApiProperty({
+    description: 'When the quiz was completed (ISO date-time)',
+    nullable: true,
+  })
+  completedAt: string | null;
+
+  @ApiProperty({
+    description: 'Last accessed time (ISO date-time)',
+    nullable: true,
+  })
+  lastAccessed: string | null;
+
+  @ApiProperty({
+    description: 'Time spent in hours (0.0 when null)',
+    example: 0.25,
+  })
+  timeSpentHours: number;
+
+  @ApiProperty({ description: 'Lesson slug', nullable: true })
+  lessonSlug: string | null;
+
+  @ApiProperty({ description: 'Course ID', nullable: true })
+  courseId: string | null;
+}
+
+export class AssignmentItemDto {
+  @ApiProperty({ description: 'Score (percentage or raw)' })
+  score: number;
+
+  @ApiProperty({
+    description: 'When the assignment was completed (ISO date-time)',
+    nullable: true,
+  })
+  completedAt: string | null;
+
+  @ApiProperty({
+    description: 'Last accessed time (ISO date-time)',
+    nullable: true,
+  })
+  lastAccessed: string | null;
+
+  @ApiProperty({
+    description: 'Time spent in hours (0.0 when null)',
+    example: 0.0,
+  })
+  timeSpentHours: number;
+
+  @ApiProperty({ description: 'Lesson slug', nullable: true })
+  lessonSlug: string | null;
+
+  @ApiProperty({ description: 'Course ID', nullable: true })
+  courseId: string | null;
 }
 
 export class AssessmentScoresDto {
@@ -259,6 +329,18 @@ export class AssessmentScoresDto {
     nullable: true,
   })
   assignmentPerformanceVsClass?: 'above' | 'at' | 'below' | 'no_data';
+
+  @ApiProperty({
+    description: 'List of completed quizzes with score and when (completedAt/lastAccessed/timeSpent)',
+    type: [QuizItemDto],
+  })
+  quizzes: QuizItemDto[];
+
+  @ApiProperty({
+    description: 'List of completed assignments with score and when (completedAt/lastAccessed/timeSpent)',
+    type: [AssignmentItemDto],
+  })
+  assignments: AssignmentItemDto[];
 }
 
 export class ActivityTrackingDto {
@@ -305,5 +387,11 @@ export class InstructorMyLearnerResponseDto {
 
   @ApiProperty({ description: 'Activity tracking (active hours) KPI' })
   activityTracking: ActivityTrackingDto;
+
+  @ApiProperty({
+    description: 'Enrolled courses for this learner (same as GET /learner/dashboard/enrolled-courses)',
+    type: [EnrolledCourseDto],
+  })
+  enrolledCourses: EnrolledCourseDto[];
 }
 

@@ -113,8 +113,8 @@ export class InstructorDashboardController {
   @ApiQuery({
     name: 'dateRange',
     required: false,
-    enum: ['last7Days', 'currentMonth', 'custom'],
-    description: 'Date range preset',
+    enum: ['all', 'last7Days', 'currentMonth', 'custom'],
+    description: 'Date range preset (all = no date filter, all time)',
   })
   @ApiQuery({
     name: 'startDate',
