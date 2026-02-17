@@ -446,7 +446,7 @@ export class InstructorDashboardService {
   }
 
   /**
-   * Get My Learner dashboard: KPIs for a specific learner (attendance, assessment scores, active hours).
+   * Get My Learner: KPIs for a specific learner (attendance, assessment scores, active hours).
    * Data is scoped to the learner's active organization(s) and optionally filtered by course and date range.
    */
   async getMyLearnerDashboard(

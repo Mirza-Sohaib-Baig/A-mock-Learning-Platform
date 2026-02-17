@@ -168,7 +168,7 @@ export class InstructorLearnersResponseDto {
   learners: InstructorLearnerItemDto[];
 }
 
-// --- Instructor My Learner Dashboard (single learner KPIs) ---
+// --- My Learner module (single learner KPIs) ---
 
 export class InstructorMyLearnerQueryDto {
   @ApiProperty({

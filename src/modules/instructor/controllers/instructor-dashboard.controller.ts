@@ -17,7 +17,10 @@ import {
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
-import { DASHBOARD_PERMISSIONS } from '../../../common/constants/permissions.constants';
+import {
+  DASHBOARD_PERMISSIONS,
+  MY_LEARNER_PERMISSIONS,
+} from '../../../common/constants/permissions.constants';
 import { InstructorDashboardService } from '../services/instructor-dashboard.service';
 import {
   InstructorDashboardResponseDto,
@@ -66,7 +69,10 @@ export class InstructorDashboardController {
   }
 
   @Get('learners')
-  @RequirePermissions(DASHBOARD_PERMISSIONS.DASHBOARD_INSTRUCTOR_VIEW)
+  @RequirePermissions(
+    DASHBOARD_PERMISSIONS.DASHBOARD_INSTRUCTOR_VIEW,
+    DASHBOARD_PERMISSIONS.DASHBOARD_COACH_VIEW,
+  )
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get all learners for instructor/coach',
@@ -93,10 +99,10 @@ export class InstructorDashboardController {
   }
 
   @Get('my-learner')
-  @RequirePermissions(DASHBOARD_PERMISSIONS.DASHBOARD_INSTRUCTOR_VIEW)
+  @RequirePermissions(MY_LEARNER_PERMISSIONS.MY_LEARNER_VIEW)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Get My Learner dashboard (single learner KPIs)',
+    summary: 'Get My Learner (single learner KPIs)',
     description:
       'Returns attendance rate, assessment scores, and activity (active hours) for a specific learner. Data is scoped to the learner\'s active organization and can be filtered by course and date range (e.g. Last 7 days, Current Month).',
   })
@@ -128,7 +134,7 @@ export class InstructorDashboardController {
   })
   @ApiResponse({
     status: HttpStatus.OK,
-    description: 'My Learner dashboard data',
+    description: 'My Learner data',
     type: InstructorMyLearnerResponseDto,
   })
   @ApiResponse({

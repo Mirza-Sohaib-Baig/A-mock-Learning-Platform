@@ -94,6 +94,12 @@ export const DASHBOARD_PERMISSIONS = {
   DASHBOARD_LEARNER_VIEW: 'dashboard.learner.view',
 } as const;
 
+// My Learner Module Permissions (instructor/coach – single learner view and delete)
+export const MY_LEARNER_PERMISSIONS = {
+  MY_LEARNER_VIEW: 'myLearner.learner.view',
+  MY_LEARNER_DELETE: 'myLearner.learner.delete',
+} as const;
+
 // Reports Module Permissions
 export const REPORT_PERMISSIONS = {
   REPORT_VIEW: 'reports.report.view',
@@ -138,6 +144,7 @@ export const PERMISSIONS = {
   ...RESOURCE_PERMISSIONS,
   ...EXAM_PERMISSIONS,
   ...DASHBOARD_PERMISSIONS,
+  ...MY_LEARNER_PERMISSIONS,
   ...REPORT_PERMISSIONS,
   ...RRI_PERMISSIONS,
   ...EVENT_PERMISSIONS,

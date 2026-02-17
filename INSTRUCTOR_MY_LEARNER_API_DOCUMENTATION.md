@@ -1,15 +1,15 @@
-# Instructor My Learner Dashboard API Documentation
+# My Learner API Documentation
 
 ## Overview
 
-This document describes the **Instructor My Learner** API. It returns KPIs for a **specific learner** by passing the learner's `userId`. Data is **only** scoped to the learner: no instructor/coach course filter is applied. Only **user_org** rows with status **"Active"** are considered for the learner's organization; courses in those orgs (or with null org) and the learner's enrollments in them are used. You can filter by **course** and **date range** (e.g. Last 7 days, Current Month, or all).
+This document describes the **My Learner** module API. It returns KPIs for a **specific learner** by passing the learner's `userId`. Data is **only** scoped to the learner: no instructor/coach course filter is applied. Only **user_org** rows with status **"Active"** are considered for the learner's organization; courses in those orgs (or with null org) and the learner's enrollments in them are used. You can filter by **course** and **date range** (e.g. Last 7 days, Current Month, or all).
 
 ## Authentication
 
 All endpoints require:
 
 - JWT Bearer token authentication
-- Instructor dashboard permission: `dashboard.instructor.view`
+- My Learner view permission: `myLearner.learner.view`
 
 ## Base URL
 
@@ -21,7 +21,7 @@ All endpoints require:
 
 ## API Endpoint
 
-### Get My Learner Dashboard
+### Get My Learner
 
 Returns attendance rate, assessment scores (quizzes and assignments with class comparison), activity tracking (active hours), and **enrolled courses** for a single learner. **enrolledCourses** is the same data as `GET /learner/dashboard/enrolled-courses` for that learner. Data is the learner's own data in courses under the learner's **active** organization (user_org status = "Active" only). No instructor/coach course restriction is applied. Quiz scores come from **scorm_quiz_attempts** (status = completed, score not null). Assignment scores come from **assignment_instance** (submission_status in submitted/graded, score not null). Class averages are computed from the same tables for other learners in the same courses (same courseIds).
 
@@ -187,7 +187,7 @@ Same payload as **GET /learner/dashboard/enrolled-courses** for this learner. Ar
 
 | Status Code | Description |
 |-------------|-------------|
-| 200 | Success – My Learner dashboard data returned. |
+| 200 | Success – My Learner data returned. |
 | 400 | Bad Request – e.g. missing `userId`, or `dateRange=custom` without `startDate`/`endDate`, or learner has no active organization. |
 | 401 | Unauthorized – Authentication token missing or invalid. |
 | 403 | Forbidden – User does not have `dashboard.instructor.view`, or learner has no enrollments in their active organization. |

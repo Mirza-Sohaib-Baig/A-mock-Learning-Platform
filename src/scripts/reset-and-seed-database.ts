@@ -33,6 +33,7 @@ import {
   RESOURCE_PERMISSIONS,
   EXAM_PERMISSIONS,
   DASHBOARD_PERMISSIONS,
+  MY_LEARNER_PERMISSIONS,
   REPORT_PERMISSIONS,
   RRI_PERMISSIONS,
   EVENT_PERMISSIONS,
@@ -117,6 +118,7 @@ function parsePermissionName(permissionName: string): {
       report: 'Reports',
       reports: 'Reports',
       dashboard: 'Dashboard',
+      myLearner: 'My Learner',
       organization: 'Organization',
       learner: 'Learner',
       coaching: 'Coaching',
@@ -381,6 +383,9 @@ async function resetAndSeedDatabase() {
     );
     Object.values(EXAM_PERMISSIONS).forEach((p) => allPermissionNames.add(p));
     Object.values(DASHBOARD_PERMISSIONS).forEach((p) =>
+      allPermissionNames.add(p),
+    );
+    Object.values(MY_LEARNER_PERMISSIONS).forEach((p) =>
       allPermissionNames.add(p),
     );
     Object.values(REPORT_PERMISSIONS).forEach((p) => allPermissionNames.add(p));
@@ -693,6 +698,9 @@ async function resetAndSeedDatabase() {
       CASE_PERMISSIONS.CASE_COACHES_VIEW,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_INSTRUCTOR_VIEW,
+      // My Learner module (view and delete)
+      MY_LEARNER_PERMISSIONS.MY_LEARNER_VIEW,
+      MY_LEARNER_PERMISSIONS.MY_LEARNER_DELETE,
     ]
       .map((name) => permissionMap.get(name))
       .filter((p): p is Permission => p !== undefined)
@@ -752,6 +760,9 @@ async function resetAndSeedDatabase() {
       CASE_PERMISSIONS.CASE_COACHES_VIEW,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_COACH_VIEW,
+      // My Learner module (view and delete)
+      MY_LEARNER_PERMISSIONS.MY_LEARNER_VIEW,
+      MY_LEARNER_PERMISSIONS.MY_LEARNER_DELETE,
     ]
       .map((name) => permissionMap.get(name))
       .filter((p): p is Permission => p !== undefined)
