@@ -61,6 +61,11 @@ export class CoursePopularityDataDto {
   @ApiProperty({ description: 'Number of learners enrolled' })
   learnersEnrolled: number;
 
+  @ApiProperty({
+    description: 'Number of learners who have completed this course',
+  })
+  learnersCompleted: number;
+
   @ApiProperty({ description: 'Organization ID (if applicable)' })
   organizationId?: string | null;
 
