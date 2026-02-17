@@ -123,7 +123,14 @@ export class LearnerCoursesController {
   ): Promise<PaginatedLearnerCoursesResponseDto> {
     const userId = req.user?.userId;
     const user = req.user;
-    return this.learnerCoursesService.findAllCourses(filterDto, userId, user);
+    const activeOrganizationId =
+      (req.headers['x-organization-id'] as string) || undefined;
+    return this.learnerCoursesService.findAllCourses(
+      filterDto,
+      userId,
+      user,
+      activeOrganizationId,
+    );
   }
 
   @Get('stats')
@@ -220,7 +227,14 @@ export class LearnerCoursesController {
       throw new UnauthorizedException('User not authenticated');
     }
 
-    return this.learnerCoursesService.getUserFavoriteCourses(userId, filterDto);
+    const activeOrganizationId =
+      (req.headers['x-organization-id'] as string) || undefined;
+    return this.learnerCoursesService.getUserFavoriteCourses(
+      userId,
+      filterDto,
+      req.user,
+      activeOrganizationId,
+    );
   }
 
   @Get('recommendations')
@@ -261,10 +275,14 @@ export class LearnerCoursesController {
     }
 
     const recommendationLimit = limit && limit > 0 && limit <= 50 ? limit : 10;
+    const activeOrganizationId =
+      (req.headers['x-organization-id'] as string) || undefined;
     return this.learnerCoursesService.getRecommendedCourses(
       userId,
       recommendationLimit,
       excludeCourseId,
+      req.user,
+      activeOrganizationId,
     );
   }
 
@@ -372,10 +390,15 @@ export class LearnerCoursesController {
     @Req() req: AuthenticatedRequest,
   ): Promise<PaginatedLearnerCoursesResponseDto> {
     const userId = req.user?.userId;
+    const user = req.user;
+    const activeOrganizationId =
+      (req.headers['x-organization-id'] as string) || undefined;
     return this.learnerCoursesService.findCoursesByInstructor(
       instructorId,
       filterDto,
       userId,
+      user,
+      activeOrganizationId,
     );
   }
 

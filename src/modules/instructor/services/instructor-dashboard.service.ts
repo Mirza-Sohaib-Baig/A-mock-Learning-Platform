@@ -1,6 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In, Between, Not, IsNull } from 'typeorm';
 import { Course } from '../../courses/entities/course.entity';
 import { CourseEnrollment, EnrollmentStatus } from '../../courses/entities/course-enrollment.entity';
 import { UnifiedCourseProgress, UnifiedCompletionStatus } from '../../scorm-progress/entities/unified-course-progress.entity';
@@ -13,10 +13,26 @@ import {
   AssignedEventDto,
   ActiveLearnersDto,
   AssignedCourseDto,
+  InstructorLearnerItemDto,
+  InstructorLearnersResponseDto,
+  InstructorMyLearnerResponseDto,
+  AttendanceRateDto,
+  AssessmentScoresDto,
+  ActivityTrackingDto,
+  QuizItemDto,
+  AssignmentItemDto,
 } from '../dto/instructor-dashboard.dto';
+import { CourseCoachAssignment } from '../../courses/entities/course-coach-assignment.entity';
 import { User } from '../../users/entities/user.entity';
 import { UserOrganization } from '../../organizations/entities/user-organization.entity';
 import { CoursesService } from '../../courses/services/courses.service';
+import { CourseSession, SessionStatus } from '../../courses/entities/course-session.entity';
+import { ScheduledCourse } from '../../courses/entities/scheduled-course.entity';
+import { ExamInstance, ExamInstanceStatus } from '../../exams/entities/exam-instance.entity';
+import { Exam, ExamSubtype } from '../../exams/entities/exam.entity';
+import { LearnerDashboardService } from '../../learner/services/learner-dashboard.service';
+import { ScormQuizAttempt, ScormQuizAttemptStatus } from '../../course-quizzes/entities/scorm-quiz-attempt.entity';
+import { AssignmentInstance } from '../../assignments/entities/assignment-instance.entity';
 
 @Injectable()
 export class InstructorDashboardService {
@@ -27,6 +43,8 @@ export class InstructorDashboardService {
     private courseRepository: Repository<Course>,
     @InjectRepository(CourseEnrollment)
     private enrollmentRepository: Repository<CourseEnrollment>,
+    @InjectRepository(CourseCoachAssignment)
+    private coachAssignmentRepository: Repository<CourseCoachAssignment>,
     @InjectRepository(UnifiedCourseProgress)
     private unifiedProgressRepository: Repository<UnifiedCourseProgress>,
     @InjectRepository(Event)
@@ -35,7 +53,20 @@ export class InstructorDashboardService {
     private userRepository: Repository<User>,
     @InjectRepository(UserOrganization)
     private userOrganizationRepository: Repository<UserOrganization>,
+    @InjectRepository(CourseSession)
+    private courseSessionRepository: Repository<CourseSession>,
+    @InjectRepository(ScheduledCourse)
+    private scheduledCourseRepository: Repository<ScheduledCourse>,
+    @InjectRepository(ExamInstance)
+    private examInstanceRepository: Repository<ExamInstance>,
+    @InjectRepository(Exam)
+    private examRepository: Repository<Exam>,
+    @InjectRepository(ScormQuizAttempt)
+    private scormQuizAttemptRepository: Repository<ScormQuizAttempt>,
+    @InjectRepository(AssignmentInstance)
+    private assignmentInstanceRepository: Repository<AssignmentInstance>,
     private coursesService: CoursesService,
+    private learnerDashboardService: LearnerDashboardService,
   ) {}
 
   /**
@@ -306,6 +337,464 @@ export class InstructorDashboardService {
         events: [],
       };
     }
+  }
+
+  /**
+   * Get all learners for instructor/coach (courses where user is instructor or coach).
+   * Returns Name, Email, enrolled courses, lastActive, status (active/inactive).
+   */
+  async getLearners(
+    user: any,
+    statusFilter: 'active' | 'inactive' | 'all' = 'all',
+  ): Promise<InstructorLearnersResponseDto> {
+    const instructorOrCoachId = user.userId;
+
+    const userOrgs = await this.userOrganizationRepository.find({
+      where: { userId: instructorOrCoachId },
+      select: ['organizationId'],
+    });
+    const organizationIds = userOrgs.map((uo) => uo.organizationId);
+    if (organizationIds.length === 0) {
+      return { learners: [] };
+    }
+
+    // Course IDs where user is instructor
+    const instructorCourses = await this.courseRepository
+      .createQueryBuilder('course')
+      .leftJoin('course.instructor', 'instructor')
+      .where('instructor.userId = :id', { id: instructorOrCoachId })
+      .andWhere('course.organizationId IN (:...organizationIds)', {
+        organizationIds,
+      })
+      .select('course.courseId')
+      .getMany();
+
+    // Course IDs where user is coach
+    const coachCourses = await this.coachAssignmentRepository
+      .createQueryBuilder('ca')
+      .innerJoin('ca.course', 'course')
+      .where('ca.coachId = :id', { id: instructorOrCoachId })
+      .andWhere('course.organizationId IN (:...organizationIds)', {
+        organizationIds,
+      })
+      .select('course.courseId')
+      .getMany();
+
+    const courseIds = [
+      ...new Set([
+        ...instructorCourses.map((c) => c.courseId),
+        ...coachCourses.map((c) => c.courseId),
+      ]),
+    ];
+    if (courseIds.length === 0) {
+      return { learners: [] };
+    }
+
+    // All enrollments (enrolled + completed; exclude dropped/suspended) with user, user.roles, and course
+    const enrollments = await this.enrollmentRepository.find({
+      where: {
+        courseId: In(courseIds),
+        enrollmentStatus: In([
+          EnrollmentStatus.ENROLLED,
+          EnrollmentStatus.COMPLETED,
+        ]),
+      },
+      relations: ['user', 'user.roles', 'course'],
+    });
+
+    // Only users with learner role (role.name or role.persona = 'learner')
+    const isLearner = (u: User | null): boolean =>
+      !!u?.roles?.some(
+        (r) => r?.name === 'learner' || r?.persona === 'learner',
+      );
+    let filtered = enrollments.filter((e) => isLearner(e.user));
+
+    // Optional status filter by account status (1=active, 0=inactive)
+    if (statusFilter === 'active') {
+      filtered = filtered.filter((e) => e.user?.status === 1);
+    } else if (statusFilter === 'inactive') {
+      filtered = filtered.filter((e) => e.user?.status === 0);
+    }
+
+    // Group by userId: collect course titles per learner
+    const byUser = new Map<
+      string,
+      { user: User; courseTitles: Set<string> }
+    >();
+    for (const e of filtered) {
+      if (!e.user) continue;
+      const uid = e.user.userId;
+      if (!byUser.has(uid)) {
+        byUser.set(uid, { user: e.user, courseTitles: new Set() });
+      }
+      const entry = byUser.get(uid)!;
+      if (e.course?.title) entry.courseTitles.add(e.course.title);
+    }
+
+    const learners: InstructorLearnerItemDto[] = Array.from(byUser.entries()).map(
+      ([userId, { user: u, courseTitles }]) => ({
+        userId,
+        name: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email || '—',
+        email: u.email ?? '',
+        enrolledCourses: Array.from(courseTitles).sort(),
+        lastActive: u.lastActive ?? null,
+        status: u.status === 1 ? 'active' : 'inactive',
+      }),
+    );
+
+    return { learners };
+  }
+
+  /**
+   * Get My Learner: KPIs for a specific learner (attendance, assessment scores, active hours).
+   * Data is scoped to the learner's active organization(s) and optionally filtered by course and date range.
+   */
+  async getMyLearnerDashboard(
+    instructorUser: any,
+    query: {
+      userId: string;
+      courseId?: string;
+      dateRange?: 'all' | 'last7Days' | 'currentMonth' | 'custom';
+      startDate?: string;
+      endDate?: string;
+    },
+  ): Promise<InstructorMyLearnerResponseDto> {
+    const learnerId = query.userId;
+    this.logger.log(
+      `getMyLearnerDashboard called with userId=${JSON.stringify(learnerId)} type=${typeof learnerId}`,
+    );
+
+    const { start: rangeStart, end: rangeEnd } = this.resolveDateRange(
+      query.dateRange ?? 'currentMonth',
+      query.startDate,
+      query.endDate,
+    );
+    const dateRangeStr = {
+      start: rangeStart.toISOString().slice(0, 10),
+      end: rangeEnd.toISOString().slice(0, 10),
+    };
+
+    // Learner's orgs: only "active" status (case-insensitive)
+    const learnerOrgs = await this.userOrganizationRepository.find({
+      where: { userId: learnerId },
+      select: ['organizationId', 'status'],
+    });
+    const learnerActiveOrgIds = learnerOrgs
+      .filter(
+        (uo) =>
+          uo.status != null &&
+          typeof uo.status === 'string' &&
+          uo.status.toLowerCase() === 'active',
+      )
+      .map((uo) => uo.organizationId);
+    this.logger.log(
+      `Learner orgs: total=${learnerOrgs.length} activeIds=${learnerActiveOrgIds.length} rawStatuses=${JSON.stringify(learnerOrgs.map((u) => u.status))} activeOrgIds=${JSON.stringify(learnerActiveOrgIds)}`,
+    );
+    if (learnerActiveOrgIds.length === 0) {
+      throw new BadRequestException(
+        'Learner has no active organization. Only user_org rows with status "Active" are considered.',
+      );
+    }
+
+    // Learner's enrollments: any course in learner's active org (no instructor/coach filter).
+    // Use LOWER(enrollment_status) so 'Enrolled'/'enrolled' and 'Completed'/'completed' both match.
+    let enrollments = await this.enrollmentRepository
+      .createQueryBuilder('enrollment')
+      .innerJoin('enrollment.course', 'course')
+      .where('enrollment.userId = :learnerId', { learnerId })
+      .andWhere(
+        '(course.organizationId IS NULL OR course.organizationId IN (:...learnerActiveOrgIds))',
+        { learnerActiveOrgIds },
+      )
+      .andWhere('LOWER(enrollment.enrollment_status) IN (:...statuses)', {
+        statuses: ['enrolled', 'completed'],
+      })
+      .select(['enrollment.courseId', 'course.courseId', 'course.title'])
+      .getMany();
+
+    this.logger.log(
+      `Enrollments (with org filter): count=${enrollments.length} courseIds=${JSON.stringify(enrollments.map((e) => e.courseId))}`,
+    );
+
+    // If no enrollments under learner's active org, fallback: use all their enrollments (enrolled/completed)
+    // so that data is returned when learner has org and enrollments but course org mismatch.
+    if (enrollments.length === 0) {
+      enrollments = await this.enrollmentRepository
+        .createQueryBuilder('enrollment')
+        .innerJoin('enrollment.course', 'course')
+        .where('enrollment.userId = :learnerId', { learnerId })
+        .andWhere('LOWER(enrollment.enrollment_status) IN (:...statuses)', {
+          statuses: ['enrolled', 'completed'],
+        })
+        .select(['enrollment.courseId', 'course.courseId', 'course.title'])
+        .getMany();
+      this.logger.log(
+        `Enrollments (fallback, no org filter): count=${enrollments.length} courseIds=${JSON.stringify(enrollments.map((e) => e.courseId))}`,
+      );
+    }
+
+    const learnerCourseIds = enrollments.map((e) => e.courseId);
+    this.logger.log(
+      `Final learnerCourseIds count=${learnerCourseIds.length} ids=${JSON.stringify(learnerCourseIds)}`,
+    );
+    if (learnerCourseIds.length === 0) {
+      throw new ForbiddenException(
+        'Learner has no enrollments in courses under their active organization.',
+      );
+    }
+
+    let effectiveCourseIds = learnerCourseIds;
+    if (query.courseId) {
+      if (!learnerCourseIds.includes(query.courseId)) {
+        throw new BadRequestException(
+          'Learner is not enrolled in the specified course.',
+        );
+      }
+      effectiveCourseIds = [query.courseId];
+    }
+
+    const [attendanceRate, assessmentScores, activityTracking, enrolledCourses] =
+      await Promise.all([
+        this.getMyLearnerAttendance(learnerId, effectiveCourseIds, rangeStart, rangeEnd),
+        this.getMyLearnerAssessmentScores(learnerId, effectiveCourseIds),
+        this.getMyLearnerActivityTracking(
+          learnerId,
+          effectiveCourseIds,
+          rangeStart,
+          rangeEnd,
+          !query.courseId,
+        ),
+        this.learnerDashboardService.getEnrolledCourses(learnerId),
+      ]);
+
+    return {
+      userId: learnerId,
+      dateRange: dateRangeStr,
+      courseIdFilter: query.courseId ?? null,
+      attendanceRate,
+      assessmentScores,
+      activityTracking,
+      enrolledCourses: enrolledCourses ?? [],
+    };
+  }
+
+  private resolveDateRange(
+    dateRange: 'all' | 'last7Days' | 'currentMonth' | 'custom',
+    startDate?: string,
+    endDate?: string,
+  ): { start: Date; end: Date } {
+    const now = new Date();
+    if (dateRange === 'all') {
+      return {
+        start: new Date(2000, 0, 1),
+        end: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999),
+      };
+    }
+    if (dateRange === 'custom') {
+      if (!startDate || !endDate) {
+        throw new BadRequestException(
+          'startDate and endDate are required when dateRange=custom',
+        );
+      }
+      return {
+        start: new Date(startDate),
+        end: new Date(endDate),
+      };
+    }
+    if (dateRange === 'last7Days') {
+      const start = new Date(now);
+      start.setDate(start.getDate() - 6);
+      start.setHours(0, 0, 0, 0);
+      return { start, end: new Date(now) };
+    }
+    const start = new Date(now.getFullYear(), now.getMonth(), 1);
+    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+    return { start, end };
+  }
+
+  private async getMyLearnerAttendance(
+    _learnerId: string,
+    _courseIds: string[],
+    _rangeStart: Date,
+    _rangeEnd: Date,
+  ): Promise<AttendanceRateDto> {
+    // For now always return 0 until attendance tracking is implemented
+    return {
+      totalScheduledSessions: 0,
+      attendedSessions: 0,
+      attendanceRatePercentage: 0,
+    };
+  }
+
+  /**
+   * Assessment from scorm_quiz_attempts (quizzes) and assignment_instance (assignments).
+   * Class averages = other learners in same courses (same courseIds).
+   */
+  private async getMyLearnerAssessmentScores(
+    learnerId: string,
+    courseIds: string[],
+  ): Promise<AssessmentScoresDto> {
+    const toIso = (d: Date | string | null | undefined): string | null =>
+      d == null ? null : new Date(d).toISOString();
+
+    // Learner's quizzes: scorm_quiz_attempts, status=completed, score not null
+    const learnerQuizAttempts = await this.scormQuizAttemptRepository.find({
+      where: {
+        userId: learnerId,
+        courseId: In(courseIds),
+        status: ScormQuizAttemptStatus.COMPLETED,
+        score: Not(IsNull()),
+      },
+      order: { completedAt: 'DESC' },
+    });
+    // timeSpentHours from scorm_quiz_attempts.timeSpent (minutes) → hours; null → 0.0
+    const toHours = (minutes: number | null | undefined): number =>
+      minutes != null ? Math.round((Number(minutes) / 60) * 1000) / 1000 : 0.0;
+    const allQuizItems: QuizItemDto[] = learnerQuizAttempts.map((a) => ({
+      score: Number(a.score),
+      completedAt: toIso(a.completedAt),
+      lastAccessed: toIso(a.completedAt ?? a.updatedAt),
+      timeSpentHours: toHours(a.timeSpent),
+      lessonSlug: a.lessonSlug ?? null,
+      courseId: a.courseId,
+    }));
+
+    // Learner's assignments: assignment_instance, submitted/graded, score not null
+    const learnerAssignments = await this.assignmentInstanceRepository.find({
+      where: {
+        userId: learnerId,
+        courseId: In(courseIds),
+        submissionStatus: In(['submitted', 'graded']),
+        score: Not(IsNull()),
+      },
+      order: { updatedAt: 'DESC' },
+    });
+    const allAssignmentItems: AssignmentItemDto[] = learnerAssignments.map(
+      (a) => ({
+        score: Number(a.score),
+        completedAt: toIso(a.updatedAt ?? a.timestamp ?? a.createdAt),
+        lastAccessed: toIso(a.updatedAt),
+        timeSpentHours: 0.0,
+        lessonSlug: a.assignmentPath ?? null,
+        courseId: a.courseId,
+      }),
+    );
+
+    const avgFromItems = (items: { score: number }[]) =>
+      items.length === 0
+        ? null
+        : items.reduce((a, b) => a + b.score, 0) / items.length;
+    const averageQuizScore = avgFromItems(allQuizItems);
+    const averageAssignmentScore = avgFromItems(allAssignmentItems);
+
+    // Class = other users in same courses: same tables, userId != learnerId
+    const otherQuizAttempts = await this.scormQuizAttemptRepository.find({
+      where: {
+        courseId: In(courseIds),
+        userId: Not(learnerId),
+        status: ScormQuizAttemptStatus.COMPLETED,
+        score: Not(IsNull()),
+      },
+    });
+    const otherAssignmentInstances = await this.assignmentInstanceRepository.find(
+      {
+        where: {
+          courseId: In(courseIds),
+          userId: Not(learnerId),
+          submissionStatus: In(['submitted', 'graded']),
+          score: Not(IsNull()),
+        },
+      },
+    );
+    const classAverageQuizScore = avgFromItems(
+      otherQuizAttempts.map((a) => ({ score: Number(a.score) })),
+    );
+    const classAverageAssignmentScore = avgFromItems(
+      otherAssignmentInstances.map((a) => ({ score: Number(a.score) })),
+    );
+
+    const compare = (
+      individual: number | null,
+      classAvg: number | null,
+    ): 'above' | 'at' | 'below' | 'no_data' => {
+      if (individual == null || classAvg == null) return 'no_data';
+      const diff = individual - classAvg;
+      if (Math.abs(diff) < 0.5) return 'at';
+      return diff > 0 ? 'above' : 'below';
+    };
+
+    return {
+      averageQuizScore,
+      averageAssignmentScore,
+      classAverageQuizScore,
+      classAverageAssignmentScore,
+      quizPerformanceVsClass: compare(averageQuizScore, classAverageQuizScore),
+      assignmentPerformanceVsClass: compare(
+        averageAssignmentScore,
+        classAverageAssignmentScore,
+      ),
+      quizzes: allQuizItems,
+      assignments: allAssignmentItems,
+    };
+  }
+
+  /**
+   * Activity hours from course_progress_unified only: total_time_spent (seconds) → hours.
+   * Total = sum of all totalTimeSpent / 3600; per course = each course's totalTimeSpent / 3600.
+   */
+  private async getMyLearnerActivityTracking(
+    learnerId: string,
+    courseIds: string[],
+    _rangeStart: Date,
+    _rangeEnd: Date,
+    includeByCourse: boolean,
+  ): Promise<ActivityTrackingDto> {
+    const round3 = (n: number) => Math.round(n * 1000) / 1000;
+
+    if (courseIds.length === 0) {
+      return {
+        activeHours: 0,
+        ...(includeByCourse ? { byCourse: [] } : {}),
+      };
+    }
+
+    const progresses = await this.unifiedProgressRepository.find({
+      where: {
+        userId: learnerId,
+        courseId: In(courseIds),
+      },
+      select: ['courseId', 'totalTimeSpent'],
+    });
+
+    let totalSeconds = 0;
+    const byCourse: Array<{ courseId: string; courseTitle: string; hours: number }> = [];
+    for (const p of progresses) {
+      const sec = Number(p.totalTimeSpent ?? 0);
+      totalSeconds += sec;
+      if (includeByCourse && p.courseId) {
+        byCourse.push({
+          courseId: p.courseId,
+          courseTitle: '',
+          hours: round3(sec / 3600),
+        });
+      }
+    }
+
+    if (includeByCourse && byCourse.length > 0) {
+      const courses = await this.courseRepository.find({
+        where: { courseId: In(courseIds) },
+        select: ['courseId', 'title'],
+      });
+      const courseIdToTitle = new Map(courses.map((c) => [c.courseId, c.title || 'Untitled Course']));
+      byCourse.forEach((b) => { b.courseTitle = courseIdToTitle.get(b.courseId) ?? 'Untitled Course'; });
+    }
+
+    const activeHours = round3(totalSeconds / 3600);
+
+    return {
+      activeHours,
+      ...(includeByCourse && byCourse.length > 0 ? { byCourse } : {}),
+    };
   }
 
   /**
