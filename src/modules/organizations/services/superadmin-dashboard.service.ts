@@ -313,6 +313,7 @@ export class SuperadminDashboardService {
       }
 
       const learnersEnrolledExpression = `COUNT(DISTINCT CASE WHEN (role.name = :learnerRoleName OR role.persona = :learnerPersona) AND enrollment.enrollmentStatus != :suspendedStatus AND ${dateFilterCondition} THEN user.userId END)`;
+      const learnersCompletedExpression = `COUNT(DISTINCT CASE WHEN (role.name = :learnerRoleName OR role.persona = :learnerPersona) AND enrollment.enrollmentStatus = :completedStatus THEN user.userId END)`;
 
       let coursesQuery = this.courseRepository
         .createQueryBuilder('course')
@@ -325,6 +326,7 @@ export class SuperadminDashboardService {
         .addSelect('course.organizationId', 'organizationId')
         .addSelect('organization.name', 'organizationName')
         .addSelect(learnersEnrolledExpression, 'learnersEnrolled')
+        .addSelect(learnersCompletedExpression, 'learnersCompleted')
         .groupBy('course.courseId')
         .addGroupBy('course.title')
         .addGroupBy('course.organizationId')
@@ -333,7 +335,8 @@ export class SuperadminDashboardService {
         .limit(5)
         .setParameter('learnerRoleName', 'learner')
         .setParameter('learnerPersona', 'learner')
-        .setParameter('suspendedStatus', 'suspended');
+        .setParameter('suspendedStatus', 'suspended')
+        .setParameter('completedStatus', EnrollmentStatus.COMPLETED);
 
       // Apply organization filter
       if (query?.organizationId) {
@@ -371,6 +374,7 @@ export class SuperadminDashboardService {
         courseId: result.courseId,
         courseName: result.courseName || 'Unknown Course',
         learnersEnrolled: parseInt(result.learnersEnrolled) || 0,
+        learnersCompleted: parseInt(result.learnersCompleted) || 0,
         organizationId: result.organizationId || null,
         organizationName: result.organizationName || null,
       }));
