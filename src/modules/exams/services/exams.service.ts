@@ -112,6 +112,43 @@ export class ExamsService {
     }
   }
 
+  /**
+   * Returns YYYY-MM-DD (UTC) for a date/datetime for timezone-safe date comparison.
+   * Used to validate that timeslot date matches exam start date for practicum exams.
+   */
+  private toDateOnlyUtc(value: Date | string): string {
+    const d = typeof value === 'string' ? new Date(value) : value;
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  /**
+   * For practicum exams, validates that the given date (date part) equals the exam's start date.
+   * Throws BadRequestException if exam has no examDate or dates do not match.
+   */
+  private validateTimeslotDateMatchesExamDate(
+    exam: Exam,
+    slotDate: Date | string,
+  ): void {
+    if (exam.examCategory !== ExamCategory.PRACTICUM) {
+      return;
+    }
+    if (!exam.examDate) {
+      throw new BadRequestException(
+        'Set the exam start date in the Exam Details tab before creating or updating timeslots.',
+      );
+    }
+    const examDateStr = this.toDateOnlyUtc(exam.examDate);
+    const slotDateStr = this.toDateOnlyUtc(slotDate);
+    if (examDateStr !== slotDateStr) {
+      throw new BadRequestException(
+        'Timeslot date must match the exam start date.',
+      );
+    }
+  }
+
   // Apply safe defaults for pre/post assessments
   private applyAssessmentDefaults(createExamDto: CreateExamDto): CreateExamDto {
     const isAssessment =
@@ -2503,6 +2540,9 @@ export class ExamsService {
         throw new BadRequestException('Date must be in the future');
       }
 
+      // For practicum exams, timeslot date must match exam start date
+      this.validateTimeslotDateMatchesExamDate(exam, createTimeslotDto.date);
+
       // Check for duplicate timeslots within the same exam (same date + time)
       const duplicateTimeslot = await queryRunner.manager.findOne(
         ExamTimeslot,
@@ -2615,6 +2655,19 @@ export class ExamsService {
           errors.push(`Timeslot ${i + 1}: Date must be in the future`);
         }
 
+        // For practicum exams, each timeslot date must match exam start date
+        if (exam.examCategory === ExamCategory.PRACTICUM) {
+          try {
+            this.validateTimeslotDateMatchesExamDate(exam, timeslotDto.date);
+          } catch (e) {
+            if (e instanceof BadRequestException) {
+              errors.push(`Timeslot ${i + 1}: ${e.message}`);
+            } else {
+              throw e;
+            }
+          }
+        }
+
         // TODO: Overlapping validation removed - different exams can have timeslots at same time
         // User-level booking conflict validation will be handled during booking process
       }
@@ -2701,6 +2754,21 @@ export class ExamsService {
     try {
       // Verify exam exists
       const exam = await this.findOne(examId);
+
+      // For practicum exams, start date and end date must match exam start date
+      if (exam.examCategory === ExamCategory.PRACTICUM) {
+        this.validateTimeslotDateMatchesExamDate(
+          exam,
+          generationDto.startDate,
+        );
+        const examDateStr = this.toDateOnlyUtc(exam.examDate!);
+        const endDateStr = this.toDateOnlyUtc(generationDto.endDate);
+        if (examDateStr !== endDateStr) {
+          throw new BadRequestException(
+            'Generate timeslots end date must match the exam start date.',
+          );
+        }
+      }
 
       const timeslots: any[] = [];
       const startDate = new Date(generationDto.startDate);
@@ -2841,6 +2909,16 @@ export class ExamsService {
           if (slotDate <= new Date()) {
             throw new BadRequestException('Date must be in the future');
           }
+        }
+      }
+
+      // When date is being updated, for practicum exams it must match exam start date
+      if (updateData.date) {
+        const exam = await queryRunner.manager.findOne(Exam, {
+          where: { examId: timeslot.examId },
+        });
+        if (exam) {
+          this.validateTimeslotDateMatchesExamDate(exam, updateData.date);
         }
       }
 
