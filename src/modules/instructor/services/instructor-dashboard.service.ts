@@ -553,19 +553,25 @@ export class InstructorDashboardService {
       effectiveCourseIds = [query.courseId];
     }
 
-    const [attendanceRate, assessmentScores, activityTracking, enrolledCourses] =
-      await Promise.all([
-        this.getMyLearnerAttendance(learnerId, effectiveCourseIds, rangeStart, rangeEnd),
-        this.getMyLearnerAssessmentScores(learnerId, effectiveCourseIds),
-        this.getMyLearnerActivityTracking(
-          learnerId,
-          effectiveCourseIds,
-          rangeStart,
-          rangeEnd,
-          !query.courseId,
-        ),
-        this.learnerDashboardService.getEnrolledCourses(learnerId),
-      ]);
+    const [
+      attendanceRate,
+      assessmentScores,
+      activityTracking,
+      enrolledCourses,
+      assignmentCounts,
+    ] = await Promise.all([
+      this.getMyLearnerAttendance(learnerId, effectiveCourseIds, rangeStart, rangeEnd),
+      this.getMyLearnerAssessmentScores(learnerId, effectiveCourseIds),
+      this.getMyLearnerActivityTracking(
+        learnerId,
+        effectiveCourseIds,
+        rangeStart,
+        rangeEnd,
+        !query.courseId,
+      ),
+      this.learnerDashboardService.getEnrolledCourses(learnerId),
+      this.getMyLearnerAssignmentCounts(learnerId, effectiveCourseIds),
+    ]);
 
     return {
       userId: learnerId,
@@ -574,6 +580,9 @@ export class InstructorDashboardService {
       attendanceRate,
       assessmentScores,
       activityTracking,
+      assignmentsPending: assignmentCounts.pending,
+      assignmentsSubmitted: assignmentCounts.submitted,
+      assignmentsGraded: assignmentCounts.graded,
       enrolledCourses: enrolledCourses ?? [],
     };
   }
@@ -624,6 +633,61 @@ export class InstructorDashboardService {
       attendedSessions: 0,
       attendanceRatePercentage: 0,
     };
+  }
+
+  /**
+   * Assignment counts for this learner.
+   * Pending = assignments that are neither submitted nor graded (not started, or draft/returned).
+   * Submitted = instances with status submitted; Graded = instances with status graded.
+   */
+  private async getMyLearnerAssignmentCounts(
+    learnerId: string,
+    courseIds: string[],
+  ): Promise<{ pending: number; submitted: number; graded: number }> {
+    if (courseIds.length === 0) {
+      return { pending: 0, submitted: 0, graded: 0 };
+    }
+
+    // Total assignments from course manifests (assignments in those courses)
+    const courses = await this.courseRepository.find({
+      where: { courseId: In(courseIds) },
+      select: ['courseId', 'manifest'],
+    });
+    let totalAssignments = 0;
+    for (const course of courses) {
+      const manifest = course.manifest;
+      if (manifest?.modules) {
+        for (const mod of manifest.modules) {
+          for (const lesson of mod.lessons || []) {
+            for (const file of lesson.files || []) {
+              if (file?.type === 'assignment' && file?.path) totalAssignments++;
+            }
+          }
+        }
+      }
+    }
+
+    // Submitted and graded counts from instances
+    const raw = await this.assignmentInstanceRepository
+      .createQueryBuilder('ai')
+      .select(
+        "COUNT(CASE WHEN ai.submission_status = 'submitted' THEN 1 END)",
+        'submitted',
+      )
+      .addSelect(
+        "COUNT(CASE WHEN ai.submission_status = 'graded' THEN 1 END)",
+        'graded',
+      )
+      .where('ai.user_id = :learnerId', { learnerId })
+      .andWhere('ai.course_id IN (:...courseIds)', { courseIds })
+      .getRawOne<{ submitted: string; graded: string }>();
+
+    const submitted = parseInt(raw?.submitted ?? '0', 10) || 0;
+    const graded = parseInt(raw?.graded ?? '0', 10) || 0;
+    // Pending = jo submitted ya graded nahi hai (not started + draft/returned)
+    const pending = Math.max(0, totalAssignments - submitted - graded);
+
+    return { pending, submitted, graded };
   }
 
   /**
