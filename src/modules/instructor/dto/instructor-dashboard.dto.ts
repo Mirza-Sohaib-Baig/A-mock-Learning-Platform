@@ -389,6 +389,22 @@ export class InstructorMyLearnerResponseDto {
   activityTracking: ActivityTrackingDto;
 
   @ApiProperty({
+    description:
+      'Number of assignments that are neither submitted nor graded (not started or draft/returned)',
+  })
+  assignmentsPending: number;
+
+  @ApiProperty({
+    description: 'Number of assignments submitted (awaiting grading) for this learner',
+  })
+  assignmentsSubmitted: number;
+
+  @ApiProperty({
+    description: 'Number of assignments graded for this learner',
+  })
+  assignmentsGraded: number;
+
+  @ApiProperty({
     description: 'Enrolled courses for this learner (same as GET /learner/dashboard/enrolled-courses)',
     type: [EnrolledCourseDto],
   })
