@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
@@ -9,6 +9,9 @@ import { CourseEnrollment } from '../../courses/entities/course-enrollment.entit
 import { ExamInstance } from '../../exams/entities/exam-instance.entity';
 import { CourseQuizAttempt } from '../../course-quizzes/entities/course-quiz-attempt.entity';
 import { UnifiedCourseProgress } from '../../scorm-progress/entities/unified-course-progress.entity';
+import { Case, CaseStatus } from '../../case-management/entities/case.entity';
+import { Organization } from '../../organizations/entities/organization.entity';
+import { Role } from '../../roles/entities/role.entity';
 import { TenantFilterUtils } from '../../../common/utils/tenant-filter.utils';
 import {
   UserStatsDto,
@@ -25,9 +28,23 @@ import {
   AdminDashboardV2ResponseDto,
   CoursePopularityFilterDto,
 } from '../dto/admin-dashboard.dto';
+import {
+  AdminDashboardV3ResponseDto,
+  TotalLearnersDto,
+  TotalCoursesDto,
+  TotalEnrolledCoursesDto,
+  EnrolledCourseRankDto,
+  TotalInstructorsDto,
+  TotalCoachDto,
+  TotalCaseDto,
+  AdminDashboardV3QueryDto,
+  OrganizationListItemDto,
+} from '../dto/admin-dashboard-v3.dto';
 
 @Injectable()
 export class AdminService {
+  private readonly logger = new Logger(AdminService.name);
+
   constructor(
     @InjectRepository(User)
     private userRepository: Repository<User>,
@@ -45,6 +62,12 @@ export class AdminService {
     private quizAttemptRepository: Repository<CourseQuizAttempt>,
     @InjectRepository(UnifiedCourseProgress)
     private unifiedProgressRepository: Repository<UnifiedCourseProgress>,
+    @InjectRepository(Case)
+    private caseRepository: Repository<Case>,
+    @InjectRepository(Organization)
+    private organizationRepository: Repository<Organization>,
+    @InjectRepository(Role)
+    private roleRepository: Repository<Role>,
   ) {}
 
   async getUserStats(): Promise<UserStatsDto> {
@@ -982,6 +1005,383 @@ export class AdminService {
     } catch (error) {
       console.error('Error in getPopularCourses:', error);
       return { courses: [] };
+    }
+  }
+
+  /**
+   * Get admin dashboard V3 data
+   * Returns statistics for the admin's organization
+   */
+  async getDashboardDataV3(
+    user: any,
+    query?: AdminDashboardV3QueryDto,
+  ): Promise<AdminDashboardV3ResponseDto> {
+    try {
+      // Get organization ID - use query param if provided, otherwise use user's organization
+      let organizationId = query?.organizationId;
+      
+      if (!organizationId) {
+        const userOrgIds = TenantFilterUtils.getUserOrganizationIds(user);
+        if (userOrgIds.length > 0) {
+          organizationId = userOrgIds[0]; // Use first organization
+        }
+      }
+
+      if (!organizationId) {
+        throw new Error('No organization found for user');
+      }
+
+      // Get all statistics in parallel
+      const [
+        totalLearners,
+        totalCourses,
+        totalEnrolledCourses,
+        totalInstructors,
+        totalCoach,
+        totalCase,
+      ] = await Promise.all([
+        this.getTotalLearners(organizationId),
+        this.getTotalCourses(organizationId),
+        this.getTotalEnrolledCourses(organizationId),
+        this.getTotalInstructors(organizationId),
+        this.getTotalCoach(organizationId),
+        this.getTotalCase(organizationId),
+      ]);
+
+      return {
+        totalLearners,
+        totalCourses,
+        totalEnrolledCourses,
+        totalInstructors,
+        totalCoach,
+        totalCase,
+      };
+    } catch (error) {
+      this.logger.error('Error in getDashboardDataV3:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get total learners statistics
+   */
+  private async getTotalLearners(
+    organizationId: string,
+  ): Promise<TotalLearnersDto> {
+    try {
+      // Get all learners in the organization (users with learner role)
+      // Count distinct users to avoid counting users multiple times if they have multiple roles
+      const totalResult = await this.userRepository
+        .createQueryBuilder('user')
+        .innerJoin('user.userOrganizations', 'userOrg')
+        .innerJoin('user.roles', 'role')
+        .where('userOrg.organizationId = :organizationId', { organizationId })
+        .andWhere('userOrg.status = :activeStatus', { activeStatus: 'active' })
+        .andWhere('(role.name = :learnerRoleName OR role.persona = :learnerPersona)')
+        .select('COUNT(DISTINCT user.userId)', 'count')
+        .setParameter('learnerRoleName', 'learner')
+        .setParameter('learnerPersona', 'learner')
+        .getRawOne();
+
+      const total = parseInt(totalResult?.count || '0', 10);
+
+      // Active learners (created in last 30 days from today, inclusive)
+      // User requirement: If today is 3rd Feb 2026, 2nd Jan = NOT count, 3rd Jan = COUNT
+      // Calculation: 3rd Feb - 3rd Jan = 31 days difference
+      // To include 3rd Jan when today is 3rd Feb, we need to go back 31 days
+      // We interpret "30 days" as "30 days inclusive" = 31 days total (from 30 days ago to today, both inclusive)
+      const today = new Date();
+      today.setHours(23, 59, 59, 999); // Set to end of today to include today's users
+      
+      // Calculate 30 days ago, then go back one more day to include the boundary day
+      // Example: If today is 3rd Feb, subtracting 30 days gives 4th Jan
+      // Then subtracting 1 more day gives 3rd Jan (which should be included)
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 1); // Go back one more day to include the boundary day
+      thirtyDaysAgo.setHours(0, 0, 0, 0); // Set to start of that day
+
+      const activeResult = await this.userRepository
+        .createQueryBuilder('user')
+        .innerJoin('user.userOrganizations', 'userOrg')
+        .innerJoin('user.roles', 'role')
+        .where('userOrg.organizationId = :organizationId', { organizationId })
+        .andWhere('userOrg.status = :activeStatus', { activeStatus: 'active' })
+        .andWhere('(role.name = :learnerRoleName OR role.persona = :learnerPersona)')
+        .andWhere('user.dateCreated >= :thirtyDaysAgo', { thirtyDaysAgo })
+        .andWhere('user.dateCreated <= :today', { today })
+        .select('COUNT(DISTINCT user.userId)', 'count')
+        .setParameter('learnerRoleName', 'learner')
+        .setParameter('learnerPersona', 'learner')
+        .getRawOne();
+
+      const active = parseInt(activeResult?.count || '0', 10);
+
+      // Inactive learners (status != 1, i.e., status is inactive)
+      const inactiveResult = await this.userRepository
+        .createQueryBuilder('user')
+        .innerJoin('user.userOrganizations', 'userOrg')
+        .innerJoin('user.roles', 'role')
+        .where('userOrg.organizationId = :organizationId', { organizationId })
+        .andWhere('userOrg.status = :activeStatus', { activeStatus: 'active' })
+        .andWhere('(role.name = :learnerRoleName OR role.persona = :learnerPersona)')
+        .andWhere('user.status != :activeUserStatus', { activeUserStatus: 1 })
+        .select('COUNT(DISTINCT user.userId)', 'count')
+        .setParameter('learnerRoleName', 'learner')
+        .setParameter('learnerPersona', 'learner')
+        .getRawOne();
+
+      const inactive = parseInt(inactiveResult?.count || '0', 10);
+
+      return {
+        total,
+        active,
+        inactive,
+      };
+    } catch (error) {
+      this.logger.error('Error in getTotalLearners:', error);
+      return {
+        total: 0,
+        active: 0,
+        inactive: 0,
+      };
+    }
+  }
+
+  /**
+   * Get total courses statistics
+   */
+  private async getTotalCourses(organizationId: string): Promise<TotalCoursesDto> {
+    try {
+      const total = await this.courseRepository
+        .createQueryBuilder('course')
+        .where('course.organizationId = :organizationId', { organizationId })
+        .getCount();
+
+      return {
+        total,
+      };
+    } catch (error) {
+      this.logger.error('Error in getTotalCourses:', error);
+      return {
+        total: 0,
+      };
+    }
+  }
+
+  /**
+   * Get total enrolled courses statistics with top 5 ranked courses
+   */
+  private async getTotalEnrolledCourses(
+    organizationId: string,
+  ): Promise<TotalEnrolledCoursesDto> {
+    try {
+      // Get total enrollments count
+      const totalEnrollments = await this.enrollmentRepository
+        .createQueryBuilder('enrollment')
+        .leftJoin('enrollment.course', 'course')
+        .where('course.organizationId = :organizationId', { organizationId })
+        .getCount();
+
+      // Get top 5 courses with most learners enrolled (similar to superadmin)
+      // Get all courses first, then count learners (users with learner role) for each
+      // This ensures courses with 0 enrollments are also included
+      const learnersCountExpression =
+        'COUNT(DISTINCT CASE WHEN (role.name = :learnerRoleName OR role.persona = :learnerPersona) AND enrollment.enrollmentStatus != :suspendedStatus THEN user.userId END)';
+
+      const topCoursesRaw = await this.courseRepository
+        .createQueryBuilder('course')
+        .leftJoin('course.organization', 'organization')
+        .leftJoin('course.enrollments', 'enrollment')
+        .leftJoin('enrollment.user', 'user')
+        .leftJoin('user.roles', 'role')
+        .select('course.courseId', 'courseId')
+        .addSelect('course.title', 'title')
+        .addSelect(learnersCountExpression, 'learnersEnrolled')
+        .where('course.organizationId = :organizationId', { organizationId })
+        .groupBy('course.courseId')
+        .addGroupBy('course.title')
+        .addOrderBy(learnersCountExpression, 'DESC')
+        .limit(5)
+        .setParameter('learnerRoleName', 'learner')
+        .setParameter('learnerPersona', 'learner')
+        .setParameter('suspendedStatus', 'suspended')
+        .getRawMany();
+
+      const topCourses: EnrolledCourseRankDto[] = topCoursesRaw.map(
+        (course, index) => ({
+          courseId: course.courseId,
+          title: course.title || 'Untitled Course',
+          learnersEnrolled: parseInt(course.learnersEnrolled) || 0,
+          rank: index + 1,
+        }),
+      );
+
+      return {
+        totalEnrollments,
+        topCourses,
+      };
+    } catch (error) {
+      this.logger.error('Error in getTotalEnrolledCourses:', error);
+      return {
+        totalEnrollments: 0,
+        topCourses: [],
+      };
+    }
+  }
+
+  /**
+   * Get total instructors statistics
+   */
+  private async getTotalInstructors(
+    organizationId: string,
+  ): Promise<TotalInstructorsDto> {
+    try {
+      let totalQuery = this.userRepository
+        .createQueryBuilder('user')
+        .innerJoin('user.userOrganizations', 'userOrg')
+        .innerJoin('user.roles', 'role')
+        .where('userOrg.organizationId = :organizationId', { organizationId })
+        .andWhere('(role.name = :instructorRoleName OR role.persona = :instructorPersona)')
+        .setParameter('instructorRoleName', 'instructor')
+        .setParameter('instructorPersona', 'instructor');
+
+      const total = await totalQuery.getCount();
+
+      // Active instructors (status = 1)
+      let activeQuery = this.userRepository
+        .createQueryBuilder('user')
+        .innerJoin('user.userOrganizations', 'userOrg')
+        .innerJoin('user.roles', 'role')
+        .where('userOrg.organizationId = :organizationId', { organizationId })
+        .andWhere('(role.name = :instructorRoleName OR role.persona = :instructorPersona)')
+        .andWhere('user.status = :status', { status: 1 })
+        .setParameter('instructorRoleName', 'instructor')
+        .setParameter('instructorPersona', 'instructor');
+
+      const active = await activeQuery.getCount();
+      const inactive = total - active;
+
+      return {
+        total,
+        active,
+        inactive,
+      };
+    } catch (error) {
+      this.logger.error('Error in getTotalInstructors:', error);
+      return {
+        total: 0,
+        active: 0,
+        inactive: 0,
+      };
+    }
+  }
+
+  /**
+   * Get total coaches statistics
+   */
+  private async getTotalCoach(organizationId: string): Promise<TotalCoachDto> {
+    try {
+      let totalQuery = this.userRepository
+        .createQueryBuilder('user')
+        .innerJoin('user.userOrganizations', 'userOrg')
+        .innerJoin('user.roles', 'role')
+        .where('userOrg.organizationId = :organizationId', { organizationId })
+        .andWhere('(role.name = :coachRoleName OR role.persona = :coachPersona)')
+        .setParameter('coachRoleName', 'coach')
+        .setParameter('coachPersona', 'coach');
+
+      const total = await totalQuery.getCount();
+
+      // Active coaches (status = 1)
+      let activeQuery = this.userRepository
+        .createQueryBuilder('user')
+        .innerJoin('user.userOrganizations', 'userOrg')
+        .innerJoin('user.roles', 'role')
+        .where('userOrg.organizationId = :organizationId', { organizationId })
+        .andWhere('(role.name = :coachRoleName OR role.persona = :coachPersona)')
+        .andWhere('user.status = :status', { status: 1 })
+        .setParameter('coachRoleName', 'coach')
+        .setParameter('coachPersona', 'coach');
+
+      const active = await activeQuery.getCount();
+      const inactive = total - active;
+
+      return {
+        total,
+        active,
+        inactive,
+      };
+    } catch (error) {
+      this.logger.error('Error in getTotalCoach:', error);
+      return {
+        total: 0,
+        active: 0,
+        inactive: 0,
+      };
+    }
+  }
+
+  /**
+   * Get total case management statistics
+   */
+  private async getTotalCase(organizationId: string): Promise<TotalCaseDto> {
+    try {
+      const total = await this.caseRepository
+        .createQueryBuilder('case')
+        .where('case.organizationId = :organizationId', { organizationId })
+        .getCount();
+
+      // Unresolved cases (open or in_progress)
+      const unresolved = await this.caseRepository
+        .createQueryBuilder('case')
+        .where('case.organizationId = :organizationId', { organizationId })
+        .andWhere('case.status IN (:...statuses)', {
+          statuses: [CaseStatus.OPEN, CaseStatus.IN_PROGRESS],
+        })
+        .getCount();
+
+      return {
+        total,
+        unresolved,
+      };
+    } catch (error) {
+      this.logger.error('Error in getTotalCase:', error);
+      return {
+        total: 0,
+        unresolved: 0,
+      };
+    }
+  }
+
+  /**
+   * Get organizations list for dropdown (for admin users)
+   */
+  async getOrganizationsListForAdmin(user: any): Promise<OrganizationListItemDto[]> {
+    try {
+      const userOrgIds = TenantFilterUtils.getUserOrganizationIds(user);
+      
+      if (userOrgIds.length === 0) {
+        return [];
+      }
+
+      const organizations = await this.organizationRepository
+        .createQueryBuilder('organization')
+        .where('organization.organizationId IN (:...organizationIds)', {
+          organizationIds: userOrgIds,
+        })
+        .select(['organization.organizationId', 'organization.name', 'organization.status'])
+        .orderBy('organization.name', 'ASC')
+        .getMany();
+
+      return organizations.map((org) => ({
+        organizationId: org.organizationId,
+        name: org.name,
+        status: org.status || 'unknown',
+      }));
+    } catch (error) {
+      this.logger.error('Error in getOrganizationsListForAdmin:', error);
+      return [];
     }
   }
 }

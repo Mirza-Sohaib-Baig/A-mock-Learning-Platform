@@ -1169,6 +1169,12 @@ export class RolesService {
       RRI: 'rri',
     };
 
+    // Map frontend/display module names to DB permission name format (e.g. "My Learner" -> "myLearner")
+    const moduleToDbName: Record<string, string> = {
+      'My Learner': 'myLearner',
+      'my learner': 'myLearner',
+    };
+
     // Process all modules and extract permissions where value is true
     Object.entries(modulePermissions).forEach(
       ([module, functions]: [string, any]) => {
@@ -1177,6 +1183,8 @@ export class RolesService {
         }
 
         const moduleLower = module.toLowerCase();
+        // Use DB module name for permission lookup (e.g. "My Learner" -> "myLearner")
+        const moduleDbPart = moduleToDbName[module] ?? moduleToDbName[moduleLower] ?? moduleLower;
 
         Object.entries(functions).forEach(
           ([functionName, actions]: [string, any]) => {
@@ -1248,10 +1256,13 @@ export class RolesService {
                       functionDbName === 'organization')
                   ) {
                     permissionNames.push(`organizations.${functionDbName}.${actionLower}`);
+                  } else if (moduleDbPart === 'myLearner') {
+                    // My Learner module: myLearner.learner.{action}
+                    permissionNames.push(`myLearner.${functionDbName}.${actionLower}`);
                   } else {
                     // Standard 3-part format: module.function.action
                     permissionNames.push(
-                      `${moduleLower}.${functionDbName}.${actionLower}`,
+                      `${moduleDbPart}.${functionDbName}.${actionLower}`,
                     );
                   }
                 }
@@ -1301,6 +1312,10 @@ export class RolesService {
         if (name.includes('.roles.')) {
           alternativeNames.push(name.replace('.roles.', '.role.'));
         }
+        // My Learner: "my learner.learner.x" -> "myLearner.learner.x"
+        if (name.startsWith('my learner.')) {
+          alternativeNames.push(name.replace(/^my learner\./, 'myLearner.'));
+        }
         // Note: list/view alternative logic removed - list permissions are deprecated
       });
 
@@ -1319,7 +1334,8 @@ export class RolesService {
             // Check if alternative matches the original pattern
             return (
               altPerm.name.replace('.roles.', '.role.') === missing ||
-              altPerm.name.replace('.role.', '.roles.') === missing
+              altPerm.name.replace('.role.', '.roles.') === missing ||
+              (missing.startsWith('my learner.') && altPerm.name === missing.replace(/^my learner\./, 'myLearner.'))
             );
           });
           
@@ -1396,6 +1412,12 @@ export class RolesService {
       RRI: 'rri',
     };
 
+    // Map frontend/display module names to DB permission name format (e.g. "My Learner" -> "myLearner")
+    const moduleToDbName: Record<string, string> = {
+      'My Learner': 'myLearner',
+      'my learner': 'myLearner',
+    };
+
     // Process all modules and extract permissions where value is explicitly false
     Object.entries(modulePermissions).forEach(
       ([module, functions]: [string, any]) => {
@@ -1404,6 +1426,7 @@ export class RolesService {
         }
 
         const moduleLower = module.toLowerCase();
+        const moduleDbPart = moduleToDbName[module] ?? moduleToDbName[moduleLower] ?? moduleLower;
 
         Object.entries(functions).forEach(
           ([functionName, actions]: [string, any]) => {
@@ -1468,10 +1491,12 @@ export class RolesService {
                       functionDbName === 'organization')
                   ) {
                     permissionNames.push(`organizations.${functionDbName}.${actionLower}`);
+                  } else if (moduleDbPart === 'myLearner') {
+                    permissionNames.push(`myLearner.${functionDbName}.${actionLower}`);
                   } else {
                     // Standard 3-part format: module.function.action
                     permissionNames.push(
-                      `${moduleLower}.${functionDbName}.${actionLower}`,
+                      `${moduleDbPart}.${functionDbName}.${actionLower}`,
                     );
                   }
                 }

@@ -25,6 +25,7 @@ import { ScormImportModule } from './modules/scorm-import/scorm-import.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
 import { RQResilienceModule } from './modules/rq-resilience/rq-resilience.module';
 import { RriLandingPageModule } from './modules/rri-landing-page/rri-landing-page.module';
+import { LandingModule } from './modules/landing/landing.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { ReportsModule } from './modules/reports/reports.module';
 import { EventsModule } from './modules/events/events.module';
@@ -32,6 +33,8 @@ import { SupportModule } from './modules/support/support.module';
 import { MeetingsModule } from './modules/meetings/meetings.module';
 import { CaseManagementModule } from './modules/case-management/case-management.module';
 import { CommonModule } from './common/common.module';
+import { InstructorModule } from './modules/instructor/instructor.module';
+import { CoachModule } from './modules/coach/coach.module';
 
 @Module({
   imports: [
@@ -71,11 +74,14 @@ import { CommonModule } from './common/common.module';
     OrganizationsModule, // Added OrganizationsModule
     RQResilienceModule, // Added RQResilienceModule
     RriLandingPageModule, // Added RriLandingPageModule
+    LandingModule, // Main Stellar-Learn landing page (contact form)
     ReportsModule, // Added ReportsModule
     EventsModule, // Added EventsModule
     SupportModule, // Added SupportModule
     MeetingsModule, // Added MeetingsModule
     CaseManagementModule, // Added CaseManagementModule
+    InstructorModule, // Added InstructorModule
+    CoachModule, // Added CoachModule
   ],
   controllers: [AppController],
   providers: [AppService],

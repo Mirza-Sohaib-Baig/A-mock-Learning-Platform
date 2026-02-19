@@ -377,9 +377,19 @@ export class ExamsService {
       }
 
       if (examCategory) {
-        queryBuilder.andWhere('exam.examCategory = :examCategory', {
-          examCategory,
-        });
+        // Support comma-separated values (e.g. "pre_assessment,post_assessment")
+        const categories = typeof examCategory === 'string'
+          ? examCategory.split(',').map((c) => c.trim()).filter(Boolean)
+          : [examCategory];
+        if (categories.length > 1) {
+          queryBuilder.andWhere('exam.examCategory IN (:...examCategories)', {
+            examCategories: categories,
+          });
+        } else if (categories.length === 1) {
+          queryBuilder.andWhere('exam.examCategory = :examCategory', {
+            examCategory: categories[0],
+          });
+        }
       }
 
       if (examSubtype) {
@@ -805,8 +815,48 @@ export class ExamsService {
         );
       }
 
-      Object.assign(question, updateQuestionDto);
-      return await this.questionRepository.save(question);
+      // Persist question content (options, questionText, etc.) to the question library
+      const libraryFields = [
+        'questionText',
+        'questionType',
+        'difficultyLevel',
+        'category',
+        'points',
+        'options',
+        'correctAnswer',
+        'explanation',
+        'isRequired',
+      ] as const;
+      const libraryUpdate: Record<string, unknown> = {};
+      for (const key of libraryFields) {
+        if (updateQuestionDto[key] !== undefined) {
+          libraryUpdate[key] = updateQuestionDto[key];
+        }
+      }
+      if (Object.keys(libraryUpdate).length > 0) {
+        await this.questionLibraryService.update(
+          question.questionLibraryId,
+          libraryUpdate,
+        );
+      }
+
+      // Persist exam-question-only fields (order, points on the exam link)
+      const examQuestionUpdate: Partial<ExamQuestion> = {};
+      if (updateQuestionDto.order !== undefined) {
+        examQuestionUpdate.order = updateQuestionDto.order;
+      }
+      if (updateQuestionDto.points !== undefined) {
+        examQuestionUpdate.points = updateQuestionDto.points;
+      }
+      Object.assign(question, examQuestionUpdate);
+      const saved = await this.questionRepository.save(question);
+
+      // Return with questionLibrary loaded so response includes updated options/content
+      const withLibrary = await this.questionRepository.findOne({
+        where: { questionId: saved.questionId },
+        relations: ['questionLibrary'],
+      });
+      return withLibrary ?? saved;
     } catch (error) {
       this.logger.error(
         `Failed to update question: ${error.message}`,
@@ -2708,9 +2758,9 @@ export class ExamsService {
 
           timeslots.push(timeslotData);
 
-          // Move to next slot (including break time)
+          // Move to next slot (including break time; default 0 = no break)
           currentTime = new Date(
-            slotEnd.getTime() + (generationDto.breakTime || 15) * 60 * 1000,
+            slotEnd.getTime() + (generationDto.breakTime ?? 0) * 60 * 1000,
           );
         }
       }
@@ -4351,11 +4401,15 @@ export class ExamsService {
             (examDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
           );
 
-          // Calculate permissions based on timing and status
+          // Allow start from 15 min before slot until end of exam (slot start + duration).
+          // Previously canStart required now < examDate, so short exams (e.g. 1 min) could never be started at/after the slot time.
+          const examDurationMs = (booking.exam.duration || 0) * 60 * 1000;
+          const windowStart = examDate.getTime() - 15 * 60 * 1000; // 15 min before
+          const windowEnd = examDate.getTime() + examDurationMs; // end of exam
           const canStart =
-            daysUntilExam <= 1 && // Can start if exam is within 24 hours
-            examDate.getTime() - now.getTime() <= 15 * 60 * 1000 && // And within 15 minutes of start time
-            examDate.getTime() > now.getTime(); // But not past start time
+            daysUntilExam <= 1 && // Within 24 hours of exam
+            now.getTime() >= windowStart && // At or after 15 min before start
+            now.getTime() <= windowEnd; // At or before end of exam (allows starting during the exam window)
 
           const canCancel = daysUntilExam > 1; // Can cancel if more than 24 hours away
           const canReschedule = daysUntilExam > 1; // Can reschedule if more than 24 hours away

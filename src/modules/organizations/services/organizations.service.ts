@@ -17,6 +17,7 @@ import { Role } from '../../roles/entities/role.entity';
 import { CreateOrganizationDto } from '../dto/create-organization.dto';
 import { UpdateOrganizationDto } from '../dto/update-organization.dto';
 import { CreateOrganizationAdminDto } from '../dto/create-organization-admin.dto';
+import { CreateOrganizationWithAdminDto } from '../dto/create-organization-with-admin.dto';
 import {
   OrganizationAdminResponseDto,
   OrganizationAdminsListResponseDto,
@@ -744,6 +745,77 @@ export class OrganizationsService {
       userOrganization: savedUserOrganization,
       password: createAdminDto.password,
     };
+  }
+
+  /**
+   * Public (unauthenticated) flow: create an organization and an admin user in one call.
+   * Used e.g. for beta signup or self-service org registration.
+   */
+  async createOrganizationWithAdmin(
+    dto: CreateOrganizationWithAdminDto,
+    frontendUrl?: string,
+  ): Promise<{
+    organization: Organization;
+    user: Omit<User, 'password'> & { password?: undefined };
+    userOrganization: UserOrganization;
+  }> {
+    // 1. Create organization (no logos)
+    const createOrgDto: CreateOrganizationDto = {
+      name: dto.organizationName.trim(),
+      description: dto.description,
+      email: dto.organizationEmail,
+      address: dto.organizationAddress,
+      website: dto.organizationWebsite,
+      phoneNumber: dto.organizationPhoneNumber,
+    };
+    const organization = await this.create(createOrgDto);
+
+    // 2. Resolve username: use provided or derive from email (ensure unique)
+    let username = dto.username?.trim();
+    if (!username) {
+      const localPart = dto.email.split('@')[0] || 'user';
+      username = localPart.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 40) || 'user';
+      let candidate = username;
+      let suffix = 0;
+      while (await this.userRepository.findOne({ where: { username: candidate } })) {
+        suffix += 1;
+        candidate = `${username}_${suffix}`.slice(0, 50);
+      }
+      username = candidate;
+    } else {
+      const existing = await this.userRepository.findOne({ where: { username } });
+      if (existing) {
+        await this.organizationRepository.remove(organization);
+        throw new ConflictException(
+          'User with this username already exists. Please provide a different username.',
+        );
+      }
+    }
+
+    const createAdminDto: CreateOrganizationAdminDto = {
+      organizationId: organization.organizationId,
+      email: dto.email,
+      firstName: dto.firstName,
+      lastName: dto.lastName,
+      username,
+      password: dto.password,
+      role: 'admin',
+      isAdmin: true,
+    };
+
+    try {
+      const result = await this.createOrganizationAdmin(createAdminDto, frontendUrl);
+      const { user, userOrganization, password: _password } = result;
+      const { password: _p, ...userWithoutPassword } = user;
+      return {
+        organization,
+        user: userWithoutPassword as Omit<User, 'password'> & { password?: undefined },
+        userOrganization,
+      };
+    } catch (err) {
+      await this.organizationRepository.remove(organization);
+      throw err;
+    }
   }
 
   async getOrganizationAdmins(

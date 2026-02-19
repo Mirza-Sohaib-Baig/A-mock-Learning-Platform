@@ -108,7 +108,8 @@ export class CreateQuestionDto {
   points?: number;
 
   @ApiProperty({
-    description: 'Question options (for multiple choice, true/false, matching)',
+    description:
+      'Question options. For ranking questions, use a variable number of options (e.g. 2 for True/False, 3–5+ for multi-option). Keys are typically A, B, C, D, … and values are the option text.',
     example: {
       A: 'var x = 5;',
       B: 'let x = 5;',

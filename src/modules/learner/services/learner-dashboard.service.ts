@@ -26,6 +26,16 @@ import {
   AssignmentsFilterDto,
   TrackCourseTimeDto,
 } from '../dto/learner-dashboard-filter.dto';
+import {
+  LearnerDashboardMetricsDto,
+  TimeSpentBreakdownDto,
+  TimeSpentByCourseItemDto,
+} from '../dto/learner-dashboard-metrics.dto';
+import {
+  UnifiedCourseProgress,
+  UnifiedCompletionStatus,
+} from '../../scorm-progress/entities/unified-course-progress.entity';
+import { CoursesService } from '../../courses/services/courses.service';
 
 @Injectable()
 export class LearnerDashboardService {
@@ -40,6 +50,9 @@ export class LearnerDashboardService {
     private readonly courseProgressRepository: Repository<CourseProgress>,
     @InjectRepository(LearnerActivity)
     private readonly learnerActivityRepository: Repository<LearnerActivity>,
+    @InjectRepository(UnifiedCourseProgress)
+    private readonly unifiedProgressRepository: Repository<UnifiedCourseProgress>,
+    private readonly coursesService: CoursesService,
   ) {}
 
   async getDashboardData(userId: string): Promise<LearnerDashboardResponseDto> {
@@ -213,6 +226,268 @@ export class LearnerDashboardService {
     };
   }
 
+  /**
+   * Learner dashboard metrics requested by frontend (single payload for top cards)
+   */
+  async getLearnerDashboardMetrics(userId: string): Promise<LearnerDashboardMetricsDto> {
+    // Verify user exists
+    const user = await this.userRepository.findOne({ where: { userId } });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const [
+      ongoingEnrolledCourses,
+      activeEnrolledCourses,
+      completedCourses,
+      unifiedTime,
+      progressesWithCourse,
+    ] = await Promise.all([
+      // Ongoing enrolled courses: exclude dropped/suspended, include enrolled + completed
+      this.courseEnrollmentRepository.count({
+        where: {
+          userId,
+          enrollmentStatus: In([EnrollmentStatus.ENROLLED, EnrollmentStatus.COMPLETED]),
+        },
+      }),
+      // Active enrolled courses: enrolled only (exclude completed/dropped/suspended)
+      this.courseEnrollmentRepository.count({
+        where: {
+          userId,
+          enrollmentStatus: EnrollmentStatus.ENROLLED,
+        },
+      }),
+      this.courseEnrollmentRepository.count({
+        where: {
+          userId,
+          enrollmentStatus: EnrollmentStatus.COMPLETED,
+        },
+      }),
+      this.getUnifiedTimeAggregates(userId),
+      this.unifiedProgressRepository.find({
+        where: { userId },
+        relations: ['course'],
+      }),
+    ]);
+
+    // Certificates: no dedicated table in this codebase yet, so derive 1-per-completed-course
+    const certificatesEarned = completedCourses;
+
+    const round3 = (n: number) => Math.round(n * 1000) / 1000;
+    const timeSpentByCourse: TimeSpentByCourseItemDto[] = progressesWithCourse.map(
+      (p) => {
+        const isComplete =
+          Number(p.overallProgressPercentage) >= 100 ||
+          p.overallCompletionStatus === UnifiedCompletionStatus.COMPLETED;
+        const spentSeconds = p.totalTimeSpent || 0;
+        const estimatedSeconds = p.estimatedTotalTime ?? 0;
+        // When complete, show full hours: use max of time spent and estimated total so "poray" hours dikhain
+        const hoursWhenComplete =
+          estimatedSeconds > 0
+            ? Math.max(spentSeconds, estimatedSeconds) / 3600
+            : spentSeconds / 3600;
+        const hours = isComplete ? hoursWhenComplete : spentSeconds / 3600;
+        const status: 'complete' | 'in_progress' | 'not_started' = isComplete
+          ? 'complete'
+          : p.overallCompletionStatus === UnifiedCompletionStatus.NOT_STARTED
+            ? 'not_started'
+            : 'in_progress';
+        const durationMinutes = p.course?.duration ?? null;
+        const courseDurationHours =
+          durationMinutes != null && durationMinutes > 0
+            ? round3(durationMinutes / 60)
+            : null;
+        return {
+          courseId: p.course?.courseId ?? '',
+          courseTitle: p.course?.title ?? 'Untitled Course',
+          hours: round3(hours),
+          status,
+          courseDurationMinutes: durationMinutes,
+          courseDurationHours,
+        };
+      },
+    );
+
+    return {
+      ongoingEnrolledCourses,
+      activeEnrolledCourses,
+      certificatesEarned,
+      completedCourses,
+      recentActivityHours: unifiedTime.recentHours,
+      recentActivityTrend: {
+        range: 'last7Days',
+        data: unifiedTime.recentTrend,
+        totalHours: unifiedTime.recentTrendTotalHours,
+      },
+      timeSpentByCourse,
+      timeSpent: {
+        totalHours: unifiedTime.totalHours,
+        daily: unifiedTime.daily,
+        weekly: unifiedTime.weekly,
+        monthly: unifiedTime.monthly,
+      },
+    };
+  }
+
+  private async getTimeSpentBreakdown(userId: string): Promise<TimeSpentBreakdownDto> {
+    const unifiedTime = await this.getUnifiedTimeAggregates(userId);
+    return {
+      totalHours: unifiedTime.totalHours,
+      daily: unifiedTime.daily,
+      weekly: unifiedTime.weekly,
+      monthly: unifiedTime.monthly,
+    };
+  }
+  /**
+   * Aggregate time information from course_progress_unified for a learner.
+   * - totalHours: sum of total_time_spent (seconds) across all courses, converted to hours
+   * - recentHours: sum of total_time_spent for courses whose last_accessed is in the last 7 days
+   * - daily/weekly/monthly: buckets based on lesson lastAccessed timestamps
+   */
+  private async getUnifiedTimeAggregates(userId: string): Promise<{
+    totalHours: number;
+    recentHours: number;
+    daily: number;
+    weekly: number;
+    monthly: number;
+    recentTrend: Array<{ date: string; hours: number }>;
+    recentTrendTotalHours: number;
+  }> {
+    const progresses = await this.unifiedProgressRepository.find({
+      where: { userId },
+    });
+
+    if (!progresses.length) {
+      return {
+        totalHours: 0,
+        recentHours: 0,
+        daily: 0,
+        weekly: 0,
+        monthly: 0,
+        recentTrend: [],
+        recentTrendTotalHours: 0,
+      };
+    }
+
+    const round3 = (n: number) => Math.round(n * 1000) / 1000;
+    const now = new Date();
+    const dailyCutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000); // last 30 days
+    const weeklyCutoff = new Date(now.getTime() - 12 * 7 * 24 * 60 * 60 * 1000); // last 12 weeks
+    const monthlyCutoff = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000); // last 12 months
+
+    // Recent activity trend (bar chart): last 7 calendar days (UTC buckets)
+    const trendDays = 7;
+    const msPerDay = 24 * 60 * 60 * 1000;
+    const startOfTodayUtc = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
+    const trendStart = new Date(startOfTodayUtc.getTime() - (trendDays - 1) * msPerDay);
+    const recentCutoff = trendStart; // align recentActivityHours with trend window
+    const trendSecondsByDate = new Map<string, number>();
+    for (let i = 0; i < trendDays; i++) {
+      const d = new Date(trendStart.getTime() + i * msPerDay);
+      trendSecondsByDate.set(d.toISOString().slice(0, 10), 0);
+    }
+
+    let totalSeconds = 0;
+    let recentSeconds = 0;
+
+    let dailySeconds = 0;
+    let weeklySeconds = 0;
+    let monthlySeconds = 0;
+
+    for (const progress of progresses) {
+      // Sum course-level total time (seconds)
+      totalSeconds += progress.totalTimeSpent || 0;
+
+      // Recent hours: use total_time_spent for courses accessed in last 7 days (course-level last_accessed)
+      const courseLastAccessed = progress.lastAccessed
+        ? progress.lastAccessed instanceof Date
+          ? progress.lastAccessed
+          : new Date(progress.lastAccessed as string)
+        : null;
+      if (courseLastAccessed && courseLastAccessed >= recentCutoff && courseLastAccessed <= now) {
+        recentSeconds += progress.totalTimeSpent || 0;
+      }
+
+      const lessonProgress: any = (progress as any).lessonProgress || {};
+      const lessons = Object.values(lessonProgress) as Array<{
+        timeSpent?: number;
+        lastAccessed?: Date | string;
+      }>;
+
+      for (const lesson of lessons) {
+        const seconds = lesson.timeSpent || 0;
+        if (!seconds) continue;
+
+        // Include lessons without lastAccessed: use 'now' so they count in current windows (in-progress)
+        const lastAccessedRaw = lesson.lastAccessed;
+        let lastAccessed: Date;
+        if (lastAccessedRaw != null && lastAccessedRaw !== '') {
+          lastAccessed =
+            lastAccessedRaw instanceof Date
+              ? lastAccessedRaw
+              : new Date(lastAccessedRaw as string);
+          if (Number.isNaN(lastAccessed.getTime())) lastAccessed = now;
+        } else {
+          lastAccessed = now;
+        }
+
+        // Trend buckets (last 7 calendar days, UTC)
+        if (lastAccessed >= trendStart && lastAccessed <= now) {
+          const dateKey = lastAccessed.toISOString().slice(0, 10);
+          if (trendSecondsByDate.has(dateKey)) {
+            trendSecondsByDate.set(
+              dateKey,
+              (trendSecondsByDate.get(dateKey) || 0) + seconds,
+            );
+          }
+        }
+
+        // Daily window (last 30 days)
+        if (lastAccessed >= dailyCutoff && lastAccessed <= now) {
+          dailySeconds += seconds;
+        }
+
+        // Weekly window (last 12 weeks)
+        if (lastAccessed >= weeklyCutoff && lastAccessed <= now) {
+          weeklySeconds += seconds;
+        }
+
+        // Monthly window (last 12 months)
+        if (lastAccessed >= monthlyCutoff && lastAccessed <= now) {
+          monthlySeconds += seconds;
+        }
+      }
+    }
+
+    const totalHours = round3(totalSeconds / 3600);
+    const recentHours = round3(recentSeconds / 3600);
+    const daily = round3(dailySeconds / 3600);
+    const weekly = round3(weeklySeconds / 3600);
+    const monthly = round3(monthlySeconds / 3600);
+
+    const recentTrend = Array.from(trendSecondsByDate.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, seconds]) => ({
+        date,
+        hours: round3(seconds / 3600),
+      }));
+    const recentTrendTotalHours = round3(
+      recentTrend.reduce((sum, p) => sum + p.hours, 0),
+    );
+
+    return {
+      totalHours,
+      recentHours,
+      daily,
+      weekly,
+      monthly,
+      recentTrend,
+      recentTrendTotalHours,
+    };
+  }
+
   async getActivityHours(
     userId: string,
     filter: ActivityHoursFilterDto,
@@ -333,21 +608,37 @@ export class LearnerDashboardService {
       .orderBy('ce.enrollmentDate', 'DESC')
       .getMany();
 
-    return enrollments.map((enrollment) => ({
-      courseId: enrollment.course.courseId,
-      title: enrollment.course.title || 'Untitled Course',
-      imageUrl: enrollment.course.imageUrl || undefined,
-      progressPercentage: enrollment.progressPercentage,
-      enrollmentDate: enrollment.enrollmentDate,
-      status: enrollment.enrollmentStatus,
-      instructorName:
-        enrollment.course.instructor?.firstName &&
-        enrollment.course.instructor?.lastName
-          ? `${enrollment.course.instructor.firstName} ${enrollment.course.instructor.lastName}`
-          : enrollment.course.instructor?.email,
-      level: enrollment.course.level || undefined,
-      duration: enrollment.course.duration || undefined,
-    }));
+    const result = await Promise.all(
+      enrollments.map(async (enrollment) => {
+        const modules = enrollment.course.manifest?.modules ?? [];
+        const lessonsCount = modules.reduce(
+          (sum: number, m: any) => sum + (m.lessons?.length ?? 0),
+          0,
+        );
+        const imageUrl =
+          (await this.coursesService.resolveCourseImageUrl(
+            enrollment.course.imageUrl,
+          )) ?? undefined;
+        return {
+          courseId: enrollment.course.courseId,
+          title: enrollment.course.title || 'Untitled Course',
+          imageUrl,
+          progressPercentage: enrollment.progressPercentage,
+          enrollmentDate: enrollment.enrollmentDate,
+          status: enrollment.enrollmentStatus,
+          instructorName:
+            enrollment.course.instructor?.firstName &&
+            enrollment.course.instructor?.lastName
+              ? `${enrollment.course.instructor.firstName} ${enrollment.course.instructor.lastName}`
+              : enrollment.course.instructor?.email,
+          level: enrollment.course.level || undefined,
+          duration: enrollment.course.duration || undefined,
+          modulesCount: modules.length,
+          lessonsCount,
+        };
+      }),
+    );
+    return result;
   }
 
   async getAssignments(

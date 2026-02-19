@@ -24,11 +24,12 @@ export class CourseRepository {
   ): Promise<{ items: CourseWithEnrollmentCount[]; total: number }> {
     const { search, page = 1, limit = 10, sortOrder = SortOrder.DESC } = params;
 
-    // First, get the courses with instructor information
+    // First, get the courses with instructor and organization information
     const baseQuery = this.repository
       .createQueryBuilder('course')
       .leftJoinAndSelect('course.instructor', 'instructor')
-      .leftJoinAndSelect('course.creator', 'creator');
+      .leftJoinAndSelect('course.creator', 'creator')
+      .leftJoinAndSelect('course.organization', 'organization');
 
     // Apply tenant-based filtering (organization isolation)
     if (user) {
@@ -70,18 +71,23 @@ export class CourseRepository {
     let enrollmentCounts: any[] = [];
 
     if (courseIds.length > 0) {
-      enrollmentCounts = await this.repository
-        .createQueryBuilder('course')
-        .leftJoin(
-          'course.enrollments',
-          'enrollment',
-          'enrollment.enrollmentStatus = :enrolledStatus',
-          { enrolledStatus: EnrollmentStatus.ENROLLED },
+      // Count only learners who have active user_org for the course's organization
+      enrollmentCounts = await this.dataSource
+        .createQueryBuilder()
+        .select('enrollment.course_id', 'courseId')
+        .addSelect('COUNT(enrollment.enrollment_id)', 'enrolledStudentsCount')
+        .from('course_enrollments', 'enrollment')
+        .innerJoin('course', 'c', 'c.course_id = enrollment.course_id')
+        .innerJoin(
+          'user_org',
+          'uo',
+          'uo.user_id = enrollment.user_id AND uo.organization_id = c.organization_id AND LOWER(COALESCE(uo.status, \'active\')) = \'active\'',
         )
-        .select('course.courseId', 'courseId')
-        .addSelect('COUNT(enrollment.enrollmentId)', 'enrolledStudentsCount')
-        .where('course.courseId IN (:...courseIds)', { courseIds })
-        .groupBy('course.courseId')
+        .where('enrollment.course_id IN (:...courseIds)', { courseIds })
+        .andWhere('enrollment.enrollment_status = :enrolledStatus', {
+          enrolledStatus: EnrollmentStatus.ENROLLED,
+        })
+        .groupBy('enrollment.course_id')
         .getRawMany();
     }
 
@@ -94,10 +100,11 @@ export class CourseRepository {
       {} as Record<string, number>,
     );
 
-    // Map the enrollment counts to the course entities
+    // Map the enrollment counts and organization name to the course entities
     const items: CourseWithEnrollmentCount[] = courses.map((course) => ({
       ...course,
       enrolledStudentsCount: enrollmentCountMap[course.courseId] || 0,
+      organizationName: course.organization?.name || null,
     }));
 
     return { items, total };
@@ -159,16 +166,23 @@ export class CourseRepository {
     let enrollmentCounts: any[] = [];
 
     if (courseIds.length > 0) {
+      // Count only learners who have active user_org for the course's organization
       enrollmentCounts = await this.dataSource
         .createQueryBuilder()
-        .select('enrollment.courseId', 'courseId')
-        .addSelect('COUNT(enrollment.userId)', 'enrollmentCount')
+        .select('enrollment.course_id', 'courseId')
+        .addSelect('COUNT(enrollment.enrollment_id)', 'enrollmentCount')
         .from('course_enrollments', 'enrollment')
-        .where('enrollment.courseId IN (:...courseIds)', { courseIds })
-        .andWhere('enrollment.enrollmentStatus = :status', {
+        .innerJoin('course', 'c', 'c.course_id = enrollment.course_id')
+        .innerJoin(
+          'user_org',
+          'uo',
+          'uo.user_id = enrollment.user_id AND uo.organization_id = c.organization_id AND LOWER(COALESCE(uo.status, \'active\')) = \'active\'',
+        )
+        .where('enrollment.course_id IN (:...courseIds)', { courseIds })
+        .andWhere('enrollment.enrollment_status = :status', {
           status: 'enrolled',
         })
-        .groupBy('enrollment.courseId')
+        .groupBy('enrollment.course_id')
         .getRawMany();
     }
 

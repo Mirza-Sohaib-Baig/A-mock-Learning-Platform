@@ -160,6 +160,12 @@ export class EnrolledCourseDto {
 
   @ApiProperty({ description: 'Course duration in hours', required: false })
   duration?: number;
+
+  @ApiProperty({ description: 'Number of modules in the course', required: false })
+  modulesCount?: number;
+
+  @ApiProperty({ description: 'Number of lessons in the course', required: false })
+  lessonsCount?: number;
 }
 
 export class AssignmentDto {

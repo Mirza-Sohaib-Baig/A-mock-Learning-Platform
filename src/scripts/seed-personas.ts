@@ -32,6 +32,7 @@ import {
   RESOURCE_PERMISSIONS,
   EXAM_PERMISSIONS,
   DASHBOARD_PERMISSIONS,
+  MY_LEARNER_PERMISSIONS,
   REPORT_PERMISSIONS,
   RRI_PERMISSIONS,
   EVENT_PERMISSIONS,
@@ -59,6 +60,31 @@ async function seedPersonas() {
     const permissionRepository = AppDataSource.getRepository(Permission);
 
     console.log('🚀 Starting persona seeding...');
+
+    // Remove old "My Learner" permissions from Dashboard module (moved to My Learner module)
+    const oldMyLearnerNames = [
+      'dashboard.myLearner.view',
+      'dashboard.myLearner.delete',
+    ];
+    const oldPerms = await permissionRepository.find({
+      where: oldMyLearnerNames.map((name) => ({ name })),
+    });
+    if (oldPerms.length > 0) {
+      const oldIds = oldPerms.map((p) => p.id);
+      const placeholders = oldIds.map((_, i) => `$${i + 1}`).join(',');
+      await AppDataSource.query(
+        `DELETE FROM "role_permissions" WHERE permission_id IN (${placeholders})`,
+        oldIds,
+      );
+      await AppDataSource.query(
+        `DELETE FROM "user_permissions" WHERE permission_id IN (${placeholders})`,
+        oldIds,
+      );
+      await permissionRepository.remove(oldPerms);
+      console.log(
+        `  🗑️  Removed ${oldPerms.length} old Dashboard > My Learner permission(s) to avoid confusion`,
+      );
+    }
 
     // Get all permissions from database
     const allPermissions = await permissionRepository.find({
@@ -114,6 +140,7 @@ async function seedPersonas() {
           dashboard: 'Dashboard',
           organization: 'Organization',
           learner: 'Learner',
+          myLearner: 'My Learner',
           coaching: 'Coaching',
           question: 'Question',
           ai: 'AI',
@@ -576,6 +603,9 @@ async function seedPersonas() {
       CASE_PERMISSIONS.CASE_COACHES_VIEW,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_INSTRUCTOR_VIEW,
+      // My Learner module (view and delete)
+      MY_LEARNER_PERMISSIONS.MY_LEARNER_VIEW,
+      MY_LEARNER_PERMISSIONS.MY_LEARNER_DELETE,
     ] as string[]);
 
     instructorRole.permissions = instructorPermissions;
@@ -640,9 +670,13 @@ async function seedPersonas() {
       CASE_PERMISSIONS.CASE_CREATE,
       CASE_PERMISSIONS.CASE_EDIT,
       CASE_PERMISSIONS.CASE_DELETE,
+      CASE_PERMISSIONS.CASE_LEARNERS_VIEW,
       CASE_PERMISSIONS.CASE_COACHES_VIEW,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_COACH_VIEW,
+      // My Learner module (view and delete)
+      MY_LEARNER_PERMISSIONS.MY_LEARNER_VIEW,
+      MY_LEARNER_PERMISSIONS.MY_LEARNER_DELETE,
     ] as string[]);
 
     coachRole.permissions = coachPermissions;

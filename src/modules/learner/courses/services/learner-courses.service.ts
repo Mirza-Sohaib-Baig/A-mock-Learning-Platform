@@ -51,10 +51,56 @@ export class LearnerCoursesService {
     private readonly unifiedProgressService: UnifiedProgressService,
   ) {}
 
+  /**
+   * Resolve course imageUrl to a full SAS URL when it's a blob path in our course-images container.
+   * If imageUrl is an external URL (starts with http), return as-is.
+   * For blob paths: returns full SAS URL; on SAS failure falls back to full blob URL (same format as bucketUrl).
+   * Never returns the raw path (e.g. "courseId/course-cover.jpg").
+   */
+  private async resolveCourseImageUrl(
+    imageUrl: string | null | undefined,
+  ): Promise<string | null> {
+    if (!imageUrl) return null;
+    if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
+      return imageUrl;
+    }
+    const containerName =
+      this.spacesService.getCourseImagesContainerName();
+    try {
+      const sasUrl = await this.spacesService.getDownloadUrl(
+        containerName,
+        imageUrl,
+        31536000, // 1 year
+      );
+      if (sasUrl?.startsWith('http')) return sasUrl;
+    } catch {
+      // ignore
+    }
+    // Fallback: always return full blob URL so response never contains raw path
+    return this.spacesService.generateBlobUrl(containerName, imageUrl);
+  }
+
+  /**
+   * Resolve imageUrl to full SAS/blob URL for each course. Overwrite imageUrl so raw path never appears in response.
+   */
+  private async resolveImageUrlsInCourses(
+    courses: LearnerCourseResponseDto[],
+  ): Promise<LearnerCourseResponseDto[]> {
+    const resolved = await Promise.all(
+      courses.map(async (c) => {
+        const resolvedUrl = await this.resolveCourseImageUrl(c.imageUrl);
+        // Build new object so imageUrl is always the resolved URL (never the stored path)
+        return Object.assign({}, c, { imageUrl: resolvedUrl ?? null });
+      }),
+    );
+    return resolved;
+  }
+
   async findAllCourses(
     filterDto: LearnerCoursesFilterDto,
     userId?: string,
     user?: any,
+    activeOrganizationIdHeader?: string,
   ): Promise<PaginatedLearnerCoursesResponseDto> {
     const {
       tab = CourseTab.ALL_AVAILABLE,
@@ -69,6 +115,14 @@ export class LearnerCoursesService {
       sortOrder = 'DESC',
     } = filterDto;
 
+    // Resolve single active org: header if valid, else first user org (so only active org data is returned)
+    const activeOrgId = user
+      ? TenantFilterUtils.getActiveOrganizationId(
+          user,
+          activeOrganizationIdHeader,
+        )
+      : null;
+
     try {
       let queryBuilder: SelectQueryBuilder<Course>;
 
@@ -78,23 +132,43 @@ export class LearnerCoursesService {
           if (!userId) {
             throw new Error('User ID required for enrolled courses');
           }
-          return this.getEnrolledCourses(userId, filterDto);
+          return this.getEnrolledCourses(
+            userId,
+            filterDto,
+            user,
+            activeOrgId ?? undefined,
+          );
 
         case CourseTab.POPULAR:
-          return this.getPopularCourses(filterDto, userId);
+          return this.getPopularCourses(
+            filterDto,
+            userId,
+            user,
+            activeOrgId ?? undefined,
+          );
 
         case CourseTab.TOP_RATED:
-          return this.getTopRatedCourses(filterDto, userId);
+          return this.getTopRatedCourses(
+            filterDto,
+            userId,
+            user,
+            activeOrgId ?? undefined,
+          );
 
         case CourseTab.FAVORITES:
           if (!userId) {
             throw new Error('User ID required for favorite courses');
           }
-          return this.getUserFavoriteCourses(userId, filterDto);
+          return this.getUserFavoriteCourses(
+            userId,
+            filterDto,
+            user,
+            activeOrgId ?? undefined,
+          );
 
         case CourseTab.ALL_AVAILABLE:
         default:
-          queryBuilder = this.buildBaseQuery(user);
+          queryBuilder = this.buildBaseQuery(user, activeOrgId ?? undefined);
           break;
       }
 
@@ -137,6 +211,11 @@ export class LearnerCoursesService {
           userId,
         );
       }
+
+      // Resolve imageUrl to full SAS/blob URL last so it is never overwritten
+      transformedCourses = await this.resolveImageUrlsInCourses(
+        transformedCourses,
+      );
 
       return {
         courses: transformedCourses,
@@ -187,6 +266,11 @@ export class LearnerCoursesService {
     }
 
     const transformed = this.transformToResponseDto(course);
+
+    // Resolve imageUrl to full SAS URL
+    transformed.imageUrl = await this.resolveCourseImageUrl(
+      transformed.imageUrl,
+    );
 
     // Add isLocked to manifest if userId is provided
     if (userId && transformed.manifest) {
@@ -348,6 +432,8 @@ export class LearnerCoursesService {
     instructorId: string,
     filterDto: LearnerCoursesFilterDto,
     userId?: string,
+    user?: any,
+    activeOrganizationIdHeader?: string,
   ): Promise<PaginatedLearnerCoursesResponseDto> {
     // Verify instructor exists
     const instructor = await this.userRepository.findOne({
@@ -360,14 +446,21 @@ export class LearnerCoursesService {
       );
     }
 
-    // Create filter with instructor ID
+    // Create filter with instructor ID (scope to active org via header/user)
     const filterWithInstructor = { ...filterDto, instructorId };
-    return this.findAllCourses(filterWithInstructor, userId);
+    return this.findAllCourses(
+      filterWithInstructor,
+      userId,
+      user,
+      activeOrganizationIdHeader,
+    );
   }
 
   async getEnrolledCourses(
     userId: string,
     filterDto: LearnerCoursesFilterDto,
+    user?: any,
+    activeOrgId?: string | null,
   ): Promise<PaginatedLearnerCoursesResponseDto> {
     const {
       page = 1,
@@ -382,7 +475,7 @@ export class LearnerCoursesService {
     } = filterDto;
 
     try {
-      const queryBuilder = this.courseRepository
+      let queryBuilder = this.courseRepository
         .createQueryBuilder('course')
         .leftJoin('course.instructor', 'instructor')
         .leftJoin('course.enrollments', 'enrollment')
@@ -414,6 +507,16 @@ export class LearnerCoursesService {
           status: EnrollmentStatus.ENROLLED,
         });
 
+      // Restrict to active org only
+      if (user) {
+        TenantFilterUtils.applyActiveOrganizationCondition(
+          queryBuilder,
+          user,
+          activeOrgId,
+          'course.organizationId',
+        );
+      }
+
       // Apply filters
       this.applyFilters(queryBuilder, {
         search,
@@ -442,6 +545,11 @@ export class LearnerCoursesService {
         return this.transformToResponseDto(course, true, rawData);
       });
 
+      // Resolve imageUrl to full SAS URL for each course
+      transformedCourses = await this.resolveImageUrlsInCourses(
+        transformedCourses,
+      );
+
       // Add favorite status
       transformedCourses = await this.addFavoriteStatusToCourses(
         transformedCourses,
@@ -466,6 +574,8 @@ export class LearnerCoursesService {
   async getPopularCourses(
     filterDto: LearnerCoursesFilterDto,
     userId?: string,
+    user?: any,
+    activeOrgId?: string | null,
   ): Promise<PaginatedLearnerCoursesResponseDto> {
     const {
       page = 1,
@@ -481,7 +591,7 @@ export class LearnerCoursesService {
 
     try {
       // Enhanced approach: Get courses with actual enrollment counts
-      const queryBuilder = this.courseRepository
+      let queryBuilder = this.courseRepository
         .createQueryBuilder('course')
         .leftJoinAndSelect('course.instructor', 'instructor')
         .leftJoin(
@@ -496,6 +606,16 @@ export class LearnerCoursesService {
         .addGroupBy('instructor.firstName')
         .addGroupBy('instructor.lastName')
         .addGroupBy('instructor.email');
+
+      // Restrict to active org only
+      if (user) {
+        TenantFilterUtils.applyActiveOrganizationCondition(
+          queryBuilder,
+          user,
+          activeOrgId,
+          'course.organizationId',
+        );
+      }
 
       // Apply basic filters
       if (search) {
@@ -526,7 +646,7 @@ export class LearnerCoursesService {
       queryBuilder.addOrderBy('course.dateCreated', 'DESC');
 
       // Get total count for pagination
-      const totalQuery = this.courseRepository
+      let totalQuery = this.courseRepository
         .createQueryBuilder('course')
         .leftJoin('course.instructor', 'instructor')
         .leftJoin(
@@ -535,6 +655,15 @@ export class LearnerCoursesService {
           'enrollment.enrollmentStatus = :enrolledStatus',
           { enrolledStatus: EnrollmentStatus.ENROLLED },
         );
+
+      if (user) {
+        TenantFilterUtils.applyActiveOrganizationCondition(
+          totalQuery,
+          user,
+          activeOrgId,
+          'course.organizationId',
+        );
+      }
 
       // Apply same filters for count
       if (search) {
@@ -575,6 +704,11 @@ export class LearnerCoursesService {
         return transformed;
       });
 
+      // Resolve imageUrl to full SAS URL for each course
+      transformedCourses = await this.resolveImageUrlsInCourses(
+        transformedCourses,
+      );
+
       // If userId is provided, add favorite status to each course
       if (userId) {
         transformedCourses = await this.addFavoriteStatusToCourses(
@@ -601,6 +735,8 @@ export class LearnerCoursesService {
   async getTopRatedCourses(
     filterDto: LearnerCoursesFilterDto,
     userId?: string,
+    user?: any,
+    activeOrgId?: string | null,
   ): Promise<PaginatedLearnerCoursesResponseDto> {
     const {
       page = 1,
@@ -616,7 +752,7 @@ export class LearnerCoursesService {
 
     try {
       // Simple approach: Get all courses with instructor info
-      const queryBuilder = this.courseRepository
+      let queryBuilder = this.courseRepository
         .createQueryBuilder('course')
         .leftJoin('course.instructor', 'instructor')
         .select([
@@ -638,6 +774,15 @@ export class LearnerCoursesService {
           'instructor.lastName',
           'instructor.email',
         ]);
+
+      if (user) {
+        TenantFilterUtils.applyActiveOrganizationCondition(
+          queryBuilder,
+          user,
+          activeOrgId,
+          'course.organizationId',
+        );
+      }
 
       // Apply filters
       this.applyFilters(queryBuilder, {
@@ -661,6 +806,11 @@ export class LearnerCoursesService {
       // Transform to response DTOs
       let transformedCourses = courses.map((course) =>
         this.transformToResponseDto(course),
+      );
+
+      // Resolve imageUrl to full SAS URL for each course
+      transformedCourses = await this.resolveImageUrlsInCourses(
+        transformedCourses,
       );
 
       // If userId is provided, add favorite status to each course
@@ -840,6 +990,8 @@ export class LearnerCoursesService {
   async getUserFavoriteCourses(
     userId: string,
     filterDto: LearnerCoursesFilterDto,
+    user?: any,
+    activeOrganizationIdHeader?: string,
   ): Promise<PaginatedLearnerCoursesResponseDto> {
     const {
       page = 1,
@@ -852,6 +1004,13 @@ export class LearnerCoursesService {
       sortBy = 'dateCreated',
       sortOrder = 'DESC',
     } = filterDto;
+
+    const activeOrgId = user
+      ? TenantFilterUtils.getActiveOrganizationId(
+          user,
+          activeOrganizationIdHeader,
+        )
+      : null;
 
     // First, get the favorite course IDs
     const favoriteInteractions =
@@ -881,12 +1040,21 @@ export class LearnerCoursesService {
     );
 
     // Now fetch the actual course data using the course repository
-    const queryBuilder = this.courseRepository
+    let queryBuilder = this.courseRepository
       .createQueryBuilder('course')
       .leftJoinAndSelect('course.instructor', 'instructor')
       .where('course.courseId IN (:...courseIds)', {
         courseIds: favoriteCourseIds,
       });
+
+    if (user) {
+      TenantFilterUtils.applyActiveOrganizationCondition(
+        queryBuilder,
+        user,
+        activeOrgId,
+        'course.organizationId',
+      );
+    }
 
     // Debug: Log the query and parameters
     console.log('Favorite course IDs:', favoriteCourseIds);
@@ -952,6 +1120,11 @@ export class LearnerCoursesService {
     // Transform to response DTOs using the standard transformer
     let transformedCourses = courses.map((course) =>
       this.transformToResponseDto(course),
+    );
+
+    // Resolve imageUrl to full SAS URL for each course
+    transformedCourses = await this.resolveImageUrlsInCourses(
+      transformedCourses,
     );
 
     // Since these are already favorite courses, set isFavorited to true directly
@@ -1375,16 +1548,20 @@ export class LearnerCoursesService {
     }
   }
 
-  private buildBaseQuery(user?: any): SelectQueryBuilder<Course> {
+  private buildBaseQuery(
+    user?: any,
+    activeOrgId?: string | null,
+  ): SelectQueryBuilder<Course> {
     const queryBuilder = this.courseRepository
       .createQueryBuilder('course')
       .leftJoinAndSelect('course.instructor', 'instructor');
 
-    // Apply tenant filtering (organization isolation)
+    // Apply active-org filter: only courses for user's active org (not all related orgs)
     if (user) {
-      TenantFilterUtils.getOrganizationQueryBuilderConditions(
+      TenantFilterUtils.applyActiveOrganizationCondition(
         queryBuilder,
         user,
+        activeOrgId,
         'course.organizationId',
       );
     }
@@ -1418,7 +1595,16 @@ export class LearnerCoursesService {
     userId: string,
     limit: number = 10,
     excludeCourseId?: string,
+    user?: any,
+    activeOrganizationIdHeader?: string,
   ): Promise<LearnerCourseResponseDto[]> {
+    const activeOrgId = user
+      ? TenantFilterUtils.getActiveOrganizationId(
+          user,
+          activeOrganizationIdHeader,
+        )
+      : null;
+
     try {
       // Get user's enrollment history and preferences
       const userEnrollments = await this.courseEnrollmentRepository
@@ -1432,10 +1618,12 @@ export class LearnerCoursesService {
         .getMany();
 
       if (userEnrollments.length === 0) {
-        // New user - return popular courses
+        // New user - return popular courses (scoped to active org)
         const popularCourses = await this.getPopularCourses(
           { limit, page: 1 },
           userId,
+          user,
+          activeOrgId,
         );
         return popularCourses.courses.slice(0, limit);
       }
@@ -1472,10 +1660,12 @@ export class LearnerCoursesService {
       );
     } catch (error) {
       console.error('Error in getRecommendedCourses:', error);
-      // Fallback to popular courses on error
+      // Fallback to popular courses on error (scoped to active org)
       const popularCourses = await this.getPopularCourses(
         { limit, page: 1 },
         userId,
+        user,
+        activeOrgId,
       );
       return popularCourses.courses.slice(0, limit);
     }
@@ -1620,9 +1810,11 @@ export class LearnerCoursesService {
 
       const results = await recommendedCoursesQuery.getRawAndEntities();
 
-      return results.entities.map((course) =>
+      let courses = results.entities.map((course) =>
         this.transformToResponseDto(course),
       );
+      courses = await this.resolveImageUrlsInCourses(courses);
+      return courses;
     } catch (error) {
       console.error('Error in getCollaborativeRecommendations:', error);
       return [];
@@ -1736,7 +1928,11 @@ export class LearnerCoursesService {
       queryBuilder.limit(limit);
 
       const courses = await queryBuilder.getMany();
-      return courses.map((course) => this.transformToResponseDto(course));
+      let transformed = courses.map((course) =>
+        this.transformToResponseDto(course),
+      );
+      transformed = await this.resolveImageUrlsInCourses(transformed);
+      return transformed;
     } catch (error) {
       console.error('Error in getContentBasedRecommendations:', error);
       return [];

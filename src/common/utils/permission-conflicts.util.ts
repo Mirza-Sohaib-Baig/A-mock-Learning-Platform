@@ -9,6 +9,7 @@ import {
   SYSTEM_PERMISSIONS,
   USER_PERMISSIONS,
   DASHBOARD_PERMISSIONS,
+  MY_LEARNER_PERMISSIONS,
   COURSE_PERMISSIONS,
   RRI_PERMISSIONS,
   RESOURCE_PERMISSIONS,
@@ -253,6 +254,9 @@ export const PERSONA_PERMISSION_SETS = {
       CASE_PERMISSIONS.CASE_COACHES_VIEW,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_INSTRUCTOR_VIEW,
+      // My Learner module (view and delete)
+      MY_LEARNER_PERMISSIONS.MY_LEARNER_VIEW,
+      MY_LEARNER_PERMISSIONS.MY_LEARNER_DELETE,
     ],
     conflicts: [
       // Instructor cannot have admin permissions
@@ -293,6 +297,9 @@ export const PERSONA_PERMISSION_SETS = {
       EVENT_PERMISSIONS.EVENT_EDIT,
       // Dashboard
       DASHBOARD_PERMISSIONS.DASHBOARD_COACH_VIEW,
+      // My Learner module (view and delete)
+      MY_LEARNER_PERMISSIONS.MY_LEARNER_VIEW,
+      MY_LEARNER_PERMISSIONS.MY_LEARNER_DELETE,
     ],
     conflicts: [
       // Coach cannot have admin permissions

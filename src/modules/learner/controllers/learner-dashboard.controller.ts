@@ -27,6 +27,7 @@ import {
   EnrolledCourseDto,
   AssignmentDto,
 } from '../dto/learner-dashboard-response.dto';
+import { LearnerDashboardMetricsDto } from '../dto/learner-dashboard-metrics.dto';
 import {
   ActivityHoursFilterDto,
   AssignmentsFilterDto,
@@ -83,6 +84,28 @@ export class LearnerDashboardController {
       throw new UnauthorizedException('User ID not found in request');
     }
     return this.learnerDashboardService.getDashboardData(userId);
+  }
+
+  @Get('metrics')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get learner dashboard metrics (top cards)',
+    description:
+      'Returns learner-specific dashboard metrics: ongoing enrolled courses, active enrolled courses, certificates earned, completed courses, recent activity hours (last 7 days), recent activity trend (daily buckets for bar chart), and time spent (all-time + daily/weekly/monthly breakdowns).',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Learner dashboard metrics retrieved successfully',
+    type: LearnerDashboardMetricsDto,
+  })
+  async getMetrics(
+    @Req() req: AuthenticatedRequest,
+  ): Promise<LearnerDashboardMetricsDto> {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('User ID not found in request');
+    }
+    return this.learnerDashboardService.getLearnerDashboardMetrics(userId);
   }
 
   @Get('resume-course')
