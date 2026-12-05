@@ -1,4 +1,4 @@
-# Stellar LMS Backend
+
 
 A comprehensive Learning Management System (LMS) backend built with NestJS, TypeORM, and PostgreSQL. This project provides a robust API for managing users, roles, permissions, courses, and learning content.
 
